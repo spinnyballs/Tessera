@@ -1,0 +1,878 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Virtual Bench — Track A Simulation Explorer</title>
+  <script src="https://www.gstatic.com/antigravity/web/dev/tailwindcss.min.js"></script>
+</head>
+<body class="bg-[var(--background)] text-[var(--foreground)] antialiased p-4 sm:p-6 min-w-0">
+  <div class="max-w-7xl mx-auto space-y-5 min-w-0">
+    <!-- Header -->
+    <header class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3 pb-4 border-b border-[var(--border)]">
+      <div>
+        <h1 class="text-xl sm:text-2xl font-semibold tracking-tight">Virtual Bench — Track A Digital Twin Explorer</h1>
+        <p class="text-xs sm:text-sm text-[var(--muted-foreground)] mt-1">
+          Real simulation outputs from <span class="font-mono">NetworkX</span> bus-sizing, <span class="font-mono">ngspice-42</span> switch parasitics &amp; adaptive fuzzing, and <span class="font-mono">iverilog</span> FPGA crossbar RTL.
+        </p>
+      </div>
+      <div class="flex flex-wrap gap-2 text-xs">
+        <span class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono">10/10 pytest PASS</span>
+        <span class="px-2.5 py-1 rounded-md bg-[var(--card)] border border-[var(--border)] font-mono">ngspice-42 + iverilog 12</span>
+      </div>
+    </header>
+
+    <!-- Top KPI Strip -->
+    <section class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Rev-1 Bus Sweet Spot</div>
+        <div class="text-lg font-semibold font-mono mt-0.5">12 ABUS / 3 Bridge</div>
+        <div class="text-xs text-[var(--success)] mt-0.5">100.0% routable (vs 88% w/ 2 pins)</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Op-Amp Matrix Limit</div>
+        <div class="text-lg font-semibold font-mono mt-0.5">R<sub>f</sub> &le; 10 k&Omega;</div>
+        <div class="text-xs text-[var(--warning)] mt-0.5">+14.45 dB peaking at 100 k&Omega;</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">2-Port Co-Sim Error</div>
+        <div class="text-lg font-semibold font-mono mt-0.5">0.00% vs 100.95%</div>
+        <div class="text-xs text-[var(--success)] mt-0.5">Impedance loading fully corrected</div>
+      </div>
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-3.5">
+        <div class="text-xs text-[var(--muted-foreground)]">Adaptive Fuzzer Precision</div>
+        <div class="text-lg font-semibold font-mono mt-0.5">0.86 mA err</div>
+        <div class="text-xs text-[var(--primary)] mt-0.5">62.5% zoom samples at 1.27 A knee</div>
+      </div>
+    </section>
+
+    <!-- Navigation Tabs -->
+    <nav class="flex gap-2 overflow-x-auto whitespace-nowrap border-b border-[var(--border)] pb-2" role="tablist">
+      <button data-tab="arch" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">1. 8-Bay Board &amp; Router</button>
+      <button data-tab="spice" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">2. ngspice Parasitics Lab</button>
+      <button data-tab="fuzzer" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">3. Adaptive Fuzzer &amp; Co-Sim</button>
+      <button data-tab="rtl" class="tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium transition-colors cursor-pointer">4. FPGA Crossbar RTL &amp; Spec</button>
+    </nav>
+
+    <!-- TAB 1: Board & Router -->
+    <section id="tab-arch" class="tab-panel space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Interactive Zoned Baseboard &amp; ERC Guardrail Inspector</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Select a routed preset or intentional hardware fault to inspect bay allocations, parasitic R/C, and ERC blocks.</p>
+          </div>
+          <select id="preset-select" class="bg-[var(--background)] border border-[var(--border)] rounded-lg px-3 py-1.5 text-xs font-medium min-w-[240px]"></select>
+        </div>
+
+        <div id="erc-banner" class="rounded-lg border p-3 text-xs"></div>
+
+        <!-- 8-Bay Physical Grid -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-3" id="bay-grid"></div>
+
+        <!-- Routed Nets Table -->
+        <div class="overflow-x-auto">
+          <table class="w-full text-xs text-left border-collapse">
+            <thead>
+              <tr class="border-b border-[var(--border)] text-[var(--muted-foreground)]">
+                <th class="py-2 pr-3">Net</th>
+                <th class="py-2 pr-3">Class</th>
+                <th class="py-2 pr-3">Fabric Resource</th>
+                <th class="py-2 pr-3">Switches</th>
+                <th class="py-2 pr-3 text-right">R<sub>series</sub></th>
+                <th class="py-2 pr-3 text-right">C<sub>node</sub></th>
+                <th class="py-2 text-right">Delay</th>
+              </tr>
+            </thead>
+            <tbody id="routes-tbody" class="divide-y divide-[var(--border)] font-mono"></tbody>
+          </table>
+        </div>
+      </div>
+
+      <!-- Bus Sizing Chart -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Monte Carlo Bus-Sizing Benchmark (25 Circuits &times; 50 Placements)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">Routability vs. Analog Bus count across Digital bridge-pin counts (0&ndash;4 pins/bay). Notice the hard 88% ceiling when only 2 bridge pins are wired.</p>
+          </div>
+          <span class="text-xs font-mono px-2.5 py-1 rounded bg-[var(--background)] border border-[var(--border)]">1,250 trials / config</span>
+        </div>
+        <div class="w-full">
+          <canvas id="canvas-bus" class="w-full block"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: ngspice Parasitics Lab -->
+    <section id="tab-spice" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Exp 1: 10&times; Op-Amp Summing-Node Parasitics (Ideal PCB vs. CH446Q Matrix)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">CH446Q switches add ~70.5 pF on IN&minus; when routing external R<sub>f</sub>/R<sub>g</sub> tiles, destabilizing high-impedance feedback loops.</p>
+          </div>
+          <div class="flex flex-wrap gap-1.5" id="rf-buttons"></div>
+        </div>
+
+        <div id="opamp-kpis" class="grid grid-cols-2 sm:grid-cols-4 gap-3 text-xs"></div>
+
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">Bode Magnitude (dB) — 1 kHz to 20 MHz</div>
+            <canvas id="canvas-opamp-bode" class="w-full block"></canvas>
+          </div>
+          <div class="space-y-1.5">
+            <div class="text-xs font-medium text-[var(--muted-foreground)]">Step Response (100 mV input &rarr; 1.0 V ideal)</div>
+            <canvas id="canvas-opamp-step" class="w-full block"></canvas>
+          </div>
+        </div>
+      </div>
+
+      <!-- I2C Comparison -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Exp 2: Open-Drain I2C Bus — CH446Q Analog Crosspoint vs. SN74CB3Q FET Switch</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">130 &Omega; CH446Q resistance raises V<sub>OL</sub> above 0.4 V at 1 MHz and slows 10%&ndash;90% rise time past I2C limits.</p>
+          </div>
+          <div class="flex gap-2" id="i2c-buttons"></div>
+        </div>
+
+        <div id="i2c-kpis" class="grid grid-cols-1 sm:grid-cols-2 gap-3 text-xs"></div>
+        <div class="w-full">
+          <canvas id="canvas-i2c" class="w-full block"></canvas>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: Adaptive Fuzzer & Co-Sim -->
+    <section id="tab-fuzzer" class="tab-panel hidden space-y-4">
+      <div class="grid grid-cols-1 lg:grid-cols-2 gap-4">
+        <!-- Adaptive Fuzzer -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div>
+            <h2 class="text-base font-semibold">Adaptive Hardware Fuzzing (Inductor Saturation Knee)</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              24-run budget (8 coarse + 16 uncertainty-zoom) locates the 5% droop threshold I<sub>crit</sub> within <span class="font-mono font-semibold text-[var(--foreground)]">0.86 mA</span> vs. 2.13 mA uniform, guarded by a 2.2 A SOA fence.
+            </p>
+          </div>
+          <canvas id="canvas-fuzz" class="w-full block"></canvas>
+        </div>
+
+        <!-- 2-Port Impedance Co-Sim -->
+        <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+          <div>
+            <h2 class="text-base font-semibold">2-Port Impedance-Corrected Subcircuit Co-Simulation</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Measures Stage-A Z<sub>out</sub>(f) and Stage-B Z<sub>in</sub>(f) independently, cutting co-sim complex error from <span class="font-mono font-semibold text-[var(--error)]">100.95%</span> (naive replay) to <span class="font-mono font-semibold text-[var(--success)]">0.00%</span>.
+            </p>
+          </div>
+          <canvas id="canvas-cosim" class="w-full block"></canvas>
+        </div>
+      </div>
+
+      <!-- PSRR Replay -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-2">
+          <div>
+            <h2 class="text-base font-semibold">Exp 3: Stage-1 Buck Switching Ripple Capture &rarr; Stage-2 AWG/Bias-T PSRR Replay</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Stage-1 500 kHz ripple (250.5 mVpp) feeds through Stage-2 pre-amp high-frequency PSRR (19.78 mVpp output noise vs 0.00 mVpp naive DC); adding an RC filter tile attenuates noise by 34.9 dB to 0.357 mVpp.
+            </p>
+          </div>
+        </div>
+        <canvas id="canvas-psrr" class="w-full block"></canvas>
+      </div>
+    </section>
+
+    <!-- TAB 4: FPGA Crossbar RTL & Rev-1 Spec -->
+    <section id="tab-rtl" class="tab-panel hidden space-y-4">
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-4">
+        <div class="flex flex-col sm:flex-row sm:items-center sm:justify-between gap-3">
+          <div>
+            <h2 class="text-base font-semibold">Verilog FPGA Soft Crossbar + Contention Cutoff + BRAM LA Trace</h2>
+            <p class="text-xs text-[var(--muted-foreground)]">
+              Cycle-accurate waveforms from <span class="font-mono">iverilog</span> / <span class="font-mono">vvp</span>: SPI 0xA5 + 1:3 clock fanout, cycle 51 inline glitch, and cycles 54&ndash;56 3-cycle contention auto-tristate.
+            </p>
+          </div>
+          <div class="flex items-center gap-2 text-xs">
+            <label class="text-[var(--muted-foreground)]">Inspect cycle:</label>
+            <input id="rtl-cycle-slider" type="range" min="1" max="56" value="56" class="accent-[var(--primary)]" />
+            <span id="rtl-cycle-readout" class="font-mono font-semibold w-14 text-right">C56</span>
+          </div>
+        </div>
+
+        <canvas id="canvas-rtl" class="w-full block"></canvas>
+
+        <div id="rtl-stdout" class="grid grid-cols-1 sm:grid-cols-2 gap-2 text-xs font-mono"></div>
+      </div>
+
+      <!-- Rev-1 Design Rules -->
+      <div class="bg-[var(--card)] border border-[var(--border)] rounded-xl p-4 space-y-3">
+        <h2 class="text-base font-semibold">Rev-1 Baseboard Engineering Rules Proven by Simulation</h2>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3 text-xs">
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--primary)]">1. Analog Bus &amp; Bridge Sizing</div>
+            <p class="text-[var(--muted-foreground)]">Wire <strong>12 analog buses</strong> (ABUS0..11) and <strong>3 bridge pins per digital bay</strong> (P6..P8). Two bridge pins cap mixed-signal routability at 88%; 3 pins + 12 buses reaches 100% with zero benefit beyond 12.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--primary)]">2. Op-Amp Feedback Constraint</div>
+            <p class="text-[var(--muted-foreground)]">Restrict external CH446Q-routed feedback resistors to <strong>R<sub>f</sub> &le; 10 k&Omega;</strong> (+0.70 dB peaking), or populate feedback/compensation local on the tile PCB to avoid 70 pF summing-node oscillation.</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--primary)]">3. Dedicated Open-Drain FET Bus</div>
+            <p class="text-[var(--muted-foreground)]">Route I2C/1-Wire strictly through <strong>SN74CB3Q (5 &Omega; / 5 pF)</strong> switches instead of CH446Q (65 &Omega; / 22 pF), cutting 1 MHz V<sub>OL</sub> from 0.613 V (fail) to 0.162 V (pass).</p>
+          </div>
+          <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--border)] space-y-1">
+            <div class="font-semibold text-[var(--primary)]">4. Hardware Safety &amp; Co-Sim</div>
+            <p class="text-[var(--muted-foreground)]">Keep 100 &Omega; series protection + <strong>3-cycle hardware contention cutoff</strong> in FPGA RTL, deterministic ERC before power-up, and 2-port Z<sub>out</sub>/Z<sub>in</sub> + PSRR ripple replay for accurate block-by-block co-sim.</p>
+          </div>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <script>
+    const DATA = {"bus_sizing":{"num_templates":25,"trials_per_circuit":50,"total_trials_per_config":1250,"analog_bus_counts":[4,6,8,10,12,14,16,18,20],"bridge_pin_counts":[0,1,2,3,4],"grid":[{"num_analog_buses":4,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":384},{"num_analog_buses":4,"bridge_pins_per_digital_bay":1,"success_rate_pct":32.0,"passed_trials":400,"total_trials":1250,"total_crosspoint_switches":396},{"num_analog_buses":4,"bridge_pins_per_digital_bay":2,"success_rate_pct":44.0,"passed_trials":550,"total_trials":1250,"total_crosspoint_switches":408},{"num_analog_buses":4,"bridge_pins_per_digital_bay":3,"success_rate_pct":48.0,"passed_trials":600,"total_trials":1250,"total_crosspoint_switches":420},{"num_analog_buses":4,"bridge_pins_per_digital_bay":4,"success_rate_pct":48.0,"passed_trials":600,"total_trials":1250,"total_crosspoint_switches":432},{"num_analog_buses":6,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":452},{"num_analog_buses":6,"bridge_pins_per_digital_bay":1,"success_rate_pct":44.0,"passed_trials":550,"total_trials":1250,"total_crosspoint_switches":464},{"num_analog_buses":6,"bridge_pins_per_digital_bay":2,"success_rate_pct":56.0,"passed_trials":700,"total_trials":1250,"total_crosspoint_switches":476},{"num_analog_buses":6,"bridge_pins_per_digital_bay":3,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":488},{"num_analog_buses":6,"bridge_pins_per_digital_bay":4,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":500},{"num_analog_buses":8,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":520},{"num_analog_buses":8,"bridge_pins_per_digital_bay":1,"success_rate_pct":52.0,"passed_trials":650,"total_trials":1250,"total_crosspoint_switches":532},{"num_analog_buses":8,"bridge_pins_per_digital_bay":2,"success_rate_pct":72.0,"passed_trials":900,"total_trials":1250,"total_crosspoint_switches":544},{"num_analog_buses":8,"bridge_pins_per_digital_bay":3,"success_rate_pct":80.0,"passed_trials":1000,"total_trials":1250,"total_crosspoint_switches":556},{"num_analog_buses":8,"bridge_pins_per_digital_bay":4,"success_rate_pct":80.0,"passed_trials":1000,"total_trials":1250,"total_crosspoint_switches":568},{"num_analog_buses":10,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":588},{"num_analog_buses":10,"bridge_pins_per_digital_bay":1,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":600},{"num_analog_buses":10,"bridge_pins_per_digital_bay":2,"success_rate_pct":88.0,"passed_trials":1100,"total_trials":1250,"total_crosspoint_switches":612},{"num_analog_buses":10,"bridge_pins_per_digital_bay":3,"success_rate_pct":96.0,"passed_trials":1200,"total_trials":1250,"total_crosspoint_switches":624},{"num_analog_buses":10,"bridge_pins_per_digital_bay":4,"success_rate_pct":96.0,"passed_trials":1200,"total_trials":1250,"total_crosspoint_switches":636},{"num_analog_buses":12,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":656},{"num_analog_buses":12,"bridge_pins_per_digital_bay":1,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":668},{"num_analog_buses":12,"bridge_pins_per_digital_bay":2,"success_rate_pct":88.0,"passed_trials":1100,"total_trials":1250,"total_crosspoint_switches":680},{"num_analog_buses":12,"bridge_pins_per_digital_bay":3,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":692},{"num_analog_buses":12,"bridge_pins_per_digital_bay":4,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":704},{"num_analog_buses":14,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":724},{"num_analog_buses":14,"bridge_pins_per_digital_bay":1,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":736},{"num_analog_buses":14,"bridge_pins_per_digital_bay":2,"success_rate_pct":88.0,"passed_trials":1100,"total_trials":1250,"total_crosspoint_switches":748},{"num_analog_buses":14,"bridge_pins_per_digital_bay":3,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":760},{"num_analog_buses":14,"bridge_pins_per_digital_bay":4,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":772},{"num_analog_buses":16,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":792},{"num_analog_buses":16,"bridge_pins_per_digital_bay":1,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":804},{"num_analog_buses":16,"bridge_pins_per_digital_bay":2,"success_rate_pct":88.0,"passed_trials":1100,"total_trials":1250,"total_crosspoint_switches":816},{"num_analog_buses":16,"bridge_pins_per_digital_bay":3,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":828},{"num_analog_buses":16,"bridge_pins_per_digital_bay":4,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":840},{"num_analog_buses":18,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":860},{"num_analog_buses":18,"bridge_pins_per_digital_bay":1,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":872},{"num_analog_buses":18,"bridge_pins_per_digital_bay":2,"success_rate_pct":88.0,"passed_trials":1100,"total_trials":1250,"total_crosspoint_switches":884},{"num_analog_buses":18,"bridge_pins_per_digital_bay":3,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":896},{"num_analog_buses":18,"bridge_pins_per_digital_bay":4,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":908},{"num_analog_buses":20,"bridge_pins_per_digital_bay":0,"success_rate_pct":20.0,"passed_trials":250,"total_trials":1250,"total_crosspoint_switches":928},{"num_analog_buses":20,"bridge_pins_per_digital_bay":1,"success_rate_pct":64.0,"passed_trials":800,"total_trials":1250,"total_crosspoint_switches":940},{"num_analog_buses":20,"bridge_pins_per_digital_bay":2,"success_rate_pct":88.0,"passed_trials":1100,"total_trials":1250,"total_crosspoint_switches":952},{"num_analog_buses":20,"bridge_pins_per_digital_bay":3,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":964},{"num_analog_buses":20,"bridge_pins_per_digital_bay":4,"success_rate_pct":100.0,"passed_trials":1250,"total_trials":1250,"total_crosspoint_switches":976}],"recommended_sweet_spot":{"num_analog_buses":10,"bridge_pins_per_digital_bay":3,"success_rate_pct":96.0,"passed_trials":1200,"total_trials":1250,"total_crosspoint_switches":624}},"presets":{"mixed_sensor_amp":{"name":"MCU + BME280 I2C + 10x OPA172 Pre-Amp (Healthy)","tiles":{"D0":"RP2040_XIAO","D1":"BME280_I2C","A0":"OPA172_OPAMP","A1":"PASSIVE_RC_PAIR"},"rails":{"D0":{"VDD_BAY":3.3,"GND":0.0},"D1":{"VDD_BAY":3.3,"GND":0.0},"A0":{"VPOS":12.0,"VNEG":-12.0}},"routing_success":true,"failed_nets":[],"erc_passed":true,"erc_errors":[],"erc_warnings":[],"allocations":[{"net_name":"AMP_RG_GND","resolved_class":"RAIL","resource":"RAIL_GND","switches_used":["POGO_CONTACT","PWR_CLAMP_FET"],"r_series_ohm":0.08,"c_total_pf":19.5,"t_pd_ns":0.0,"endpoints":[["A1",4],["GND","RAIL"]]},{"net_name":"I2C_SDA","resolved_class":"OPEN_DRAIN","resource":"OD_BUS0","switches_used":["POGO_CONTACT","CB3Q_FET_BUS"],"r_series_ohm":10.06,"c_total_pf":15.0,"t_pd_ns":0.3,"endpoints":[["D0",1],["D1",1]]},{"net_name":"I2C_SCL","resolved_class":"OPEN_DRAIN","resource":"OD_BUS1","switches_used":["POGO_CONTACT","CB3Q_FET_BUS"],"r_series_ohm":10.06,"c_total_pf":15.0,"t_pd_ns":0.3,"endpoints":[["D0",2],["D1",2]]},{"net_name":"SIG_DAC_TO_AMP","resolved_class":"MIXED_BRIDGE","resource":"BRIDGE0","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":75.5,"t_pd_ns":0.0,"endpoints":[["D0",8],["A0",3],["AWG1","OUT"]]},{"net_name":"AMP_OUT","resolved_class":"ANALOG_SIGNAL","resource":"ABUS0","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":85.5,"t_pd_ns":0.0,"endpoints":[["A0",6],["A1",1],["SCOPE_CH1","IN"]]},{"net_name":"AMP_SUM_NODE","resolved_class":"ANALOG_SIGNAL","resource":"ABUS1","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":70.5,"t_pd_ns":0.0,"endpoints":[["A0",2],["A1",2],["A1",3]]}]},"closed_loop_buck":{"name":"Closed-Loop Buck + Shunt Sense + MCU Telemetry","tiles":{"D0":"RP2040_XIAO","D1":"ADS1115_ADC","A0":"INA219_CSA","P0":"TPS5430_BUCK","P1":"SHUNT_100MOHM"},"rails":{"D0":{"VDD_BAY":3.3,"GND":0.0},"D1":{"VDD_BAY":3.3,"GND":0.0},"A0":{"VPOS":5.0,"GND":0.0},"P0":{"VIN_PWR":12.0,"PGND":0.0},"P1":{"PGND":0.0}},"routing_success":true,"failed_nets":[],"erc_passed":true,"erc_errors":[],"erc_warnings":[],"allocations":[{"net_name":"BUCK_SW_TO_SHUNT","resolved_class":"POWER_HIGH_I","resource":"PWR_VIN_BUS","switches_used":["POGO_CONTACT","POWER_RELAY"],"r_series_ohm":0.09,"c_total_pf":13.0,"t_pd_ns":0.0,"endpoints":[["P0",2],["P1",1]]},{"net_name":"SHUNT_TO_LOAD","resolved_class":"POWER_HIGH_I","resource":"PWR_VOUT_BUS","switches_used":["POGO_CONTACT","POWER_RELAY"],"r_series_ohm":0.09,"c_total_pf":13.0,"t_pd_ns":0.0,"endpoints":[["P1",2],["ELOAD","IN"]]},{"net_name":"I2C_SDA","resolved_class":"OPEN_DRAIN","resource":"OD_BUS0","switches_used":["POGO_CONTACT","CB3Q_FET_BUS"],"r_series_ohm":10.06,"c_total_pf":15.0,"t_pd_ns":0.3,"endpoints":[["D0",1],["D1",1]]},{"net_name":"I2C_SCL","resolved_class":"OPEN_DRAIN","resource":"OD_BUS1","switches_used":["POGO_CONTACT","CB3Q_FET_BUS"],"r_series_ohm":10.06,"c_total_pf":15.0,"t_pd_ns":0.3,"endpoints":[["D0",2],["D1",2]]},{"net_name":"CSA_SHUNT_P","resolved_class":"MIXED_BRIDGE","resource":"BRIDGE0","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":47.0,"t_pd_ns":0.0,"endpoints":[["P1",5],["A0",3]]},{"net_name":"CSA_SHUNT_N","resolved_class":"MIXED_BRIDGE","resource":"BRIDGE1","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":47.0,"t_pd_ns":0.0,"endpoints":[["P1",6],["A0",4]]},{"net_name":"CSA_TO_ADC","resolved_class":"MIXED_BRIDGE","resource":"BRIDGE2","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":85.5,"t_pd_ns":0.0,"endpoints":[["A0",1],["D1",7],["SCOPE_CH1","IN"]]},{"net_name":"MCU_EN_BUCK","resolved_class":"MIXED_BRIDGE","resource":"BRIDGE3","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":47.0,"t_pd_ns":0.0,"endpoints":[["D0",8],["P0",5]]}]},"fault_overvoltage":{"name":"ERC Safety Block: 12V Rail on 3.3V BME280 Sensor","tiles":{"D0":"RP2040_XIAO","D1":"BME280_I2C"},"rails":{"D0":{"VDD_BAY":3.3,"GND":0.0},"D1":{"VDD_BAY":12.0,"GND":0.0}},"routing_success":true,"failed_nets":[],"erc_passed":false,"erc_errors":[{"code":"OVERVOLTAGE_RAIL","severity":"ERROR","message":"Bay 'D1' rail VDD_BAY=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!","bay_id":"D1","net_name":null}],"erc_warnings":[],"allocations":[{"net_name":"I2C_SDA","resolved_class":"OPEN_DRAIN","resource":"OD_BUS0","switches_used":["POGO_CONTACT","CB3Q_FET_BUS"],"r_series_ohm":10.06,"c_total_pf":15.0,"t_pd_ns":0.3,"endpoints":[["D0",1],["D1",1]]},{"net_name":"I2C_SCL","resolved_class":"OPEN_DRAIN","resource":"OD_BUS1","switches_used":["POGO_CONTACT","CB3Q_FET_BUS"],"r_series_ohm":10.06,"c_total_pf":15.0,"t_pd_ns":0.3,"endpoints":[["D0",2],["D1",2]]}]},"fault_crosspoint_current":{"name":"ERC Safety Block: 800mA Power Load Routed via CH446Q","tiles":{"A0":"OPA172_OPAMP","A1":"PASSIVE_RC_PAIR"},"rails":{"A0":{"VPOS":12.0,"VNEG":-12.0}},"routing_success":true,"failed_nets":[],"erc_passed":false,"erc_errors":[{"code":"CROSSPOINT_OVERCURRENT","severity":"ERROR","message":"Net 'HEAVY_COIL' routed through CH446Q carries 800.0mA (exceeds 25mA CH446Q limit). Use Power Zone relay or rail clamp FET.","bay_id":null,"net_name":"HEAVY_COIL"}],"erc_warnings":[],"allocations":[{"net_name":"HEAVY_COIL","resolved_class":"ANALOG_SIGNAL","resource":"ABUS0","switches_used":["POGO_CONTACT","CH446Q_PASS"],"r_series_ohm":130.06,"c_total_pf":47.0,"t_pd_ns":0.0,"endpoints":[["A0",6],["A1",1]]}]},"fault_dig_contention":{"name":"ERC Safety Block: Two Push-Pull DIG_OUT Fighting on FPGA Net","tiles":{"D0":"RP2040_XIAO","D1":"MCP3202_SPI_ADC"},"rails":{"D0":{"VDD_BAY":3.3},"D1":{"VDD_BAY":3.3}},"routing_success":true,"failed_nets":[],"erc_passed":false,"erc_errors":[{"code":"DIG_MULTI_DRIVER","severity":"ERROR","message":"Digital push-pull contention on net 'BAD_CONTENTION': multiple DIG_OUT pins (D0.P3, D1.P4).","bay_id":null,"net_name":"BAD_CONTENTION"}],"erc_warnings":[],"allocations":[{"net_name":"BAD_CONTENTION","resolved_class":"DIGITAL_PUSH_PULL","resource":"FPGA_CROSSBAR","switches_used":["POGO_CONTACT","FPGA_IO_BUFFER"],"r_series_ohm":100.0,"c_total_pf":9.5,"t_pd_ns":5.0,"endpoints":[["D0",3],["D1",4]]}]}},"opamp":{"cases":[{"rf_ohm":2000,"rg_ohm":222.2,"safe":true,"ideal":{"peaking_db":0.0,"bw_3db_mhz":1.061,"overshoot_pct":0.0,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.998,19.998,19.998,19.998,19.998,19.998,19.998,19.998,19.998,19.998,19.997,19.997,19.997,19.997,19.996,19.996,19.995,19.993,19.99,19.986,19.979,19.969,19.952,19.925,19.917,19.87,19.796,19.683,19.509,19.246,18.86,18.31,17.767,17.337,16.304,15.044,13.581,11.949,10.185,8.318,6.863,4.858,2.775,1.702,-0.522,-2.876,-5.396,-8.118],"time_ns":[0.0,20.02,55.71,91.71,129.71,183.71,219.71,255.71,311.71,347.71,401.71,439.71,475.71,529.71,567.71,603.71,657.71,693.71,731.71,785.71,821.71,857.71,913.71,949.71,1003.71,1041.71,1077.71,1131.71,1169.71,1205.71,1259.71,1295.71,1333.71,1387.71,1423.71,1461.71,1515.71,1551.71,1607.71,1643.71,1679.71,1733.71,1771.71,1807.71,1861.71,1897.71,1935.71,1989.71,2025.71,2063.71,2117.71,2153.71,2209.71,2245.71,2281.71,2335.71,2373.71,2409.71,2463.71,2500.0],"v_step":[0.0,0.0,0.1536,0.3292,0.4754,0.6301,0.7069,0.7678,0.8383,0.8719,0.9096,0.9293,0.9439,0.9604,0.969,0.9754,0.9826,0.9861,0.9891,0.9922,0.9938,0.995,0.9965,0.9971,0.9979,0.9983,0.9986,0.9989,0.9991,0.9992,0.9994,0.9995,0.9995,0.9996,0.9996,0.9996,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997,0.9997]},"matrix":{"peaking_db":0.0,"bw_3db_mhz":1.887,"overshoot_pct":0.0,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.402,17.401,17.4,17.399,17.397,17.394,17.39,17.382,17.38,17.366,17.346,17.313,17.261,17.18,17.053,16.859,16.65,16.471,15.991,15.305,14.363,13.127,11.581,9.737,8.182,5.924,3.513,2.266,-0.292,-2.94,-5.716,-8.682],"time_ns":[0.0,20.02,51.2,87.2,125.2,179.2,215.2,253.2,307.2,343.2,399.2,435.2,471.2,527.2,563.2,599.2,655.2,691.2,727.2,783.2,819.2,855.2,911.2,947.2,1001.2,1039.2,1075.2,1129.2,1167.2,1203.2,1257.2,1293.2,1331.2,1385.2,1421.2,1459.2,1513.2,1549.2,1605.2,1641.2,1677.2,1733.2,1769.2,1805.2,1861.2,1897.2,1933.2,1989.2,2025.2,2061.2,2117.2,2153.2,2207.2,2245.2,2281.2,2335.2,2373.2,2409.2,2463.2,2500.0],"v_step":[0.0,0.0,0.1155,0.3123,0.4668,0.6013,0.6531,0.6874,0.7147,0.7248,0.7335,0.7365,0.7384,0.74,0.7406,0.7409,0.7412,0.7413,0.7414,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415,0.7415]}},{"rf_ohm":10000,"rg_ohm":1111.1,"safe":true,"ideal":{"peaking_db":0.0,"bw_3db_mhz":1.061,"overshoot_pct":0.0,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.998,19.998,19.998,19.997,19.997,19.996,19.994,19.992,19.988,19.981,19.971,19.955,19.929,19.921,19.876,19.805,19.696,19.528,19.275,18.901,18.367,17.839,17.418,16.405,15.165,13.718,12.099,10.344,8.483,7.031,5.027,2.945,1.871,-0.356,-2.714,-5.24,-7.97],"time_ns":[0.0,20.02,55.71,91.71,129.71,183.71,219.71,255.71,311.71,347.71,401.71,439.71,475.71,529.71,567.71,603.71,657.71,693.71,731.71,785.71,821.71,857.71,913.71,949.71,1003.71,1041.71,1077.71,1131.71,1169.71,1205.71,1259.71,1295.71,1333.71,1387.71,1423.71,1461.71,1515.71,1551.71,1607.71,1643.71,1679.71,1733.71,1771.71,1807.71,1861.71,1897.71,1935.71,1989.71,2025.71,2063.71,2117.71,2153.71,2209.71,2245.71,2281.71,2335.71,2373.71,2409.71,2463.71,2500.0],"v_step":[0.0,0.0,0.1561,0.3344,0.4822,0.6375,0.7142,0.7747,0.8443,0.8773,0.9141,0.9331,0.9472,0.963,0.9712,0.9773,0.9841,0.9874,0.9902,0.9931,0.9945,0.9957,0.997,0.9976,0.9983,0.9986,0.9989,0.9992,0.9993,0.9994,0.9996,0.9996,0.9997,0.9997,0.9998,0.9998,0.9998,0.9998,0.9998,0.9998,0.9998,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999]},"matrix":{"peaking_db":0.7,"bw_3db_mhz":2.117,"overshoot_pct":10.62,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.337,19.337,19.337,19.337,19.338,19.338,19.338,19.338,19.338,19.338,19.338,19.338,19.338,19.338,19.338,19.338,19.339,19.339,19.341,19.342,19.345,19.35,19.356,19.367,19.371,19.39,19.42,19.467,19.536,19.637,19.774,19.933,20.027,20.041,19.785,18.842,17.046,14.662,12.079,9.522,7.663,5.258,2.9,1.722,-0.666,-3.149,-5.795,-8.674],"time_ns":[0.0,20.02,51.2,87.2,125.2,179.2,215.2,253.2,307.2,343.2,399.2,435.2,471.2,527.2,563.2,599.2,655.2,691.2,727.2,783.2,819.2,855.2,911.2,947.2,1001.2,1039.2,1075.2,1129.2,1167.2,1203.2,1257.2,1293.2,1331.2,1385.2,1421.2,1459.2,1513.2,1549.2,1605.2,1641.2,1677.2,1733.2,1769.2,1805.2,1861.2,1897.2,1933.2,1989.2,2025.2,2061.2,2117.2,2153.2,2207.2,2245.2,2281.2,2335.2,2373.2,2409.2,2463.2,2500.0],"v_step":[0.0,0.0,0.1176,0.3339,0.5381,0.7649,0.8719,0.9496,1.0089,1.0232,1.0202,1.0086,0.9937,0.9696,0.9558,0.9442,0.931,0.9256,0.9221,0.9198,0.9197,0.9202,0.9217,0.9228,0.9244,0.9253,0.9259,0.9266,0.9269,0.927,0.927,0.927,0.927,0.9268,0.9268,0.9267,0.9266,0.9266,0.9265,0.9265,0.9265,0.9265,0.9265,0.9265,0.9265,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266,0.9266]}},{"rf_ohm":47000,"rg_ohm":5222.2,"safe":false,"ideal":{"peaking_db":0.0,"bw_3db_mhz":1.124,"overshoot_pct":0.0,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.998,19.998,19.998,19.997,19.996,19.995,19.992,19.989,19.983,19.973,19.958,19.934,19.926,19.883,19.817,19.713,19.555,19.314,18.958,18.447,17.939,17.533,16.549,15.336,13.913,12.311,10.567,8.71,7.258,5.247,3.151,2.068,-0.186,-2.58,-5.147,-7.921],"time_ns":[0.0,20.02,55.71,91.71,129.71,183.71,219.71,255.71,311.71,347.71,401.71,439.71,475.71,529.71,567.71,603.71,657.71,693.71,731.71,785.71,821.71,857.71,913.71,949.71,1003.71,1041.71,1077.71,1131.71,1169.71,1205.71,1259.71,1295.71,1333.71,1387.71,1423.71,1461.71,1515.71,1551.71,1607.71,1643.71,1679.71,1733.71,1771.71,1807.71,1861.71,1897.71,1935.71,1989.71,2025.71,2063.71,2117.71,2153.71,2209.71,2245.71,2281.71,2335.71,2373.71,2409.71,2463.71,2500.0],"v_step":[0.0,0.0,0.1585,0.341,0.4912,0.6477,0.7243,0.7842,0.8526,0.8846,0.9201,0.9383,0.9517,0.9665,0.9741,0.9797,0.9859,0.989,0.9915,0.9941,0.9953,0.9963,0.9975,0.998,0.9986,0.9989,0.9991,0.9993,0.9995,0.9996,0.9997,0.9997,0.9998,0.9998,0.9998,0.9998,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999]},"matrix":{"peaking_db":8.91,"bw_3db_mhz":1.781,"overshoot_pct":72.45,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.85,19.85,19.85,19.85,19.85,19.85,19.851,19.851,19.851,19.851,19.852,19.854,19.856,19.859,19.864,19.867,19.874,19.888,19.911,19.946,20.002,20.091,20.229,20.447,20.519,20.897,21.48,22.367,23.691,25.585,27.86,28.607,26.794,25.013,21.459,18.356,15.639,13.176,10.869,8.65,7.014,4.842,2.648,1.531,-0.769,-3.196,-5.808,-8.668],"time_ns":[0.0,20.02,51.2,87.2,125.2,179.2,215.2,253.2,307.2,343.2,399.2,435.2,471.2,527.2,563.2,599.2,655.2,691.2,727.2,783.2,819.2,855.2,911.2,947.2,1001.2,1039.2,1075.2,1129.2,1167.2,1203.2,1257.2,1293.2,1331.2,1385.2,1421.2,1459.2,1513.2,1549.2,1605.2,1641.2,1677.2,1733.2,1769.2,1805.2,1861.2,1897.2,1933.2,1989.2,2025.2,2061.2,2117.2,2153.2,2207.2,2245.2,2281.2,2335.2,2373.2,2409.2,2463.2,2500.0],"v_step":[0.0,0.0,0.1181,0.3412,0.5705,0.874,1.0565,1.2283,1.4317,1.5389,1.6599,1.7088,1.7363,1.7397,1.7194,1.684,1.6042,1.5406,1.4701,1.3522,1.2743,1.1971,1.0823,1.0141,0.9229,0.8681,0.8239,0.7725,0.747,0.7309,0.7203,0.7216,0.7294,0.7502,0.7691,0.7925,0.8299,0.8564,0.8982,0.9245,0.9496,0.9853,1.0055,1.0233,1.0456,1.0565,1.0647,1.0721,1.0736,1.073,1.068,1.0627,1.0523,1.0437,1.0349,1.021,1.0112,1.0022,0.9895,0.9816]}},{"rf_ohm":100000,"rg_ohm":11111.1,"safe":false,"ideal":{"peaking_db":0.0,"bw_3db_mhz":1.191,"overshoot_pct":0.0,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.999,19.998,19.998,19.997,19.997,19.995,19.993,19.99,19.984,19.975,19.961,19.939,19.932,19.893,19.832,19.736,19.59,19.367,19.035,18.556,18.075,17.689,16.747,15.572,14.179,12.597,10.86,8.997,7.529,5.484,3.337,2.222,-0.101,-2.564,-5.187,-7.989],"time_ns":[0.0,20.02,55.7,91.7,129.7,183.7,219.7,255.7,311.7,347.7,401.7,439.7,475.7,529.7,567.7,603.7,657.7,693.7,731.7,785.7,821.7,857.7,913.7,949.7,1003.7,1041.7,1077.7,1131.7,1169.7,1205.7,1259.7,1295.7,1333.7,1387.7,1423.7,1461.7,1515.7,1551.7,1607.7,1643.7,1679.7,1733.7,1771.7,1807.7,1861.7,1897.7,1935.7,1989.7,2025.7,2063.7,2117.7,2153.7,2209.7,2245.7,2281.7,2335.7,2373.7,2409.7,2463.7,2500.0],"v_step":[0.0,0.0,0.1603,0.3484,0.5027,0.6613,0.7378,0.797,0.8637,0.8945,0.9281,0.9451,0.9575,0.971,0.9779,0.9828,0.9883,0.9909,0.993,0.9952,0.9963,0.9971,0.998,0.9984,0.9989,0.9991,0.9993,0.9995,0.9996,0.9997,0.9997,0.9998,0.9998,0.9998,0.9998,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999,0.9999]},"matrix":{"peaking_db":14.45,"bw_3db_mhz":1.588,"overshoot_pct":136.84,"freq_hz":[1000.0,1188.6,1496.4,1883.9,2371.9,2661.3,3350.6,4218.4,5013.8,6312.4,7947.2,10005.5,12596.9,15859.4,19966.9,22403.9,26628.2,33524.7,42207.5,53139.0,66901.7,84228.9,106043.7,133508.5,141421.4,178048.8,224162.5,282219.4,355312.8,447336.9,563194.9,709059.5,842753.6,945611.2,1190519.6,1498858.1,1887054.6,2375792.1,2991110.0,3765792.0,4475837.4,5635056.2,7094506.7,7960387.0,10022086.2,12617755.0,15885688.5,20000000.0],"gain_db":[19.929,19.929,19.929,19.929,19.929,19.929,19.93,19.931,19.932,19.933,19.936,19.941,19.948,19.959,19.977,19.989,20.014,20.064,20.143,20.266,20.458,20.756,21.209,21.893,22.11,23.223,24.843,27.195,30.586,34.187,32.095,27.433,24.528,22.853,19.928,17.365,15.012,12.783,10.624,8.499,6.91,4.78,2.612,1.504,-0.783,-3.202,-5.81,-8.667],"time_ns":[0.0,20.02,51.2,87.2,125.2,179.2,215.2,253.2,307.2,343.2,399.2,435.2,471.2,527.2,563.2,599.2,655.2,691.2,727.2,783.2,819.2,855.2,911.2,947.2,1001.2,1039.2,1075.2,1129.2,1167.2,1203.2,1257.2,1293.2,1331.2,1385.2,1421.2,1459.2,1513.2,1549.2,1605.2,1641.2,1677.2,1733.2,1769.2,1805.2,1861.2,1897.2,1933.2,1989.2,2025.2,2061.2,2117.2,2153.2,2207.2,2245.2,2281.2,2335.2,2373.2,2409.2,2463.2,2500.0],"v_step":[0.0,0.0,0.1182,0.3424,0.5765,0.8978,1.1013,1.3045,1.569,1.7274,1.9424,2.0592,2.1585,2.2778,2.3318,2.3682,2.3909,2.3847,2.3631,2.3014,2.2452,2.1776,2.0526,1.9617,1.8133,1.7024,1.5942,1.429,1.3128,1.2043,1.0469,0.947,0.8472,0.717,0.639,0.5648,0.475,0.4256,0.3661,0.339,0.3205,0.3082,0.3105,0.3204,0.3497,0.3766,0.4092,0.4696,0.5137,0.5611,0.6399,0.6927,0.7733,0.8301,0.8833,0.9604,1.0121,1.0585,1.1225,1.1618]}}]},"i2c":{"scenarios":[{"mode":"400kHz Fast-Mode","freq_hz":400000.0,"pullup_ohm":2200.0,"tr_limit_ns":300.0,"CH446Q":{"v_ol_v":0.217,"t_rise_10_90_ns":412.5,"passes_timing":false,"passes_vol":true,"passes_i2c_spec":false,"time_ns":[0.0,103.77,172.96,276.73,345.91,449.69,518.87,622.64,691.82,795.6,864.78,968.55,1037.74,1141.51,1210.69,1314.47,1383.65,1487.42,1556.6,1660.38,1729.56,1833.33,1937.11,2006.29,2110.06,2179.25,2283.02,2352.2,2455.97,2525.16,2628.93,2698.11,2801.89,2871.07,2974.84,3044.03,3147.8,3216.98,3320.75,3389.94,3493.71,3562.89,3666.67,3770.44,3839.62,3943.4,4012.58,4116.35,4185.53,4289.31,4358.49,4462.26,4531.45,4635.22,4704.4,4808.18,4877.36,4981.13,5050.31,5154.09,5223.27,5327.04,5396.23,5500.0],"v_sda":[0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,1.4013,1.9827,2.5385,2.7715,2.9944,3.0878,3.1771,3.2145,3.2503,3.2653,3.2796,3.2879,3.2914,3.2947,0.2553,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.4237,1.6377,2.1466,2.6333,2.9145,3.0324,3.145,3.1923,3.2375,3.2564,3.2745,3.2821,3.2893,3.2924,1.9495,0.2215,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173,0.2173]},"CB3Q":{"v_ol_v":0.052,"t_rise_10_90_ns":168.7,"passes_timing":true,"passes_vol":true,"passes_i2c_spec":true,"time_ns":[0.0,103.77,172.96,276.73,345.91,449.69,518.87,622.64,691.82,795.6,864.78,968.55,1037.74,1141.51,1210.69,1314.47,1383.65,1487.42,1556.6,1660.38,1729.56,1833.33,1937.11,2006.29,2110.06,2179.25,2283.02,2352.2,2455.97,2525.16,2628.93,2698.11,2801.89,2871.07,2974.84,3044.03,3147.8,3216.98,3320.75,3389.94,3493.71,3562.89,3666.67,3770.44,3839.62,3943.4,4012.58,4116.35,4185.53,4289.31,4358.49,4462.26,4531.45,4635.22,4704.4,4808.18,4877.36,4981.13,5050.31,5154.09,5223.27,5327.04,5396.23,5500.0],"v_sda":[0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,2.3247,2.9026,3.1963,3.2574,3.2884,3.2948,3.2981,3.2988,3.2992,3.2992,3.2993,3.2993,3.2993,3.2993,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.591,2.5965,3.0132,3.225,3.28,3.2914,3.2972,3.2984,3.2991,3.2992,3.2993,3.2993,3.2993,3.2993,0.056,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518,0.0518]}},{"mode":"1MHz Fast-Mode Plus","freq_hz":1000000.0,"pullup_ohm":680.0,"tr_limit_ns":120.0,"CH446Q":{"v_ol_v":0.613,"t_rise_10_90_ns":135.3,"passes_timing":false,"passes_vol":false,"passes_i2c_spec":false,"time_ns":[0.0,41.51,69.18,110.69,138.36,179.87,207.55,249.06,276.73,318.24,345.91,387.42,415.09,456.6,484.28,525.79,553.46,594.97,622.64,664.15,691.82,733.33,774.84,802.52,844.03,871.7,913.21,940.88,982.39,1010.06,1051.57,1079.25,1120.75,1148.43,1189.94,1217.61,1259.12,1286.79,1328.3,1355.97,1397.48,1425.16,1466.67,1508.18,1535.85,1577.36,1605.03,1646.54,1674.21,1715.72,1743.4,1784.91,1812.58,1854.09,1881.76,1923.27,1950.94,1992.45,2020.13,2061.64,2089.31,2130.82,2158.49,2200.0],"v_sda":[0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,1.8374,2.3885,2.8516,3.0205,3.1624,3.2142,3.2577,3.2735,3.2869,3.2917,3.2958,3.2978,3.2986,3.2992,1.0575,0.6204,0.6133,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.8059,2.0731,2.5354,2.9238,3.1148,3.1845,3.2431,3.2645,3.2824,3.2889,3.2944,3.2965,3.2981,3.2988,3.1021,0.7785,0.6156,0.613,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128,0.6128]},"CB3Q":{"v_ol_v":0.162,"t_rise_10_90_ns":54.4,"passes_timing":true,"passes_vol":true,"passes_i2c_spec":true,"time_ns":[0.0,41.51,69.18,110.69,138.36,179.87,207.55,249.06,276.73,318.24,345.91,387.42,415.09,456.6,484.28,525.79,553.46,594.97,622.64,664.15,691.82,733.33,774.84,802.52,844.03,871.7,913.21,940.88,982.39,1010.06,1051.57,1079.25,1120.75,1148.43,1189.94,1217.61,1259.12,1286.79,1328.3,1355.97,1397.48,1425.16,1466.67,1508.18,1535.85,1577.36,1605.03,1646.54,1674.21,1715.72,1743.4,1784.91,1812.58,1854.09,1881.76,1923.27,1950.94,1992.45,2020.13,2061.64,2089.31,2130.82,2158.49,2200.0],"v_sda":[0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,2.6232,3.0884,3.2629,3.2883,3.2978,3.2991,3.2997,3.2997,3.2998,3.2998,3.2998,3.2998,3.2998,3.2998,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.7617,2.8566,3.1613,3.2756,3.2956,3.2985,3.2995,3.2997,3.2998,3.2998,3.2998,3.2998,3.2998,3.2998,1.2197,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618,0.1618]}}]},"psrr":{"stage1_vdc_v":4.778,"stage1_ripple_vpp_mv":250.508,"naive_mvpp":0.0,"raw_mvpp":19.78,"filtered_mvpp":0.357,"attenuation_db":34.9,"waveforms":{"time_us":[0.0,0.075,0.188,0.264,0.339,0.452,0.527,0.603,0.678,0.791,0.867,0.942,1.055,1.13,1.206,1.319,1.394,1.469,1.545,1.658,1.733,1.808,1.921,1.997,2.072,2.185,2.261,2.336,2.449,2.524,2.6,2.675,2.788,2.863,2.939,3.052,3.127,3.202,3.315,3.391,3.466,3.541,3.655,3.73,3.805,3.918,3.994,4.069,4.182,4.257,4.333,4.446,4.521,4.596,4.672,4.785,4.86,4.935,5.049,5.124,5.199,5.312,5.388,5.463,5.538,5.651,5.727,5.802,5.915,5.99],"stage1_rail_v":[5.0066,5.0077,5.0101,5.0128,5.0163,5.0231,5.0288,5.0353,5.0426,5.0553,5.0526,5.0491,5.0427,5.0377,5.0321,5.0227,5.0157,5.0082,5.0001,4.9869,4.9774,4.9673,4.9512,4.944,4.9471,4.9505,4.9539,4.9581,4.966,4.9724,4.9796,4.9876,5.0013,5.0,4.9972,4.992,4.9879,4.9831,4.9749,4.9688,4.9621,4.9548,4.9428,4.9341,4.9249,4.91,4.9005,4.9071,4.9117,4.9158,4.9208,4.93,4.9372,4.9452,4.9541,4.969,4.969,4.9671,4.9632,4.9599,4.9561,4.9492,4.944,4.9381,4.9317,4.9211,4.9133,4.905,4.8914,4.8817],"filtered_rail_v":[5.0017,5.0017,5.0017,5.0017,5.0017,5.0017,5.0017,5.0018,5.0018,5.0018,5.0019,5.0019,5.002,5.002,5.002,5.002,5.0021,5.0021,5.0021,5.0021,5.002,5.002,5.002,5.0019,5.0019,5.0018,5.0018,5.0018,5.0017,5.0017,5.0017,5.0017,5.0016,5.0016,5.0016,5.0016,5.0016,5.0016,5.0016,5.0016,5.0015,5.0015,5.0015,5.0014,5.0013,5.0013,5.0012,5.0011,5.001,5.0009,5.0009,5.0008,5.0007,5.0007,5.0007,5.0006,5.0006,5.0006,5.0005,5.0005,5.0005,5.0004,5.0004,5.0003,5.0003,5.0002,5.0001,5.0001,5.0,4.9999],"naive_amp_out_v":[2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5,2.5],"raw_amp_out_v":[2.4967,2.49692,2.49735,2.49779,2.49835,2.4994,2.50026,2.50122,2.50229,2.50411,2.50364,2.50306,2.50204,2.50127,2.50042,2.49902,2.49799,2.4969,2.49574,2.49388,2.49256,2.49118,2.489,2.48812,2.48876,2.48953,2.4902,2.49098,2.49237,2.49344,2.49462,2.4959,2.49803,2.49785,2.49748,2.49677,2.4962,2.49556,2.49445,2.49362,2.49272,2.49175,2.49017,2.48904,2.48784,2.48592,2.48472,2.48594,2.48696,2.48779,2.48872,2.49035,2.49157,2.4929,2.49433,2.49668,2.49673,2.4965,2.49601,2.49558,2.49508,2.49418,2.49349,2.49272,2.49189,2.4905,2.48949,2.48842,2.48668,2.48545],"filtered_amp_out_v":[2.5002,2.50019,2.50019,2.50019,2.50019,2.50019,2.50019,2.50019,2.50019,2.50019,2.50019,2.5002,2.5002,2.5002,2.5002,2.5002,2.5002,2.5002,2.50019,2.50019,2.50018,2.50018,2.50016,2.50016,2.50015,2.50013,2.50013,2.50012,2.50011,2.50011,2.5001,2.5001,2.50009,2.50009,2.50009,2.50009,2.50008,2.50008,2.50008,2.50007,2.50007,2.50006,2.50005,2.50004,2.50003,2.50002,2.50001,2.5,2.49998,2.49997,2.49996,2.49995,2.49995,2.49994,2.49993,2.49993,2.49993,2.49993,2.49992,2.49992,2.49991,2.49991,2.4999,2.4999,2.49989,2.49988,2.49988,2.49987,2.49985,2.49984]}},"cosim":{"naive_max_err":100.953,"cosim_max_err":0.0,"naive_mean_mag_err":34.446,"cosim_mean_mag_err":0.0,"freq_hz":[1000.0,1122.1,1412.7,1585.1,1995.7,2239.3,2512.6,3163.4,3549.5,4468.9,5014.4,5626.4,7083.8,7948.4,10007.2,11228.7,12599.2,15862.6,17798.8,22408.9,25144.2,28213.2,35520.9,39856.5,50180.0,56304.9,70888.8,79541.4,89250.1,112367.3,126082.7,158740.1,178115.7,199856.3,251622.3,282335.0,355464.2,398851.8,447535.1,563453.8,632228.3,795985.5,893142.5,1002158.4,1261733.3,1415738.9,1782437.8,2000000.0],"true_mag_db":[4.046,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.044,4.044,4.043,4.042,4.041,4.038,4.036,4.034,4.027,4.023,4.009,4.0,3.973,3.955,3.931,3.865,3.819,3.689,3.599,3.487,3.176,2.965,2.39,2.008,1.55,0.365,-0.379,-2.201,-3.284,-4.48,-7.187,-8.683,-11.909,-13.62],"naive_mag_db":[6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.01,6.009,6.009,6.009,6.008,6.007,6.006,6.004,6.003,5.998,5.995,5.987,5.981,5.963,5.951,5.936,5.893,5.864,5.779,5.72,5.647,5.443,5.303,4.919,4.662,4.349,3.526,2.998,1.665,0.849,-0.074,-2.242,-3.484,-6.258,-7.776],"cosim_mag_db":[4.046,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.045,4.044,4.044,4.043,4.042,4.041,4.038,4.036,4.034,4.027,4.023,4.009,4.0,3.973,3.955,3.931,3.865,3.819,3.689,3.599,3.487,3.176,2.965,2.39,2.008,1.55,0.365,-0.379,-2.201,-3.284,-4.48,-7.187,-8.683,-11.909,-13.62]},"fuzzer":{"true_icrit_a":1.2671,"uniform_icrit_a":1.2649,"adaptive_icrit_a":1.2679,"uniform_error_ma":2.13,"adaptive_error_ma":0.86,"knee_pct":62.5,"soa_max_a":2.2,"dense":[{"i":0.1,"vi":4.991,"vr":4.9865,"rr":2.63},{"i":0.1322,"vi":4.9881,"vr":4.9822,"rr":2.69},{"i":0.1966,"vi":4.9823,"vr":4.9735,"rr":2.8},{"i":0.2288,"vi":4.9794,"vr":4.9691,"rr":2.86},{"i":0.261,"vi":4.9765,"vr":4.9648,"rr":2.92},{"i":0.3254,"vi":4.9707,"vr":4.9561,"rr":3.04},{"i":0.3576,"vi":4.9678,"vr":4.9517,"rr":3.1},{"i":0.3898,"vi":4.9649,"vr":4.9474,"rr":3.16},{"i":0.4542,"vi":4.9591,"vr":4.9387,"rr":3.28},{"i":0.4864,"vi":4.9562,"vr":4.9343,"rr":3.34},{"i":0.5186,"vi":4.9533,"vr":4.93,"rr":3.4},{"i":0.5831,"vi":4.9475,"vr":4.9213,"rr":3.51},{"i":0.6153,"vi":4.9446,"vr":4.9169,"rr":3.57},{"i":0.6475,"vi":4.9417,"vr":4.9126,"rr":3.63},{"i":0.7119,"vi":4.9359,"vr":4.9039,"rr":3.75},{"i":0.7441,"vi":4.933,"vr":4.8995,"rr":3.81},{"i":0.7763,"vi":4.9301,"vr":4.8952,"rr":3.87},{"i":0.8407,"vi":4.9243,"vr":4.8864,"rr":3.99},{"i":0.8729,"vi":4.9214,"vr":4.882,"rr":4.05},{"i":0.9051,"vi":4.9185,"vr":4.8775,"rr":4.11},{"i":0.9695,"vi":4.9127,"vr":4.8682,"rr":4.26},{"i":1.0017,"vi":4.9098,"vr":4.8632,"rr":4.35},{"i":1.0661,"vi":4.9041,"vr":4.852,"rr":4.61},{"i":1.0983,"vi":4.9012,"vr":4.845,"rr":4.83},{"i":1.1305,"vi":4.8983,"vr":4.8364,"rr":5.18},{"i":1.1949,"vi":4.8925,"vr":4.8102,"rr":6.7},{"i":1.2271,"vi":4.8896,"vr":4.7892,"rr":8.24},{"i":1.2593,"vi":4.8867,"vr":4.7597,"rr":10.67},{"i":1.3237,"vi":4.8809,"vr":4.6673,"rr":18.91},{"i":1.3559,"vi":4.878,"vr":4.6046,"rr":24.25},{"i":1.3881,"vi":4.8751,"vr":4.5364,"rr":29.44},{"i":1.4525,"vi":4.8693,"vr":4.4122,"rr":36.85},{"i":1.4847,"vi":4.8664,"vr":4.3661,"rr":38.92},{"i":1.5169,"vi":4.8635,"vr":4.3316,"rr":40.21},{"i":1.5814,"vi":4.8577,"vr":4.289,"rr":41.47},{"i":1.6136,"vi":4.8548,"vr":4.2761,"rr":41.77},{"i":1.6458,"vi":4.8519,"vr":4.2664,"rr":41.96},{"i":1.7102,"vi":4.8461,"vr":4.2524,"rr":42.19},{"i":1.7424,"vi":4.8432,"vr":4.2468,"rr":42.28},{"i":1.7746,"vi":4.8403,"vr":4.2417,"rr":42.35},{"i":1.839,"vi":4.8345,"vr":4.2322,"rr":42.48},{"i":1.8712,"vi":4.8316,"vr":4.2277,"rr":42.54},{"i":1.9034,"vi":4.8287,"vr":4.2232,"rr":42.6},{"i":1.9678,"vi":4.8229,"vr":4.2144,"rr":42.72},{"i":2.0,"vi":4.82,"vr":4.2101,"rr":42.78}],"adaptive":[{"i":0.1,"vr":4.9865,"rr":2.63,"ph":"coarse"},{"i":0.2357,"vr":4.9682,"rr":2.88,"ph":"zoom"},{"i":0.3714,"vr":4.9499,"rr":3.13,"ph":"coarse"},{"i":0.5071,"vr":4.9315,"rr":3.37,"ph":"zoom"},{"i":0.6429,"vr":4.9132,"rr":3.62,"ph":"coarse"},{"i":0.7786,"vr":4.8948,"rr":3.87,"ph":"zoom"},{"i":0.9143,"vr":4.8762,"rr":4.13,"ph":"coarse"},{"i":1.05,"vr":4.855,"rr":4.53,"ph":"zoom"},{"i":1.1179,"vr":4.84,"rr":5.02,"ph":"zoom"},{"i":1.1857,"vr":4.815,"rr":6.38,"ph":"coarse"},{"i":1.2535,"vr":4.7657,"rr":10.15,"ph":"zoom"},{"i":1.2705,"vr":4.7472,"rr":11.76,"ph":"zoom"},{"i":1.2874,"vr":4.7253,"rr":13.71,"ph":"zoom"},{"i":1.3214,"vr":4.6715,"rr":18.54,"ph":"zoom"},{"i":1.3554,"vr":4.6058,"rr":24.15,"ph":"zoom"},{"i":1.3893,"vr":4.534,"rr":29.6,"ph":"zoom"},{"i":1.4232,"vr":4.4645,"rr":34.06,"ph":"zoom"},{"i":1.4571,"vr":4.4049,"rr":37.21,"ph":"coarse"},{"i":1.491,"vr":4.3585,"rr":39.22,"ph":"zoom"},{"i":1.525,"vr":4.3247,"rr":40.44,"ph":"zoom"},{"i":1.5928,"vr":4.284,"rr":41.59,"ph":"zoom"},{"i":1.7286,"vr":4.2491,"rr":42.24,"ph":"coarse"},{"i":1.8643,"vr":4.2287,"rr":42.53,"ph":"zoom"},{"i":2.0,"vr":4.2101,"rr":42.78,"ph":"coarse"}]},"rtl":{"spi_rx_hex":"0xa5","la_rx_hex":"0xa5","errors":0,"stdout":["PASS Test 1: SPI transfer 0xa5 + 1-to-3 clock fanout verified","PASS Test 2: BRAM Logic Analyzer captured SPI word 0xa5 cleanly","PASS Test 3: Inline fault injector flipped P5 (1 -> 0) for 1 cycle","PASS Test 4: Contention detected in 3 cycles and P5 auto-tristated to High-Z","ALL FPGA CROSSBAR TESTS PASSED","/home/antigravity/virtual-bench/rtl/tb_fpga_crossbar.v:270: $finish called at 557000 (1ps)"],"samples":[{"cycle":1,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":2,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":3,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":4,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":5,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":6,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":7,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":8,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":9,"sck_in":0,"mosi_in":0,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":0},{"cycle":10,"sck_in":0,"mosi_in":1,"cs_in":0,"sck_out":0,"mosi_out":1,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":11,"sck_in":1,"mosi_in":1,"cs_in":0,"sck_out":1,"mosi_out":1,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":12,"sck_in":0,"mosi_in":0,"cs_in":0,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":13,"sck_in":1,"mosi_in":0,"cs_in":0,"sck_out":1,"mosi_out":0,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":14,"sck_in":0,"mosi_in":1,"cs_in":0,"sck_out":0,"mosi_out":1,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":15,"sck_in":1,"mosi_in":1,"cs_in":0,"sck_out":1,"mosi_out":1,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":16,"sck_in":0,"mosi_in":0,"cs_in":0,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":17,"sck_in":1,"mosi_in":0,"cs_in":0,"sck_out":1,"mosi_out":0,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":18,"sck_in":0,"mosi_in":0,"cs_in":0,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":19,"sck_in":1,"mosi_in":0,"cs_in":0,"sck_out":1,"mosi_out":0,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":20,"sck_in":0,"mosi_in":1,"cs_in":0,"sck_out":0,"mosi_out":1,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":21,"sck_in":1,"mosi_in":1,"cs_in":0,"sck_out":1,"mosi_out":1,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":22,"sck_in":0,"mosi_in":0,"cs_in":0,"sck_out":0,"mosi_out":0,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":23,"sck_in":1,"mosi_in":0,"cs_in":0,"sck_out":1,"mosi_out":0,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":24,"sck_in":0,"mosi_in":1,"cs_in":0,"sck_out":0,"mosi_out":1,"cs_out":0,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":25,"sck_in":1,"mosi_in":1,"cs_in":0,"sck_out":1,"mosi_out":1,"cs_out":0,"fanout_clk2":1,"fanout_clk3":1,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":26,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":27,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":28,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":29,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":30,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":31,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":32,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":33,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":34,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":35,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":36,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":37,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":38,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":39,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":40,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":1,"la_done":0},{"cycle":41,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":42,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":43,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":44,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":45,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":46,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":47,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":48,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":49,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":50,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":51,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":1,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":52,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":53,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":1,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":0,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":54,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":1,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":55,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":1,"fault_p5":0,"la_capturing":0,"la_done":1},{"cycle":56,"sck_in":0,"mosi_in":1,"cs_in":1,"sck_out":0,"mosi_out":0,"cs_out":1,"fanout_clk2":0,"fanout_clk3":0,"glitch_p5":0,"ext_fight_p5":1,"fault_p5":1,"la_capturing":0,"la_done":1}]}};
+
+    // State
+    let activeTab = "arch";
+    let selectedPreset = "mixed_sensor_amp";
+    let selectedRfIdx = 2; // default 47k Ohm to showcase peaking clearly
+    let selectedI2cIdx = 1; // default 1MHz Fm+
+
+    function cssVar(name, fallback) {
+      const val = getComputedStyle(document.documentElement).getPropertyValue(name).trim();
+      return val || fallback;
+    }
+
+    function themeColors() {
+      return {
+        fg: cssVar("--foreground", "currentColor"),
+        muted: cssVar("--muted-foreground", "gray"),
+        border: cssVar("--border", "gray"),
+        primary: cssVar("--primary", "royalblue"),
+        success: cssVar("--success", "seagreen"),
+        warning: cssVar("--warning", "darkorange"),
+        error: cssVar("--error", "crimson"),
+        c1: cssVar("--chart-1", cssVar("--primary", "royalblue")),
+        c2: cssVar("--chart-2", cssVar("--error", "crimson")),
+        c3: cssVar("--chart-3", cssVar("--success", "seagreen")),
+        c4: cssVar("--chart-4", cssVar("--warning", "darkorange")),
+        c5: cssVar("--chart-5", "mediumpurple"),
+      };
+    }
+
+    function setupCanvas(canvas, heightPx = 250) {
+      const parentW = Math.max(280, canvas.parentElement.getBoundingClientRect().width || 600);
+      const dpr = Math.min(2, window.devicePixelRatio || 1);
+      canvas.style.width = parentW + "px";
+      canvas.style.height = heightPx + "px";
+      canvas.width = Math.round(parentW * dpr);
+      canvas.height = Math.round(heightPx * dpr);
+      const ctx = canvas.getContext("2d");
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ctx.clearRect(0, 0, parentW, heightPx);
+      return { ctx, w: parentW, h: heightPx };
+    }
+
+    function drawPlotFrame(ctx, w, h, pad, xTicks, yTicks, xLabelFn, yLabelFn, t) {
+      const pw = w - pad.l - pad.r;
+      const ph = h - pad.t - pad.b;
+      ctx.font = "12px ui-monospace, monospace";
+      ctx.lineWidth = 1;
+
+      yTicks.forEach((yv) => {
+        const y = pad.t + ph * (1 - (yv - yTicks[0]) / Math.max(1e-9, yTicks[yTicks.length - 1] - yTicks[0]));
+        ctx.strokeStyle = t.border;
+        ctx.globalAlpha = 0.45;
+        ctx.beginPath();
+        ctx.moveTo(pad.l, y);
+        ctx.lineTo(w - pad.r, y);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = t.muted;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(yLabelFn(yv), pad.l - 6, y);
+      });
+
+      xTicks.forEach((xv) => {
+        const x = pad.l + pw * ((xv - xTicks[0]) / Math.max(1e-9, xTicks[xTicks.length - 1] - xTicks[0]));
+        ctx.strokeStyle = t.border;
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath();
+        ctx.moveTo(x, pad.t);
+        ctx.lineTo(x, h - pad.b);
+        ctx.stroke();
+        ctx.globalAlpha = 1;
+        ctx.fillStyle = t.muted;
+        ctx.textAlign = "center";
+        ctx.textBaseline = "top";
+        ctx.fillText(xLabelFn(xv), x, h - pad.b + 6);
+      });
+
+      ctx.strokeStyle = t.border;
+      ctx.strokeRect(pad.l, pad.t, pw, ph);
+      return { pw, ph };
+    }
+
+    // --- Tab switching ---
+    function switchTab(tabId) {
+      activeTab = tabId;
+      document.querySelectorAll(".tab-panel").forEach((el) => el.classList.add("hidden"));
+      document.getElementById("tab-" + tabId).classList.remove("hidden");
+      document.querySelectorAll(".tab-btn").forEach((btn) => {
+        const active = btn.dataset.tab === tabId;
+        btn.className = active
+          ? "tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] cursor-pointer"
+          : "tab-btn px-3.5 py-2 rounded-lg text-xs sm:text-sm font-medium text-[var(--muted-foreground)] hover:text-[var(--foreground)] bg-[var(--card)] border border-[var(--border)] cursor-pointer";
+      });
+      requestAnimationFrame(renderCurrentTab);
+    }
+
+    // --- TAB 1: Board + Bus Sizing ---
+    function initTab1() {
+      const sel = document.getElementById("preset-select");
+      Object.entries(DATA.presets).forEach(([key, p]) => {
+        const opt = document.createElement("option");
+        opt.value = key;
+        opt.textContent = p.name;
+        sel.appendChild(opt);
+      });
+      sel.value = selectedPreset;
+      sel.addEventListener("change", () => {
+        selectedPreset = sel.value;
+        renderPresetBoard();
+      });
+      renderPresetBoard();
+    }
+
+    function renderPresetBoard() {
+      const p = DATA.presets[selectedPreset];
+      const banner = document.getElementById("erc-banner");
+      if (p.erc_passed && p.routing_success) {
+        banner.className = "rounded-lg border border-[var(--success)] bg-[var(--background)] p-3 text-xs";
+        banner.innerHTML = `<span class="font-semibold text-[var(--success)]">ERC PASS &amp; ROUTED:</span> ${p.allocations.length} nets verified safe with zero overvoltage, rail short, or crosspoint current violations.`;
+      } else {
+        const errs = p.erc_errors.map((e) => `<div class="mt-1 font-mono"><span class="font-semibold text-[var(--error)]">[${e.code}]</span> ${e.message}</div>`).join("");
+        banner.className = "rounded-lg border border-[var(--error)] bg-[var(--background)] p-3 text-xs";
+        banner.innerHTML = `<span class="font-semibold text-[var(--error)]">ERC HARDWARE INTERLOCK BLOCKED ENERGIZATION:</span>${errs}`;
+      }
+
+      const bayOrder = [
+        { id: "D0", zone: "DIGITAL (FPGA + CB3Q + 3 Bridge)" },
+        { id: "D1", zone: "DIGITAL (FPGA + CB3Q + 3 Bridge)" },
+        { id: "D2", zone: "DIGITAL (FPGA + CB3Q + 3 Bridge)" },
+        { id: "A0", zone: "ANALOG (CH446Q + ±12V)" },
+        { id: "A1", zone: "ANALOG (CH446Q + ±12V)" },
+        { id: "A2", zone: "ANALOG (CH446Q + ±12V)" },
+        { id: "P0", zone: "POWER (5A Relays + 2 CTRL)" },
+        { id: "P1", zone: "POWER (5A Relays + 2 CTRL)" },
+      ];
+
+      const grid = document.getElementById("bay-grid");
+      grid.innerHTML = bayOrder
+        .map((b) => {
+          const tile = p.tiles[b.id];
+          const rails = p.rails[b.id] || {};
+          const railTxt = Object.entries(rails).map(([k, v]) => `${k}=${v}V`).join(", ") || "Unpowered";
+          const hasFault = p.erc_errors.some((e) => e.bay_id === b.id);
+          const borderCls = hasFault
+            ? "border-[var(--error)]"
+            : tile
+            ? "border-[var(--primary)]"
+            : "border-[var(--border)] opacity-75";
+          return `<div class="rounded-lg border ${borderCls} bg-[var(--background)] p-3 space-y-1">
+            <div class="flex items-center justify-between text-xs">
+              <span class="font-mono font-semibold">${b.id}</span>
+              <span class="text-[var(--muted-foreground)]">${b.zone.split(" ")[0]}</span>
+            </div>
+            <div class="text-xs font-mono font-semibold truncate">${tile || "— Empty Pocket —"}</div>
+            <div class="text-xs text-[var(--muted-foreground)] font-mono truncate">${railTxt}</div>
+          </div>`;
+        })
+        .join("");
+
+      const tbody = document.getElementById("routes-tbody");
+      tbody.innerHTML = p.allocations
+        .map(
+          (a) => `<tr>
+          <td class="py-2 pr-3 font-semibold">${a.net_name}</td>
+          <td class="py-2 pr-3 text-[var(--muted-foreground)]">${a.resolved_class}</td>
+          <td class="py-2 pr-3 text-[var(--primary)]">${a.resource}</td>
+          <td class="py-2 pr-3 text-[var(--muted-foreground)]">${a.switches_used.join(" + ")}</td>
+          <td class="py-2 pr-3 text-right">${a.r_series_ohm.toFixed(2)} &Omega;</td>
+          <td class="py-2 pr-3 text-right">${a.c_total_pf.toFixed(1)} pF</td>
+          <td class="py-2 text-right">${a.t_pd_ns.toFixed(1)} ns</td>
+        </tr>`
+        )
+        .join("");
+    }
+
+    function drawBusChart() {
+      const t = themeColors();
+      const { ctx, w, h } = setupCanvas(document.getElementById("canvas-bus"), 260);
+      const pad = { l: 52, r: 20, t: 28, b: 38 };
+      const buses = DATA.bus_sizing.analog_bus_counts;
+      const bpins = DATA.bus_sizing.bridge_pin_counts;
+      const { pw, ph } = drawPlotFrame(
+        ctx, w, h, pad,
+        buses, [0, 25, 50, 75, 100],
+        (v) => String(v), (v) => v + "%", t
+      );
+
+      const palette = [t.muted, t.c4, t.c2, t.c3, t.c1];
+      bpins.forEach((bp, idx) => {
+        const pts = buses.map((ab) => DATA.bus_sizing.grid.find((g) => g.num_analog_buses === ab && g.bridge_pins_per_digital_bay === bp));
+        ctx.strokeStyle = palette[idx];
+        ctx.lineWidth = bp === 3 ? 3 : 2;
+        if (bp === 4) ctx.setLineDash([5, 4]); else ctx.setLineDash([]);
+        ctx.beginPath();
+        pts.forEach((pt, i) => {
+          const x = pad.l + pw * ((pt.num_analog_buses - buses[0]) / (buses[buses.length - 1] - buses[0]));
+          const y = pad.t + ph * (1 - pt.success_rate_pct / 100);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+        ctx.setLineDash([]);
+        pts.forEach((pt) => {
+          const x = pad.l + pw * ((pt.num_analog_buses - buses[0]) / (buses[buses.length - 1] - buses[0]));
+          const y = pad.t + ph * (1 - pt.success_rate_pct / 100);
+          ctx.fillStyle = palette[idx];
+          ctx.beginPath();
+          ctx.arc(x, y, bp === 3 ? 4 : 3, 0, Math.PI * 2);
+          ctx.fill();
+        });
+      });
+
+      // Legend & axis caption
+      ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+      ctx.textAlign = "left";
+      ctx.textBaseline = "top";
+      let lx = pad.l + 6;
+      bpins.forEach((bp, idx) => {
+        ctx.fillStyle = palette[idx];
+        ctx.fillRect(lx, 6, 12, 10);
+        ctx.fillStyle = t.fg;
+        const lbl = `${bp} Bridge`;
+        ctx.fillText(lbl, lx + 16, 4);
+        lx += Math.max(76, ctx.measureText(lbl).width + 26);
+      });
+      ctx.fillStyle = t.muted;
+      ctx.textAlign = "center";
+      ctx.fillText("Number of Analog Buses (ABUS)", pad.l + pw / 2, h - 14);
+    }
+
+    // --- TAB 2: ngspice Parasitics Lab ---
+    function initTab2() {
+      const rfWrap = document.getElementById("rf-buttons");
+      DATA.opamp.cases.forEach((c, idx) => {
+        const b = document.createElement("button");
+        b.textContent = (c.rf_ohm / 1000) + " k\u03a9";
+        b.className = "rf-btn px-3 py-1.5 rounded-lg text-xs font-mono border cursor-pointer";
+        b.dataset.idx = idx;
+        b.addEventListener("click", () => {
+          selectedRfIdx = idx;
+          renderTab2();
+        });
+        rfWrap.appendChild(b);
+      });
+
+      const i2cWrap = document.getElementById("i2c-buttons");
+      DATA.i2c.scenarios.forEach((s, idx) => {
+        const b = document.createElement("button");
+        b.textContent = s.mode;
+        b.className = "i2c-btn px-3 py-1.5 rounded-lg text-xs font-medium border cursor-pointer";
+        b.dataset.idx = idx;
+        b.addEventListener("click", () => {
+          selectedI2cIdx = idx;
+          renderTab2();
+        });
+        i2cWrap.appendChild(b);
+      });
+    }
+
+    function renderTab2() {
+      const c = DATA.opamp.cases[selectedRfIdx];
+      document.querySelectorAll(".rf-btn").forEach((b) => {
+        const active = Number(b.dataset.idx) === selectedRfIdx;
+        b.className = active
+          ? "rf-btn px-3 py-1.5 rounded-lg text-xs font-mono font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] border border-[var(--primary)] cursor-pointer"
+          : "rf-btn px-3 py-1.5 rounded-lg text-xs font-mono bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+
+      document.getElementById("opamp-kpis").innerHTML = `
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">Ideal PCB Peaking</div>
+          <div class="font-mono font-semibold text-sm mt-0.5">${c.ideal.peaking_db.toFixed(2)} dB</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">Matrix CH446Q Peaking</div>
+          <div class="font-mono font-semibold text-sm mt-0.5 ${c.safe ? "text-[var(--success)]" : "text-[var(--error)]"}">+${c.matrix.peaking_db.toFixed(2)} dB</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">Step Overshoot (Matrix)</div>
+          <div class="font-mono font-semibold text-sm mt-0.5 ${c.safe ? "text-[var(--success)]" : "text-[var(--error)]"}">${c.matrix.overshoot_pct.toFixed(1)}%</div>
+        </div>
+        <div class="p-2.5 rounded-lg bg-[var(--background)] border border-[var(--border)]">
+          <div class="text-[var(--muted-foreground)]">Matrix Design Verdict</div>
+          <div class="font-mono font-semibold text-sm mt-0.5 ${c.safe ? "text-[var(--success)]" : "text-[var(--error)]"}">${c.safe ? "SAFE" : "UNSTABLE"}</div>
+        </div>
+      `;
+
+      // Bode Plot (log10 freq)
+      const t = themeColors();
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvas-opamp-bode"), 230);
+        const pad = { l: 48, r: 16, t: 24, b: 34 };
+        const logMin = 3; // 1kHz
+        const logMax = Math.log10(20e6);
+        const { pw, ph } = drawPlotFrame(
+          ctx, w, h, pad,
+          [3, 4, 5, 6, 7], [-10, 0, 10, 20, 30, 36],
+          (lv) => ({ 3: "1k", 4: "10k", 5: "100k", 6: "1M", 7: "10M" }[lv] || ""),
+          (db) => db + "dB", t
+        );
+        const mapY = (db) => pad.t + ph * (1 - (db - (-10)) / 46);
+        const plotLine = (freqs, gains, color, dash) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash(dash);
+          ctx.beginPath();
+          freqs.forEach((f, i) => {
+            const x = pad.l + pw * ((Math.log10(f) - logMin) / (logMax - logMin));
+            const y = mapY(gains[i]);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+        };
+        plotLine(c.ideal.freq_hz, c.ideal.gain_db, t.c1, [5, 4]);
+        plotLine(c.matrix.freq_hz, c.matrix.gain_db, c.safe ? t.c3 : t.c2, []);
+
+        ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = t.c1; ctx.fillText("--- Ideal PCB", pad.l + 8, 12);
+        ctx.fillStyle = c.safe ? t.c3 : t.c2; ctx.fillText("— CH446Q Matrix", pad.l + 105, 12);
+      }
+
+      // Step Plot
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvas-opamp-step"), 230);
+        const pad = { l: 48, r: 16, t: 24, b: 34 };
+        const { pw, ph } = drawPlotFrame(
+          ctx, w, h, pad,
+          [0, 500, 1000, 1500, 2000, 2500], [0, 0.5, 1.0, 1.5, 2.0, 2.5],
+          (ns) => (ns / 1000).toFixed(1) + "µs",
+          (v) => v.toFixed(1) + "V", t
+        );
+        const plotStep = (times, vs, color, dash) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          ctx.setLineDash(dash);
+          ctx.beginPath();
+          times.forEach((tm, i) => {
+            const x = pad.l + pw * (tm / 2500);
+            const y = pad.t + ph * (1 - vs[i] / 2.5);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+          ctx.setLineDash([]);
+        };
+        plotStep(c.ideal.time_ns, c.ideal.v_step, t.c1, [5, 4]);
+        plotStep(c.matrix.time_ns, c.matrix.v_step, c.safe ? t.c3 : t.c2, []);
+      }
+
+      // I2C Section
+      const sc = DATA.i2c.scenarios[selectedI2cIdx];
+      document.querySelectorAll(".i2c-btn").forEach((b) => {
+        const active = Number(b.dataset.idx) === selectedI2cIdx;
+        b.className = active
+          ? "i2c-btn px-3 py-1.5 rounded-lg text-xs font-semibold bg-[var(--primary)] text-[var(--primary-foreground)] border border-[var(--primary)] cursor-pointer"
+          : "i2c-btn px-3 py-1.5 rounded-lg text-xs bg-[var(--background)] border border-[var(--border)] text-[var(--muted-foreground)] cursor-pointer";
+      });
+
+      document.getElementById("i2c-kpis").innerHTML = `
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--error)]">
+          <div class="flex justify-between font-semibold"><span>CH446Q Crosspoint (130 &Omega;)</span><span class="text-[var(--error)]">FAIL SPEC</span></div>
+          <div class="font-mono mt-1 text-[var(--muted-foreground)]">t<sub>rise</sub> = ${sc.CH446Q.t_rise_10_90_ns} ns (limit ${sc.tr_limit_ns} ns) &bull; V<sub>OL</sub> = ${sc.CH446Q.v_ol_v} V (limit 0.40 V)</div>
+        </div>
+        <div class="p-3 rounded-lg bg-[var(--background)] border border-[var(--success)]">
+          <div class="flex justify-between font-semibold"><span>SN74CB3Q FET Switch (10 &Omega;)</span><span class="text-[var(--success)]">PASS SPEC</span></div>
+          <div class="font-mono mt-1 text-[var(--muted-foreground)]">t<sub>rise</sub> = ${sc.CB3Q.t_rise_10_90_ns} ns (limit ${sc.tr_limit_ns} ns) &bull; V<sub>OL</sub> = ${sc.CB3Q.v_ol_v} V (limit 0.40 V)</div>
+        </div>
+      `;
+
+      {
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvas-i2c"), 230);
+        const pad = { l: 48, r: 16, t: 24, b: 34 };
+        const tmax = sc.CB3Q.time_ns[sc.CB3Q.time_ns.length - 1];
+        const xTicks = [0, 0.25, 0.5, 0.75, 1.0].map((r) => Math.round(r * tmax));
+        const { pw, ph } = drawPlotFrame(
+          ctx, w, h, pad,
+          xTicks, [0, 0.4, 1.0, 2.0, 3.3],
+          (ns) => (ns >= 1000 ? (ns / 1000).toFixed(2) + "µs" : ns + "ns"),
+          (v) => v.toFixed(1) + "V", t
+        );
+        // 0.4V V_OL max threshold line
+        const yVol = pad.t + ph * (1 - 0.4 / 3.3);
+        ctx.strokeStyle = t.warning;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, yVol); ctx.lineTo(w - pad.r, yVol); ctx.stroke();
+        ctx.setLineDash([]);
+
+        const drawWave = (obj, color) => {
+          ctx.strokeStyle = color;
+          ctx.lineWidth = 2.2;
+          ctx.beginPath();
+          obj.time_ns.forEach((tm, i) => {
+            const x = pad.l + pw * (tm / tmax);
+            const y = pad.t + ph * (1 - obj.v_sda[i] / 3.3);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke();
+        };
+        drawWave(sc.CH446Q, t.c2);
+        drawWave(sc.CB3Q, t.c3);
+        ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = t.c2; ctx.fillText("— CH446Q SDA", pad.l + 8, 12);
+        ctx.fillStyle = t.c3; ctx.fillText("— SN74CB3Q SDA", pad.l + 122, 12);
+        ctx.fillStyle = t.warning; ctx.fillText("--- 0.4V V_OL limit", pad.l + 250, 12);
+      }
+    }
+
+    // --- TAB 3: Adaptive Fuzzer & Co-Sim ---
+    function renderTab3() {
+      const t = themeColors();
+      // 1. Adaptive Fuzzer
+      {
+        const f = DATA.fuzzer;
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvas-fuzz"), 250);
+        const pad = { l: 52, r: 16, t: 26, b: 36 };
+        const { pw, ph } = drawPlotFrame(
+          ctx, w, h, pad,
+          [0.1, 0.5, 1.0, 1.5, 2.0], [4.2, 4.4, 4.6, 4.75, 5.0],
+          (a) => a.toFixed(1) + "A",
+          (v) => v.toFixed(2) + "V", t
+        );
+        const mapX = (a) => pad.l + pw * ((a - 0.1) / 1.9);
+        const mapY = (v) => pad.t + ph * (1 - (v - 4.2) / 0.8);
+
+        // 5% droop threshold line (4.75V)
+        ctx.strokeStyle = t.warning;
+        ctx.setLineDash([4, 4]);
+        ctx.beginPath(); ctx.moveTo(pad.l, mapY(4.75)); ctx.lineTo(w - pad.r, mapY(4.75)); ctx.stroke();
+        ctx.setLineDash([]);
+
+        // Ideal curve
+        ctx.strokeStyle = t.muted; ctx.lineWidth = 2; ctx.setLineDash([5, 4]);
+        ctx.beginPath();
+        f.dense.forEach((pt, i) => {
+          const x = mapX(pt.i), y = mapY(pt.vi);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke(); ctx.setLineDash([]);
+
+        // Real silicon curve
+        ctx.strokeStyle = t.c1; ctx.lineWidth = 2.2;
+        ctx.beginPath();
+        f.dense.forEach((pt, i) => {
+          const x = mapX(pt.i), y = mapY(pt.vr);
+          if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+        });
+        ctx.stroke();
+
+        // Adaptive samples (coarse vs zoom)
+        f.adaptive.forEach((pt) => {
+          ctx.fillStyle = pt.ph === "coarse" ? t.c4 : t.c2;
+          ctx.beginPath();
+          ctx.arc(mapX(pt.i), mapY(pt.vr), pt.ph === "zoom" ? 4.2 : 3.5, 0, Math.PI * 2);
+          ctx.fill();
+        });
+
+        ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = t.muted; ctx.fillText("--- Ideal Linear", pad.l + 4, 12);
+        ctx.fillStyle = t.c1; ctx.fillText("— Real Silicon", pad.l + 106, 12);
+        ctx.fillStyle = t.c4; ctx.fillText("● Coarse (8)", pad.l + 206, 12);
+        ctx.fillStyle = t.c2; ctx.fillText("● Zoom (16)", pad.l + 292, 12);
+      }
+
+      // 2. Co-Sim Comparison
+      {
+        const cs = DATA.cosim;
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvas-cosim"), 250);
+        const pad = { l: 52, r: 16, t: 26, b: 36 };
+        const logMin = 3, logMax = Math.log10(2e6);
+        const { pw, ph } = drawPlotFrame(
+          ctx, w, h, pad,
+          [3, 4, 5, 6], [-15, -10, -5, 0, 5, 7],
+          (lv) => ({ 3: "1k", 4: "10k", 5: "100k", 6: "1M" }[lv] || ""),
+          (db) => db + "dB", t
+        );
+        const plotMag = (arr, color, dash, width) => {
+          ctx.strokeStyle = color; ctx.lineWidth = width; ctx.setLineDash(dash);
+          ctx.beginPath();
+          cs.freq_hz.forEach((f, i) => {
+            const x = pad.l + pw * ((Math.log10(f) - logMin) / (logMax - logMin));
+            const y = pad.t + ph * (1 - (arr[i] - (-15)) / 22);
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke(); ctx.setLineDash([]);
+        };
+        plotMag(cs.naive_mag_db, t.c2, [4, 4], 2);
+        plotMag(cs.true_mag_db, t.c1, [], 3.2);
+        plotMag(cs.cosim_mag_db, t.c3, [6, 3], 2.2);
+
+        ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = t.c2; ctx.fillText("--- Naive Replay", pad.l + 4, 12);
+        ctx.fillStyle = t.c1; ctx.fillText("— True 2-Stage", pad.l + 114, 12);
+        ctx.fillStyle = t.c3; ctx.fillText("--- 2-Port Co-Sim (0.0% err)", pad.l + 220, 12);
+      }
+
+      // 3. PSRR Replay
+      {
+        const ps = DATA.psrr.waveforms;
+        const { ctx, w, h } = setupCanvas(document.getElementById("canvas-psrr"), 230);
+        const pad = { l: 58, r: 16, t: 26, b: 36 };
+        const tmax = ps.time_us[ps.time_us.length - 1];
+        const { pw, ph } = drawPlotFrame(
+          ctx, w, h, pad,
+          [0, 1.5, 3.0, 4.5, 6.0], [2.482, 2.490, 2.500, 2.510],
+          (us) => us.toFixed(1) + "µs",
+          (v) => v.toFixed(3) + "V", t
+        );
+        const plotW = (arr, color, dash) => {
+          ctx.strokeStyle = color; ctx.lineWidth = 2.2; ctx.setLineDash(dash);
+          ctx.beginPath();
+          ps.time_us.forEach((tm, i) => {
+            const x = pad.l + pw * (tm / tmax);
+            const y = pad.t + ph * (1 - (arr[i] - 2.482) / (2.510 - 2.482));
+            if (i === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y);
+          });
+          ctx.stroke(); ctx.setLineDash([]);
+        };
+        plotW(ps.naive_amp_out_v, t.muted, [4, 4]);
+        plotW(ps.raw_amp_out_v, t.c2, []);
+        plotW(ps.filtered_amp_out_v, t.c3, []);
+
+        ctx.font = "12px ui-sans-serif, system-ui, sans-serif";
+        ctx.textAlign = "left";
+        ctx.fillStyle = t.muted; ctx.fillText(`--- Naive DC (${DATA.psrr.naive_mvpp} mVpp)`, pad.l + 4, 12);
+        ctx.fillStyle = t.c2; ctx.fillText(`— Stage-1 Ripple Replay (${DATA.psrr.raw_mvpp} mVpp)`, pad.l + 150, 12);
+        ctx.fillStyle = t.c3; ctx.fillText(`— + RC Filter (${DATA.psrr.filtered_mvpp} mVpp, -${DATA.psrr.attenuation_db} dB)`, pad.l + 380, 12);
+      }
+    }
+
+    // --- TAB 4: FPGA Crossbar RTL ---
+    function initTab4() {
+      const slider = document.getElementById("rtl-cycle-slider");
+      slider.addEventListener("input", () => {
+        document.getElementById("rtl-cycle-readout").textContent = "C" + slider.value;
+        drawRtlTiming();
+      });
+      document.getElementById("rtl-stdout").innerHTML = DATA.rtl.stdout
+        .map((ln) => `<div class="px-3 py-2 rounded-lg bg-[var(--background)] border border-[var(--border)]">${ln}</div>`)
+        .join("");
+    }
+
+    function drawRtlTiming() {
+      const t = themeColors();
+      const samples = DATA.rtl.samples;
+      const maxCycle = samples[samples.length - 1].cycle;
+      const focusCycle = Number(document.getElementById("rtl-cycle-slider").value);
+
+      const signals = [
+        { key: "cs_out", label: "CS_OUT (P6)", color: t.muted },
+        { key: "sck_out", label: "SCK_OUT (P4)", color: t.c1 },
+        { key: "fanout_clk3", label: "FANOUT (P12)", color: t.c1 },
+        { key: "mosi_in", label: "MOSI_IN (P1)", color: t.c3 },
+        { key: "mosi_out", label: "MOSI_OUT (P5)", color: t.c3 },
+        { key: "glitch_p5", label: "GLITCH_EN", color: t.warning },
+        { key: "ext_fight_p5", label: "EXT_CONTEND", color: t.c4 },
+        { key: "fault_p5", label: "FAULT_HIZ_LATCH", color: t.error },
+        { key: "la_capturing", label: "BRAM_LA_CAP", color: t.c5 },
+      ];
+
+      const rowH = 32;
+      const pad = { l: 132, r: 16, t: 24, b: 28 };
+      const totalH = pad.t + pad.b + signals.length * rowH;
+      const { ctx, w, h } = setupCanvas(document.getElementById("canvas-rtl"), totalH);
+      const pw = w - pad.l - pad.r;
+      const cw = pw / samples.length;
+
+      // Focus cycle highlight
+      const fx = pad.l + (focusCycle - 1) * cw;
+      ctx.fillStyle = t.primary;
+      ctx.globalAlpha = 0.16;
+      ctx.fillRect(fx, pad.t, cw, signals.length * rowH);
+      ctx.globalAlpha = 1;
+
+      ctx.font = "12px ui-monospace, monospace";
+      signals.forEach((sig, rIdx) => {
+        const yBase = pad.t + rIdx * rowH;
+        const yHi = yBase + 6;
+        const yLo = yBase + rowH - 6;
+
+        ctx.fillStyle = t.fg;
+        ctx.textAlign = "right";
+        ctx.textBaseline = "middle";
+        ctx.fillText(sig.label, pad.l - 10, yBase + rowH / 2);
+
+        ctx.strokeStyle = t.border;
+        ctx.globalAlpha = 0.3;
+        ctx.beginPath(); ctx.moveTo(pad.l, yBase + rowH); ctx.lineTo(w - pad.r, yBase + rowH); ctx.stroke();
+        ctx.globalAlpha = 1;
+
+        ctx.strokeStyle = sig.color;
+        ctx.lineWidth = 2;
+        ctx.beginPath();
+        samples.forEach((s, i) => {
+          const val = s[sig.key];
+          const x0 = pad.l + i * cw;
+          const x1 = x0 + cw;
+          const y = val ? yHi : yLo;
+          if (i === 0) {
+            ctx.moveTo(x0, y);
+          } else {
+            const prevY = samples[i - 1][sig.key] ? yHi : yLo;
+            if (prevY !== y) ctx.lineTo(x0, y);
+          }
+          ctx.lineTo(x1, y);
+        });
+        ctx.stroke();
+      });
+
+      // Cycle markers along bottom
+      ctx.fillStyle = t.muted;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "top";
+      [1, 10, 25, 41, 51, 54, 56].forEach((c) => {
+        const x = pad.l + (c - 0.5) * cw;
+        ctx.fillText("C" + c, x, h - 18);
+      });
+    }
+
+    function renderCurrentTab() {
+      if (activeTab === "arch") drawBusChart();
+      else if (activeTab === "spice") renderTab2();
+      else if (activeTab === "fuzzer") renderTab3();
+      else if (activeTab === "rtl") drawRtlTiming();
+    }
+
+    // Bootstrap
+    document.querySelectorAll(".tab-btn").forEach((b) => b.addEventListener("click", () => switchTab(b.dataset.tab)));
+    initTab1();
+    initTab2();
+    initTab4();
+    switchTab("arch");
+
+    window.addEventListener("themechange", renderCurrentTab);
+    window.addEventListener("resize", renderCurrentTab);
+  </script>
+</body>
+</html>

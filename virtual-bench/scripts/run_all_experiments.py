@@ -1,0 +1,255 @@
+"""Run all Track A simulations, benchmarks, and RTL checks, and export consolidated JSON."""
+
+from __future__ import annotations
+
+import json
+import os
+import subprocess
+import sys
+import tempfile
+import time
+from pathlib import Path
+
+ROOT = Path(__file__).resolve().parents[1]
+if str(ROOT) not in sys.path:
+    sys.path.insert(0, str(ROOT))
+
+from virtual_bench.bench_api import VirtualBench, run_agent_session_demo
+from virtual_bench.erc import BoardState, run_erc
+from virtual_bench.fuzzer import characterize_and_cosim, run_adaptive_fuzzer
+from virtual_bench.router import AutoRouter, LogicalNet, benchmark_bus_sizing
+from virtual_bench.spec import SWITCH_MODELS, TILE_LIBRARY, build_default_board_spec
+from virtual_bench.spice_sim import (
+    sim_i2c_switch_comparison,
+    sim_opamp_matrix_parasitics,
+    sim_psrr_ripple_replay,
+)
+
+
+def run_verilog_crossbar() -> dict:
+    """Compile and execute the Verilog FPGA crossbar testbench via iverilog + vvp."""
+    rtl_top = ROOT / "rtl" / "fpga_crossbar.v"
+    rtl_tb = ROOT / "rtl" / "tb_fpga_crossbar.v"
+    with tempfile.TemporaryDirectory(prefix="vbench_rtl_") as tmpdir:
+        vvp_path = os.path.join(tmpdir, "sim_crossbar.vvp")
+        trace_path = os.path.join(tmpdir, "fpga_trace.json")
+
+        cproc = subprocess.run(
+            ["iverilog", "-g2012", "-o", vvp_path, str(rtl_top), str(rtl_tb)],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        rproc = subprocess.run(
+            ["vvp", vvp_path, f"+TRACE_OUT={trace_path}"],
+            capture_output=True,
+            text=True,
+            check=True,
+        )
+        with open(trace_path, "r", encoding="utf-8") as f:
+            trace_data = json.load(f)
+        trace_data["stdout_lines"] = [ln.strip() for ln in rproc.stdout.splitlines() if ln.strip()]
+        trace_data["compile_warnings"] = cproc.stderr.strip()
+        return trace_data
+
+
+def build_preset_board_scenarios() -> dict:
+    """Route and ERC-check canonical presets for the interactive architecture view."""
+    spec = build_default_board_spec()
+
+    def eval_preset(name: str, tiles: dict, rails: dict, nets: list) -> dict:
+        router = AutoRouter(spec)
+        t_objs = {bid: TILE_LIBRARY[pid] for bid, pid in tiles.items()}
+        rres = router.route(nets, t_objs)
+        erc = run_erc(
+            BoardState(
+                spec=spec,
+                seated_tiles=t_objs,
+                bay_rails=rails,
+                nets=nets,
+                routes=rres.allocations,
+            )
+        )
+        return {
+            "name": name,
+            "tiles": tiles,
+            "rails": rails,
+            "routing_success": rres.success,
+            "failed_nets": rres.failed_nets,
+            "erc_passed": erc.passed,
+            "erc_errors": [e.__dict__ for e in erc.errors],
+            "erc_warnings": [w.__dict__ for w in erc.warnings],
+            "allocations": [
+                {
+                    "net_name": a.net_name,
+                    "resolved_class": a.resolved_class,
+                    "resource": a.resource,
+                    "switches_used": a.switches_used,
+                    "r_series_ohm": a.r_series_ohm,
+                    "c_total_pf": a.c_total_pf,
+                    "t_pd_ns": a.t_pd_ns,
+                    "endpoints": [list(ep) for ep in next(n for n in nets if n.name == a.net_name).endpoints],
+                }
+                for a in rres.allocations
+            ],
+        }
+
+    presets = {
+        "mixed_sensor_amp": eval_preset(
+            "MCU + BME280 I2C + 10x OPA172 Pre-Amp (Healthy)",
+            tiles={
+                "D0": "RP2040_XIAO",
+                "D1": "BME280_I2C",
+                "A0": "OPA172_OPAMP",
+                "A1": "PASSIVE_RC_PAIR",
+            },
+            rails={
+                "D0": {"VDD_BAY": 3.3, "GND": 0.0},
+                "D1": {"VDD_BAY": 3.3, "GND": 0.0},
+                "A0": {"VPOS": 12.0, "VNEG": -12.0},
+            },
+            nets=[
+                LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], max_voltage_v=3.3),
+                LogicalNet("I2C_SCL", [("D0", 2), ("D1", 2)], max_voltage_v=3.3),
+                LogicalNet("SIG_DAC_TO_AMP", [("D0", 8), ("A0", 3), ("AWG1", "OUT")], max_voltage_v=3.3),
+                LogicalNet("AMP_OUT", [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], max_voltage_v=10.0, min_voltage_v=-10.0),
+                LogicalNet("AMP_SUM_NODE", [("A0", 2), ("A1", 2), ("A1", 3)], max_voltage_v=5.0, min_voltage_v=-5.0),
+                LogicalNet("AMP_RG_GND", [("A1", 4), ("GND", "RAIL")], net_class="RAIL"),
+            ],
+        ),
+        "closed_loop_buck": eval_preset(
+            "Closed-Loop Buck + Shunt Sense + MCU Telemetry",
+            tiles={
+                "D0": "RP2040_XIAO",
+                "D1": "ADS1115_ADC",
+                "A0": "INA219_CSA",
+                "P0": "TPS5430_BUCK",
+                "P1": "SHUNT_100MOHM",
+            },
+            rails={
+                "D0": {"VDD_BAY": 3.3, "GND": 0.0},
+                "D1": {"VDD_BAY": 3.3, "GND": 0.0},
+                "A0": {"VPOS": 5.0, "GND": 0.0},
+                "P0": {"VIN_PWR": 12.0, "PGND": 0.0},
+                "P1": {"PGND": 0.0},
+            },
+            nets=[
+                LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], max_voltage_v=3.3),
+                LogicalNet("I2C_SCL", [("D0", 2), ("D1", 2)], max_voltage_v=3.3),
+                LogicalNet("BUCK_SW_TO_SHUNT", [("P0", 2), ("P1", 1)], est_current_ma=2200.0, max_voltage_v=12.0),
+                LogicalNet("SHUNT_TO_LOAD", [("P1", 2), ("ELOAD", "IN")], est_current_ma=2200.0, max_voltage_v=5.5),
+                LogicalNet("CSA_SHUNT_P", [("P1", 5), ("A0", 3)], max_voltage_v=5.5),
+                LogicalNet("CSA_SHUNT_N", [("P1", 6), ("A0", 4)], max_voltage_v=5.5),
+                LogicalNet("CSA_TO_ADC", [("A0", 1), ("D1", 7), ("SCOPE_CH1", "IN")], max_voltage_v=5.0),
+                LogicalNet("MCU_EN_BUCK", [("D0", 8), ("P0", 5)], max_voltage_v=3.3),
+            ],
+        ),
+        "fault_overvoltage": eval_preset(
+            "ERC Safety Block: 12V Rail on 3.3V BME280 Sensor",
+            tiles={"D0": "RP2040_XIAO", "D1": "BME280_I2C"},
+            rails={
+                "D0": {"VDD_BAY": 3.3, "GND": 0.0},
+                "D1": {"VDD_BAY": 12.0, "GND": 0.0},
+            },
+            nets=[
+                LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], max_voltage_v=3.3),
+                LogicalNet("I2C_SCL", [("D0", 2), ("D1", 2)], max_voltage_v=3.3),
+            ],
+        ),
+        "fault_crosspoint_current": eval_preset(
+            "ERC Safety Block: 800mA Power Load Routed via CH446Q",
+            tiles={"A0": "OPA172_OPAMP", "A1": "PASSIVE_RC_PAIR"},
+            rails={"A0": {"VPOS": 12.0, "VNEG": -12.0}},
+            nets=[
+                LogicalNet("HEAVY_COIL", [("A0", 6), ("A1", 1)], est_current_ma=800.0, max_voltage_v=10.0),
+            ],
+        ),
+        "fault_dig_contention": eval_preset(
+            "ERC Safety Block: Two Push-Pull DIG_OUT Fighting on FPGA Net",
+            tiles={"D0": "RP2040_XIAO", "D1": "MCP3202_SPI_ADC"},
+            rails={"D0": {"VDD_BAY": 3.3}, "D1": {"VDD_BAY": 3.3}},
+            nets=[
+                LogicalNet("BAD_CONTENTION", [("D0", 3), ("D1", 4)], max_voltage_v=3.3),
+            ],
+        ),
+    }
+    return presets
+
+
+def main() -> None:
+    t0 = time.time()
+    print("[1/7] Running graph router Monte Carlo bus-sizing benchmark (25 circuits x 50 placements)...")
+    bus_bench = benchmark_bus_sizing(trials_per_circuit=50)
+    print(f"      Sweet spot: {bus_bench['recommended_sweet_spot']}")
+
+    print("[2/7] Evaluating preset board topologies & ERC safety guardrails...")
+    presets = build_preset_board_scenarios()
+
+    print("[3/7] Running ngspice Exp 1: Op-Amp CH446Q summing-node parasitics across Rf...")
+    opamp_exp = sim_opamp_matrix_parasitics()
+    for c in opamp_exp["cases"]:
+        print(
+            f"      Rf={c['rf_ohm']:>6} Ohm | Ideal peak={c['ideal']['peaking_db']:>5.2f} dB, ov={c['ideal']['overshoot_pct']:>5.1f}% "
+            f"| Matrix peak={c['matrix']['peaking_db']:>5.2f} dB, ov={c['matrix']['overshoot_pct']:>5.1f}% | safe={c['safe_for_matrix']}"
+        )
+
+    print("[4/7] Running ngspice Exp 2: I2C CH446Q vs. SN74CB3Q FET bus switches...")
+    i2c_exp = sim_i2c_switch_comparison()
+    for sc in i2c_exp["scenarios"]:
+        print(
+            f"      {sc['mode']}: CH446Q(tr={sc['CH446Q']['t_rise_10_90_ns']}ns, VOL={sc['CH446Q']['v_ol_v']}V, pass={sc['CH446Q']['passes_i2c_spec']}) "
+            f"vs CB3Q(tr={sc['CB3Q']['t_rise_10_90_ns']}ns, VOL={sc['CB3Q']['v_ol_v']}V, pass={sc['CB3Q']['passes_i2c_spec']})"
+        )
+
+    print("[5/7] Running ngspice Exp 3: Stage-1 Buck Ripple -> Stage-2 AWG PSRR Replay...")
+    psrr_exp = sim_psrr_ripple_replay()
+    print(
+        f"      Stage1 ripple={psrr_exp['stage1_ripple_vpp_mv']}mVpp | "
+        f"Naive={psrr_exp['naive_dc_output_noise_mvpp']}mVpp -> Raw Replay={psrr_exp['injected_raw_output_noise_mvpp']}mVpp "
+        f"-> RC Filtered={psrr_exp['filtered_output_noise_mvpp']}mVpp ({psrr_exp['attenuation_db']} dB)"
+    )
+
+    print("[6/7] Running 2-port impedance-corrected co-sim + adaptive ngspice fuzzer...")
+    cosim_exp = characterize_and_cosim()
+    print(
+        f"      Co-Sim max error: Naive={cosim_exp['naive_max_complex_error_pct']}% vs "
+        f"2-Port Corrected={cosim_exp['cosim_max_complex_error_pct']}%"
+    )
+    fuzz_exp = run_adaptive_fuzzer()
+    print(
+        f"      Adaptive Fuzzer: True I_crit={fuzz_exp['true_icrit_a']}A | "
+        f"Uniform err={fuzz_exp['uniform_error_ma']}mA vs Adaptive err={fuzz_exp['adaptive_error_ma']}mA | "
+        f"Knee zoom concentration={fuzz_exp['zoom_knee_concentration_pct']}%"
+    )
+
+    print("[7/7] Running Verilog FPGA crossbar + contention cutoff + BRAM LA + agent demo...")
+    rtl_res = run_verilog_crossbar()
+    agent_demo = run_agent_session_demo()
+
+    out_dir = ROOT / "results"
+    out_dir.mkdir(parents=True, exist_ok=True)
+    out_path = out_dir / "benchmark_results.json"
+
+    payload = {
+        "generated_at_epoch": time.time(),
+        "elapsed_sec": round(time.time() - t0, 2),
+        "switch_models": {k: vars(v) for k, v in SWITCH_MODELS.items()},
+        "tile_library": {k: v.to_dict() for k, v in TILE_LIBRARY.items()},
+        "bus_sizing_benchmark": bus_bench,
+        "preset_boards": presets,
+        "opamp_parasitics": opamp_exp,
+        "i2c_comparison": i2c_exp,
+        "psrr_ripple_replay": psrr_exp,
+        "impedance_cosim": cosim_exp,
+        "adaptive_fuzzing": fuzz_exp,
+        "fpga_rtl_trace": rtl_res,
+        "agent_demo": agent_demo,
+    }
+    with open(out_path, "w", encoding="utf-8") as f:
+        json.dump(payload, f, indent=2)
+
+    print(f"Done in {payload['elapsed_sec']}s -> wrote {out_path}")
+
+
+if __name__ == "__main__":
+    main()
