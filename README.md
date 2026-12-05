@@ -1,0 +1,77 @@
+# Tessera — Automated Rapid Electronic Development Station
+
+**Tessera** is a compact, **8-bay zoned programmable circuit matrix** with self-aligning magnetic spring-contact tiles, built-in instrument taps, hardware-enforced safety guardrails, and an AI-driven subcircuit characterization & adaptive hardware fuzzing loop.
+
+Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relying on manual probing, Tessera characterizes designs **one functional subcircuit at a time** under real impedance loading and power-rail ripple, builds a calibrated behavioral digital twin, and actively fuzzes real silicon to catch failure modes SPICE macromodels miss.
+
+---
+
+## Core Architecture
+
+- **8-Bay 3-Zone Baseboard (`3D + 3A + 2P`)**:
+  - **Digital Zone (`D0`–`D2`, 8 pins/bay):** Lattice `iCE40`/Gowin FPGA soft crossbar (`100 MHz` routing, inline glitch injection, 3-cycle hardware contention cutoff, built-in BRAM logic analyzer) + `SN74CB3Q` low-capacitance open-drain bus switches (`I2C`/`1-Wire`) + 3 bridge pins per bay.
+  - **Analog Zone (`A0`–`A2`, 8 pins/bay):** Quiet `±12 V` linear rails + `CH446Q`/`ADG2128` crosspoint fabric (`12 ABUS` + `4 BRIDGE` lines) + onboard programmable R/C decade banks.
+  - **Power Zone (`P0`–`P1`, 6 pins/bay):** `2 oz` copper pours + milliohm relays/MOSFETs (`5 A` capable) + Kelvin shunts to PSU/e-load + 2 bridged `CTRL_FB` pins.
+  - **Safety & Instrument Taps:** Per-bay `INA219` + eFuse load switches, per-pin `50 mΩ` MOSFET rail clamps, SMA/BNC scope & AWG taps, deterministic pre-energize ERC, and independent `85 °C` thermal auto-cutoff.
+- **Five-Piece Standardized Blank Tile Library (`1U = 18×18 mm`, `2U = 36×18 mm`)**:
+  - `1U-Passive`, `1U-Small-IC`, `2U-Med-IC`, `1U-Power`, `2U-Proto` (plus `Qwiic`/`Pmod`/`mikroBUS` adapters), with chamfered magnetic self-alignment (`±0.3 mm`), polarity keying, AprilTag optical ID, and declarative JSON pinouts.
+- **Unified Control Stack (`BenchBackend` → `Tessera OS` + MCP Gateway)**:
+  - One local Python daemon serves both the **Tessera Studio / OS** web GUI (Phase 0 simulation workbench → Phase 3 kiosk Control OS) and the **semantic MCP server** for AI agents.
+
+---
+
+## Project Roadmap & Status
+
+Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure live in [docs/ROADMAP.md](docs/ROADMAP.md). Key architecture decisions are recorded in [docs/ADR-001-architecture-baseline.md](docs/ADR-001-architecture-baseline.md).
+
+| Phase | Milestone | Status |
+| :--- | :--- | :--- |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (Track A core complete; 0.5–0.6 remaining) |
+| **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
+| **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
+| **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
+
+### Key Track A Simulation Findings (Already Verified)
+- **Bus Sizing Sweet Spot:** `12 ABUS` + `3 digital bridge pins/bay` achieves **100.0% routability** across 1,250 Monte Carlo trials (vs. an 88% hard ceiling with 2 bridge pins).
+- **Op-Amp Matrix Design Rule:** Keep matrix-routed feedback `Rf ≤ 10 kΩ` (or keep `Rf/Rg` local on the tile); `100 kΩ` across `CH446Q` summing-node capacitance causes `+14.45 dB` peaking.
+- **I²C Switch Selection:** Dedicated `SN74CB3Q` open-drain FET switches pass `400 kHz` and `1 MHz` Fast-Mode Plus cleanly, whereas `CH446Q` fails `1 MHz` rise time and `V_OL`.
+- **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `< 1%`.
+- **Adaptive Hardware Fuzzer:** Concentrates `62.5%` of zoom samples around the `~1.35 A` inductor saturation knee (`0.86 mA` `I_crit` error) under hard SOA clamps.
+
+---
+
+## Repository Layout
+
+```text
+Tessera/
+├── docs/                        # Roadmap, Architecture Decision Records (ADRs), design specs
+├── virtual-bench/               # Phase 0 Track A digital twin (ERC, router, ngspice, fuzzer, Verilog RTL)
+├── virtual_bench_explorer.html  # Standalone interactive Track A simulation results viewer
+├── studio/                      # [Phase 0.6] FastAPI BenchBackend daemon + React/TS Tessera Studio/OS GUI
+├── fpga/                        # [Phase 1] Target FPGA project, constraints & bitstream build
+├── hardware/                    # [Phase 1] KiCad baseboard, blank tile panel & mechanical CAD
+├── firmware/                    # [Phase 1] RP2040 baseboard controller & self-diagnostics
+├── gateway/                     # [Phase 2] SCPI drivers, safety supervisor, thermal cutoff & MCP server
+└── robotics/                    # [Phase 3] Cartesian XYZ gantry, AprilTag vision & swap orchestrator
+```
+
+*(Directories marked with future phases are added as those phases begin.)*
+
+---
+
+## Quick Start (Phase 0 — Track A Digital Twin)
+
+Requires Python `≥ 3.10`, `ngspice`, and `iverilog` (Icarus Verilog) on `PATH`:
+
+```bash
+cd virtual-bench
+pip install numpy scipy networkx pytest
+
+# Run full verification suite (Python + ngspice + iverilog)
+pytest -v
+
+# Regenerate consolidated benchmark & waveform dataset
+python scripts/run_all_experiments.py
+```
+
+To inspect precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.

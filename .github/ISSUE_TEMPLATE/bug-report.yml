@@ -1,0 +1,41 @@
+name: Bug / Hardware Fault Report
+description: Report a simulation, software, firmware, or hardware issue
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: dropdown
+    id: subsystem
+    attributes:
+      label: Subsystem
+      options:
+        - "virtual-bench (Simulation / ERC / Router)"
+        - "studio (Tessera Studio / OS GUI & Daemon)"
+        - "fpga (Crossbar RTL / Bitstream)"
+        - "hardware (Baseboard / Tiles / Mechanical)"
+        - "firmware (RP2040 Controller)"
+        - "gateway (SCPI / Safety / MCP)"
+        - "robotics (Gantry / Vision / Swapper)"
+    validations:
+      required: true
+  - type: textarea
+    id: description
+    attributes:
+      label: What happened?
+      description: Describe the bug, unexpected waveform, ERC miss, or hardware fault.
+    validations:
+      required: true
+  - type: textarea
+    id: repro
+    attributes:
+      label: Steps to Reproduce
+      placeholder: |
+        1. ...
+        2. ...
+    validations:
+      required: false
+  - type: textarea
+    id: expected
+    attributes:
+      label: Expected Behavior
+    validations:
+      required: false

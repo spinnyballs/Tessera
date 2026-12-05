@@ -14,13 +14,35 @@ venv/
 .coverage
 htmlcov/
 
-# Verilog / Simulation outputs
+# Frontend / Node (Tessera Studio / OS)
+node_modules/
+.vite/
+*.tsbuildinfo
+npm-debug.log*
+pnpm-debug.log*
+
+# Verilog / FPGA / Simulation outputs
 *.vcd
 *.vvp
 *.lxt
 *.lxt2
 *.fst
 *.raw
+*.asc
+*.bin
+*.bit
+
+# KiCad temporary & backup files
+*-backups/
+*.kicad_prl
+*.lck
+*.bak
+*_autosave-*
+fp-info-cache
+
+# Firmware build artifacts
+.pio/
+CMakeFiles/
 
 # OS & Editors
 .DS_Store

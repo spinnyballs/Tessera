@@ -1,0 +1,143 @@
+# Tessera Project Roadmap & GitHub Projects Plan
+
+This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **19 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
+
+Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
+- **Hardware Baseline:** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS`, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`).
+- **Software Baseline:** Unified Python `BenchBackend` (`FastAPI + WebSockets`) driving a `React/TypeScript` GUI (**Tessera Studio** in Phase 0 → **Tessera OS** in Phases 1–3) alongside the Phase 2 MCP server.
+
+---
+
+## GitHub Projects Setup
+
+### Milestones (1 per Phase)
+1. `Phase 0: Digital Twin & Tessera Studio v0`
+2. `Phase 1: Manual-Swap 8-Bay Baseboard & Blank Tiles (Rev-1)`
+3. `Phase 2: Guarded MCP Bench & Sim-to-Real Fuzzing`
+4. `Phase 3: Enclosed Cartesian Tile Swapper`
+
+### Custom Fields (GitHub Projects v2)
+- **`Status`**: `Backlog` · `Ready` · `In Progress` · `Verification` · `Done`
+- **`Phase`**: `P0: Digital Twin` · `P1: Baseboard & Tiles` · `P2: MCP & Fuzzing` · `P3: Tile Swapper`
+- **`Track`**: `sim-twin` · `gui-os` · `mechanical` · `pcb-hw` · `fpga` · `firmware` · `mcp-gateway` · `safety` · `robotics-vision`
+- **`Priority`**: `P0-Blocker` · `P1-Core` · `P2-Nice`
+- **`Start Date`** & **`Target Date`**: Enables the **Roadmap** timeline view.
+
+### Recommended Views
+1. **Roadmap (Timeline):** Grouped by `Phase`, displaying sub-phase spans and Milestone markers.
+2. **Active Sprint Board (Kanban):** Grouped by `Status`, filtered to the current Milestone.
+3. **Master Breakdown (Table):** Grouped by `Phase`, sorted by `Priority`, showing `Track`, `Milestone`, and linked PRs.
+
+---
+
+## Phase 0 — Digital Twin, Verification & Tessera Studio v0
+**Milestone Goal:** De-risk the 8-bay zoned electrical topology, switch parasitics, ERC guardrails, and FPGA crossbar in simulation, and launch the live interactive **Tessera Studio v0** GUI on top of a swappable `BenchBackend` that will grow into the final Control OS.
+
+### Sub-Phases
+
+- **0.1 — 8-Bay Board Spec, Tile Schema & Monte Carlo Bus Sizing** *(Done)*
+  - **Deliverables:** `virtual_bench/spec.py`, `virtual_bench/router.py`, 13-tile JSON library, 25-circuit × 50-placement bus-sizing sweep.
+  - **Goal / Exit Criteria:** Quantify Pareto-optimal bus/bridge counts (`12 ABUS / 3 digital bridge pins` achieves `100%` routability across 1,250 trials).
+
+- **0.2 — Deterministic Pre-Energize ERC Gate** *(Done)*
+  - **Deliverables:** `virtual_bench/erc.py`, `VirtualBench.energize()` safety lock.
+  - **Goal / Exit Criteria:** Deterministically block overvoltage rails, rail-to-rail/GND shorts, CH446Q `±12 V / 25 mA` violations, push-pull contention, open-drain conflicts, and bus collisions.
+
+- **0.3 — `ngspice` Parasitics Lab, 2-Port Co-Sim & Adaptive Fuzzer** *(Done)*
+  - **Deliverables:** `virtual_bench/spice_sim.py`, `virtual_bench/fuzzer.py`.
+  - **Goal / Exit Criteria:** Prove `Rf ≤ 10 kΩ` op-amp stability limit, `SN74CB3Q` superiority for `1 MHz` I²C, Stage-1→Stage-2 PSRR ripple replay, `< 1%` 2-port impedance co-sim error, and SOA-clamped adaptive knee discovery.
+
+- **0.4 — Synthesizable FPGA Soft Crossbar RTL** *(Done)*
+  - **Deliverables:** `rtl/fpga_crossbar.v`, `rtl/tb_fpga_crossbar.v`.
+  - **Goal / Exit Criteria:** `iverilog` self-checking testbench verifies SPI routing, 1:3 clock fanout, inline glitch injection, 3-cycle contention High-Z auto-cutoff, and triggered BRAM logic analyzer capture.
+
+- **0.5 — Rev-1 Spec Freeze & Route-to-SPICE Parasitic Back-Annotation** *(Ready)*
+  - **Deliverables:** Update default `BoardSpec` to `bridge_pins_per_digital_bay=3`, add automated SPICE parasitic back-annotation exporter (`RouteAllocation` → subcircuit `R`/`C`/`L` injection), verify full `pytest` suite & regenerate `benchmark_results.json`.
+  - **Goal / Exit Criteria:** Any routed netlist exports a back-annotated `ngspice` subcircuit automatically; 8-bay Rev-1 spec frozen in code and ADR-001.
+
+- **0.6 — `BenchBackend` Daemon & Tessera Studio v0 GUI** *(Ready)*
+  - **Deliverables:**
+    - `studio/backend/` (`FastAPI` + WebSocket daemon with pluggable `BenchBackend` interface and `SimulatedBackend` wrapping `VirtualBench`).
+    - `studio/web/` (`React` + `TypeScript` + `Vite` + `Tailwind` workbench):
+      - Interactive **8-Bay Board Canvas** (drag-and-drop tiles, per-bay rail sliders, pin-to-pin net wiring, live router path & parasitic `R/C` overlays, live ERC error/warning banner, `ENERGIZE` / `E-STOP` top bar).
+      - Interactive **Virtual Instrument Rack** (on-demand `ngspice` Bode/step, I²C eyes, PSRR replay, 2-port co-sim, adaptive fuzzer, and `iverilog` Logic Analyzer timing view).
+      - Live **Event & Safety Console** streaming ERC blocks, SOA trips, and simulation logs.
+  - **Goal / Exit Criteria:** Full end-to-end circuit build, ERC fault block, correction, energize, and live simulation run performed purely through Tessera Studio v0 with zero precomputed JSON dependency.
+
+---
+
+## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
+**Milestone Goal:** Fabricate, assemble, and bring up the physical manual-swap 8-bay station (zero robotics), proving low-resistance magnetic contacts, clean zoned signal integrity, hardware safety interlocks, and live telemetry inside Tessera OS.
+
+### Sub-Phases
+
+- **1.1 — Mechanical Pocket & Magnetic Contact Test Coupon**
+  - **Deliverables:** 3D-printed / stacked-FR4 chamfered pocket funnel (`±0.3 mm` capture), SMT spring-leaf finger vs. short SMT pogo pin evaluation (`30–50 gf/pin`), `Ø6×2 mm N52` magnet preload (`~600+ gf`) and asymmetric/polarity keying.
+  - **Goal / Exit Criteria:** `< 50 mΩ` contact resistance across 100+ manual seat/lift cycles; physical keying makes `180°` reverse insertion impossible.
+
+- **1.2 — Five-Piece Panelized Blank Tile Library**
+  - **Deliverables:** KiCad designs & JLCPCB/PCBA panel for `1U-Passive` (`18×18 mm`), `1U-Small-IC` (`18×18 mm`), `2U-Med-IC` (`36×18 mm`), `1U-Power`, `2U-Proto`, plus `Qwiic`/`Pmod`/`mikroBUS` adapter tiles, AprilTag silkscreen fiducials, and optional `AT21CS01` 1-Wire ID EEPROM pads.
+  - **Goal / Exit Criteria:** Panel fabricated and populated with canonical test parts (`RP2040`, `BME280`, `OPA172`, `PASSIVE_RC`, `TPS5430`, `SHUNT_100MOHM`); every tile registered via declarative JSON.
+
+- **1.3 — 8-Bay 4-Layer Zoned Baseboard Schematic & PCB**
+  - **Deliverables:** KiCad schematics, 4-layer PCB layout, BOM/CPL, and DFM review for:
+    - `RP2040` supervisory MCU + USB-C control interface
+    - Digital Zone (`D0`–`D2`): Lattice `iCE40`/Gowin FPGA + `100 Ω` series protection + `SN74CB3Q` open-drain switches + 3 bridge lines/bay
+    - Analog Zone (`A0`–`A2`): quiet `±12 V` linear rails + `CH446Q`/`ADG2128` crosspoints (`12 ABUS` + `4 BRIDGE`) + onboard R/C decade banks
+    - Power Zone (`P0`–`P1`): `2 oz` copper pours + power relays/MOSFETs + Kelvin shunts
+    - Protection & Taps: per-bay `INA219` + `TPS229xx` eFuse, per-pin `50 mΩ` MOSFET rail clamps, 4× SMA/BNC scope taps, AWG & DMM/SMU tap bus, partitioned digital/analog/power ground returns.
+  - **Goal / Exit Criteria:** Zero DRC/ERC errors, JLCPCB/PCBA DFM verified, Rev-1 boards fabricated and assembled.
+
+- **1.4 — Baseboard Firmware, FPGA Bitstream & Self-Diagnostics**
+  - **Deliverables:** Synthesized `fpga_crossbar.v` bitstream with pin constraints; `RP2040` firmware controlling SPI crosspoints, relays, eFuses, FPGA config, pre-power tile voltage-rating lock, and automated 4-wire/shunt contact-resistance self-test; serial/USB RPC protocol.
+  - **Goal / Exit Criteria:** Firmware blocks mismatched rails before energize, completes full bay continuity/contact-resistance sweep in `< 2 s`, and trips eFuse/FPGA contention cutoff cleanly under induced faults.
+
+- **1.5 — Hardware Bring-Up, Sim-to-Real Calibration & OS Telemetry**
+  - **Deliverables:** Bench measurements of real `R_on`, `C_gnd`, op-amp `Rf` stability, I²C `400 kHz`/`1 MHz` waveforms, and power-path drop; `HybridBackend` driver plugging real hardware telemetry (`INA219` mA/V, contact-resistance heatmap, eFuse/contention status) into **Tessera OS**.
+  - **Goal / Exit Criteria:** Measured parasitics back-ported into `virtual_bench/spec.py` within `±15%` of Track A model; all 3 zones verified live from Tessera OS.
+
+---
+
+## Phase 2 — Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop
+**Milestone Goal:** Integrate lab instruments, hardware-enforced thermal/electrical safety, and a semantic MCP gateway so an AI agent can autonomously test, characterize, and fuzz real silicon with live visibility in Tessera OS.
+
+### Sub-Phases
+
+- **2.1 — Bench Instrument & Debug Probe Drivers**
+  - **Deliverables:** Local Linux Python drivers (`pyvisa` SCPI for programmable PSU, LAN/USB oscilloscope, AWG, DMM/SMU, e-load; `openocd` & `sigrok-cli` wrappers for DUT flashing and UART/logic capture; overhead & USB thermal camera capture).
+  - **Goal / Exit Criteria:** Deterministic capture/control API with automated timeout recovery and downsampled waveform streaming to Tessera OS.
+
+- **2.2 — Hardware-Enforced Safety Supervisor**
+  - **Deliverables:** Independent safety daemon & hardware interlocks enforcing PSU OVP/OCP clamps, mandatory rail-off before relay/crosspoint/tile changes, enclosure lid interlock, and USB thermal camera (`FLIR Lepton` / `InfiRay`) **`85 °C` hard rail cutoff**.
+  - **Goal / Exit Criteria:** Fault-injection tests verify safety layer kills power independently even when the AI client crashes or sends out-of-SOA commands.
+
+- **2.3 — Semantic MCP Server & Live Agent Console**
+  - **Deliverables:** Production MCP server wired to the shared `BenchBackend` daemon exposing `matrix_route`, `psu_set`, `scope_capture`, `dut_flash`, `dut_uart_exchange`, `camera_snapshot`, and `fuzz_stage`; live **MCP Agent Stream** + human pause/step/E-Stop controls in Tessera OS.
+  - **Goal / Exit Criteria:** An AI agent completes a full debug session on physical hardware (catches ERC error, fixes config, flashes DUT, captures scope trace) using only semantic MCP tools while Tessera OS mirrors state in real time.
+
+- **2.4 — Live Subcircuit Characterization & Adaptive Silicon Fuzzing**
+  - **Deliverables:** Automated 2-port impedance loading sweeps, Stage-1 buck ripple capture → Stage-2 AWG+bias-T PSRR injection, SPICE parasitic back-annotation diffing, and closed-loop adaptive fuzzing on a 2-stage analog + buck converter DUT.
+  - **Goal / Exit Criteria:** System autonomously identifies real silicon failure corners (inductor saturation knee, op-amp overdrive/phase reversal, PSRR feedthrough, or MLCC/LDO anomalies) and exports a calibrated behavioral digital twin.
+
+---
+
+## Phase 3 — Enclosed Cartesian Tile Swapper & Unattended Runs
+**Milestone Goal:** Add vision-guided robotic tile swapping inside an interlocked enclosure for fully unattended multi-stage characterization and physical Monte Carlo silicon-variance sweeps.
+
+### Sub-Phases
+
+- **3.1 — Enclosed Cartesian XYZ Gantry & Picker Head**
+  - **Deliverables:** OpenPnP-style XYZ frame mounted over the 8-bay baseboard, magnetic/vacuum or parallel-jaw tile picker, axis travel + Z-force limit switches, interlocked safety enclosure, and EMI/ground-return separation from analog buses.
+  - **Goal / Exit Criteria:** Repeatability within `±0.2 mm` (inside `±0.3 mm` chamfered bezel capture) achieving `> 99%` seat reliability across 100 automated swaps.
+
+- **3.2 — Overhead & Toolhead Vision Pipeline**
+  - **Deliverables:** AprilTag/DataMatrix detection across all 8 bays and storage trays, startup fiducial homing to null mechanical drift, and live annotated camera feeds inside Tessera OS.
+  - **Goal / Exit Criteria:** Zero misidentified tiles; automatic bay/tray inventory reconciliation and coordinate recalibration on every startup.
+
+- **3.3 — Safe Swap Orchestrator & Tray Manager**
+  - **Deliverables:** Swap state machine (`power-down -> verify 0 V -> unseat -> swap -> vision verify -> contact resistance self-test -> route -> energize`), retry/reseat recovery for high-resistance pads, and tray inventory + manual XYZ jog panel in Tessera OS kiosk mode.
+  - **Goal / Exit Criteria:** Hot-swapping is impossible by state-machine + hardware interlock; dirty/misaligned contacts are caught and recovered automatically.
+
+- **3.4 — Unattended Multi-Stage & Physical Monte Carlo Validation**
+  - **Deliverables:** Batch job queue in Tessera OS executing multi-stage subcircuit characterization and automated 3–5 sample tile swaps (logging die temperature and part-to-part variance).
+  - **Goal / Exit Criteria:** Complete an unattended multi-hour run characterizing a multi-stage circuit across multiple physical IC samples and generating a verified behavioral twin report.

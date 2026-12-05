@@ -1,0 +1,20 @@
+# Enforce consistent LF line endings across Windows & Linux
+* text=auto eol=lf
+
+# Windows scripts
+*.bat text eol=crlf
+*.cmd text eol=crlf
+*.ps1 text eol=crlf
+
+# Binary hardware / CAD / media assets
+*.png binary
+*.jpg binary
+*.jpeg binary
+*.webp binary
+*.pdf binary
+*.stl binary
+*.step binary
+*.stp binary
+*.3mf binary
+*.f3d binary
+*.zip binary

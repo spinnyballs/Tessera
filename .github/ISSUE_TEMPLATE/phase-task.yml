@@ -1,0 +1,48 @@
+name: Phase Task / Deliverable
+description: Track a sub-phase milestone deliverable in the Tessera GitHub Project
+title: "[P0.x] "
+labels: []
+body:
+  - type: dropdown
+    id: phase
+    attributes:
+      label: Phase
+      options:
+        - "P0: Digital Twin & Tessera Studio v0"
+        - "P1: Manual-Swap 8-Bay Baseboard & Blank Tiles"
+        - "P2: Guarded MCP Bench & Sim-to-Real Fuzzing"
+        - "P3: Enclosed Cartesian Tile Swapper"
+    validations:
+      required: true
+  - type: input
+    id: subphase
+    attributes:
+      label: Sub-Phase ID
+      placeholder: "e.g. 0.5, 0.6, 1.3"
+    validations:
+      required: true
+  - type: textarea
+    id: goal
+    attributes:
+      label: Goal & Context
+      description: What problem does this solve and how does it fit the phase?
+    validations:
+      required: true
+  - type: textarea
+    id: deliverables
+    attributes:
+      label: Deliverables
+      placeholder: |
+        - [ ] Deliverable 1
+        - [ ] Deliverable 2
+    validations:
+      required: true
+  - type: textarea
+    id: exit_criteria
+    attributes:
+      label: Exit Criteria (Definition of Done)
+      description: Concrete measurable verification required to close this issue.
+      placeholder: |
+        - [ ] Automated tests / hardware verification pass
+    validations:
+      required: true
