@@ -35,21 +35,21 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
 
 ### Sub-Phases
 
-- **0.1 — 8-Bay Board Spec, Tile Schema & Monte Carlo Bus Sizing** *(Done)*
-  - **Deliverables:** `virtual_bench/spec.py`, `virtual_bench/router.py`, 13-tile JSON library, 25-circuit × 50-placement bus-sizing sweep.
-  - **Goal / Exit Criteria:** Quantify Pareto-optimal bus/bridge counts (`12 ABUS / 3 digital bridge pins` achieves `100%` routability across 1,250 trials).
+- **0.1 — 8-Bay Board Spec, Tile Schema & Monte Carlo Bus Sizing** *(Reopened — Audit Hardening)*
+  - **Deliverables:** `virtual_bench/spec.py`, `virtual_bench/router.py`, 13-tile JSON library, randomized bus-sizing sweep.
+  - **Goal / Exit Criteria:** Dedicated fixed Power/GND pads per bay (deferring universal per-pin rail clamps), `POWER_CONTACT` (`5 A / 40 V`), fixed crosspoint switch & `CH446Q` IC math, non-bay endpoint exclusivity, working Power-bay rail routing, and a true randomized `TILE_LIBRARY` Monte Carlo benchmark (`bridge_pins_per_digital_bay=3`).
 
-- **0.2 — Deterministic Pre-Energize ERC Gate** *(Done)*
-  - **Deliverables:** `virtual_bench/erc.py`, `VirtualBench.energize()` safety lock.
-  - **Goal / Exit Criteria:** Deterministically block overvoltage rails, rail-to-rail/GND shorts, CH446Q `±12 V / 25 mA` violations, push-pull contention, open-drain conflicts, and bus collisions.
+- **0.2 — Deterministic Pre-Energize ERC Gate** *(Reopened — Audit Hardening)*
+  - **Deliverables:** `virtual_bench/erc.py`, `virtual_bench/bench_api.py`, full `test_virtual_bench.py` ERC matrix.
+  - **Goal / Exit Criteria:** Close JSON string-port bypass, validate all zone rails/polarity/span/empty bays/3.6 V Digital ceiling, derive net voltages from active rails + ESD/back-power checks, detect analog/AWG contention & all-switch limits, fix `VirtualBench` stale-route/hot-switch interlocks, and test 22/22 ERC rules + adversarial faults.
 
-- **0.3 — `ngspice` Parasitics Lab, 2-Port Co-Sim & Adaptive Fuzzer** *(Done)*
+- **0.3 — `ngspice` Parasitics Lab, 2-Port Co-Sim & Adaptive Fuzzer** *(Reopened — Audit Hardening)*
   - **Deliverables:** `virtual_bench/spice_sim.py`, `virtual_bench/fuzzer.py`.
-  - **Goal / Exit Criteria:** Prove `Rf ≤ 10 kΩ` op-amp stability limit, `SN74CB3Q` superiority for `1 MHz` I²C, Stage-1→Stage-2 PSRR ripple replay, `< 1%` 2-port impedance co-sim error, and SOA-clamped adaptive knee discovery.
+  - **Goal / Exit Criteria:** Drive SPICE parasitics from `spec.py`/`router.py` (with bus/clamp cap), add DC gain error (`±0.5 dB`) to op-amp `safe_for_matrix`, fix I²C (`30–70%`, `3 mA` ACK, split switches) & PSRR steady-state settling, batch `ngspice` sweeps, and harden Windows `ngspice` execution. *(N-D active fuzzer & noise-robust 2-port SOLT de-embedding tracked into P2.4.)*
 
-- **0.4 — Synthesizable FPGA Soft Crossbar RTL** *(Done)*
-  - **Deliverables:** `rtl/fpga_crossbar.v`, `rtl/tb_fpga_crossbar.v`.
-  - **Goal / Exit Criteria:** `iverilog` self-checking testbench verifies SPI routing, 1:3 clock fanout, inline glitch injection, 3-cycle contention High-Z auto-cutoff, and triggered BRAM logic analyzer capture.
+- **0.4 — Synthesizable FPGA Soft Crossbar RTL** *(Reopened — Pre-P1.3 Synthesis Gate)*
+  - **Deliverables:** `rtl/fpga_crossbar.v`, `rtl/tb_fpga_crossbar.v`, Yosys `synth_ice40` / Gowin synthesis check in CI.
+  - **Goal / Exit Criteria:** Replace `bufif1 (weak0,weak1)` & `!==`/`===` with explicit `SB_IO`/`IOBUF` wrapper, redesign physically valid tile-side contention sensing (setting P1.3 FPGA IO package), add 6-pin SPI slave + CDC + atomic `cfg_commit` + `safe_tristate_n`, fix no-reset BRAM LA inference (`≥1024` depth), and pass synthesis + expanded testbench.
 
 - **0.5 — Rev-1 Spec Freeze & Route-to-SPICE Parasitic Back-Annotation** *(Ready)*
   - **Deliverables:** Update default `BoardSpec` to `bridge_pins_per_digital_bay=3`, add automated SPICE parasitic back-annotation exporter (`RouteAllocation` → subcircuit `R`/`C`/`L` injection), verify full `pytest` suite & regenerate `benchmark_results.json`.

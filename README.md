@@ -26,7 +26,7 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (Track A core complete; 0.5–0.6 remaining) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1–0.4 reopened for audit hardening; 0.5–0.6 ready) |
 | **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |

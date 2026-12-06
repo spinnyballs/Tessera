@@ -17,15 +17,19 @@ Two key architectural questions needed to be resolved before transitioning from 
 
 ## Decisions
 
-### 1. Lock Rev-1 Hardware Baseline to 8 Bays (`3D + 3A + 2P`)
-- **Zones:** 3 Digital bays (`D0`–`D2`, 8 pins each), 3 Analog bays (`A0`–`A2`, 8 pins each), 2 Power bays (`P0`–`P1`, 6 pins each).
+### 1. Lock Rev-1 Hardware Baseline to 8 Bays (`3D + 3A + 2P`) with Dedicated Power/GND Pads
+- **Zones:** 3 Digital bays (`D0`–`D2`, 8 signal pins each), 3 Analog bays (`A0`–`A2`, 8 signal pins each), 2 Power bays (`P0`–`P1`, 4 high-current power pins + 2 bridged `CTRL_FB` pins each).
+- **Dedicated Fixed Power & Ground Pads (Rev-1 Decision):**
+  - Each bay provides **dedicated fixed power and ground pads** outside the signal-routing pin bank (`VDD_DIG` + `GND` in Digital bays; `VPOS`, `VNEG`, `GND` in Analog bays; `VIN_PWR` + `PGND` in Power bays), metered via per-bay `INA219` + eFuse load switches.
+  - This eliminates the unphysical 5-rail clamp FET capacitance bomb (`~90 pF` off-state `C_oss` per pin), keeps Digital `P6`–`P8` free for bridge routing instead of colliding with IC `VDD`/`GND` pins, and keeps Analog summing-node capacitance clean.
+  - *Deferred to a future revision:* Fully universal per-pin programmable power clamps (where any pin can be dynamically clamped to any rail) are deferred until after Rev-1 hardware bring-up is proven.
 - **Routing Fabric:**
   - `12` Analog Buses (`ABUS0`–`ABUS11`)
   - `4` Inter-Zone Bridge Lines (`BRIDGE0`–`BRIDGE3`)
-  - `3` Bridge Pins per Digital Bay (`P6`–`P8`) — validated at **100.0% routability** across 1,250 Monte Carlo trials
+  - `3` Bridge Pins per Digital Bay (`P6`–`P8`, isolated/clamped to `3.3 V` Digital domain ceiling) — to be re-validated on a true randomized `TILE_LIBRARY` Monte Carlo benchmark
   - `2` Dedicated Open-Drain Buses (`OD_BUS0`–`OD_BUS1`) via `SN74CB3Q` passive FET switches
-  - `24`-pin FPGA soft crossbar (`D0`–`D2`) with `100 Ω` series protection, 3-cycle contention auto-cutoff, and BRAM logic analyzer
-  - `2` Power bays with high-current relay buses + 2 bridged `CTRL_FB` pins each
+  - `24`-pin FPGA soft crossbar (`D0`–`D2`) redesigned for real synthesis (explicit `SB_IO`/`IOBUF` wrapper, SPI slave config + CDC, tile-side contention sense, and no-reset BRAM logic analyzer)
+  - `2` Power bays with `5 A / 40 V` power contacts & relay buses + 2 bridged `CTRL_FB` pins each
 
 ### 2. Unified `BenchBackend` Daemon + Local Web GUI (`Tessera Studio` → `Tessera OS`)
 - **Backend:** Local Python `FastAPI` + WebSocket daemon exposing a single pluggable `BenchBackend` contract:
