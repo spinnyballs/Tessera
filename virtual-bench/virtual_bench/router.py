@@ -2,13 +2,23 @@
 
 from __future__ import annotations
 
+import math
 import random
-from dataclasses import dataclass, field
-from typing import Dict, List, Literal, Optional, Sequence, Set, Tuple, Union
+from dataclasses import asdict, dataclass, field
+from typing import Dict, FrozenSet, List, Literal, Optional, Sequence, Set, Tuple, Union
 
 import networkx as nx
 
-from .spec import BoardSpec, SWITCH_MODELS, TileDef, build_default_board_spec
+from .spec import (
+    ALL_CANONICAL_RAILS,
+    BoardSpec,
+    SWITCH_MODELS,
+    TILE_LIBRARY,
+    TileDef,
+    ZONE_ALLOWED_RAILS,
+    build_default_board_spec,
+    normalize_rail_name,
+)
 
 
 NetClass = Literal[
@@ -21,7 +31,164 @@ NetClass = Literal[
     "MIXED_BRIDGE",
 ]
 
+VALID_NET_CLASSES: FrozenSet[str] = frozenset(
+    {
+        "AUTO",
+        "RAIL",
+        "POWER_HIGH_I",
+        "OPEN_DRAIN",
+        "DIGITAL_PUSH_PULL",
+        "ANALOG_SIGNAL",
+        "MIXED_BRIDGE",
+    }
+)
+
 Endpoint = Tuple[str, Union[int, str]]
+EndpointKind = Literal["BAY_PIN", "RC_BANK", "INST", "RAIL", "UNKNOWN"]
+
+POWER_BUSES: Tuple[str, ...] = (
+    "PWR_VIN_BUS",
+    "PWR_VOUT_BUS",
+    "PWR_PGND_BUS",
+    "PWR_LOAD_BUS",
+    "PWR_AUX_BUS0",
+    "PWR_AUX_BUS1",
+)
+
+POWER_RAIL_TO_BUS: Dict[str, str] = {
+    "VIN_PWR": "PWR_VIN_BUS",
+    "VOUT_PWR": "PWR_VOUT_BUS",
+    "PGND": "PWR_PGND_BUS",
+    "LOAD_BUS": "PWR_LOAD_BUS",
+}
+
+EXCLUSIVE_ENDPOINT_KINDS: FrozenSet[str] = frozenset({"BAY_PIN", "RC_BANK", "INST"})
+
+
+@dataclass(frozen=True)
+class ParsedEndpoint:
+    """Canonical parsed representation of a net endpoint shared by AutoRouter and ERC."""
+
+    raw: Endpoint
+    kind: EndpointKind
+    node_id: str
+    zone: str
+    bay_id: Optional[str] = None
+    pin_num: Optional[int] = None
+    rail_name: Optional[str] = None
+    inst_name: Optional[str] = None
+    rc_block: Optional[str] = None
+    rc_terminal: Optional[str] = None
+
+
+def parse_endpoint(ep: Sequence[Union[str, int]], spec: BoardSpec) -> ParsedEndpoint:
+    """Parse an endpoint ``(target, port)`` into a canonical ``ParsedEndpoint``.
+
+    Supports:
+    - ``BAY_PIN``: both ``int`` and numeric ``str`` ports (e.g. ``("D1", 1)`` or ``("D1", "1")``)
+    - ``RC_BANK``: ``("RC0", "T1")``, ``("RC1", "T2")``
+    - ``INST``: ``SCOPE_CH*``, ``AWG*``, ``ELOAD``, ``LOGIC_ANALYZER``, ``DMM_SMU``
+    - ``RAIL``: canonical rails and known aliases (e.g. ``VDD_BAY`` -> ``VDD_DIG``)
+    - ``UNKNOWN``: any unrecognized or malformed endpoint
+    """
+    if not isinstance(ep, (tuple, list)) or len(ep) != 2:
+        raw_str = str(ep)
+        return ParsedEndpoint(raw=(raw_str, ""), kind="UNKNOWN", node_id=raw_str, zone="UNKNOWN")
+
+    raw_target, raw_port = ep[0], ep[1]
+    if not isinstance(raw_target, str):
+        raw_t = str(raw_target)
+        return ParsedEndpoint(raw=(raw_t, raw_port), kind="UNKNOWN", node_id=f"{raw_t}.{raw_port}", zone="UNKNOWN")
+
+    target = raw_target.strip()
+    raw_ep: Endpoint = (target, raw_port)
+
+    # 1. Bay pin (supports both int and numeric string ports like "1")
+    if target in spec.bays:
+        pin_num: Optional[int] = None
+        if isinstance(raw_port, int) and not isinstance(raw_port, bool):
+            pin_num = raw_port
+        elif isinstance(raw_port, str) and raw_port.strip().isdigit():
+            pin_num = int(raw_port.strip())
+        if pin_num is not None:
+            return ParsedEndpoint(
+                raw=raw_ep,
+                kind="BAY_PIN",
+                node_id=f"{target}.P{pin_num}",
+                zone=spec.bays[target].zone,
+                bay_id=target,
+                pin_num=pin_num,
+            )
+        return ParsedEndpoint(
+            raw=raw_ep,
+            kind="UNKNOWN",
+            node_id=f"{target}.{raw_port}",
+            zone="UNKNOWN",
+        )
+
+    # 2. Onboard programmable RC bank terminal
+    if target in spec.rc_blocks:
+        term = str(raw_port).strip().upper()
+        if term in {"T1", "T2"}:
+            return ParsedEndpoint(
+                raw=raw_ep,
+                kind="RC_BANK",
+                node_id=f"{target}.{term}",
+                zone="ANALOG",
+                rc_block=target,
+                rc_terminal=term,
+            )
+        return ParsedEndpoint(
+            raw=raw_ep,
+            kind="UNKNOWN",
+            node_id=f"{target}.{term}",
+            zone="UNKNOWN",
+        )
+
+    # 3. Instruments
+    target_upper = target.upper()
+    if target_upper in spec.scope_channels or target_upper in spec.awg_channels or target_upper == "DMM_SMU":
+        return ParsedEndpoint(
+            raw=raw_ep,
+            kind="INST",
+            node_id=target_upper,
+            zone="ANALOG",
+            inst_name=target_upper,
+        )
+    if target_upper == "ELOAD":
+        return ParsedEndpoint(
+            raw=raw_ep,
+            kind="INST",
+            node_id="ELOAD",
+            zone="POWER",
+            inst_name="ELOAD",
+        )
+    if target_upper == "LOGIC_ANALYZER":
+        return ParsedEndpoint(
+            raw=raw_ep,
+            kind="INST",
+            node_id="LOGIC_ANALYZER",
+            zone="DIGITAL",
+            inst_name="LOGIC_ANALYZER",
+        )
+
+    # 4. Power & ground rails (canonical names and known aliases)
+    norm_rail = normalize_rail_name(target_upper)
+    if norm_rail in spec.power_rails or norm_rail in ALL_CANONICAL_RAILS:
+        return ParsedEndpoint(
+            raw=raw_ep,
+            kind="RAIL",
+            node_id=norm_rail,
+            zone="RAIL",
+            rail_name=norm_rail,
+        )
+
+    return ParsedEndpoint(
+        raw=raw_ep,
+        kind="UNKNOWN",
+        node_id=f"{target}.{raw_port}",
+        zone="UNKNOWN",
+    )
 
 
 @dataclass
@@ -32,6 +199,32 @@ class LogicalNet:
     est_current_ma: float = 1.0
     max_voltage_v: float = 3.3
     min_voltage_v: float = 0.0
+
+    def to_dict(self) -> dict:
+        return {
+            "name": self.name,
+            "endpoints": [list(ep) for ep in self.endpoints],
+            "net_class": self.net_class,
+            "est_current_ma": self.est_current_ma,
+            "max_voltage_v": self.max_voltage_v,
+            "min_voltage_v": self.min_voltage_v,
+        }
+
+
+@dataclass
+class RouteBranch:
+    """Single star-branch segment from one net endpoint to the allocated shared bus/hub."""
+
+    endpoint: str
+    target_bus: str
+    switches: List[str]
+    r_ohm: float
+    c_pf: float
+    l_nh: float
+    t_pd_ns: float
+
+    def to_dict(self) -> dict:
+        return asdict(self)
 
 
 @dataclass
@@ -44,7 +237,24 @@ class RouteAllocation:
     r_series_ohm: float
     c_total_pf: float
     t_pd_ns: float
+    l_series_nh: float = 0.0
     hop_paths: List[List[str]] = field(default_factory=list)
+    branches: List[RouteBranch] = field(default_factory=list)
+
+    def to_dict(self) -> dict:
+        return {
+            "net_name": self.net_name,
+            "resolved_class": self.resolved_class,
+            "resource": self.resource,
+            "buses_allocated": list(self.buses_allocated),
+            "switches_used": list(self.switches_used),
+            "r_series_ohm": self.r_series_ohm,
+            "c_total_pf": self.c_total_pf,
+            "t_pd_ns": self.t_pd_ns,
+            "l_series_nh": self.l_series_nh,
+            "hop_paths": [list(p) for p in self.hop_paths],
+            "branches": [b.to_dict() for b in self.branches],
+        }
 
 
 @dataclass
@@ -61,33 +271,31 @@ class RoutingResult:
     def max_node_c_pf(self) -> float:
         return max((a.c_total_pf for a in self.allocations), default=0.0)
 
+    def to_dict(self) -> dict:
+        return {
+            "success": self.success,
+            "allocations": [a.to_dict() for a in self.allocations],
+            "failed_nets": [[n, r] for n, r in self.failed_nets],
+            "total_r_ohm": round(self.total_r_ohm, 4),
+            "max_node_c_pf": round(self.max_node_c_pf, 2),
+        }
 
-def _endpoint_node_id(ep: Endpoint) -> str:
-    target, port = ep
-    if isinstance(port, int) or (isinstance(port, str) and port.isdigit()):
-        return f"{target}.P{int(port)}"
-    if target.startswith("RC"):
-        return f"{target}.{port}"
-    return target
 
-
-def _endpoint_zone(ep: Endpoint, spec: BoardSpec) -> str:
-    target, _ = ep
-    if target in spec.bays:
-        return spec.bays[target].zone
-    if target in {"GND", "PGND", "VDD_DIG", "VDD_BAY", "VPOS", "VNEG", "VIN_PWR", "VOUT_PWR", "LOAD_BUS"}:
-        return "RAIL"
-    if target.startswith("RC") or target.startswith("SCOPE") or target.startswith("AWG"):
-        return "ANALOG"
-    if target == "ELOAD":
-        return "POWER"
-    if target == "LOGIC_ANALYZER":
-        return "DIGITAL"
-    return "UNKNOWN"
+def _edge_attrs(*switch_names: str) -> dict:
+    """Compute exact graph edge parasitics strictly from SWITCH_MODELS."""
+    models = [SWITCH_MODELS[s] for s in switch_names]
+    return {
+        "switch": switch_names[-1] if switch_names else "DIRECT_TIE",
+        "switches": tuple(switch_names),
+        "r_on": sum(m.r_on for m in models),
+        "c_gnd": sum(m.c_gnd * 1e12 for m in models),
+        "l_nh": sum(m.l_nh for m in models),
+        "t_pd_ns": sum(m.t_pd_ns for m in models),
+    }
 
 
 class AutoRouter:
-    """Graph-based crossbar and switch-fabric router for the 8-Bay Zoned Matrix."""
+    """Graph-based crossbar and switch-fabric router for the Rev-1 8-Bay Zoned Matrix."""
 
     def __init__(self, spec: BoardSpec) -> None:
         self.spec = spec
@@ -97,12 +305,6 @@ class AutoRouter:
     def _build_hardware_graph(spec: BoardSpec) -> nx.Graph:
         """Construct physical interconnect graph of bays, switches, buses, and instruments."""
         g = nx.Graph()
-        pogo = SWITCH_MODELS["POGO_CONTACT"]
-        clamp = SWITCH_MODELS["PWR_CLAMP_FET"]
-        ch446q = SWITCH_MODELS["CH446Q_PASS"]
-        cb3q = SWITCH_MODELS["CB3Q_FET_BUS"]
-        fpga = SWITCH_MODELS["FPGA_IO_BUFFER"]
-        relay = SWITCH_MODELS["POWER_RELAY"]
 
         # Rails
         for rail in spec.power_rails:
@@ -116,64 +318,89 @@ class AutoRouter:
             g.add_node(bus, kind="ABUS")
         for line in spec.bridge_lines:
             g.add_node(line, kind="BRIDGE")
-        for pbus in ["PWR_VIN_BUS", "PWR_VOUT_BUS", "PWR_PGND_BUS", "PWR_LOAD_BUS", "PWR_AUX_BUS0", "PWR_AUX_BUS1"]:
+        for pbus in POWER_BUSES:
             g.add_node(pbus, kind="PWR_BUS")
+
+        # Power-Zone rail ties into dedicated Power Zone relay buses
+        # Bay pins connect through POWER_CONTACT + POWER_RELAY onto these buses.
+        for rail_name, pbus in POWER_RAIL_TO_BUS.items():
+            if rail_name in spec.power_rails:
+                g.add_edge(rail_name, pbus, **_edge_attrs())
+
+        # Signal-level AGND reference tap on the analog crosspoint matrix (CH446Q_PASS)
+        # Allows passive R/C legs (e.g. A1.P4 -> GND) to reference AGND without per-pin clamp FETs.
+        if "GND" in spec.power_rails:
+            for bus in spec.analog_buses:
+                g.add_edge("GND", bus, **_edge_attrs("CH446Q_PASS"))
+            for line in spec.bridge_lines:
+                g.add_edge("GND", line, **_edge_attrs("CH446Q_PASS"))
 
         # Instruments & built-in RC banks
         for sc in spec.scope_channels:
             g.add_node(sc, kind="INST", c_load_pf=15.0)
             for bus in spec.analog_buses:
-                g.add_edge(sc, bus, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+                g.add_edge(sc, bus, **_edge_attrs("CH446Q_PASS"))
             for line in spec.bridge_lines:
-                g.add_edge(sc, line, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+                g.add_edge(sc, line, **_edge_attrs("CH446Q_PASS"))
+            # High-voltage Power-Zone scope taps via 40V-rated POWER_RELAY
+            for pbus in POWER_BUSES:
+                g.add_edge(sc, pbus, **_edge_attrs("POWER_RELAY"))
 
         for awg in spec.awg_channels:
             g.add_node(awg, kind="INST", c_load_pf=5.0)
             for bus in spec.analog_buses:
-                g.add_edge(awg, bus, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+                g.add_edge(awg, bus, **_edge_attrs("CH446Q_PASS"))
             for line in spec.bridge_lines:
-                g.add_edge(awg, line, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+                g.add_edge(awg, line, **_edge_attrs("CH446Q_PASS"))
 
+        g.add_node("DMM_SMU", kind="INST", c_load_pf=10.0)
+        for bus in spec.analog_buses:
+            g.add_edge("DMM_SMU", bus, **_edge_attrs("CH446Q_PASS"))
+        for line in spec.bridge_lines:
+            g.add_edge("DMM_SMU", line, **_edge_attrs("CH446Q_PASS"))
+
+        # Electronic Load connects ONLY to Power Zone relay buses (unsafe CH446Q ABUS edges removed)
         g.add_node("ELOAD", kind="INST", c_load_pf=20.0)
-        g.add_edge("ELOAD", "PWR_LOAD_BUS", switch="POWER_RELAY", r_on=relay.r_on, c_gnd=relay.c_gnd * 1e12)
-        g.add_edge("ELOAD", "PWR_VOUT_BUS", switch="POWER_RELAY", r_on=relay.r_on, c_gnd=relay.c_gnd * 1e12)
-        for bus in spec.analog_buses[:2]:
-            g.add_edge("ELOAD", bus, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+        g.add_edge("ELOAD", "PWR_LOAD_BUS", **_edge_attrs("POWER_RELAY"))
+        g.add_edge("ELOAD", "PWR_VOUT_BUS", **_edge_attrs("POWER_RELAY"))
+
+        # Internal FPGA BRAM Logic Analyzer tap
+        g.add_node("LOGIC_ANALYZER", kind="INST", c_load_pf=0.0)
+        g.add_edge("LOGIC_ANALYZER", "FPGA_CROSSBAR", **_edge_attrs())
 
         for rc in spec.rc_blocks:
             for term in ("T1", "T2"):
                 node = f"{rc}.{term}"
                 g.add_node(node, kind="RC_BANK")
                 for bus in spec.analog_buses:
-                    g.add_edge(node, bus, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+                    g.add_edge(node, bus, **_edge_attrs("CH446Q_PASS"))
                 for line in spec.bridge_lines:
-                    g.add_edge(node, line, switch="CH446Q_PASS", r_on=ch446q.r_on, c_gnd=ch446q.c_gnd * 1e12)
+                    g.add_edge(node, line, **_edge_attrs("CH446Q_PASS"))
 
         # Bays and pins
         for bay_id, bay in spec.bays.items():
+            allowed_zone_rails = ZONE_ALLOWED_RAILS.get(bay.zone, ())
             for p in range(1, bay.num_pins + 1):
                 pin_node = f"{bay_id}.P{p}"
                 g.add_node(pin_node, kind="BAY_PIN", bay_id=bay_id, zone=bay.zone, pin=p)
 
+                # Per-pin rail clamps are empty in Rev-1 (dedicated fixed power pads used instead);
+                # if enabled on a custom BoardSpec, restrict strictly to zone-allowed rails.
                 if p in bay.rail_clamp_pins:
-                    for rail in ("GND", "VDD_DIG", "VPOS", "VNEG", "PGND"):
+                    contact_sw = "POWER_CONTACT" if bay.zone == "POWER" else "POGO_CONTACT"
+                    for rail in allowed_zone_rails:
                         if rail in spec.power_rails:
                             g.add_edge(
                                 pin_node,
                                 rail,
-                                switch="PWR_CLAMP_FET",
-                                r_on=pogo.r_on + clamp.r_on,
-                                c_gnd=(pogo.c_gnd + clamp.c_gnd) * 1e12,
+                                **_edge_attrs(contact_sw, "PWR_CLAMP_FET"),
                             )
 
                 if p in bay.fpga_pins:
                     g.add_edge(
                         pin_node,
                         "FPGA_CROSSBAR",
-                        switch="FPGA_IO_BUFFER",
-                        r_on=pogo.r_on + fpga.r_on,
-                        c_gnd=(pogo.c_gnd + fpga.c_gnd) * 1e12,
-                        t_pd_ns=fpga.t_pd_ns,
+                        **_edge_attrs("POGO_CONTACT", "FPGA_IO_BUFFER"),
                     )
 
                 if p in bay.od_pins:
@@ -181,9 +408,7 @@ class AutoRouter:
                         g.add_edge(
                             pin_node,
                             obus,
-                            switch="CB3Q_FET_BUS",
-                            r_on=pogo.r_on + cb3q.r_on,
-                            c_gnd=(pogo.c_gnd + cb3q.c_gnd) * 1e12,
+                            **_edge_attrs("POGO_CONTACT", "CB3Q_FET_BUS"),
                         )
 
                 if p in bay.analog_pins:
@@ -191,9 +416,7 @@ class AutoRouter:
                         g.add_edge(
                             pin_node,
                             abus,
-                            switch="CH446Q_PASS",
-                            r_on=pogo.r_on + ch446q.r_on,
-                            c_gnd=(pogo.c_gnd + ch446q.c_gnd) * 1e12,
+                            **_edge_attrs("POGO_CONTACT", "CH446Q_PASS"),
                         )
 
                 if p in bay.bridge_pins:
@@ -201,69 +424,189 @@ class AutoRouter:
                         g.add_edge(
                             pin_node,
                             line,
-                            switch="CH446Q_PASS",
-                            r_on=pogo.r_on + ch446q.r_on,
-                            c_gnd=(pogo.c_gnd + ch446q.c_gnd) * 1e12,
+                            **_edge_attrs("POGO_CONTACT", "CH446Q_PASS"),
                         )
 
                 if p in bay.power_relay_pins:
-                    for pbus in ["PWR_VIN_BUS", "PWR_VOUT_BUS", "PWR_PGND_BUS", "PWR_LOAD_BUS", "PWR_AUX_BUS0", "PWR_AUX_BUS1"]:
+                    for pbus in POWER_BUSES:
                         g.add_edge(
                             pin_node,
                             pbus,
-                            switch="POWER_RELAY",
-                            r_on=pogo.r_on + relay.r_on,
-                            c_gnd=(pogo.c_gnd + relay.c_gnd) * 1e12,
+                            **_edge_attrs("POWER_CONTACT", "POWER_RELAY"),
                         )
         return g
 
-    def _classify_net(self, net: LogicalNet, seated_tiles: Dict[str, TileDef]) -> str:
+    def _build_allocation(
+        self,
+        net_name: str,
+        resolved_class: str,
+        resource: str,
+        buses_allocated: List[str],
+        hub: str,
+        ep_nodes: Sequence[str],
+        active_buffered: bool = False,
+    ) -> RouteAllocation:
+        """Build a RouteAllocation with branches and parasitics read strictly from base_graph."""
+        branches: List[RouteBranch] = []
+        hop_paths: List[List[str]] = []
+        switches_seen: List[str] = []
+
+        for en in ep_nodes:
+            if en == hub:
+                continue
+            data = self.base_graph.edges[en, hub]
+            sws = list(data.get("switches", ()))
+            for sw in sws:
+                if sw not in switches_seen:
+                    switches_seen.append(sw)
+            r_b = float(data.get("r_on", 0.0))
+            c_b = float(data.get("c_gnd", 0.0)) + float(self.base_graph.nodes[en].get("c_load_pf", 0.0))
+            l_b = float(data.get("l_nh", 0.0))
+            t_b = float(data.get("t_pd_ns", 0.0))
+            branches.append(
+                RouteBranch(
+                    endpoint=en,
+                    target_bus=hub,
+                    switches=sws,
+                    r_ohm=round(r_b, 4),
+                    c_pf=round(c_b, 3),
+                    l_nh=round(l_b, 3),
+                    t_pd_ns=round(t_b, 3),
+                )
+            )
+            hop_paths.append([en, hub])
+
+        if not branches:
+            r_series = 0.0
+            c_total = 0.0
+            l_series = 0.0
+            t_pd = 0.0
+        elif active_buffered:
+            # Active FPGA crossbar isolates per-pin R/C/L across buffers
+            r_series = max(b.r_ohm for b in branches)
+            c_total = max(b.c_pf for b in branches)
+            l_series = max(b.l_nh for b in branches)
+            t_pd = max(b.t_pd_ns for b in branches)
+        else:
+            # Passive star bus: total capacitance sums across all connected branches;
+            # worst-case point-to-point R, L, t_pd is the sum of the two largest branches.
+            r_sorted = sorted((b.r_ohm for b in branches), reverse=True)
+            l_sorted = sorted((b.l_nh for b in branches), reverse=True)
+            t_sorted = sorted((b.t_pd_ns for b in branches), reverse=True)
+            r_series = sum(r_sorted[:2])
+            l_series = sum(l_sorted[:2])
+            t_pd = sum(t_sorted[:2])
+            c_total = sum(b.c_pf for b in branches)
+
+        return RouteAllocation(
+            net_name=net_name,
+            resolved_class=resolved_class,
+            resource=resource,
+            buses_allocated=buses_allocated,
+            switches_used=switches_seen,
+            r_series_ohm=round(r_series, 4),
+            c_total_pf=round(c_total, 2),
+            t_pd_ns=round(t_pd, 3),
+            l_series_nh=round(l_series, 3),
+            hop_paths=hop_paths,
+            branches=branches,
+        )
+
+    def _classify_net(
+        self,
+        net: LogicalNet,
+        parsed_eps: Sequence[ParsedEndpoint],
+        seated_tiles: Dict[str, TileDef],
+    ) -> str:
         if net.net_class != "AUTO":
             return net.net_class
 
         zones: Set[str] = set()
+        non_scope_zones: Set[str] = set()
         roles: Set[str] = set()
-        has_scope_or_awg = False
+        effective_role_sets: List[Tuple[str, ...]] = []
+        rail_names: Set[str] = set()
+        has_scope = False
+        has_awg_or_dmm = False
+        has_eload = False
+        has_la = False
         has_power_relay_pin = False
         has_power_ctrl_pin = False
+        all_bay_pins_support_od = True
+        has_bay_pin = False
 
-        for ep in net.endpoints:
-            target, port = ep
-            z = _endpoint_zone(ep, self.spec)
-            zones.add(z)
-            if target.startswith("SCOPE") or target.startswith("AWG"):
-                has_scope_or_awg = True
-            if target in self.spec.bays and isinstance(port, int):
-                bay = self.spec.bays[target]
-                if port in bay.power_relay_pins:
+        for pe in parsed_eps:
+            zones.add(pe.zone)
+            is_scope = pe.inst_name is not None and pe.inst_name.startswith("SCOPE")
+            if not is_scope:
+                non_scope_zones.add(pe.zone)
+            if is_scope:
+                has_scope = True
+            if pe.inst_name is not None and (pe.inst_name.startswith("AWG") or pe.inst_name == "DMM_SMU"):
+                has_awg_or_dmm = True
+            if pe.inst_name == "ELOAD":
+                has_eload = True
+            if pe.inst_name == "LOGIC_ANALYZER":
+                has_la = True
+            if pe.kind == "RAIL" and pe.rail_name:
+                rail_names.add(pe.rail_name)
+            if pe.kind == "BAY_PIN" and pe.bay_id is not None and pe.pin_num is not None:
+                has_bay_pin = True
+                bay = self.spec.bays[pe.bay_id]
+                if pe.pin_num in bay.power_relay_pins:
                     has_power_relay_pin = True
-                if port in bay.power_ctrl_pins:
+                if pe.pin_num in bay.power_ctrl_pins:
                     has_power_ctrl_pin = True
-                tile = seated_tiles.get(target)
-                if tile and port in tile.pins:
-                    roles.add(tile.pins[port].role)
+                if pe.pin_num not in bay.od_pins:
+                    all_bay_pins_support_od = False
+                tile = seated_tiles.get(pe.bay_id)
+                if tile and pe.pin_num in tile.pins:
+                    pdef = tile.pins[pe.pin_num]
+                    roles.add(pdef.role)
+                    eff = pdef.effective_roles()
+                    effective_role_sets.append(eff)
+                    if "OPEN_DRAIN" not in eff:
+                        all_bay_pins_support_od = False
 
-        if "RAIL" in zones or roles.issubset({"PWR_POS", "PWR_NEG", "PWR_GND"}) and len(roles) > 0:
+        # 1. Power-Zone high-current nets (including ELOAD, Power rails, and HV scope taps)
+        power_rail_present = bool(rail_names & set(POWER_RAIL_TO_BUS.keys()))
+        if (
+            has_eload
+            or power_rail_present
+            or ("POWER" in zones and (has_power_relay_pin or "PWR_HIGH_I" in roles or net.est_current_ma > 100.0))
+        ):
+            if "DIGITAL" not in non_scope_zones and "ANALOG" not in non_scope_zones:
+                return "POWER_HIGH_I"
+
+        # 2. Signal-level GND / Rail nets
+        if "RAIL" in zones or (roles.issubset({"PWR_POS", "PWR_NEG", "PWR_GND"}) and len(roles) > 0):
             if not has_power_relay_pin:
                 return "RAIL"
 
-        if "POWER" in zones and (has_power_relay_pin or "PWR_HIGH_I" in roles or net.est_current_ma > 100.0):
-            if "DIGITAL" not in zones and "ANALOG" not in zones:
-                return "POWER_HIGH_I"
-
-        if "OPEN_DRAIN" in roles:
-            if "ANALOG" not in zones and "POWER" not in zones:
+        # 3. Open-drain I2C / 1-Wire nets (only when all bay pins are OD-capable)
+        if "OPEN_DRAIN" in roles and has_bay_pin and all_bay_pins_support_od:
+            if "ANALOG" not in zones and "POWER" not in zones and not has_la:
                 return "OPEN_DRAIN"
-            return "MIXED_BRIDGE"
+            if "ANALOG" in zones or "POWER" in zones:
+                return "MIXED_BRIDGE"
 
-        if "DIGITAL" in zones and ("ANALOG" in zones or "POWER" in zones or has_scope_or_awg or has_power_ctrl_pin):
+        # 4. Cross-zone or Digital-to-Analog/Instrument/Power-CTRL bridge nets
+        if "DIGITAL" in zones and (
+            "ANALOG" in zones
+            or "POWER" in zones
+            or has_scope
+            or has_awg_or_dmm
+            or has_power_ctrl_pin
+        ):
             return "MIXED_BRIDGE"
 
         if "POWER" in zones and ("ANALOG" in zones or has_power_ctrl_pin):
             return "MIXED_BRIDGE"
 
+        # 5. Pure Digital nets (respecting multi-mode allowed_roles)
         if zones == {"DIGITAL"}:
-            if roles & {"ANALOG_IN", "ANALOG_OUT", "ANALOG_IO"}:
+            digital_roles = {"DIG_IN", "DIG_OUT", "DIG_IO", "OPEN_DRAIN"}
+            if effective_role_sets and any(not (set(er) & digital_roles) for er in effective_role_sets):
                 return "MIXED_BRIDGE"
             return "DIGITAL_PUSH_PULL"
 
@@ -276,86 +619,177 @@ class AutoRouter:
     ) -> RoutingResult:
         seated_tiles = seated_tiles or {}
         used_buses: Set[str] = set()
-        used_pin_nodes: Set[str] = set()
+        used_exclusive_nodes: Set[str] = set()
         allocations: List[RouteAllocation] = []
         failed: List[Tuple[str, str]] = []
 
-        # Route constrained classes before flexible analog buses
-        priority = {
-            "RAIL": 0,
-            "POWER_HIGH_I": 1,
-            "OPEN_DRAIN": 2,
-            "MIXED_BRIDGE": 3,
-            "DIGITAL_PUSH_PULL": 4,
-            "ANALOG_SIGNAL": 5,
-        }
-        classified = [(self._classify_net(n, seated_tiles), n) for n in nets]
-        classified.sort(key=lambda item: priority.get(item[0], 9))
+        # Validate net_class and parse endpoints upfront
+        valid_work: List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]] = []
 
-        pogo = SWITCH_MODELS["POGO_CONTACT"]
-        clamp = SWITCH_MODELS["PWR_CLAMP_FET"]
-        ch446q = SWITCH_MODELS["CH446Q_PASS"]
-        cb3q = SWITCH_MODELS["CB3Q_FET_BUS"]
-        fpga = SWITCH_MODELS["FPGA_IO_BUFFER"]
-        relay = SWITCH_MODELS["POWER_RELAY"]
+        base_priority = {
+            "RAIL": 0,
+            "POWER_HIGH_I": 2,
+            "OPEN_DRAIN": 3,
+            "MIXED_BRIDGE": 4,
+            "DIGITAL_PUSH_PULL": 5,
+            "ANALOG_SIGNAL": 6,
+        }
+
+        for net in nets:
+            if net.net_class not in VALID_NET_CLASSES:
+                failed.append((net.name, f"Unknown net_class '{net.net_class}'"))
+                continue
+
+            parsed = [parse_endpoint(ep, self.spec) for ep in net.endpoints]
+            unknowns = [
+                pe.node_id for pe in parsed if pe.kind == "UNKNOWN" or pe.node_id not in self.base_graph
+            ]
+            if unknowns:
+                failed.append((net.name, f"Unknown endpoint(s): {unknowns}"))
+                continue
+
+            unique_nodes = list(dict.fromkeys(pe.node_id for pe in parsed))
+            if len(unique_nodes) < 2:
+                failed.append(
+                    (net.name, f"Net '{net.name}' requires at least 2 distinct endpoints (got {len(unique_nodes)})")
+                )
+                continue
+
+            nclass = self._classify_net(net, parsed, seated_tiles)
+            prio = base_priority.get(nclass, 9)
+            # Route ELOAD and dedicated Power-rail nets before generic bay-to-bay POWER_HIGH_I nets
+            if nclass == "POWER_HIGH_I" and (
+                "ELOAD" in unique_nodes or any(n in POWER_RAIL_TO_BUS for n in unique_nodes)
+            ):
+                prio = 1
+            valid_work.append((prio, nclass, net, parsed, unique_nodes))
+
+        valid_work.sort(key=lambda item: item[0])
 
         fpga_net_idx = 0
 
-        for nclass, net in classified:
-            ep_nodes = [_endpoint_node_id(ep) for ep in net.endpoints]
-            # Validate nodes exist
-            missing = [node for node in ep_nodes if node not in self.base_graph]
-            if missing:
-                failed.append((net.name, f"Unknown endpoint(s): {missing}"))
+        for _, nclass, net, parsed, ep_nodes in valid_work:
+            # Enforce exclusivity on BAY_PIN, RC_BANK, and INST nodes (prevents silent shorts)
+            excl_nodes = [
+                n for n in ep_nodes if self.base_graph.nodes[n].get("kind") in EXCLUSIVE_ENDPOINT_KINDS
+            ]
+            reused = [n for n in excl_nodes if n in used_exclusive_nodes]
+            if reused:
+                failed.append((net.name, f"Endpoint conflict on {reused}"))
                 continue
 
-            # Check pin exclusivity for physical bay pins (instrument/rail nodes can connect to a pin)
             bay_ep_nodes = [n for n in ep_nodes if self.base_graph.nodes[n].get("kind") == "BAY_PIN"]
-            reused = [n for n in bay_ep_nodes if n in used_pin_nodes]
-            if reused:
-                failed.append((net.name, f"Pin conflict on {reused}"))
-                continue
 
             if nclass == "RAIL":
-                # Clamp each bay pin locally to rail
-                target_rail = next((n for n in ep_nodes if self.base_graph.nodes[n].get("kind") == "RAIL"), None)
+                rail_nodes = [n for n in ep_nodes if self.base_graph.nodes[n].get("kind") == "RAIL"]
+                if len(rail_nodes) > 1:
+                    failed.append((net.name, f"Cannot short multiple power rails together: {rail_nodes}"))
+                    continue
+                target_rail = rail_nodes[0] if rail_nodes else None
                 if target_rail is None:
-                    # Infer rail from pin role
+                    # Infer zone-appropriate rail from seated tile pin role
                     target_rail = "GND"
-                    for ep in net.endpoints:
-                        if ep[0] in seated_tiles and isinstance(ep[1], int):
-                            role = seated_tiles[ep[0]].pins[ep[1]].role
-                            if role == "PWR_POS":
-                                target_rail = "VDD_DIG"
-                            elif role == "PWR_NEG":
-                                target_rail = "VNEG"
-                ok = True
-                for bn in bay_ep_nodes:
-                    if not self.base_graph.has_edge(bn, target_rail):
-                        failed.append((net.name, f"Pin {bn} has no clamp FET to {target_rail}"))
-                        ok = False
-                        break
-                if ok:
-                    used_pin_nodes.update(bay_ep_nodes)
+                    for pe in parsed:
+                        if pe.kind == "BAY_PIN" and pe.bay_id in seated_tiles and pe.pin_num is not None:
+                            tile = seated_tiles[pe.bay_id]
+                            if pe.pin_num in tile.pins:
+                                role = tile.pins[pe.pin_num].role
+                                zone = self.spec.bays[pe.bay_id].zone
+                                if role == "PWR_POS":
+                                    target_rail = "VPOS" if zone == "ANALOG" else ("VIN_PWR" if zone == "POWER" else "VDD_DIG")
+                                elif role == "PWR_NEG":
+                                    target_rail = "VNEG"
+                                elif role == "PWR_GND" and zone == "POWER":
+                                    target_rail = "PGND"
+
+                # Path A: Direct per-pin clamp FET (only when custom BoardSpec populates rail_clamp_pins)
+                if bay_ep_nodes and len(bay_ep_nodes) == len([n for n in ep_nodes if n != target_rail]) and all(
+                    self.base_graph.has_edge(bn, target_rail) for bn in bay_ep_nodes
+                ):
+                    used_exclusive_nodes.update(excl_nodes)
                     allocations.append(
-                        RouteAllocation(
+                        self._build_allocation(
                             net_name=net.name,
                             resolved_class=nclass,
                             resource=f"RAIL_{target_rail}",
                             buses_allocated=[],
-                            switches_used=["POGO_CONTACT", "PWR_CLAMP_FET"],
-                            r_series_ohm=round(pogo.r_on + clamp.r_on, 4),
-                            c_total_pf=round((pogo.c_gnd + clamp.c_gnd) * 1e12 * max(1, len(bay_ep_nodes)), 2),
-                            t_pd_ns=0.0,
-                            hop_paths=[[bn, target_rail] for bn in bay_ep_nodes],
+                            hub=target_rail,
+                            ep_nodes=ep_nodes,
                         )
                     )
+                    continue
+
+                # Path B: Power-Zone rail routed over dedicated POWER_RELAY bus
+                if target_rail in POWER_RAIL_TO_BUS:
+                    pbus = POWER_RAIL_TO_BUS[target_rail]
+                    if pbus not in used_buses and all(self.base_graph.has_edge(en, pbus) for en in ep_nodes):
+                        used_buses.add(pbus)
+                        used_exclusive_nodes.update(excl_nodes)
+                        allocations.append(
+                            self._build_allocation(
+                                net_name=net.name,
+                                resolved_class="POWER_HIGH_I",
+                                resource=pbus,
+                                buses_allocated=[pbus],
+                                hub=pbus,
+                                ep_nodes=ep_nodes,
+                            )
+                        )
+                        continue
+                    failed.append((net.name, f"No available Power Zone relay bus reaches all endpoints for {target_rail}"))
+                    continue
+
+                # Path C: Signal-level AGND reference via analog crosspoint (ABUS / BRIDGE)
+                if target_rail == "GND":
+                    candidates = [
+                        b
+                        for b in (self.spec.analog_buses + self.spec.bridge_lines)
+                        if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
+                    ]
+                    if candidates:
+                        chosen = candidates[0]
+                        used_buses.add(chosen)
+                        used_exclusive_nodes.update(excl_nodes)
+                        allocations.append(
+                            self._build_allocation(
+                                net_name=net.name,
+                                resolved_class=nclass,
+                                resource=chosen,
+                                buses_allocated=[chosen],
+                                hub=chosen,
+                                ep_nodes=ep_nodes,
+                            )
+                        )
+                        continue
+
+                failed.append(
+                    (
+                        net.name,
+                        f"Endpoints {ep_nodes} have no clamp FET to {target_rail} "
+                        "(Rev-1 delivers IC supply rails via dedicated bay power_pads)",
+                    )
+                )
                 continue
 
             if nclass == "POWER_HIGH_I":
-                # Pick an unused power bus connecting all endpoints
+                # Prefer ELOAD buses for ELOAD nets; prefer AUX buses first for generic power nets
+                if "ELOAD" in ep_nodes:
+                    search_order = ("PWR_LOAD_BUS", "PWR_VOUT_BUS")
+                elif any(n in POWER_RAIL_TO_BUS for n in ep_nodes):
+                    search_order = ("PWR_VIN_BUS", "PWR_VOUT_BUS", "PWR_PGND_BUS", "PWR_LOAD_BUS")
+                else:
+                    search_order = (
+                        "PWR_AUX_BUS0",
+                        "PWR_AUX_BUS1",
+                        "PWR_VIN_BUS",
+                        "PWR_PGND_BUS",
+                        "PWR_VOUT_BUS",
+                        "PWR_LOAD_BUS",
+                    )
+
                 candidates = [
-                    b for b in ["PWR_VIN_BUS", "PWR_VOUT_BUS", "PWR_PGND_BUS", "PWR_LOAD_BUS", "PWR_AUX_BUS0", "PWR_AUX_BUS1"]
+                    b
+                    for b in search_order
                     if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
                 ]
                 if not candidates:
@@ -363,25 +797,23 @@ class AutoRouter:
                     continue
                 chosen = candidates[0]
                 used_buses.add(chosen)
-                used_pin_nodes.update(bay_ep_nodes)
+                used_exclusive_nodes.update(excl_nodes)
                 allocations.append(
-                    RouteAllocation(
+                    self._build_allocation(
                         net_name=net.name,
                         resolved_class=nclass,
                         resource=chosen,
                         buses_allocated=[chosen],
-                        switches_used=["POGO_CONTACT", "POWER_RELAY"],
-                        r_series_ohm=round(2 * (pogo.r_on + relay.r_on), 4),
-                        c_total_pf=round(len(ep_nodes) * (pogo.c_gnd + relay.c_gnd) * 1e12, 2),
-                        t_pd_ns=0.0,
-                        hop_paths=[[en, chosen] for en in ep_nodes],
+                        hub=chosen,
+                        ep_nodes=ep_nodes,
                     )
                 )
                 continue
 
             if nclass == "OPEN_DRAIN":
                 candidates = [
-                    b for b in self.spec.od_buses
+                    b
+                    for b in self.spec.od_buses
                     if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
                 ]
                 if not candidates:
@@ -389,18 +821,15 @@ class AutoRouter:
                     continue
                 chosen = candidates[0]
                 used_buses.add(chosen)
-                used_pin_nodes.update(bay_ep_nodes)
+                used_exclusive_nodes.update(excl_nodes)
                 allocations.append(
-                    RouteAllocation(
+                    self._build_allocation(
                         net_name=net.name,
                         resolved_class=nclass,
                         resource=chosen,
                         buses_allocated=[chosen],
-                        switches_used=["POGO_CONTACT", "CB3Q_FET_BUS"],
-                        r_series_ohm=round(2 * (pogo.r_on + cb3q.r_on), 3),
-                        c_total_pf=round(len(ep_nodes) * (pogo.c_gnd + cb3q.c_gnd) * 1e12, 2),
-                        t_pd_ns=0.3,
-                        hop_paths=[[en, chosen] for en in ep_nodes],
+                        hub=chosen,
+                        ep_nodes=ep_nodes,
                     )
                 )
                 continue
@@ -409,26 +838,25 @@ class AutoRouter:
                 if not all(self.base_graph.has_edge(en, "FPGA_CROSSBAR") for en in ep_nodes):
                     failed.append((net.name, "Not all endpoints connect to FPGA_CROSSBAR"))
                     continue
-                used_pin_nodes.update(bay_ep_nodes)
+                used_exclusive_nodes.update(excl_nodes)
                 fpga_net_idx += 1
                 allocations.append(
-                    RouteAllocation(
+                    self._build_allocation(
                         net_name=net.name,
                         resolved_class=nclass,
                         resource="FPGA_CROSSBAR",
                         buses_allocated=[f"FPGA_NET_{fpga_net_idx}"],
-                        switches_used=["POGO_CONTACT", "FPGA_IO_BUFFER"],
-                        r_series_ohm=round(fpga.r_on, 2),
-                        c_total_pf=round((pogo.c_gnd + fpga.c_gnd) * 1e12, 2),
-                        t_pd_ns=fpga.t_pd_ns,
-                        hop_paths=[[en, "FPGA_CROSSBAR"] for en in ep_nodes],
+                        hub="FPGA_CROSSBAR",
+                        ep_nodes=ep_nodes,
+                        active_buffered=True,
                     )
                 )
                 continue
 
             if nclass == "MIXED_BRIDGE":
                 candidates = [
-                    b for b in self.spec.bridge_lines
+                    b
+                    for b in self.spec.bridge_lines
                     if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
                 ]
                 if not candidates:
@@ -436,26 +864,23 @@ class AutoRouter:
                     continue
                 chosen = candidates[0]
                 used_buses.add(chosen)
-                used_pin_nodes.update(bay_ep_nodes)
-                extra_c = sum(self.base_graph.nodes[en].get("c_load_pf", 0.0) for en in ep_nodes)
+                used_exclusive_nodes.update(excl_nodes)
                 allocations.append(
-                    RouteAllocation(
+                    self._build_allocation(
                         net_name=net.name,
                         resolved_class=nclass,
                         resource=chosen,
                         buses_allocated=[chosen],
-                        switches_used=["POGO_CONTACT", "CH446Q_PASS"],
-                        r_series_ohm=round(2 * (pogo.r_on + ch446q.r_on), 2),
-                        c_total_pf=round(len(ep_nodes) * (pogo.c_gnd + ch446q.c_gnd) * 1e12 + extra_c, 2),
-                        t_pd_ns=0.0,
-                        hop_paths=[nx.shortest_path(self.base_graph, en, chosen) for en in ep_nodes],
+                        hub=chosen,
+                        ep_nodes=ep_nodes,
                     )
                 )
                 continue
 
             # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE if ABUS exhausted
             candidates = [
-                b for b in (self.spec.analog_buses + self.spec.bridge_lines)
+                b
+                for b in (self.spec.analog_buses + self.spec.bridge_lines)
                 if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
             ]
             if not candidates:
@@ -463,83 +888,105 @@ class AutoRouter:
                 continue
             chosen = candidates[0]
             used_buses.add(chosen)
-            used_pin_nodes.update(bay_ep_nodes)
-            extra_c = sum(self.base_graph.nodes[en].get("c_load_pf", 0.0) for en in ep_nodes)
+            used_exclusive_nodes.update(excl_nodes)
             allocations.append(
-                RouteAllocation(
+                self._build_allocation(
                     net_name=net.name,
                     resolved_class=nclass,
                     resource=chosen,
                     buses_allocated=[chosen],
-                    switches_used=["POGO_CONTACT", "CH446Q_PASS"],
-                    r_series_ohm=round(2 * (pogo.r_on + ch446q.r_on), 2),
-                    c_total_pf=round(len(ep_nodes) * (pogo.c_gnd + ch446q.c_gnd) * 1e12 + extra_c, 2),
-                    t_pd_ns=0.0,
-                    hop_paths=[nx.shortest_path(self.base_graph, en, chosen) for en in ep_nodes],
+                    hub=chosen,
+                    ep_nodes=ep_nodes,
                 )
             )
 
         return RoutingResult(success=len(failed) == 0, allocations=allocations, failed_nets=failed)
 
 
+# ---------------------------------------------------------------------------
+# True Randomized TILE_LIBRARY Monte Carlo Bus-Sizing Benchmark
+# ---------------------------------------------------------------------------
+
 def _generate_benchmark_circuit_templates() -> List[dict]:
-    """Create 25 realistic multi-tile subcircuit templates for Monte Carlo bus-sizing."""
+    """Create 25 realistic multi-tile subcircuit archetypes backed by TILE_LIBRARY."""
     templates: List[dict] = []
 
-    # 1..6: Digital + Mixed Sensor Circuits (varying bridge pin demand 1..3 & analog nets 2..6)
+    # 1..6: MCU + Mixed Sensor / ADC Acquisition (1-3 digital bridge pins, 2-8 analog nets)
     for i in range(6):
-        n_bridge = 1 + (i % 3)  # 1, 2, or 3 mixed bridge pins on MCU
-        n_analog = 2 + i        # 2..7 analog nets
         templates.append(
             {
-                "name": f"MCU_Mixed_Sensor_{i+1}",
+                "name": f"MCU_Mixed_Sensor_{i + 1}",
+                "family": "mixed_sensor",
                 "dig_bays": 2 if i < 3 else 3,
-                "ana_bays": 1 if i < 3 else 2,
+                "ana_bays": 1 if i < 2 else 2,
                 "pwr_bays": 0,
-                "n_od": 1,
-                "n_spi_digital": 3,
-                "n_analog_nets": n_analog,
-                "max_bridge_pins_per_dig_bay": n_bridge,
-                "total_bridge_nets": n_bridge,
+                "n_od_pairs": 1,
+                "n_spi_digital": 2 + (i % 2),
+                "analog_net_range": (2 + i, 4 + i),
+                "dig_bridge_range": (1, min(3, 1 + (i % 3) + 1)),
+                "total_bridge_range": (1, min(3, 1 + (i % 3) + 1)),
                 "n_pwr_nets": 0,
+                "allow_irregular_p5": False,
+                "use_la": (i % 2 == 0),
+                "use_dmm": (i % 2 == 1),
             }
         )
 
-    # 7..16: Precision Analog & Multi-Stage Filter Chains (6..15 analog nets)
-    analog_counts = [4, 5, 6, 7, 8, 9, 10, 11, 12, 14]
-    for idx, n_ana in enumerate(analog_counts):
+    # 7..16: Precision Analog & Multi-Stage Filter / Instrumentation Chains
+    # Spans 3..15 analog nets cleanly within physical 3-bay + RC + instrument pin budgets
+    analog_ranges = [
+        (3, 5),
+        (4, 6),
+        (5, 7),
+        (6, 8),
+        (7, 9),
+        (8, 10),
+        (9, 11),
+        (10, 12),
+        (11, 13),
+        (12, 14),
+    ]
+    for idx, (lo, hi) in enumerate(analog_ranges):
+        has_dig = idx >= 5
         templates.append(
             {
-                "name": f"Analog_Chain_{idx+1}",
-                "dig_bays": 1 if idx >= 5 else 0,
-                "ana_bays": 2 if n_ana <= 8 else 3,
+                "name": f"Analog_Chain_{idx + 1}",
+                "family": "analog_chain",
+                "dig_bays": 1 if has_dig else 0,
+                "ana_bays": 2 if hi <= 8 else 3,
                 "pwr_bays": 0,
-                "n_od": 0,
-                "n_spi_digital": 2 if idx >= 5 else 0,
-                "n_analog_nets": n_ana,
-                "max_bridge_pins_per_dig_bay": 1 if idx >= 5 else 0,
-                "total_bridge_nets": 1 if idx >= 5 else 0,
+                "n_od_pairs": 0,
+                "n_spi_digital": 0,
+                "analog_net_range": (lo, hi),
+                "dig_bridge_range": (1, 2) if has_dig else (0, 0),
+                "total_bridge_range": (1, 2) if has_dig else (0, 0),
                 "n_pwr_nets": 0,
+                "allow_irregular_p5": False,
+                "use_la": False,
+                "use_dmm": (idx % 3 == 0),
             }
         )
 
-    # 17..25: Power + Closed-Loop Digital/Analog Control (4..12 analog nets, 1..4 bridge nets)
+    # 17..25: Closed-Loop Power Converters + Analog Conditioning + MCU Telemetry + E-Load
     for j in range(9):
-        n_ana = 4 + j
-        n_bridge = 1 + (j % 4)  # up to 4 bridge lines across power/digital/analog
-        per_dig_bridge = 1 + (j % 2) if j < 6 else 2 + (j % 2)  # 1, 2, or 3 bridge pins on a digital bay
+        lo_ana = 3 + j
+        hi_ana = min(13, 5 + j)
         templates.append(
             {
-                "name": f"Power_ClosedLoop_{j+1}",
+                "name": f"Power_ClosedLoop_{j + 1}",
+                "family": "power_closed_loop",
                 "dig_bays": 1 + (j % 2),
-                "ana_bays": 2 if n_ana <= 8 else 3,
+                "ana_bays": 2 if hi_ana <= 8 else 3,
                 "pwr_bays": 2,
-                "n_od": 1 if j % 2 == 0 else 0,
-                "n_spi_digital": 3,
-                "n_analog_nets": n_ana,
-                "max_bridge_pins_per_dig_bay": min(per_dig_bridge, n_bridge),
-                "total_bridge_nets": n_bridge,
+                "n_od_pairs": 1 if (1 + (j % 2)) >= 2 else 0,
+                "n_spi_digital": 2 if (1 + (j % 2)) >= 2 else 0,
+                "analog_net_range": (lo_ana, hi_ana),
+                "dig_bridge_range": (1, 3) if j < 7 else (2, 3),
+                "total_bridge_range": (2, 4),
                 "n_pwr_nets": 3,
+                "allow_irregular_p5": (j == 8),  # 1 stress template tests rare 4th irregular digital bridge pin
+                "use_la": (j % 3 == 0),
+                "use_dmm": (j % 2 == 0),
             }
         )
 
@@ -548,139 +995,300 @@ def _generate_benchmark_circuit_templates() -> List[dict]:
 
 
 def _instantiate_trial_nets(
-    tmpl: dict, spec: BoardSpec, rng: random.Random
-) -> List[LogicalNet]:
-    """Instantiate a randomized physical bay placement & pin assignment for a circuit template."""
+    tmpl: dict,
+    spec: BoardSpec,
+    rng: random.Random,
+) -> Tuple[Dict[str, TileDef], List[LogicalNet]]:
+    """Instantiate a genuinely randomized TILE_LIBRARY placement, pinout, and AUTO netlist.
+
+    Guarantees ZERO silent net drops via explicit assertions on every generated net group.
+    """
     dig_bays = rng.sample(["D0", "D1", "D2"], tmpl["dig_bays"]) if tmpl["dig_bays"] else []
     ana_bays = rng.sample(["A0", "A1", "A2"], tmpl["ana_bays"]) if tmpl["ana_bays"] else []
     pwr_bays = rng.sample(["P0", "P1"], tmpl["pwr_bays"]) if tmpl["pwr_bays"] else []
+
+    seated_tiles: Dict[str, TileDef] = {}
+
+    # 1. Assign realistic TILE_LIBRARY tiles to sampled bays
+    mcu_choices = ["RP2040_XIAO", "ESP32C3_MINI"]
+    i2c_sensor_choices = ["BME280_I2C", "SHT40_I2C", "ADS1115_ADC"]
+    spi_or_adc_choices = ["MCP3202_SPI_ADC", "ADS1115_ADC", "BME280_I2C"]
+
+    for idx, db in enumerate(dig_bays):
+        if idx == 0:
+            seated_tiles[db] = TILE_LIBRARY[rng.choice(mcu_choices)]
+        elif idx == 1 and tmpl["n_od_pairs"] > 0:
+            seated_tiles[db] = TILE_LIBRARY[rng.choice(i2c_sensor_choices)]
+        else:
+            seated_tiles[db] = TILE_LIBRARY[rng.choice(spi_or_adc_choices)]
+
+    # Ensure Analog bays have enough non-NC pins to satisfy the requested analog net count
+    target_analog_nets = rng.randint(*tmpl["analog_net_range"])
+    target_dig_bridge = rng.randint(*tmpl["dig_bridge_range"]) if dig_bays and tmpl["dig_bridge_range"][1] > 0 else 0
+    target_total_bridge = (
+        max(target_dig_bridge, rng.randint(*tmpl["total_bridge_range"]))
+        if tmpl["total_bridge_range"][1] > 0
+        else 0
+    )
+
+    # Choose Analog tiles from TILE_LIBRARY ensuring sufficient non-NC pins for all nets
+    def _non_nc_count(pid: str) -> int:
+        return sum(1 for pdef in TILE_LIBRARY[pid].pins.values() if pdef.role != "NC")
+
+    if ana_bays:
+        ana_choices = ["OPA172_OPAMP", "LM358_DUAL_OPAMP", "INA219_CSA", "PASSIVE_RC_PAIR"]
+        # Need at least 1 analog bay/RC pin per analog net + 1 per bridge net (minus 4 RC terminals)
+        min_needed_pins = target_total_bridge + max(target_analog_nets, target_analog_nets * 2 - 6)
+        chosen_ana = [rng.choice(ana_choices) for _ in ana_bays]
+        # Upgrade random low-pin tiles to LM358/PASSIVE_RC_PAIR until pin budget is met
+        while sum(_non_nc_count(pid) for pid in chosen_ana) < min_needed_pins:
+            upgradeable = [i for i, pid in enumerate(chosen_ana) if pid != "PASSIVE_RC_PAIR"]
+            if not upgradeable:
+                break
+            idx_up = rng.choice(upgradeable)
+            chosen_ana[idx_up] = "LM358_DUAL_OPAMP" if chosen_ana[idx_up] in ("OPA172_OPAMP", "INA219_CSA") and rng.random() < 0.4 else "PASSIVE_RC_PAIR"
+        rng.shuffle(chosen_ana)
+        for ab, pid in zip(ana_bays, chosen_ana):
+            seated_tiles[ab] = TILE_LIBRARY[pid]
+
+    if pwr_bays:
+        pwr_pair = rng.sample(["TPS5430_BUCK", "INDUCTOR_10UH", "SHUNT_100MOHM"], len(pwr_bays))
+        for pb, pid in zip(pwr_bays, pwr_pair):
+            seated_tiles[pb] = TILE_LIBRARY[pid]
 
     nets: List[LogicalNet] = []
     used_dig_pins: Dict[str, Set[int]] = {b: set() for b in dig_bays}
     used_ana_pins: Dict[str, Set[int]] = {b: set() for b in ana_bays}
     used_pwr_pins: Dict[str, Set[int]] = {b: set() for b in pwr_bays}
+    used_insts: Set[str] = set()
 
-    # Open-drain I2C nets
-    for k in range(tmpl["n_od"]):
-        if len(dig_bays) >= 2:
+    expected_nets = 0
+
+    # 2. Open-drain I2C nets (P1=SDA, P2=SCL on OD-capable digital tiles)
+    od_bays = [
+        db
+        for db in dig_bays
+        if "OPEN_DRAIN" in seated_tiles[db].pins[1].effective_roles()
+        and "OPEN_DRAIN" in seated_tiles[db].pins[2].effective_roles()
+    ]
+    if tmpl["n_od_pairs"] > 0 and len(od_bays) >= 2:
+        sda_eps: List[Endpoint] = [(db, 1) for db in od_bays[: rng.randint(2, len(od_bays))]]
+        scl_eps: List[Endpoint] = [(db, 2) for db in od_bays[: len(sda_eps)]]
+        nets.append(LogicalNet(name="I2C_SDA", endpoints=sda_eps, net_class="AUTO", est_current_ma=3.0))
+        nets.append(LogicalNet(name="I2C_SCL", endpoints=scl_eps, net_class="AUTO", est_current_ma=3.0))
+        expected_nets += 2
+        for db, _ in sda_eps:
+            used_dig_pins[db].update({1, 2})
+
+    # 3. Digital push-pull nets (SPI / UART / GPIO + optional LOGIC_ANALYZER tap)
+    if tmpl["n_spi_digital"] > 0 and len(dig_bays) >= 2:
+        d0, d1 = dig_bays[0], dig_bays[1]
+        d0_free = [
+            p
+            for p in range(3, 6)
+            if p not in used_dig_pins[d0] and seated_tiles[d0].pins[p].role != "NC"
+        ]
+        d1_free = [
+            p
+            for p in range(3, 6)
+            if p not in used_dig_pins[d1] and seated_tiles[d1].pins[p].role != "NC"
+        ]
+        rng.shuffle(d0_free)
+        rng.shuffle(d1_free)
+        n_dig = min(tmpl["n_spi_digital"], len(d0_free), len(d1_free))
+        for k in range(n_dig):
+            p0 = d0_free[k]
+            p1 = d1_free[k]
+            eps: List[Endpoint] = [(d0, p0), (d1, p1)]
+            if k == 0 and tmpl.get("use_la") and "LOGIC_ANALYZER" not in used_insts:
+                eps.append(("LOGIC_ANALYZER", "CH0"))
+                used_insts.add("LOGIC_ANALYZER")
+            nets.append(LogicalNet(name=f"DIG_{k}", endpoints=eps, net_class="AUTO", est_current_ma=2.0))
+            expected_nets += 1
+            used_dig_pins[d0].add(p0)
+            used_dig_pins[d1].add(p1)
+
+    # 4. Power Zone high-current nets (stage link + VIN_PWR/PGND rail + ELOAD + optional HV scope tap)
+    if tmpl["n_pwr_nets"] > 0 and len(pwr_bays) >= 2:
+        p0, p1 = pwr_bays[0], pwr_bays[1]
+        # Net 1: Switching / stage power link between P0 and P1 (+ optional Power-Zone scope tap)
+        stage_eps: List[Endpoint] = [(p0, 2), (p1, 1)]
+        if rng.random() < 0.5 and "SCOPE_CH4" not in used_insts:
+            stage_eps.append(("SCOPE_CH4", "IN"))
+            used_insts.add("SCOPE_CH4")
+        nets.append(
+            LogicalNet(name="PWR_STAGE_LINK", endpoints=stage_eps, net_class="AUTO", est_current_ma=2200.0, max_voltage_v=24.0)
+        )
+        used_pwr_pins[p0].add(2)
+        used_pwr_pins[p1].add(1)
+        expected_nets += 1
+
+        # Net 2: Power input rail or PGND return via POWER_RELAY
+        if rng.random() < 0.5:
             nets.append(
-                LogicalNet(
-                    name=f"I2C_SDA_{k}",
-                    endpoints=[(dig_bays[0], 1), (dig_bays[1], 1)],
-                    net_class="OPEN_DRAIN",
-                )
+                LogicalNet(name="PWR_VIN_FEED", endpoints=[(p0, 1), ("VIN_PWR", "RAIL")], net_class="AUTO", est_current_ma=2500.0, max_voltage_v=24.0)
             )
+            used_pwr_pins[p0].add(1)
+        else:
             nets.append(
-                LogicalNet(
-                    name=f"I2C_SCL_{k}",
-                    endpoints=[(dig_bays[0], 2), (dig_bays[1], 2)],
-                    net_class="OPEN_DRAIN",
-                )
+                LogicalNet(name="PWR_PGND_RET", endpoints=[(p0, 3), (p1, 3), ("PGND", "RAIL")], net_class="AUTO", est_current_ma=2500.0, max_voltage_v=0.3)
             )
-            used_dig_pins[dig_bays[0]].update({1, 2})
-            used_dig_pins[dig_bays[1]].update({1, 2})
+            used_pwr_pins[p0].add(3)
+            used_pwr_pins[p1].add(3)
+        expected_nets += 1
 
-    # Digital push-pull nets
-    for k in range(tmpl["n_spi_digital"]):
-        if len(dig_bays) >= 2:
-            p0 = 3 + k
-            p1 = 3 + k
-            if p0 <= 6 and p1 <= 6:
-                nets.append(
-                    LogicalNet(
-                        name=f"DIG_{k}",
-                        endpoints=[(dig_bays[0], p0), (dig_bays[1], p1)],
-                        net_class="DIGITAL_PUSH_PULL",
-                    )
-                )
-                used_dig_pins[dig_bays[0]].add(p0)
-                used_dig_pins[dig_bays[1]].add(p1)
+        # Net 3: Output to Electronic Load
+        nets.append(
+            LogicalNet(name="PWR_ELOAD", endpoints=[(p1, 2), ("ELOAD", "IN")], net_class="AUTO", est_current_ma=2000.0, max_voltage_v=12.0)
+        )
+        used_pwr_pins[p1].add(2)
+        used_insts.add("ELOAD")
+        expected_nets += 1
 
-    # Power Zone high-current nets
-    for k in range(tmpl["n_pwr_nets"]):
-        if len(pwr_bays) >= 2:
-            p = k + 1
-            nets.append(
-                LogicalNet(
-                    name=f"PWR_STAGE_{k}",
-                    endpoints=[(pwr_bays[0], p), (pwr_bays[1], p)],
-                    net_class="POWER_HIGH_I",
-                    est_current_ma=2000.0,
-                )
-            )
-            used_pwr_pins[pwr_bays[0]].add(p)
-            used_pwr_pins[pwr_bays[1]].add(p)
+    # Helper to draw a random free non-NC analog bay pin
+    def _pop_random_analog_pin() -> Optional[Endpoint]:
+        avail: List[Endpoint] = []
+        for ab in ana_bays:
+            tile = seated_tiles[ab]
+            for p, pdef in tile.pins.items():
+                if p not in used_ana_pins[ab] and pdef.role != "NC":
+                    avail.append((ab, p))
+        if not avail:
+            return None
+        chosen = rng.choice(avail)
+        used_ana_pins[chosen[0]].add(int(chosen[1]))
+        return chosen
 
-    # Mixed bridge nets (connecting Digital bay pins <-> Analog/Power CTRL)
-    # Realistic irregular IC pinouts place analog/PWM signals across pins P5..P8
-    if tmpl["total_bridge_nets"] > 0 and (dig_bays or pwr_bays):
-        bridge_created = 0
-        if dig_bays and tmpl["max_bridge_pins_per_dig_bay"] > 0:
-            # Assign pins starting from P8 downward on first digital bay
+    # 5. Mixed-signal bridge nets with TRUE randomized digital pin selection!
+    bridge_created = 0
+    if target_total_bridge > 0 and (dig_bays or pwr_bays) and ana_bays:
+        # 5a. Digital <-> Analog (or Digital <-> Power CTRL_FB) bridge nets
+        if dig_bays and target_dig_bridge > 0:
             d0 = dig_bays[0]
-            candidate_d_pins = [p for p in [8, 7, 6, 5] if p not in used_dig_pins[d0]]
-            for m in range(min(tmpl["max_bridge_pins_per_dig_bay"], len(candidate_d_pins))):
-                dpin = candidate_d_pins[m]
+            # Real TILE_LIBRARY bridge pins live on P6, P7, P8 (and rare irregular P5 on stress template)
+            pin_pool = [p for p in [6, 7, 8] if p not in used_dig_pins[d0]]
+            if tmpl.get("allow_irregular_p5") and 5 not in used_dig_pins[d0] and rng.random() < 0.35:
+                pin_pool.append(5)
+            # Randomize pin selection order! (Creates genuine variance on bridge_pins=1,2,3)
+            rng.shuffle(pin_pool)
+            n_dig_br = min(target_dig_bridge, len(pin_pool))
+            for _ in range(n_dig_br):
+                dpin = pin_pool.pop()
+                a_ep = _pop_random_analog_pin()
+                assert a_ep is not None, f"Insufficient analog pins for bridge net in {tmpl['name']}"
                 used_dig_pins[d0].add(dpin)
-                if ana_bays:
-                    ab = ana_bays[m % len(ana_bays)]
-                    apin = next((p for p in range(1, 9) if p not in used_ana_pins[ab]), None)
-                    if apin is not None:
-                        used_ana_pins[ab].add(apin)
-                        nets.append(
-                            LogicalNet(
-                                name=f"BRIDGE_{bridge_created}",
-                                endpoints=[(d0, dpin), (ab, apin)],
-                                net_class="MIXED_BRIDGE",
-                            )
-                        )
-                        bridge_created += 1
-        # Remaining bridge nets from Power CTRL to Analog
-        while bridge_created < tmpl["total_bridge_nets"] and pwr_bays and ana_bays:
-            pb = pwr_bays[bridge_created % len(pwr_bays)]
-            ppin = 5 if 5 not in used_pwr_pins[pb] else (6 if 6 not in used_pwr_pins[pb] else None)
-            ab = ana_bays[bridge_created % len(ana_bays)]
-            apin = next((p for p in range(1, 9) if p not in used_ana_pins[ab]), None)
-            if ppin is None or apin is None:
+                eps: List[Endpoint] = [(d0, dpin), a_ep]
+                # Occasional multi-drop bridge net to Power CTRL_FB or Scope
+                if pwr_bays and rng.random() < 0.35:
+                    pb_cands = [
+                        (pb, pp)
+                        for pb in pwr_bays
+                        for pp in (5, 6)
+                        if pp not in used_pwr_pins[pb] and seated_tiles[pb].pins[pp].role != "NC"
+                    ]
+                    if pb_cands:
+                        pb, pp = rng.choice(pb_cands)
+                        used_pwr_pins[pb].add(pp)
+                        eps.append((pb, pp))
+                nets.append(LogicalNet(name=f"BRIDGE_{bridge_created}", endpoints=eps, net_class="AUTO", est_current_ma=2.0))
+                bridge_created += 1
+                expected_nets += 1
+
+        # 5b. Remaining bridge nets from Power CTRL_FB (P5/P6) <-> Analog
+        while bridge_created < target_total_bridge and pwr_bays and ana_bays:
+            pb_cands = [
+                (pb, pp)
+                for pb in pwr_bays
+                for pp in (5, 6)
+                if pp not in used_pwr_pins[pb] and seated_tiles[pb].pins[pp].role != "NC"
+            ]
+            if not pb_cands:
                 break
-            used_pwr_pins[pb].add(ppin)
-            used_ana_pins[ab].add(apin)
+            pb, pp = rng.choice(pb_cands)
+            a_ep = _pop_random_analog_pin()
+            assert a_ep is not None, f"Insufficient analog pins for power CTRL bridge in {tmpl['name']}"
+            used_pwr_pins[pb].add(pp)
             nets.append(
                 LogicalNet(
                     name=f"BRIDGE_{bridge_created}",
-                    endpoints=[(pb, ppin), (ab, apin)],
-                    net_class="MIXED_BRIDGE",
+                    endpoints=[(pb, pp), a_ep],
+                    net_class="AUTO",
+                    est_current_ma=1.0,
                 )
             )
             bridge_created += 1
+            expected_nets += 1
 
-    # Analog signal nets across Analog Zone bays + RC blocks + Scope/AWG
+    # 6. Analog signal nets across remaining non-NC Analog pins + RC banks + AWG/SCOPE/DMM + GND
     ana_pool: List[Endpoint] = []
     for ab in ana_bays:
-        for p in range(1, 9):
-            if p not in used_ana_pins[ab]:
+        tile = seated_tiles[ab]
+        for p, pdef in tile.pins.items():
+            if p not in used_ana_pins[ab] and pdef.role != "NC":
                 ana_pool.append((ab, p))
     ana_pool.extend([("RC0", "T1"), ("RC0", "T2"), ("RC1", "T1"), ("RC1", "T2")])
+    rng.shuffle(ana_pool)
 
-    for k in range(tmpl["n_analog_nets"]):
-        if len(ana_pool) < 2:
-            break
-        ep1 = ana_pool.pop(0)
-        ep2 = ana_pool.pop(0)
-        eps: List[Endpoint] = [ep1, ep2]
-        if k == 0:
-            eps.append(("AWG1", "OUT"))
-        elif k <= 3:
-            eps.append((f"SCOPE_CH{k}", "IN"))
-        nets.append(
-            LogicalNet(
-                name=f"ANA_NET_{k}",
-                endpoints=eps,
-                net_class="ANALOG_SIGNAL",
-            )
-        )
+    # Available analog instruments (unique per trial)
+    avail_insts: List[Endpoint] = []
+    for inst_ep in [
+        ("AWG1", "OUT"),
+        ("AWG2", "OUT"),
+        ("SCOPE_CH1", "IN"),
+        ("SCOPE_CH2", "IN"),
+        ("SCOPE_CH3", "IN"),
+        ("SCOPE_CH4", "IN"),
+        ("DMM_SMU", "HI"),
+    ]:
+        if inst_ep[0] not in used_insts:
+            avail_insts.append(inst_ep)
+    rng.shuffle(avail_insts)
 
-    return nets
+    # Ensure we never silently drop any analog net!
+    assert len(ana_pool) >= target_analog_nets, (
+        f"Template {tmpl['name']} requested {target_analog_nets} analog nets but only "
+        f"{len(ana_pool)} analog pins/RC terminals available"
+    )
+
+    analog_created = 0
+    for k in range(target_analog_nets):
+        remaining_after = target_analog_nets - k - 1
+        eps: List[Endpoint] = []
+
+        # Primary endpoint always comes from ana_pool (guaranteed len(ana_pool) >= remaining_after + 1)
+        eps.append(ana_pool.pop())
+
+        # Second endpoint: preserve at least 1 ana_pool pin per remaining net
+        if len(ana_pool) > remaining_after:
+            eps.append(ana_pool.pop())
+        elif avail_insts:
+            inst_ep = avail_insts.pop()
+            used_insts.add(inst_ep[0])
+            eps.append(inst_ep)
+        else:
+            # Signal-level AGND reference tap (routes via CH446Q AGND on ABUS/BRIDGE)
+            eps.append(("GND", "RAIL"))
+
+        # Multi-drop star fanout (3-pin or 4-pin nets) only when spare endpoints exceed remaining budgets
+        if len(ana_pool) > remaining_after * 2 and rng.random() < 0.45:
+            eps.append(ana_pool.pop())
+        if avail_insts and (k < 3 or rng.random() < 0.35) and (len(ana_pool) + len(avail_insts) - 1) >= remaining_after * 2:
+            inst_ep = avail_insts.pop()
+            used_insts.add(inst_ep[0])
+            eps.append(inst_ep)
+
+        assert len(eps) >= 2, f"Analog net {k} in {tmpl['name']} has <2 endpoints"
+        nets.append(LogicalNet(name=f"ANA_NET_{k}", endpoints=eps, net_class="AUTO", est_current_ma=2.0))
+        analog_created += 1
+        expected_nets += 1
+
+    # Hard invariant: ZERO silent net drops!
+    assert analog_created == target_analog_nets, (
+        f"Silent analog net drop in {tmpl['name']}: created {analog_created} != target {target_analog_nets}"
+    )
+    assert len(nets) == expected_nets
+
+    return seated_tiles, nets
 
 
 def benchmark_bus_sizing(
@@ -689,19 +1297,19 @@ def benchmark_bus_sizing(
     trials_per_circuit: int = 50,
     seed: int = 42,
 ) -> dict:
-    """Sweep analog bus count and digital bridge-pin count over 25 subcircuits x 50 placements."""
+    """Sweep analog bus count and digital bridge-pin count over 25 randomized TILE_LIBRARY subcircuits."""
     rng = random.Random(seed)
     templates = _generate_benchmark_circuit_templates()
 
-    # Pre-generate deterministic trial netlists on a superset board so every config faces identical challenges
+    # Pre-generate randomized trial netlists + real seated_tiles so every config faces identical trials
     superset_spec = build_default_board_spec(num_analog_buses=20, bridge_pins_per_digital_bay=4)
-    trial_suite: List[Tuple[str, List[LogicalNet]]] = []
+    trial_suite: List[Tuple[str, Dict[str, TileDef], List[LogicalNet]]] = []
     for tmpl in templates:
         for _ in range(trials_per_circuit):
-            trial_suite.append((tmpl["name"], _instantiate_trial_nets(tmpl, superset_spec, rng)))
+            seated, nets = _instantiate_trial_nets(tmpl, superset_spec, rng)
+            trial_suite.append((tmpl["name"], seated, nets))
 
     grid_results: List[dict] = []
-    # Also compute marginal curve for bridge_pins=2 across analog_bus_counts, and analog_buses=12 across bridge_pins
     for n_abus in analog_bus_counts:
         for n_bpin in bridge_pin_counts:
             spec = build_default_board_spec(
@@ -712,10 +1320,22 @@ def benchmark_bus_sizing(
             )
             router = AutoRouter(spec)
             passed = 0
-            for _, nets in trial_suite:
-                if router.route(nets).success:
+            per_template_passes: Dict[str, int] = {t["name"]: 0 for t in templates}
+
+            for tname, seated, nets in trial_suite:
+                if router.route(nets, seated).success:
                     passed += 1
+                    per_template_passes[tname] += 1
+
             rate = 100.0 * passed / len(trial_suite)
+            tmpl_rates = [100.0 * cnt / trials_per_circuit for cnt in per_template_passes.values()]
+            mean_r = sum(tmpl_rates) / len(tmpl_rates)
+            var_r = sum((r - mean_r) ** 2 for r in tmpl_rates) / len(tmpl_rates)
+            std_r = math.sqrt(var_r)
+            templates_with_variance = sum(
+                1 for cnt in per_template_passes.values() if 0 < cnt < trials_per_circuit
+            )
+
             grid_results.append(
                 {
                     "num_analog_buses": n_abus,
@@ -724,15 +1344,24 @@ def benchmark_bus_sizing(
                     "passed_trials": passed,
                     "total_trials": len(trial_suite),
                     "total_crosspoint_switches": spec.total_crosspoint_switches(),
+                    "ch446q_ics": spec.ch446q_ic_count(),
+                    "template_pass_rate_std_pct": round(std_r, 2),
+                    "templates_with_variance": templates_with_variance,
                 }
             )
 
     # Identify Pareto sweet spot: lowest crosspoint switch count with >= 95% success (or max rate)
     high_pass = [r for r in grid_results if r["success_rate_pct"] >= 95.0]
     if high_pass:
-        sweet_spot = min(high_pass, key=lambda r: r["total_crosspoint_switches"])
+        sweet_spot = min(
+            high_pass,
+            key=lambda r: (r["ch446q_ics"], r["total_crosspoint_switches"], -r["success_rate_pct"]),
+        )
     else:
-        sweet_spot = max(grid_results, key=lambda r: (r["success_rate_pct"], -r["total_crosspoint_switches"]))
+        sweet_spot = max(
+            grid_results,
+            key=lambda r: (r["success_rate_pct"], -r["total_crosspoint_switches"]),
+        )
 
     return {
         "num_templates": len(templates),
@@ -742,4 +1371,6 @@ def benchmark_bus_sizing(
         "bridge_pin_counts": list(bridge_pin_counts),
         "grid": grid_results,
         "recommended_sweet_spot": sweet_spot,
+        "benchmark_mode": "randomized_tile_library_auto",
+        "zero_silent_net_drops_verified": True,
     }

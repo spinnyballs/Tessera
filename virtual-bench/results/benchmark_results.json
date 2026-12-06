@@ -1,6 +1,6 @@
 {
-  "generated_at_epoch": 1796345991.6112316,
-  "elapsed_sec": 29.98,
+  "generated_at_epoch": 1796518048.6777425,
+  "elapsed_sec": 24.11,
   "switch_models": {
     "PWR_CLAMP_FET": {
       "name": "PWR_CLAMP_FET",
@@ -10,7 +10,9 @@
       "v_min": -15.0,
       "v_max": 15.0,
       "t_pd_ns": 0.0,
-      "description": "Per-pin low-Rds(on) MOSFET clamping tile pin to bay power rail or GND"
+      "l_nh": 2.0,
+      "c_oss": 1.8e-11,
+      "description": "Per-pin low-Rds(on) clamp MOSFET (deferred from Rev-1; kept for future rev modeling)"
     },
     "POGO_CONTACT": {
       "name": "POGO_CONTACT",
@@ -20,7 +22,21 @@
       "v_min": -36.0,
       "v_max": 36.0,
       "t_pd_ns": 0.0,
-      "description": "Gold-plated spring leaf / pogo contact between baseboard and tile"
+      "l_nh": 2.5,
+      "c_oss": 0.0,
+      "description": "Gold-plated spring leaf / pogo signal contact between baseboard and tile"
+    },
+    "POWER_CONTACT": {
+      "name": "POWER_CONTACT",
+      "r_on": 0.012,
+      "c_gnd": 2.5e-12,
+      "i_max": 5.0,
+      "v_min": -40.0,
+      "v_max": 40.0,
+      "t_pd_ns": 0.0,
+      "l_nh": 1.5,
+      "c_oss": 0.0,
+      "description": "Paired heavy high-current spring-leaf power contact for Power Zone P1-P4 (5A/40V)"
     },
     "CH446Q_PASS": {
       "name": "CH446Q_PASS",
@@ -30,7 +46,9 @@
       "v_min": -12.0,
       "v_max": 12.0,
       "t_pd_ns": 0.0,
-      "description": "8x16 analog crosspoint switch pass element (one switch hop)"
+      "l_nh": 3.0,
+      "c_oss": 1.2e-11,
+      "description": "WCH CH446Q 8x16 analog crosspoint switch pass element (one switch hop)"
     },
     "CB3Q_FET_BUS": {
       "name": "CB3Q_FET_BUS",
@@ -39,7 +57,9 @@
       "i_max": 0.064,
       "v_min": 0.0,
       "v_max": 5.0,
-      "t_pd_ns": 0.0,
+      "t_pd_ns": 0.25,
+      "l_nh": 1.8,
+      "c_oss": 3.5e-12,
       "description": "SN74CB3Q low-capacitance passive FET bus switch for I2C/1-Wire"
     },
     "FPGA_IO_BUFFER": {
@@ -50,6 +70,8 @@
       "v_min": -0.3,
       "v_max": 3.6,
       "t_pd_ns": 5.0,
+      "l_nh": 3.5,
+      "c_oss": 6e-12,
       "description": "100 Ohm protection + 3.3V clamped FPGA IOB with 5ns crossbar delay"
     },
     "POWER_RELAY": {
@@ -60,7 +82,9 @@
       "v_min": -40.0,
       "v_max": 40.0,
       "t_pd_ns": 0.0,
-      "description": "Low-resistance Power Zone electromechanical / heavy MOSFET relay"
+      "l_nh": 4.0,
+      "c_oss": 5e-12,
+      "description": "Low-resistance Power Zone electromechanical / heavy MOSFET relay (5A/40V)"
     }
   },
   "tile_library": {
@@ -79,7 +103,14 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "OPEN_DRAIN",
+            "DIG_IO",
+            "DIG_OUT",
+            "DIG_IN"
+          ],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -88,7 +119,14 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "OPEN_DRAIN",
+            "DIG_IO",
+            "DIG_OUT",
+            "DIG_IN"
+          ],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -97,7 +135,13 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_OUT",
+            "DIG_IO",
+            "DIG_IN"
+          ],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -106,7 +150,13 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_OUT",
+            "DIG_IO",
+            "DIG_IN"
+          ],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -115,7 +165,13 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 1.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_IN",
+            "DIG_IO",
+            "DIG_OUT"
+          ],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -124,7 +180,13 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 2.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_OUT",
+            "DIG_IO",
+            "ANALOG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
@@ -133,7 +195,13 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "ANALOG_IN",
+            "DIG_IN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
@@ -142,11 +210,23 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 2.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "ANALOG_IO",
+            "DIG_OUT",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 101,
-      "description": "Dual-core MCU carrier with I2C on P1-P2, SPI on P3-P5, PWM/ADC bridge on P7-P8"
+      "description": "Dual-core MCU 2U carrier (primary 8 signal pins + dedicated VDD_DIG/GND pads): I2C on P1-P2, SPI on P3-P5, bridge/GPIO/ADC/PWM on P6-P8",
+      "power_pads": [
+        "VDD_DIG",
+        "GND"
+      ],
+      "est_supply_ma": 45.0,
+      "footprint_u": 2
     },
     "ESP32C3_MINI": {
       "part_id": "ESP32C3_MINI",
@@ -163,7 +243,12 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "OPEN_DRAIN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -172,7 +257,12 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "OPEN_DRAIN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -181,7 +271,12 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 4.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_OUT",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -190,25 +285,41 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 1.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_IN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
-          "name": "VDD",
-          "role": "PWR_POS",
+          "name": "SPI_CS",
+          "role": "DIG_OUT",
           "max_v": 3.6,
           "min_v": -0.3,
-          "est_current_ma": 80.0,
-          "notes": ""
+          "est_current_ma": 2.0,
+          "notes": "",
+          "allowed_roles": [
+            "DIG_OUT",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
+          "name": "ADC0",
+          "role": "ANALOG_IN",
+          "max_v": 3.3,
           "min_v": -0.3,
-          "est_current_ma": 80.0,
-          "notes": ""
+          "est_current_ma": 0.5,
+          "notes": "",
+          "allowed_roles": [
+            "ANALOG_IN",
+            "DIG_IN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
@@ -217,7 +328,13 @@
           "max_v": 3.3,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "ANALOG_IN",
+            "DIG_IN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
@@ -226,11 +343,23 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 2.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "ANALOG_IO",
+            "DIG_OUT",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 102,
-      "description": "RISC-V Wi-Fi/BLE MCU carrier"
+      "description": "RISC-V Wi-Fi/BLE MCU 2U carrier with dedicated VDD_DIG/GND pads and pure signal P1-P8",
+      "power_pads": [
+        "VDD_DIG",
+        "GND"
+      ],
+      "est_supply_ma": 80.0,
+      "footprint_u": 2
     },
     "BME280_I2C": {
       "part_id": "BME280_I2C",
@@ -247,7 +376,13 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 3.0,
-          "notes": ""
+          "notes": "I2C SDA or SPI SDI",
+          "allowed_roles": [
+            "OPEN_DRAIN",
+            "DIG_IN",
+            "DIG_IO"
+          ],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -256,7 +391,12 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 3.0,
-          "notes": ""
+          "notes": "I2C SCL or SPI SCK",
+          "allowed_roles": [
+            "OPEN_DRAIN",
+            "DIG_IN"
+          ],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -265,7 +405,9 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -274,7 +416,12 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "I2C address strap or SPI SDO",
+          "allowed_roles": [
+            "DIG_IN",
+            "DIG_OUT"
+          ],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -283,7 +430,9 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -292,29 +441,41 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
+          "name": "NC3",
+          "role": "NC",
+          "max_v": 3.6,
           "min_v": -0.3,
-          "est_current_ma": 2.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
-          "name": "VDD",
-          "role": "PWR_POS",
+          "name": "NC4",
+          "role": "NC",
           "max_v": 3.6,
           "min_v": -0.3,
-          "est_current_ma": 2.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 103,
-      "description": "3.3V max I2C/SPI environmental sensor on 1U-Small-IC carrier"
+      "description": "3.3V max I2C/SPI environmental sensor on 1U-Small-IC carrier (dedicated VDD_DIG/GND pads)",
+      "power_pads": [
+        "VDD_DIG",
+        "GND"
+      ],
+      "est_supply_ma": 2.0,
+      "footprint_u": 1
     },
     "SHT40_I2C": {
       "part_id": "SHT40_I2C",
@@ -331,7 +492,9 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 3.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -340,65 +503,85 @@
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 3.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
-          "name": "VDD",
-          "role": "PWR_POS",
-          "max_v": 3.6,
-          "min_v": -0.3,
-          "est_current_ma": 1.5,
-          "notes": ""
-        },
-        "4": {
-          "pin_num": 4,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
-          "min_v": -0.3,
-          "est_current_ma": 1.5,
-          "notes": ""
-        },
-        "5": {
-          "pin_num": 5,
           "name": "NC1",
           "role": "NC",
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
-        "6": {
-          "pin_num": 6,
+        "4": {
+          "pin_num": 4,
           "name": "NC2",
           "role": "NC",
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
-        "7": {
-          "pin_num": 7,
+        "5": {
+          "pin_num": 5,
           "name": "NC3",
           "role": "NC",
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
-        "8": {
-          "pin_num": 8,
+        "6": {
+          "pin_num": 6,
           "name": "NC4",
           "role": "NC",
           "max_v": 3.6,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
+        },
+        "7": {
+          "pin_num": 7,
+          "name": "NC5",
+          "role": "NC",
+          "max_v": 3.6,
+          "min_v": -0.3,
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
+        },
+        "8": {
+          "pin_num": 8,
+          "name": "NC6",
+          "role": "NC",
+          "max_v": 3.6,
+          "min_v": -0.3,
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 104,
-      "description": "I2C precision temp/humidity sensor"
+      "description": "I2C precision temp/humidity sensor with dedicated VDD_DIG/GND pads",
+      "power_pads": [
+        "VDD_DIG",
+        "GND"
+      ],
+      "est_supply_ma": 1.5,
+      "footprint_u": 1
     },
     "MCP3202_SPI_ADC": {
       "part_id": "MCP3202_SPI_ADC",
@@ -415,7 +598,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -424,7 +609,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -433,7 +620,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -442,25 +631,31 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 2.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
-          "name": "VDD",
-          "role": "PWR_POS",
+          "name": "NC1",
+          "role": "NC",
           "max_v": 5.5,
           "min_v": -0.3,
-          "est_current_ma": 2.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
+          "name": "VREF",
+          "role": "ANALOG_IN",
+          "max_v": 5.5,
           "min_v": -0.3,
-          "est_current_ma": 2.0,
-          "notes": ""
+          "est_current_ma": 0.2,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
@@ -469,7 +664,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
@@ -478,11 +675,19 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 105,
-      "description": "Mixed-signal SPI ADC with digital bus on P1-P4 and analog inputs on P7-P8"
+      "description": "Mixed-signal SPI ADC with digital bus on P1-P4 and analog VREF/CH0/CH1 on bridge pins P6-P8",
+      "power_pads": [
+        "VDD_DIG",
+        "GND"
+      ],
+      "est_supply_ma": 2.0,
+      "footprint_u": 1
     },
     "ADS1115_ADC": {
       "part_id": "ADS1115_ADC",
@@ -499,7 +704,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 3.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -508,7 +715,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 3.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -517,7 +726,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -526,25 +737,34 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 1.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [
+            "DIG_OUT",
+            "OPEN_DRAIN"
+          ],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
+          "name": "NC1",
+          "role": "NC",
+          "max_v": 5.5,
           "min_v": -0.3,
-          "est_current_ma": 1.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
-          "name": "VDD",
-          "role": "PWR_POS",
+          "name": "AIN2",
+          "role": "ANALOG_IN",
           "max_v": 5.5,
           "min_v": -0.3,
-          "est_current_ma": 1.0,
-          "notes": ""
+          "est_current_ma": 0.1,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
@@ -553,7 +773,9 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
@@ -562,11 +784,19 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 106,
-      "description": "16-bit I2C ADC with analog inputs on bridge pins"
+      "description": "16-bit I2C ADC with analog inputs AIN2/AIN0/AIN1 on Digital bridge pins P6-P8",
+      "power_pads": [
+        "VDD_DIG",
+        "GND"
+      ],
+      "est_supply_ma": 1.0,
+      "footprint_u": 2
     },
     "OPA172_OPAMP": {
       "part_id": "OPA172_OPAMP",
@@ -574,7 +804,7 @@
       "part_name": "TI OPA172 36V 10MHz Op-Amp",
       "preferred_zone": "ANALOG",
       "v_supply_min": 4.5,
-      "v_supply_max": 12.0,
+      "v_supply_max": 24.0,
       "pins": {
         "1": {
           "pin_num": 1,
@@ -583,7 +813,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -592,7 +824,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -601,25 +835,31 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
-          "name": "V_NEG",
-          "role": "PWR_NEG",
-          "max_v": 0.3,
-          "min_v": -12.0,
-          "est_current_ma": 5.0,
-          "notes": ""
-        },
-        "5": {
-          "pin_num": 5,
           "name": "NC2",
           "role": "NC",
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
+        },
+        "5": {
+          "pin_num": 5,
+          "name": "NC3",
+          "role": "NC",
+          "max_v": 12.0,
+          "min_v": -12.0,
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -628,29 +868,42 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 10.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
-          "name": "V_POS",
-          "role": "PWR_POS",
-          "max_v": 12.0,
-          "min_v": -0.3,
-          "est_current_ma": 5.0,
-          "notes": ""
-        },
-        "8": {
-          "pin_num": 8,
-          "name": "NC3",
+          "name": "NC4",
           "role": "NC",
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
+        },
+        "8": {
+          "pin_num": 8,
+          "name": "NC5",
+          "role": "NC",
+          "max_v": 12.0,
+          "min_v": -12.0,
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 201,
-      "description": "Precision single op-amp in standard SOIC-8 1-to-1 pinout"
+      "description": "Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads",
+      "power_pads": [
+        "VPOS",
+        "VNEG",
+        "GND"
+      ],
+      "est_supply_ma": 5.0,
+      "footprint_u": 1
     },
     "LM358_DUAL_OPAMP": {
       "part_id": "LM358_DUAL_OPAMP",
@@ -667,7 +920,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 10.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -676,7 +931,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -685,16 +942,20 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
+          "name": "NC1",
+          "role": "NC",
+          "max_v": 12.0,
           "min_v": -0.3,
-          "est_current_ma": 15.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -703,7 +964,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -712,7 +975,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
@@ -721,25 +986,35 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 10.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
-          "name": "VCC",
-          "role": "PWR_POS",
+          "name": "NC2",
+          "role": "NC",
           "max_v": 12.0,
           "min_v": -0.3,
-          "est_current_ma": 15.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 202,
-      "description": "Dual general-purpose op-amp in SOIC-8 1-to-1 pinout"
+      "description": "Single-supply dual general-purpose op-amp with dedicated VPOS/GND pads",
+      "power_pads": [
+        "VPOS",
+        "GND"
+      ],
+      "est_supply_ma": 15.0,
+      "footprint_u": 1
     },
     "INA219_CSA": {
       "part_id": "INA219_CSA",
       "tile_type": "1U-Small-IC",
-      "part_name": "INA180 / Current Sense Amp",
+      "part_name": "TI INA180 Analog Current Sense Amp (Tile Key: INA219_CSA)",
       "preferred_zone": "ANALOG",
       "v_supply_min": 2.7,
       "v_supply_max": 5.5,
@@ -751,16 +1026,20 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
-          "name": "GND",
-          "role": "PWR_GND",
-          "max_v": 0.3,
+          "name": "NC1",
+          "role": "NC",
+          "max_v": 5.5,
           "min_v": -0.3,
-          "est_current_ma": 2.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -769,7 +1048,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "High-CMVR sense input",
+          "allowed_roles": [],
+          "overvoltage_tolerant": true
         },
         "4": {
           "pin_num": 4,
@@ -778,16 +1059,20 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "High-CMVR sense input",
+          "allowed_roles": [],
+          "overvoltage_tolerant": true
         },
         "5": {
           "pin_num": 5,
-          "name": "VS",
-          "role": "PWR_POS",
+          "name": "NC2",
+          "role": "NC",
           "max_v": 5.5,
           "min_v": -0.3,
-          "est_current_ma": 2.0,
-          "notes": ""
+          "est_current_ma": 0.0,
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -796,29 +1081,41 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.1,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
-          "name": "NC1",
+          "name": "NC3",
           "role": "NC",
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
-          "name": "NC2",
+          "name": "NC4",
           "role": "NC",
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 203,
-      "description": "Analog current sense amplifier"
+      "description": "Analog high-side current sense amplifier (INA180 topology; key INA219_CSA retained for backwards compatibility \u2014 distinct from baseboard I2C INA219 bay telemetry monitors)",
+      "power_pads": [
+        "VPOS",
+        "GND"
+      ],
+      "est_supply_ma": 2.0,
+      "footprint_u": 1
     },
     "PASSIVE_RC_PAIR": {
       "part_id": "PASSIVE_RC_PAIR",
@@ -826,7 +1123,7 @@
       "part_name": "Dual Discrete R/C Network Tile",
       "preferred_zone": "ANALOG",
       "v_supply_min": 0.0,
-      "v_supply_max": 25.0,
+      "v_supply_max": 12.0,
       "pins": {
         "1": {
           "pin_num": 1,
@@ -835,7 +1132,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -844,7 +1143,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -853,7 +1154,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -862,7 +1165,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -871,7 +1176,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -880,7 +1187,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "7": {
           "pin_num": 7,
@@ -889,7 +1198,9 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "8": {
           "pin_num": 8,
@@ -898,11 +1209,16 @@
           "max_v": 12.0,
           "min_v": -12.0,
           "est_current_ma": 5.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 204,
-      "description": "2 independent resistors + 2 capacitors on 1U-Passive breakout"
+      "description": "2 independent resistors + 2 capacitors on 1U-Passive breakout (matrix +/-12V rated)",
+      "power_pads": [],
+      "est_supply_ma": 0.0,
+      "footprint_u": 1
     },
     "TPS5430_BUCK": {
       "part_id": "TPS5430_BUCK",
@@ -919,7 +1235,9 @@
           "max_v": 36.0,
           "min_v": -0.3,
           "est_current_ma": 3000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -928,7 +1246,9 @@
           "max_v": 36.0,
           "min_v": -0.3,
           "est_current_ma": 3000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -937,7 +1257,9 @@
           "max_v": 0.3,
           "min_v": -0.3,
           "est_current_ma": 3000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -946,7 +1268,9 @@
           "max_v": 24.0,
           "min_v": -0.3,
           "est_current_ma": 3000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -955,7 +1279,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": true
         },
         "6": {
           "pin_num": 6,
@@ -964,11 +1290,19 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 301,
-      "description": "High-current buck converter IC + diode + bootstrap on 1U-Power carrier"
+      "description": "High-current buck converter IC + diode + bootstrap on 1U-Power carrier (5A/40V contacts on P1-P4)",
+      "power_pads": [
+        "VIN_PWR",
+        "PGND"
+      ],
+      "est_supply_ma": 3000.0,
+      "footprint_u": 1
     },
     "INDUCTOR_10UH": {
       "part_id": "INDUCTOR_10UH",
@@ -985,7 +1319,9 @@
           "max_v": 40.0,
           "min_v": -0.3,
           "est_current_ma": 4000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -994,7 +1330,9 @@
           "max_v": 40.0,
           "min_v": -0.3,
           "est_current_ma": 4000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -1003,7 +1341,9 @@
           "max_v": 0.3,
           "min_v": -0.3,
           "est_current_ma": 4000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -1012,7 +1352,9 @@
           "max_v": 40.0,
           "min_v": -0.3,
           "est_current_ma": 4000.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -1021,7 +1363,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "6": {
           "pin_num": 6,
@@ -1030,11 +1374,16 @@
           "max_v": 5.5,
           "min_v": -0.3,
           "est_current_ma": 0.5,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         }
       },
       "apriltag_id": 302,
-      "description": "Power inductor + output cap carrier for Power Zone"
+      "description": "Power inductor + output cap carrier for Power Zone (5A/40V contacts on P1-P4)",
+      "power_pads": [],
+      "est_supply_ma": 0.0,
+      "footprint_u": 1
     },
     "SHUNT_100MOHM": {
       "part_id": "SHUNT_100MOHM",
@@ -1051,7 +1400,9 @@
           "max_v": 36.0,
           "min_v": -0.3,
           "est_current_ma": 3500.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "2": {
           "pin_num": 2,
@@ -1060,7 +1411,9 @@
           "max_v": 36.0,
           "min_v": -0.3,
           "est_current_ma": 3500.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "3": {
           "pin_num": 3,
@@ -1069,7 +1422,9 @@
           "max_v": 0.3,
           "min_v": -0.3,
           "est_current_ma": 3500.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "4": {
           "pin_num": 4,
@@ -1078,7 +1433,9 @@
           "max_v": 36.0,
           "min_v": -0.3,
           "est_current_ma": 3500.0,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": false
         },
         "5": {
           "pin_num": 5,
@@ -1087,7 +1444,9 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": true
         },
         "6": {
           "pin_num": 6,
@@ -1096,11 +1455,16 @@
           "max_v": 12.0,
           "min_v": -0.3,
           "est_current_ma": 0.2,
-          "notes": ""
+          "notes": "",
+          "allowed_roles": [],
+          "overvoltage_tolerant": true
         }
       },
       "apriltag_id": 303,
-      "description": "Power shunt & load switch carrier with Kelvin sense taps on CTRL_FB"
+      "description": "Power shunt & load switch carrier with Kelvin sense taps on CTRL_FB P5-P6",
+      "power_pads": [],
+      "est_supply_ma": 0.0,
+      "footprint_u": 1
     }
   },
   "bus_sizing_benchmark": {
@@ -1129,42 +1493,57 @@
       {
         "num_analog_buses": 4,
         "bridge_pins_per_digital_bay": 0,
-        "success_rate_pct": 20.0,
-        "passed_trials": 250,
+        "success_rate_pct": 19.28,
+        "passed_trials": 241,
         "total_trials": 1250,
-        "total_crosspoint_switches": 384
+        "total_crosspoint_switches": 288,
+        "ch446q_ics": 4,
+        "template_pass_rate_std_pct": 38.69,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 4,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 32.0,
-        "passed_trials": 400,
+        "success_rate_pct": 22.8,
+        "passed_trials": 285,
         "total_trials": 1250,
-        "total_crosspoint_switches": 396
+        "total_crosspoint_switches": 300,
+        "ch446q_ics": 4,
+        "template_pass_rate_std_pct": 37.44,
+        "templates_with_variance": 9
       },
       {
         "num_analog_buses": 4,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 44.0,
-        "passed_trials": 550,
+        "success_rate_pct": 28.64,
+        "passed_trials": 358,
         "total_trials": 1250,
-        "total_crosspoint_switches": 408
+        "total_crosspoint_switches": 312,
+        "ch446q_ics": 4,
+        "template_pass_rate_std_pct": 36.72,
+        "templates_with_variance": 11
       },
       {
         "num_analog_buses": 4,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 48.0,
-        "passed_trials": 600,
+        "success_rate_pct": 43.2,
+        "passed_trials": 540,
         "total_trials": 1250,
-        "total_crosspoint_switches": 420
+        "total_crosspoint_switches": 324,
+        "ch446q_ics": 4,
+        "template_pass_rate_std_pct": 44.07,
+        "templates_with_variance": 9
       },
       {
         "num_analog_buses": 4,
         "bridge_pins_per_digital_bay": 4,
-        "success_rate_pct": 48.0,
-        "passed_trials": 600,
+        "success_rate_pct": 43.2,
+        "passed_trials": 540,
         "total_trials": 1250,
-        "total_crosspoint_switches": 432
+        "total_crosspoint_switches": 336,
+        "ch446q_ics": 4,
+        "template_pass_rate_std_pct": 44.07,
+        "templates_with_variance": 9
       },
       {
         "num_analog_buses": 6,
@@ -1172,39 +1551,54 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 452
+        "total_crosspoint_switches": 356,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 6,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 44.0,
-        "passed_trials": 550,
+        "success_rate_pct": 25.04,
+        "passed_trials": 313,
         "total_trials": 1250,
-        "total_crosspoint_switches": 464
+        "total_crosspoint_switches": 368,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 37.93,
+        "templates_with_variance": 13
       },
       {
         "num_analog_buses": 6,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 56.0,
-        "passed_trials": 700,
+        "success_rate_pct": 34.88,
+        "passed_trials": 436,
         "total_trials": 1250,
-        "total_crosspoint_switches": 476
+        "total_crosspoint_switches": 380,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 35.63,
+        "templates_with_variance": 14
       },
       {
         "num_analog_buses": 6,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 60.8,
+        "passed_trials": 760,
         "total_trials": 1250,
-        "total_crosspoint_switches": 488
+        "total_crosspoint_switches": 392,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 43.4,
+        "templates_with_variance": 8
       },
       {
         "num_analog_buses": 6,
         "bridge_pins_per_digital_bay": 4,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 60.8,
+        "passed_trials": 760,
         "total_trials": 1250,
-        "total_crosspoint_switches": 500
+        "total_crosspoint_switches": 404,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 43.4,
+        "templates_with_variance": 8
       },
       {
         "num_analog_buses": 8,
@@ -1212,39 +1606,54 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 520
+        "total_crosspoint_switches": 424,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 8,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 52.0,
-        "passed_trials": 650,
+        "success_rate_pct": 27.28,
+        "passed_trials": 341,
         "total_trials": 1250,
-        "total_crosspoint_switches": 532
+        "total_crosspoint_switches": 436,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 36.88,
+        "templates_with_variance": 16
       },
       {
         "num_analog_buses": 8,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 72.0,
-        "passed_trials": 900,
+        "success_rate_pct": 41.28,
+        "passed_trials": 516,
         "total_trials": 1250,
-        "total_crosspoint_switches": 544
+        "total_crosspoint_switches": 448,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 32.39,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 8,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 80.0,
-        "passed_trials": 1000,
+        "success_rate_pct": 77.52,
+        "passed_trials": 969,
         "total_trials": 1250,
-        "total_crosspoint_switches": 556
+        "total_crosspoint_switches": 460,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 36.06,
+        "templates_with_variance": 7
       },
       {
         "num_analog_buses": 8,
         "bridge_pins_per_digital_bay": 4,
-        "success_rate_pct": 80.0,
-        "passed_trials": 1000,
+        "success_rate_pct": 77.52,
+        "passed_trials": 969,
         "total_trials": 1250,
-        "total_crosspoint_switches": 568
+        "total_crosspoint_switches": 472,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 36.06,
+        "templates_with_variance": 7
       },
       {
         "num_analog_buses": 10,
@@ -1252,39 +1661,54 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 588
+        "total_crosspoint_switches": 492,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 10,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 28.8,
+        "passed_trials": 360,
         "total_trials": 1250,
-        "total_crosspoint_switches": 600
+        "total_crosspoint_switches": 504,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 36.08,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 10,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 88.0,
-        "passed_trials": 1100,
+        "success_rate_pct": 47.2,
+        "passed_trials": 590,
         "total_trials": 1250,
-        "total_crosspoint_switches": 612
+        "total_crosspoint_switches": 516,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 28.32,
+        "templates_with_variance": 20
       },
       {
         "num_analog_buses": 10,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 96.0,
-        "passed_trials": 1200,
+        "success_rate_pct": 92.8,
+        "passed_trials": 1160,
         "total_trials": 1250,
-        "total_crosspoint_switches": 624
+        "total_crosspoint_switches": 528,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 17.33,
+        "templates_with_variance": 5
       },
       {
         "num_analog_buses": 10,
         "bridge_pins_per_digital_bay": 4,
-        "success_rate_pct": 96.0,
-        "passed_trials": 1200,
+        "success_rate_pct": 93.12,
+        "passed_trials": 1164,
         "total_trials": 1250,
-        "total_crosspoint_switches": 636
+        "total_crosspoint_switches": 540,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 16.29,
+        "templates_with_variance": 5
       },
       {
         "num_analog_buses": 12,
@@ -1292,39 +1716,54 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 656
+        "total_crosspoint_switches": 560,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 12,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 28.96,
+        "passed_trials": 362,
         "total_trials": 1250,
-        "total_crosspoint_switches": 668
+        "total_crosspoint_switches": 572,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 36.02,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 12,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 88.0,
-        "passed_trials": 1100,
+        "success_rate_pct": 48.88,
+        "passed_trials": 611,
         "total_trials": 1250,
-        "total_crosspoint_switches": 680
+        "total_crosspoint_switches": 584,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 27.27,
+        "templates_with_variance": 20
       },
       {
         "num_analog_buses": 12,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 100.0,
-        "passed_trials": 1250,
+        "success_rate_pct": 98.72,
+        "passed_trials": 1234,
         "total_trials": 1250,
-        "total_crosspoint_switches": 692
+        "total_crosspoint_switches": 596,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 6.27,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 12,
         "bridge_pins_per_digital_bay": 4,
-        "success_rate_pct": 100.0,
-        "passed_trials": 1250,
+        "success_rate_pct": 99.6,
+        "passed_trials": 1245,
         "total_trials": 1250,
-        "total_crosspoint_switches": 704
+        "total_crosspoint_switches": 608,
+        "ch446q_ics": 6,
+        "template_pass_rate_std_pct": 1.96,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 14,
@@ -1332,31 +1771,43 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 724
+        "total_crosspoint_switches": 628,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 14,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 28.96,
+        "passed_trials": 362,
         "total_trials": 1250,
-        "total_crosspoint_switches": 736
+        "total_crosspoint_switches": 640,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 36.02,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 14,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 88.0,
-        "passed_trials": 1100,
+        "success_rate_pct": 48.96,
+        "passed_trials": 612,
         "total_trials": 1250,
-        "total_crosspoint_switches": 748
+        "total_crosspoint_switches": 652,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 27.19,
+        "templates_with_variance": 20
       },
       {
         "num_analog_buses": 14,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 100.0,
-        "passed_trials": 1250,
+        "success_rate_pct": 99.04,
+        "passed_trials": 1238,
         "total_trials": 1250,
-        "total_crosspoint_switches": 760
+        "total_crosspoint_switches": 664,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 4.7,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 14,
@@ -1364,7 +1815,10 @@
         "success_rate_pct": 100.0,
         "passed_trials": 1250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 772
+        "total_crosspoint_switches": 676,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 0.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 16,
@@ -1372,31 +1826,43 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 792
+        "total_crosspoint_switches": 696,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 16,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 28.96,
+        "passed_trials": 362,
         "total_trials": 1250,
-        "total_crosspoint_switches": 804
+        "total_crosspoint_switches": 708,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 36.02,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 16,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 88.0,
-        "passed_trials": 1100,
+        "success_rate_pct": 48.96,
+        "passed_trials": 612,
         "total_trials": 1250,
-        "total_crosspoint_switches": 816
+        "total_crosspoint_switches": 720,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 27.19,
+        "templates_with_variance": 20
       },
       {
         "num_analog_buses": 16,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 100.0,
-        "passed_trials": 1250,
+        "success_rate_pct": 99.04,
+        "passed_trials": 1238,
         "total_trials": 1250,
-        "total_crosspoint_switches": 828
+        "total_crosspoint_switches": 732,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 4.7,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 16,
@@ -1404,7 +1870,10 @@
         "success_rate_pct": 100.0,
         "passed_trials": 1250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 840
+        "total_crosspoint_switches": 744,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 0.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 18,
@@ -1412,31 +1881,43 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 860
+        "total_crosspoint_switches": 764,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 18,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 28.96,
+        "passed_trials": 362,
         "total_trials": 1250,
-        "total_crosspoint_switches": 872
+        "total_crosspoint_switches": 776,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 36.02,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 18,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 88.0,
-        "passed_trials": 1100,
+        "success_rate_pct": 48.96,
+        "passed_trials": 612,
         "total_trials": 1250,
-        "total_crosspoint_switches": 884
+        "total_crosspoint_switches": 788,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 27.19,
+        "templates_with_variance": 20
       },
       {
         "num_analog_buses": 18,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 100.0,
-        "passed_trials": 1250,
+        "success_rate_pct": 99.04,
+        "passed_trials": 1238,
         "total_trials": 1250,
-        "total_crosspoint_switches": 896
+        "total_crosspoint_switches": 800,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 4.7,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 18,
@@ -1444,7 +1925,10 @@
         "success_rate_pct": 100.0,
         "passed_trials": 1250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 908
+        "total_crosspoint_switches": 812,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 0.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 20,
@@ -1452,31 +1936,43 @@
         "success_rate_pct": 20.0,
         "passed_trials": 250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 928
+        "total_crosspoint_switches": 832,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 40.0,
+        "templates_with_variance": 0
       },
       {
         "num_analog_buses": 20,
         "bridge_pins_per_digital_bay": 1,
-        "success_rate_pct": 64.0,
-        "passed_trials": 800,
+        "success_rate_pct": 28.96,
+        "passed_trials": 362,
         "total_trials": 1250,
-        "total_crosspoint_switches": 940
+        "total_crosspoint_switches": 844,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 36.02,
+        "templates_with_variance": 18
       },
       {
         "num_analog_buses": 20,
         "bridge_pins_per_digital_bay": 2,
-        "success_rate_pct": 88.0,
-        "passed_trials": 1100,
+        "success_rate_pct": 48.96,
+        "passed_trials": 612,
         "total_trials": 1250,
-        "total_crosspoint_switches": 952
+        "total_crosspoint_switches": 856,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 27.19,
+        "templates_with_variance": 20
       },
       {
         "num_analog_buses": 20,
         "bridge_pins_per_digital_bay": 3,
-        "success_rate_pct": 100.0,
-        "passed_trials": 1250,
+        "success_rate_pct": 99.04,
+        "passed_trials": 1238,
         "total_trials": 1250,
-        "total_crosspoint_switches": 964
+        "total_crosspoint_switches": 868,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 4.7,
+        "templates_with_variance": 1
       },
       {
         "num_analog_buses": 20,
@@ -1484,17 +1980,25 @@
         "success_rate_pct": 100.0,
         "passed_trials": 1250,
         "total_trials": 1250,
-        "total_crosspoint_switches": 976
+        "total_crosspoint_switches": 880,
+        "ch446q_ics": 10,
+        "template_pass_rate_std_pct": 0.0,
+        "templates_with_variance": 0
       }
     ],
     "recommended_sweet_spot": {
-      "num_analog_buses": 10,
+      "num_analog_buses": 12,
       "bridge_pins_per_digital_bay": 3,
-      "success_rate_pct": 96.0,
-      "passed_trials": 1200,
+      "success_rate_pct": 98.72,
+      "passed_trials": 1234,
       "total_trials": 1250,
-      "total_crosspoint_switches": 624
-    }
+      "total_crosspoint_switches": 596,
+      "ch446q_ics": 6,
+      "template_pass_rate_std_pct": 6.27,
+      "templates_with_variance": 1
+    },
+    "benchmark_mode": "randomized_tile_library_auto",
+    "zero_silent_net_drops_verified": true
   },
   "preset_boards": {
     "mixed_sensor_amp": {
@@ -1507,16 +2011,17 @@
       },
       "rails": {
         "D0": {
-          "VDD_BAY": 3.3,
+          "VDD_DIG": 3.3,
           "GND": 0.0
         },
         "D1": {
-          "VDD_BAY": 3.3,
+          "VDD_DIG": 3.3,
           "GND": 0.0
         },
         "A0": {
           "VPOS": 12.0,
-          "VNEG": -12.0
+          "VNEG": -12.0,
+          "GND": 0.0
         }
       },
       "routing_success": true,
@@ -1528,14 +2033,40 @@
         {
           "net_name": "AMP_RG_GND",
           "resolved_class": "RAIL",
-          "resource": "RAIL_GND",
+          "resource": "ABUS0",
           "switches_used": [
             "POGO_CONTACT",
-            "PWR_CLAMP_FET"
+            "CH446Q_PASS"
           ],
-          "r_series_ohm": 0.08,
-          "c_total_pf": 19.5,
+          "r_series_ohm": 130.03,
+          "c_total_pf": 45.5,
+          "l_series_nh": 8.5,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "A1.P4",
+              "target_bus": "ABUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "GND",
+              "target_bus": "ABUS0",
+              "switches": [
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.0,
+              "c_pf": 22.0,
+              "l_nh": 3.0,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "A1",
@@ -1557,7 +2088,34 @@
           ],
           "r_series_ohm": 10.06,
           "c_total_pf": 15.0,
-          "t_pd_ns": 0.3,
+          "l_series_nh": 8.6,
+          "t_pd_ns": 0.5,
+          "branches": [
+            {
+              "endpoint": "D0.P1",
+              "target_bus": "OD_BUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            },
+            {
+              "endpoint": "D1.P1",
+              "target_bus": "OD_BUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1579,7 +2137,34 @@
           ],
           "r_series_ohm": 10.06,
           "c_total_pf": 15.0,
-          "t_pd_ns": 0.3,
+          "l_series_nh": 8.6,
+          "t_pd_ns": 0.5,
+          "branches": [
+            {
+              "endpoint": "D0.P2",
+              "target_bus": "OD_BUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            },
+            {
+              "endpoint": "D1.P2",
+              "target_bus": "OD_BUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1600,8 +2185,46 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 75.5,
+          "c_total_pf": 74.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "D0.P8",
+              "target_bus": "BRIDGE0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A0.P3",
+              "target_bus": "BRIDGE0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "AWG1",
+              "target_bus": "BRIDGE0",
+              "switches": [
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.0,
+              "c_pf": 27.0,
+              "l_nh": 3.0,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1620,14 +2243,52 @@
         {
           "net_name": "AMP_OUT",
           "resolved_class": "ANALOG_SIGNAL",
-          "resource": "ABUS0",
+          "resource": "ABUS1",
           "switches_used": [
             "POGO_CONTACT",
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 85.5,
+          "c_total_pf": 84.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "A0.P6",
+              "target_bus": "ABUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A1.P1",
+              "target_bus": "ABUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "SCOPE_CH1",
+              "target_bus": "ABUS1",
+              "switches": [
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.0,
+              "c_pf": 37.0,
+              "l_nh": 3.0,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "A0",
@@ -1646,14 +2307,53 @@
         {
           "net_name": "AMP_SUM_NODE",
           "resolved_class": "ANALOG_SIGNAL",
-          "resource": "ABUS1",
+          "resource": "ABUS2",
           "switches_used": [
             "POGO_CONTACT",
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
           "c_total_pf": 70.5,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "A0.P2",
+              "target_bus": "ABUS2",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A1.P2",
+              "target_bus": "ABUS2",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A1.P3",
+              "target_bus": "ABUS2",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "A0",
@@ -1682,15 +2382,15 @@
       },
       "rails": {
         "D0": {
-          "VDD_BAY": 3.3,
+          "VDD_DIG": 3.3,
           "GND": 0.0
         },
         "D1": {
-          "VDD_BAY": 3.3,
+          "VDD_DIG": 3.3,
           "GND": 0.0
         },
         "A0": {
-          "VPOS": 5.0,
+          "VPOS": 3.3,
           "GND": 0.0
         },
         "P0": {
@@ -1708,38 +2408,42 @@
       "erc_warnings": [],
       "allocations": [
         {
-          "net_name": "BUCK_SW_TO_SHUNT",
-          "resolved_class": "POWER_HIGH_I",
-          "resource": "PWR_VIN_BUS",
-          "switches_used": [
-            "POGO_CONTACT",
-            "POWER_RELAY"
-          ],
-          "r_series_ohm": 0.09,
-          "c_total_pf": 13.0,
-          "t_pd_ns": 0.0,
-          "endpoints": [
-            [
-              "P0",
-              2
-            ],
-            [
-              "P1",
-              1
-            ]
-          ]
-        },
-        {
           "net_name": "SHUNT_TO_LOAD",
           "resolved_class": "POWER_HIGH_I",
-          "resource": "PWR_VOUT_BUS",
+          "resource": "PWR_LOAD_BUS",
           "switches_used": [
-            "POGO_CONTACT",
+            "POWER_CONTACT",
             "POWER_RELAY"
           ],
-          "r_series_ohm": 0.09,
-          "c_total_pf": 13.0,
+          "r_series_ohm": 0.042,
+          "c_total_pf": 32.5,
+          "l_series_nh": 9.5,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "P1.P2",
+              "target_bus": "PWR_LOAD_BUS",
+              "switches": [
+                "POWER_CONTACT",
+                "POWER_RELAY"
+              ],
+              "r_ohm": 0.027,
+              "c_pf": 7.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "ELOAD",
+              "target_bus": "PWR_LOAD_BUS",
+              "switches": [
+                "POWER_RELAY"
+              ],
+              "r_ohm": 0.015,
+              "c_pf": 25.0,
+              "l_nh": 4.0,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "P1",
@@ -1748,6 +2452,55 @@
             [
               "ELOAD",
               "IN"
+            ]
+          ]
+        },
+        {
+          "net_name": "BUCK_SW_TO_SHUNT",
+          "resolved_class": "POWER_HIGH_I",
+          "resource": "PWR_AUX_BUS0",
+          "switches_used": [
+            "POWER_CONTACT",
+            "POWER_RELAY"
+          ],
+          "r_series_ohm": 0.054,
+          "c_total_pf": 15.0,
+          "l_series_nh": 11.0,
+          "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "P0.P2",
+              "target_bus": "PWR_AUX_BUS0",
+              "switches": [
+                "POWER_CONTACT",
+                "POWER_RELAY"
+              ],
+              "r_ohm": 0.027,
+              "c_pf": 7.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "P1.P1",
+              "target_bus": "PWR_AUX_BUS0",
+              "switches": [
+                "POWER_CONTACT",
+                "POWER_RELAY"
+              ],
+              "r_ohm": 0.027,
+              "c_pf": 7.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            }
+          ],
+          "endpoints": [
+            [
+              "P0",
+              2
+            ],
+            [
+              "P1",
+              1
             ]
           ]
         },
@@ -1761,7 +2514,34 @@
           ],
           "r_series_ohm": 10.06,
           "c_total_pf": 15.0,
-          "t_pd_ns": 0.3,
+          "l_series_nh": 8.6,
+          "t_pd_ns": 0.5,
+          "branches": [
+            {
+              "endpoint": "D0.P1",
+              "target_bus": "OD_BUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            },
+            {
+              "endpoint": "D1.P1",
+              "target_bus": "OD_BUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1783,7 +2563,34 @@
           ],
           "r_series_ohm": 10.06,
           "c_total_pf": 15.0,
-          "t_pd_ns": 0.3,
+          "l_series_nh": 8.6,
+          "t_pd_ns": 0.5,
+          "branches": [
+            {
+              "endpoint": "D0.P2",
+              "target_bus": "OD_BUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            },
+            {
+              "endpoint": "D1.P2",
+              "target_bus": "OD_BUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1805,7 +2612,34 @@
           ],
           "r_series_ohm": 130.06,
           "c_total_pf": 47.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "P1.P5",
+              "target_bus": "BRIDGE0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A0.P3",
+              "target_bus": "BRIDGE0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "P1",
@@ -1827,7 +2661,34 @@
           ],
           "r_series_ohm": 130.06,
           "c_total_pf": 47.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "P1.P6",
+              "target_bus": "BRIDGE1",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A0.P4",
+              "target_bus": "BRIDGE1",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "P1",
@@ -1848,8 +2709,46 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 85.5,
+          "c_total_pf": 84.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "A0.P1",
+              "target_bus": "BRIDGE2",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "D1.P7",
+              "target_bus": "BRIDGE2",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "SCOPE_CH1",
+              "target_bus": "BRIDGE2",
+              "switches": [
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.0,
+              "c_pf": 37.0,
+              "l_nh": 3.0,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "A0",
@@ -1875,7 +2774,34 @@
           ],
           "r_series_ohm": 130.06,
           "c_total_pf": 47.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "D0.P8",
+              "target_bus": "BRIDGE3",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "P0.P5",
+              "target_bus": "BRIDGE3",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1897,11 +2823,11 @@
       },
       "rails": {
         "D0": {
-          "VDD_BAY": 3.3,
+          "VDD_DIG": 3.3,
           "GND": 0.0
         },
         "D1": {
-          "VDD_BAY": 12.0,
+          "VDD_DIG": 12.0,
           "GND": 0.0
         }
       },
@@ -1910,11 +2836,74 @@
       "erc_passed": false,
       "erc_errors": [
         {
-          "code": "OVERVOLTAGE_RAIL",
+          "code": "ZONE_VOLTAGE_LIMIT",
           "severity": "ERROR",
-          "message": "Bay 'D1' rail VDD_BAY=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!",
+          "message": "Bay 'D1' (DIGITAL zone) rail VDD_DIG=12.00V exceeds zone limit [-0.3V, 3.6V].",
           "bay_id": "D1",
           "net_name": null
+        },
+        {
+          "code": "OVERVOLTAGE_RAIL",
+          "severity": "ERROR",
+          "message": "Bay 'D1' rail VDD_DIG=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!",
+          "bay_id": "D1",
+          "net_name": null
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P1 (SDA) rating [-0.30V, 3.60V].",
+          "bay_id": "D0",
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "PIN_ESD_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P1 (SDA) at VDD=3.30V.",
+          "bay_id": "D0",
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P1 (SDA) rating [-0.30V, 3.60V].",
+          "bay_id": "D1",
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "SWITCH_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
+          "bay_id": null,
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P2 (SCL) rating [-0.30V, 3.60V].",
+          "bay_id": "D0",
+          "net_name": "I2C_SCL"
+        },
+        {
+          "code": "PIN_ESD_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P2 (SCL) at VDD=3.30V.",
+          "bay_id": "D0",
+          "net_name": "I2C_SCL"
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P2 (SCL) rating [-0.30V, 3.60V].",
+          "bay_id": "D1",
+          "net_name": "I2C_SCL"
+        },
+        {
+          "code": "SWITCH_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
+          "bay_id": null,
+          "net_name": "I2C_SCL"
         }
       ],
       "erc_warnings": [],
@@ -1929,7 +2918,34 @@
           ],
           "r_series_ohm": 10.06,
           "c_total_pf": 15.0,
-          "t_pd_ns": 0.3,
+          "l_series_nh": 8.6,
+          "t_pd_ns": 0.5,
+          "branches": [
+            {
+              "endpoint": "D0.P1",
+              "target_bus": "OD_BUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            },
+            {
+              "endpoint": "D1.P1",
+              "target_bus": "OD_BUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1951,7 +2967,34 @@
           ],
           "r_series_ohm": 10.06,
           "c_total_pf": 15.0,
-          "t_pd_ns": 0.3,
+          "l_series_nh": 8.6,
+          "t_pd_ns": 0.5,
+          "branches": [
+            {
+              "endpoint": "D0.P2",
+              "target_bus": "OD_BUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            },
+            {
+              "endpoint": "D1.P2",
+              "target_bus": "OD_BUS1",
+              "switches": [
+                "POGO_CONTACT",
+                "CB3Q_FET_BUS"
+              ],
+              "r_ohm": 5.03,
+              "c_pf": 7.5,
+              "l_nh": 4.3,
+              "t_pd_ns": 0.25
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -1974,7 +3017,8 @@
       "rails": {
         "A0": {
           "VPOS": 12.0,
-          "VNEG": -12.0
+          "VNEG": -12.0,
+          "GND": 0.0
         }
       },
       "routing_success": true,
@@ -1984,7 +3028,7 @@
         {
           "code": "CROSSPOINT_OVERCURRENT",
           "severity": "ERROR",
-          "message": "Net 'HEAVY_COIL' routed through CH446Q carries 800.0mA (exceeds 25mA CH446Q limit). Use Power Zone relay or rail clamp FET.",
+          "message": "Net 'HEAVY_COIL' routed through CH446Q carries 800.0mA (exceeds 25mA CH446Q limit). Use Power Zone relay.",
           "bay_id": null,
           "net_name": "HEAVY_COIL"
         }
@@ -2001,7 +3045,34 @@
           ],
           "r_series_ohm": 130.06,
           "c_total_pf": 47.0,
+          "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
+          "branches": [
+            {
+              "endpoint": "A0.P6",
+              "target_bus": "ABUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            },
+            {
+              "endpoint": "A1.P1",
+              "target_bus": "ABUS0",
+              "switches": [
+                "POGO_CONTACT",
+                "CH446Q_PASS"
+              ],
+              "r_ohm": 65.03,
+              "c_pf": 23.5,
+              "l_nh": 5.5,
+              "t_pd_ns": 0.0
+            }
+          ],
           "endpoints": [
             [
               "A0",
@@ -2023,10 +3094,12 @@
       },
       "rails": {
         "D0": {
-          "VDD_BAY": 3.3
+          "VDD_DIG": 3.3,
+          "GND": 0.0
         },
         "D1": {
-          "VDD_BAY": 3.3
+          "VDD_DIG": 3.3,
+          "GND": 0.0
         }
       },
       "routing_success": true,
@@ -2051,9 +3124,36 @@
             "POGO_CONTACT",
             "FPGA_IO_BUFFER"
           ],
-          "r_series_ohm": 100.0,
+          "r_series_ohm": 100.03,
           "c_total_pf": 9.5,
+          "l_series_nh": 6.0,
           "t_pd_ns": 5.0,
+          "branches": [
+            {
+              "endpoint": "D0.P3",
+              "target_bus": "FPGA_CROSSBAR",
+              "switches": [
+                "POGO_CONTACT",
+                "FPGA_IO_BUFFER"
+              ],
+              "r_ohm": 100.03,
+              "c_pf": 9.5,
+              "l_nh": 6.0,
+              "t_pd_ns": 5.0
+            },
+            {
+              "endpoint": "D1.P4",
+              "target_bus": "FPGA_CROSSBAR",
+              "switches": [
+                "POGO_CONTACT",
+                "FPGA_IO_BUFFER"
+              ],
+              "r_ohm": 100.03,
+              "c_pf": 9.5,
+              "l_nh": 6.0,
+              "t_pd_ns": 5.0
+            }
+          ],
           "endpoints": [
             [
               "D0",
@@ -11446,11 +12546,74 @@
       "erc_passed": false,
       "erc_errors": [
         {
-          "code": "OVERVOLTAGE_RAIL",
+          "code": "ZONE_VOLTAGE_LIMIT",
           "severity": "ERROR",
-          "message": "Bay 'D1' rail VDD_BAY=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!",
+          "message": "Bay 'D1' (DIGITAL zone) rail VDD_DIG=12.00V exceeds zone limit [-0.3V, 3.6V].",
           "bay_id": "D1",
           "net_name": null
+        },
+        {
+          "code": "OVERVOLTAGE_RAIL",
+          "severity": "ERROR",
+          "message": "Bay 'D1' rail VDD_DIG=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!",
+          "bay_id": "D1",
+          "net_name": null
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P1 (SDA) rating [-0.30V, 3.60V].",
+          "bay_id": "D0",
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "PIN_ESD_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P1 (SDA) at VDD=3.30V.",
+          "bay_id": "D0",
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P1 (SDA) rating [-0.30V, 3.60V].",
+          "bay_id": "D1",
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "SWITCH_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SDA' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
+          "bay_id": null,
+          "net_name": "I2C_SDA"
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P2 (SCL) rating [-0.30V, 3.60V].",
+          "bay_id": "D0",
+          "net_name": "I2C_SCL"
+        },
+        {
+          "code": "PIN_ESD_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P2 (SCL) at VDD=3.30V.",
+          "bay_id": "D0",
+          "net_name": "I2C_SCL"
+        },
+        {
+          "code": "PIN_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P2 (SCL) rating [-0.30V, 3.60V].",
+          "bay_id": "D1",
+          "net_name": "I2C_SCL"
+        },
+        {
+          "code": "SWITCH_OVERVOLTAGE",
+          "severity": "ERROR",
+          "message": "Net 'I2C_SCL' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
+          "bay_id": null,
+          "net_name": "I2C_SCL"
         }
       ]
     },
@@ -11458,6 +12621,11 @@
       "energized": true,
       "routed_nets": 5,
       "erc_warnings": []
+    },
+    "de_energized": {
+      "energized": false,
+      "was_energized": true,
+      "status": "DE_ENERGIZED"
     },
     "routes": [
       {
@@ -11473,7 +12641,8 @@
         ],
         "r_series_ohm": 10.06,
         "c_total_pf": 15.0,
-        "t_pd_ns": 0.3,
+        "t_pd_ns": 0.5,
+        "l_series_nh": 8.6,
         "hop_paths": [
           [
             "D0.P1",
@@ -11483,6 +12652,32 @@
             "D1.P1",
             "OD_BUS0"
           ]
+        ],
+        "branches": [
+          {
+            "endpoint": "D0.P1",
+            "target_bus": "OD_BUS0",
+            "switches": [
+              "POGO_CONTACT",
+              "CB3Q_FET_BUS"
+            ],
+            "r_ohm": 5.03,
+            "c_pf": 7.5,
+            "l_nh": 4.3,
+            "t_pd_ns": 0.25
+          },
+          {
+            "endpoint": "D1.P1",
+            "target_bus": "OD_BUS0",
+            "switches": [
+              "POGO_CONTACT",
+              "CB3Q_FET_BUS"
+            ],
+            "r_ohm": 5.03,
+            "c_pf": 7.5,
+            "l_nh": 4.3,
+            "t_pd_ns": 0.25
+          }
         ]
       },
       {
@@ -11498,7 +12693,8 @@
         ],
         "r_series_ohm": 10.06,
         "c_total_pf": 15.0,
-        "t_pd_ns": 0.3,
+        "t_pd_ns": 0.5,
+        "l_series_nh": 8.6,
         "hop_paths": [
           [
             "D0.P2",
@@ -11508,6 +12704,32 @@
             "D1.P2",
             "OD_BUS1"
           ]
+        ],
+        "branches": [
+          {
+            "endpoint": "D0.P2",
+            "target_bus": "OD_BUS1",
+            "switches": [
+              "POGO_CONTACT",
+              "CB3Q_FET_BUS"
+            ],
+            "r_ohm": 5.03,
+            "c_pf": 7.5,
+            "l_nh": 4.3,
+            "t_pd_ns": 0.25
+          },
+          {
+            "endpoint": "D1.P2",
+            "target_bus": "OD_BUS1",
+            "switches": [
+              "POGO_CONTACT",
+              "CB3Q_FET_BUS"
+            ],
+            "r_ohm": 5.03,
+            "c_pf": 7.5,
+            "l_nh": 4.3,
+            "t_pd_ns": 0.25
+          }
         ]
       },
       {
@@ -11524,6 +12746,7 @@
         "r_series_ohm": 130.06,
         "c_total_pf": 47.0,
         "t_pd_ns": 0.0,
+        "l_series_nh": 11.0,
         "hop_paths": [
           [
             "D0.P8",
@@ -11533,6 +12756,32 @@
             "A0.P3",
             "BRIDGE0"
           ]
+        ],
+        "branches": [
+          {
+            "endpoint": "D0.P8",
+            "target_bus": "BRIDGE0",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          },
+          {
+            "endpoint": "A0.P3",
+            "target_bus": "BRIDGE0",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          }
         ]
       },
       {
@@ -11547,8 +12796,9 @@
           "CH446Q_PASS"
         ],
         "r_series_ohm": 130.06,
-        "c_total_pf": 85.5,
+        "c_total_pf": 84.0,
         "t_pd_ns": 0.0,
+        "l_series_nh": 11.0,
         "hop_paths": [
           [
             "A0.P6",
@@ -11562,6 +12812,43 @@
             "SCOPE_CH1",
             "ABUS0"
           ]
+        ],
+        "branches": [
+          {
+            "endpoint": "A0.P6",
+            "target_bus": "ABUS0",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          },
+          {
+            "endpoint": "A1.P1",
+            "target_bus": "ABUS0",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          },
+          {
+            "endpoint": "SCOPE_CH1",
+            "target_bus": "ABUS0",
+            "switches": [
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.0,
+            "c_pf": 37.0,
+            "l_nh": 3.0,
+            "t_pd_ns": 0.0
+          }
         ]
       },
       {
@@ -11578,6 +12865,7 @@
         "r_series_ohm": 130.06,
         "c_total_pf": 70.5,
         "t_pd_ns": 0.0,
+        "l_series_nh": 11.0,
         "hop_paths": [
           [
             "A0.P2",
@@ -11591,6 +12879,44 @@
             "A1.P3",
             "ABUS1"
           ]
+        ],
+        "branches": [
+          {
+            "endpoint": "A0.P2",
+            "target_bus": "ABUS1",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          },
+          {
+            "endpoint": "A1.P2",
+            "target_bus": "ABUS1",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          },
+          {
+            "endpoint": "A1.P3",
+            "target_bus": "ABUS1",
+            "switches": [
+              "POGO_CONTACT",
+              "CH446Q_PASS"
+            ],
+            "r_ohm": 65.03,
+            "c_pf": 23.5,
+            "l_nh": 5.5,
+            "t_pd_ns": 0.0
+          }
         ]
       }
     ]

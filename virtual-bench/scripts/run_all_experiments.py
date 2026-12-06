@@ -87,7 +87,9 @@ def build_preset_board_scenarios() -> dict:
                     "switches_used": a.switches_used,
                     "r_series_ohm": a.r_series_ohm,
                     "c_total_pf": a.c_total_pf,
+                    "l_series_nh": a.l_series_nh,
                     "t_pd_ns": a.t_pd_ns,
+                    "branches": [b.to_dict() for b in a.branches],
                     "endpoints": [list(ep) for ep in next(n for n in nets if n.name == a.net_name).endpoints],
                 }
                 for a in rres.allocations
@@ -104,9 +106,9 @@ def build_preset_board_scenarios() -> dict:
                 "A1": "PASSIVE_RC_PAIR",
             },
             rails={
-                "D0": {"VDD_BAY": 3.3, "GND": 0.0},
-                "D1": {"VDD_BAY": 3.3, "GND": 0.0},
-                "A0": {"VPOS": 12.0, "VNEG": -12.0},
+                "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+                "D1": {"VDD_DIG": 3.3, "GND": 0.0},
+                "A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0},
             },
             nets=[
                 LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], max_voltage_v=3.3),
@@ -114,7 +116,7 @@ def build_preset_board_scenarios() -> dict:
                 LogicalNet("SIG_DAC_TO_AMP", [("D0", 8), ("A0", 3), ("AWG1", "OUT")], max_voltage_v=3.3),
                 LogicalNet("AMP_OUT", [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], max_voltage_v=10.0, min_voltage_v=-10.0),
                 LogicalNet("AMP_SUM_NODE", [("A0", 2), ("A1", 2), ("A1", 3)], max_voltage_v=5.0, min_voltage_v=-5.0),
-                LogicalNet("AMP_RG_GND", [("A1", 4), ("GND", "RAIL")], net_class="RAIL"),
+                LogicalNet("AMP_RG_GND", [("A1", 4), ("GND", "RAIL")], net_class="RAIL", max_voltage_v=0.0, min_voltage_v=0.0),
             ],
         ),
         "closed_loop_buck": eval_preset(
@@ -127,9 +129,9 @@ def build_preset_board_scenarios() -> dict:
                 "P1": "SHUNT_100MOHM",
             },
             rails={
-                "D0": {"VDD_BAY": 3.3, "GND": 0.0},
-                "D1": {"VDD_BAY": 3.3, "GND": 0.0},
-                "A0": {"VPOS": 5.0, "GND": 0.0},
+                "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+                "D1": {"VDD_DIG": 3.3, "GND": 0.0},
+                "A0": {"VPOS": 3.3, "GND": 0.0},
                 "P0": {"VIN_PWR": 12.0, "PGND": 0.0},
                 "P1": {"PGND": 0.0},
             },
@@ -140,7 +142,7 @@ def build_preset_board_scenarios() -> dict:
                 LogicalNet("SHUNT_TO_LOAD", [("P1", 2), ("ELOAD", "IN")], est_current_ma=2200.0, max_voltage_v=5.5),
                 LogicalNet("CSA_SHUNT_P", [("P1", 5), ("A0", 3)], max_voltage_v=5.5),
                 LogicalNet("CSA_SHUNT_N", [("P1", 6), ("A0", 4)], max_voltage_v=5.5),
-                LogicalNet("CSA_TO_ADC", [("A0", 1), ("D1", 7), ("SCOPE_CH1", "IN")], max_voltage_v=5.0),
+                LogicalNet("CSA_TO_ADC", [("A0", 1), ("D1", 7), ("SCOPE_CH1", "IN")], max_voltage_v=3.3),
                 LogicalNet("MCU_EN_BUCK", [("D0", 8), ("P0", 5)], max_voltage_v=3.3),
             ],
         ),
@@ -148,8 +150,8 @@ def build_preset_board_scenarios() -> dict:
             "ERC Safety Block: 12V Rail on 3.3V BME280 Sensor",
             tiles={"D0": "RP2040_XIAO", "D1": "BME280_I2C"},
             rails={
-                "D0": {"VDD_BAY": 3.3, "GND": 0.0},
-                "D1": {"VDD_BAY": 12.0, "GND": 0.0},
+                "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+                "D1": {"VDD_DIG": 12.0, "GND": 0.0},
             },
             nets=[
                 LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], max_voltage_v=3.3),
@@ -159,7 +161,7 @@ def build_preset_board_scenarios() -> dict:
         "fault_crosspoint_current": eval_preset(
             "ERC Safety Block: 800mA Power Load Routed via CH446Q",
             tiles={"A0": "OPA172_OPAMP", "A1": "PASSIVE_RC_PAIR"},
-            rails={"A0": {"VPOS": 12.0, "VNEG": -12.0}},
+            rails={"A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0}},
             nets=[
                 LogicalNet("HEAVY_COIL", [("A0", 6), ("A1", 1)], est_current_ma=800.0, max_voltage_v=10.0),
             ],
@@ -167,7 +169,10 @@ def build_preset_board_scenarios() -> dict:
         "fault_dig_contention": eval_preset(
             "ERC Safety Block: Two Push-Pull DIG_OUT Fighting on FPGA Net",
             tiles={"D0": "RP2040_XIAO", "D1": "MCP3202_SPI_ADC"},
-            rails={"D0": {"VDD_BAY": 3.3}, "D1": {"VDD_BAY": 3.3}},
+            rails={
+                "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+                "D1": {"VDD_DIG": 3.3, "GND": 0.0},
+            },
             nets=[
                 LogicalNet("BAD_CONTENTION", [("D0", 3), ("D1", 4)], max_voltage_v=3.3),
             ],
