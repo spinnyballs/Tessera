@@ -35,13 +35,13 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
 
 ### Sub-Phases
 
-- **0.1 — 8-Bay Board Spec, Tile Schema & Monte Carlo Bus Sizing** *(Reopened — Audit Hardening)*
-  - **Deliverables:** `virtual_bench/spec.py`, `virtual_bench/router.py`, 13-tile JSON library, randomized bus-sizing sweep.
-  - **Goal / Exit Criteria:** Dedicated fixed Power/GND pads per bay (deferring universal per-pin rail clamps), `POWER_CONTACT` (`5 A / 40 V`), fixed crosspoint switch & `CH446Q` IC math, non-bay endpoint exclusivity, working Power-bay rail routing, and a true randomized `TILE_LIBRARY` Monte Carlo benchmark (`bridge_pins_per_digital_bay=3`).
+- **0.1 — 8-Bay Board Spec, Tile Schema & Monte Carlo Bus Sizing** *(Done — Hardened in #5 / PR #24)*
+  - **Deliverables:** `virtual_bench/spec.py`, `virtual_bench/router.py`, 13-tile JSON library, randomized bus-sizing sweep (`results/benchmark_results.json`).
+  - **Goal / Exit Criteria:** Dedicated fixed Power/GND pads per bay (deferring universal per-pin rail clamps), `POWER_CONTACT` (`5 A / 40 V`), fixed crosspoint switch & `CH446Q` IC math (`596` switches / `6` ICs at `12 ABUS` / `3` bridge pins), non-bay endpoint exclusivity, working Power-bay rail routing, and true randomized `TILE_LIBRARY` Monte Carlo benchmark (`12 ABUS / 3 bridge pins = 98.72%`, zero silent net drops, `bridge_pins_per_digital_bay=3` locked).
 
-- **0.2 — Deterministic Pre-Energize ERC Gate** *(Reopened — Audit Hardening)*
-  - **Deliverables:** `virtual_bench/erc.py`, `virtual_bench/bench_api.py`, full `test_virtual_bench.py` ERC matrix.
-  - **Goal / Exit Criteria:** Close JSON string-port bypass, validate all zone rails/polarity/span/empty bays/3.6 V Digital ceiling, derive net voltages from active rails + ESD/back-power checks, detect analog/AWG contention & all-switch limits, fix `VirtualBench` stale-route/hot-switch interlocks, and test 22/22 ERC rules + adversarial faults.
+- **0.2 — Deterministic Pre-Energize ERC Gate** *(Done — Hardened in #6 / PR #24)*
+  - **Deliverables:** `virtual_bench/erc.py`, `virtual_bench/bench_api.py`, full `test_virtual_bench.py` ERC matrix (`18/18` CI tests green).
+  - **Goal / Exit Criteria:** Shared `parse_endpoint()` closing JSON string-port bypass, full zone rail/polarity/span/empty-bay/`3.6 V` Digital ceiling validation, derived net voltage envelopes + active ESD/back-powering checks, analog/AWG contention & all-switch KCL limits, `VirtualBench` stale-route/hot-switch interlocks (`de_energize()`/`estop()`), and `39/39` ERC rules (`100%` coverage) + adversarial faults verified in CI.
 
 - **0.3 — `ngspice` Parasitics Lab, 2-Port Co-Sim & Adaptive Fuzzer** *(Reopened — Audit Hardening)*
   - **Deliverables:** `virtual_bench/spice_sim.py`, `virtual_bench/fuzzer.py`.

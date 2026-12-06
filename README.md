@@ -12,7 +12,7 @@ Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relyin
   - **Digital Zone (`D0`–`D2`, 8 pins/bay):** Lattice `iCE40`/Gowin FPGA soft crossbar (`100 MHz` routing, inline glitch injection, 3-cycle hardware contention cutoff, built-in BRAM logic analyzer) + `SN74CB3Q` low-capacitance open-drain bus switches (`I2C`/`1-Wire`) + 3 bridge pins per bay.
   - **Analog Zone (`A0`–`A2`, 8 pins/bay):** Quiet `±12 V` linear rails + `CH446Q`/`ADG2128` crosspoint fabric (`12 ABUS` + `4 BRIDGE` lines) + onboard programmable R/C decade banks.
   - **Power Zone (`P0`–`P1`, 6 pins/bay):** `2 oz` copper pours + milliohm relays/MOSFETs (`5 A` capable) + Kelvin shunts to PSU/e-load + 2 bridged `CTRL_FB` pins.
-  - **Safety & Instrument Taps:** Per-bay `INA219` + eFuse load switches, per-pin `50 mΩ` MOSFET rail clamps, SMA/BNC scope & AWG taps, deterministic pre-energize ERC, and independent `85 °C` thermal auto-cutoff.
+  - **Safety & Instrument Taps:** Dedicated fixed Power & GND pads per bay with per-bay `INA219` + eFuse load switches, SMA/BNC scope & AWG taps, deterministic pre-energize ERC (`39/39` rules verified), and independent `85 °C` thermal auto-cutoff.
 - **Five-Piece Standardized Blank Tile Library (`1U = 18×18 mm`, `2U = 36×18 mm`)**:
   - `1U-Passive`, `1U-Small-IC`, `2U-Med-IC`, `1U-Power`, `2U-Proto` (plus `Qwiic`/`Pmod`/`mikroBUS` adapters), with chamfered magnetic self-alignment (`±0.3 mm`), polarity keying, AprilTag optical ID, and declarative JSON pinouts.
 - **Unified Control Stack (`BenchBackend` → `Tessera OS` + MCP Gateway)**:
@@ -26,13 +26,14 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1–0.4 reopened for audit hardening; 0.5–0.6 ready) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1–0.2 Done; 0.3–0.4 reopened for audit hardening; 0.5–0.6 ready) |
 | **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
 
 ### Key Track A Simulation Findings (Already Verified)
-- **Bus Sizing Sweet Spot:** `12 ABUS` + `3 digital bridge pins/bay` achieves **100.0% routability** across 1,250 Monte Carlo trials (vs. an 88% hard ceiling with 2 bridge pins).
+- **Bus Sizing Sweet Spot:** `12 ABUS` + `3 digital bridge pins/bay` achieves **98.72% routability** across 1,250 randomized `TILE_LIBRARY` Monte Carlo trials (`596` crosspoint switches / `6` `CH446Q` ICs, zero silent net drops — vs. `48.88%` with 2 bridge pins and `92.80%` with `10 ABUS`).
+- **Deterministic Pre-Energize ERC & Interlocks:** `39/39` ERC error/warning rules (`100%` test coverage) enforce zone voltage ceilings, polarity/span, derived net voltage envelopes, active ESD clamp & unpowered back-powering blocks, all-switch KCL limits, and mandatory `VirtualBench` power-down interlocks.
 - **Op-Amp Matrix Design Rule:** Keep matrix-routed feedback `Rf ≤ 10 kΩ` (or keep `Rf/Rg` local on the tile); `100 kΩ` across `CH446Q` summing-node capacitance causes `+14.45 dB` peaking.
 - **I²C Switch Selection:** Dedicated `SN74CB3Q` open-drain FET switches pass `400 kHz` and `1 MHz` Fast-Mode Plus cleanly, whereas `CH446Q` fails `1 MHz` rise time and `V_OL`.
 - **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `< 1%`.
