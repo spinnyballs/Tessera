@@ -2,13 +2,36 @@
 
 from __future__ import annotations
 
+import math
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Tuple, TYPE_CHECKING
+from typing import Dict, List, Optional, Set, Tuple, TYPE_CHECKING
 
-from .spec import BoardSpec, SWITCH_MODELS, TileDef
+from .router import ParsedEndpoint, parse_endpoint
+from .spec import (
+    ALL_CANONICAL_RAILS,
+    BaySpec,
+    BoardSpec,
+    GROUND_RAILS,
+    NEGATIVE_RAILS,
+    POSITIVE_RAILS,
+    SWITCH_MODELS,
+    TileDef,
+    ZONE_ALLOWED_RAILS,
+    ZONE_VOLTAGE_LIMITS,
+    normalize_rail_name,
+)
 
 if TYPE_CHECKING:
     from .router import LogicalNet, RouteAllocation
+
+
+_EPS = 1e-6
+_ESD_MARGIN_V = 0.3
+_BACKPOWER_THRESHOLD_V = 0.3
+_DIGITAL_COMPAT_ROLES = frozenset({"DIG_IN", "DIG_OUT", "DIG_IO"})
+_SOURCE_ROLES = frozenset({"DIG_OUT", "ANALOG_OUT", "PWR_POS", "PWR_NEG"})
+_SINK_ROLES = frozenset({"DIG_IN", "ANALOG_IN", "CTRL_FB", "PWR_GND"})
+_BIDIR_ROLES = frozenset({"DIG_IO", "OPEN_DRAIN", "ANALOG_IO", "PWR_HIGH_I"})
 
 
 @dataclass
@@ -45,313 +68,755 @@ class BoardState:
     routes: Optional[List["RouteAllocation"]] = None
 
 
-def _is_power_rail_name(name: str) -> bool:
-    u = name.upper()
-    return u in {"GND", "PGND", "VDD_DIG", "VDD_BAY", "VPOS", "VNEG", "VIN_PWR", "VOUT_PWR", "LOAD_BUS"}
+def _is_finite_number(val: object) -> bool:
+    if isinstance(val, bool) or not isinstance(val, (int, float)):
+        return False
+    return math.isfinite(float(val))
+
+
+def _resolve_active_supply(
+    bay: BaySpec,
+    tile: TileDef,
+    norm_rails: Dict[str, float],
+) -> Tuple[bool, Optional[float], Optional[float]]:
+    """Return ``(is_powered, active_vdd, active_vss)`` for a seated tile.
+
+    Passive tiles (``v_supply_min <= 0``) do not require active power rails and
+    return ``(True, None, None)``. Active ICs derive ``active_vdd`` from their
+    configured positive bay supply rail and ``active_vss`` from ``VNEG`` (if
+    configured) or ground (``0.0 V``).
+    """
+    if tile.v_supply_min <= 0.0:
+        return True, None, None
+
+    # Prefer rails listed on tile.power_pads, falling back to zone positive supply rails
+    pad_pos_candidates = [r for r in tile.power_pads if r in POSITIVE_RAILS and r != "LOAD_BUS"]
+    zone_pos_candidates = [
+        r for r in ZONE_ALLOWED_RAILS[bay.zone] if r in POSITIVE_RAILS and r != "LOAD_BUS"
+    ]
+    ordered_pos = list(dict.fromkeys(pad_pos_candidates + zone_pos_candidates))
+
+    active_vdd: Optional[float] = None
+    for rname in ordered_pos:
+        if rname in norm_rails:
+            v = norm_rails[rname]
+            if active_vdd is None or v > active_vdd:
+                active_vdd = v
+
+    if "VNEG" in norm_rails:
+        active_vss: Optional[float] = norm_rails["VNEG"]
+    elif "GND" in norm_rails:
+        active_vss = norm_rails["GND"]
+    elif "PGND" in norm_rails:
+        active_vss = norm_rails["PGND"]
+    else:
+        active_vss = 0.0
+
+    is_powered = active_vdd is not None and active_vdd > _EPS
+    return is_powered, active_vdd, active_vss
+
+
+def _compute_kcl_current_ma(
+    net_est_ma: float,
+    sources_ma: List[float],
+    sinks_ma: List[float],
+    bidir_ma: List[float],
+) -> float:
+    """Estimate worst-case branch current via KCL source/sink summation."""
+    if sources_ma:
+        pin_ma = max(sum(sources_ma), sum(sinks_ma) + sum(bidir_ma))
+    elif bidir_ma:
+        max_b = max(bidir_ma)
+        pin_ma = max(max_b, (sum(bidir_ma) - max_b) + sum(sinks_ma))
+    else:
+        pin_ma = sum(sinks_ma)
+    return max(net_est_ma, pin_ma)
 
 
 def run_erc(board_state: BoardState) -> ERCReport:
     """Run deterministic safety & electrical checks before energizing hardware."""
     errors: List[ERCError] = []
     warnings: List[ERCError] = []
+    seen_faults: Set[Tuple[str, str, Optional[str], Optional[str], str]] = set()
+
+    def add_error(
+        code: str,
+        message: str,
+        bay_id: Optional[str] = None,
+        net_name: Optional[str] = None,
+        dedup_key: str = "",
+    ) -> None:
+        key = ("ERROR", code, bay_id, net_name, dedup_key)
+        if key not in seen_faults:
+            seen_faults.add(key)
+            errors.append(ERCError(code, "ERROR", message, bay_id=bay_id, net_name=net_name))
+
+    def add_warning(
+        code: str,
+        message: str,
+        bay_id: Optional[str] = None,
+        net_name: Optional[str] = None,
+        dedup_key: str = "",
+    ) -> None:
+        key = ("WARNING", code, bay_id, net_name, dedup_key)
+        if key not in seen_faults:
+            seen_faults.add(key)
+            warnings.append(ERCError(code, "WARNING", message, bay_id=bay_id, net_name=net_name))
 
     spec = board_state.spec
-    ch446q = SWITCH_MODELS["CH446Q_PASS"]
 
-    # 1. Bay-level rail & zone checks
+    # ------------------------------------------------------------------
+    # 1. Bay-level tile zone checks & ALL bay_rails checks (seated + empty)
+    # ------------------------------------------------------------------
     for bay_id, tile in board_state.seated_tiles.items():
         if bay_id not in spec.bays:
-            errors.append(ERCError("UNKNOWN_BAY", "ERROR", f"Bay '{bay_id}' does not exist in BoardSpec.", bay_id=bay_id))
+            add_error(
+                "UNKNOWN_BAY",
+                f"Bay '{bay_id}' does not exist in BoardSpec.",
+                bay_id=bay_id,
+            )
             continue
         bay = spec.bays[bay_id]
 
-        # Zone compatibility warning/error
         if tile.preferred_zone == "POWER" and bay.zone != "POWER":
-            errors.append(
-                ERCError(
-                    "WRONG_ZONE_POWER",
-                    "ERROR",
-                    f"High-power tile '{tile.part_id}' placed in {bay.zone} bay '{bay_id}'; requires POWER bay.",
-                    bay_id=bay_id,
-                )
+            add_error(
+                "WRONG_ZONE_POWER",
+                f"High-power tile '{tile.part_id}' placed in {bay.zone} bay '{bay_id}'; requires POWER bay.",
+                bay_id=bay_id,
             )
         elif tile.preferred_zone != bay.zone:
-            warnings.append(
-                ERCError(
-                    "SUBOPTIMAL_ZONE",
-                    "WARNING",
-                    f"Tile '{tile.part_id}' (preferred {tile.preferred_zone}) seated in {bay.zone} bay '{bay_id}'.",
-                    bay_id=bay_id,
-                )
+            add_warning(
+                "SUBOPTIMAL_ZONE",
+                f"Tile '{tile.part_id}' (preferred {tile.preferred_zone}) seated in {bay.zone} bay '{bay_id}'.",
+                bay_id=bay_id,
             )
 
-        rails = board_state.bay_rails.get(bay_id, {})
-        for rail_name, voltage in rails.items():
-            r_upper = rail_name.upper()
-            if r_upper in {"GND", "PGND"}:
+    normalized_bay_rails: Dict[str, Dict[str, float]] = {}
+
+    for bay_id, raw_rails in board_state.bay_rails.items():
+        if bay_id not in spec.bays:
+            add_error(
+                "UNKNOWN_BAY",
+                f"Bay '{bay_id}' in bay_rails does not exist in BoardSpec.",
+                bay_id=bay_id,
+            )
+            continue
+
+        bay = spec.bays[bay_id]
+        tile = board_state.seated_tiles.get(bay_id)
+        allowed_rails = ZONE_ALLOWED_RAILS[bay.zone]
+        zone_v_min, zone_v_max = ZONE_VOLTAGE_LIMITS[bay.zone]
+        norm_rails: Dict[str, float] = {}
+
+        for raw_rail_name, raw_v in raw_rails.items():
+            if not _is_finite_number(raw_v):
+                add_error(
+                    "NON_FINITE_VALUE",
+                    f"Bay '{bay_id}' rail '{raw_rail_name}' has non-finite voltage '{raw_v}'.",
+                    bay_id=bay_id,
+                    dedup_key=str(raw_rail_name),
+                )
+                continue
+
+            voltage = float(raw_v)
+            norm_rail = normalize_rail_name(str(raw_rail_name), zone=bay.zone)
+
+            if norm_rail not in ALL_CANONICAL_RAILS:
+                add_error(
+                    "UNKNOWN_RAIL",
+                    f"Bay '{bay_id}' specifies unrecognized rail '{raw_rail_name}'.",
+                    bay_id=bay_id,
+                    dedup_key=str(raw_rail_name).strip().upper(),
+                )
+                continue
+
+            if norm_rail not in allowed_rails:
+                add_error(
+                    "INVALID_ZONE_RAIL",
+                    (
+                        f"Bay '{bay_id}' ({bay.zone} zone) does not support rail '{norm_rail}' "
+                        f"(allowed: {list(allowed_rails)})."
+                    ),
+                    bay_id=bay_id,
+                    dedup_key=norm_rail,
+                )
+                continue
+
+            # Record worst-case voltage if caller provided both an alias and canonical key
+            if norm_rail in norm_rails:
+                if norm_rail in NEGATIVE_RAILS:
+                    norm_rails[norm_rail] = min(norm_rails[norm_rail], voltage)
+                else:
+                    norm_rails[norm_rail] = max(norm_rails[norm_rail], voltage)
+            else:
+                norm_rails[norm_rail] = voltage
+
+            # Ground rails must be ~0V
+            if norm_rail in GROUND_RAILS:
                 if abs(voltage) > 0.05:
-                    errors.append(
-                        ERCError(
-                            "NONZERO_GND",
-                            "ERROR",
-                            f"Bay '{bay_id}' ground rail '{rail_name}' set to {voltage:.2f}V (must be 0V).",
-                            bay_id=bay_id,
-                        )
+                    add_error(
+                        "NONZERO_GND",
+                        f"Bay '{bay_id}' ground rail '{raw_rail_name}' set to {voltage:.2f}V (must be 0V).",
+                        bay_id=bay_id,
+                        dedup_key=norm_rail,
                     )
                 continue
 
-            if r_upper in {"VDD_BAY", "VDD_DIG", "VPOS", "VCC"}:
-                if voltage > tile.v_supply_max + 1e-6:
-                    errors.append(
-                        ERCError(
+            # Rail polarity checks
+            if norm_rail in POSITIVE_RAILS and voltage < -_EPS:
+                add_error(
+                    "RAIL_POLARITY_ERROR",
+                    f"Bay '{bay_id}' positive rail '{norm_rail}' set to negative voltage {voltage:.2f}V.",
+                    bay_id=bay_id,
+                    dedup_key=norm_rail,
+                )
+            elif norm_rail in NEGATIVE_RAILS and voltage > _EPS:
+                add_error(
+                    "RAIL_POLARITY_ERROR",
+                    f"Bay '{bay_id}' negative rail '{norm_rail}' set to positive voltage {voltage:.2f}V.",
+                    bay_id=bay_id,
+                    dedup_key=norm_rail,
+                )
+
+            # Zone hardware voltage limits (applies to BOTH seated and empty bays!)
+            if bay.zone == "ANALOG":
+                if norm_rail == "VNEG" and voltage < zone_v_min - _EPS:
+                    add_error(
+                        "CROSSPOINT_VNEG_LIMIT",
+                        f"Bay '{bay_id}' VNEG={voltage:.2f}V exceeds CH446Q {zone_v_min:.1f}V limit.",
+                        bay_id=bay_id,
+                        dedup_key=norm_rail,
+                    )
+                elif voltage > zone_v_max + _EPS or voltage < zone_v_min - _EPS:
+                    add_error(
+                        "CROSSPOINT_HEADROOM",
+                        (
+                            f"Bay '{bay_id}' rail {norm_rail}={voltage:.2f}V exceeds "
+                            f"ANALOG CH446Q [{zone_v_min:.1f}V, {zone_v_max:.1f}V] headroom."
+                        ),
+                        bay_id=bay_id,
+                        dedup_key=norm_rail,
+                    )
+            else:
+                if voltage > zone_v_max + _EPS or voltage < zone_v_min - _EPS:
+                    add_error(
+                        "ZONE_VOLTAGE_LIMIT",
+                        (
+                            f"Bay '{bay_id}' ({bay.zone} zone) rail {norm_rail}={voltage:.2f}V "
+                            f"exceeds zone limit [{zone_v_min:.1f}V, {zone_v_max:.1f}V]."
+                        ),
+                        bay_id=bay_id,
+                        dedup_key=norm_rail,
+                    )
+
+            # Tile-specific rail checks (when a tile is seated in this bay)
+            if tile is not None:
+                if norm_rail in POSITIVE_RAILS:
+                    if voltage > tile.v_supply_max + _EPS:
+                        add_error(
                             "OVERVOLTAGE_RAIL",
-                            "ERROR",
                             (
-                                f"Bay '{bay_id}' rail {rail_name}={voltage:.2f}V exceeds seated tile "
+                                f"Bay '{bay_id}' rail {norm_rail}={voltage:.2f}V exceeds seated tile "
                                 f"'{tile.part_id}' max supply {tile.v_supply_max:.2f}V!"
                             ),
                             bay_id=bay_id,
+                            dedup_key=norm_rail,
                         )
-                    )
-                if 0.0 < voltage < tile.v_supply_min - 1e-6:
-                    warnings.append(
-                        ERCError(
-                            "UNDERVOLTAGE_RAIL",
-                            "WARNING",
+                    if norm_rail in {"VDD_DIG", "VIN_PWR", "VOUT_PWR"}:
+                        if 0.0 < voltage < tile.v_supply_min - _EPS:
+                            add_warning(
+                                "UNDERVOLTAGE_RAIL",
+                                (
+                                    f"Bay '{bay_id}' rail {norm_rail}={voltage:.2f}V is below '{tile.part_id}' "
+                                    f"recommended min {tile.v_supply_min:.2f}V."
+                                ),
+                                bay_id=bay_id,
+                                dedup_key=norm_rail,
+                            )
+                elif norm_rail == "VNEG":
+                    if not tile.supports_negative_rail and voltage < -0.3 - _EPS:
+                        add_error(
+                            "NEGATIVE_RAIL_UNSUPPORTED",
                             (
-                                f"Bay '{bay_id}' rail {rail_name}={voltage:.2f}V is below '{tile.part_id}' "
-                                f"recommended min {tile.v_supply_min:.2f}V."
+                                f"Bay '{bay_id}' sets VNEG={voltage:.2f}V on single-supply/passive tile "
+                                f"'{tile.part_id}' (does not support negative supply)."
                             ),
                             bay_id=bay_id,
+                            dedup_key="VNEG",
                         )
-                    )
-            if r_upper == "VNEG" and voltage < -12.0 - 1e-6 and bay.zone == "ANALOG":
-                errors.append(
-                    ERCError(
-                        "CROSSPOINT_VNEG_LIMIT",
-                        "ERROR",
-                        f"Bay '{bay_id}' VNEG={voltage:.2f}V exceeds CH446Q -12.0V limit.",
-                        bay_id=bay_id,
-                    )
-                )
-            if bay.zone == "ANALOG" and (voltage > ch446q.v_max + 1e-6 or voltage < ch446q.v_min - 1e-6):
-                errors.append(
-                    ERCError(
-                        "CROSSPOINT_HEADROOM",
-                        "ERROR",
-                        f"Bay '{bay_id}' rail {rail_name}={voltage:.2f}V exceeds CH446Q ±12V headroom.",
-                        bay_id=bay_id,
-                    )
-                )
 
-    # 2. Net-level & pin-level checks
+        normalized_bay_rails[bay_id] = norm_rails
+
+        # Post-rail dual-supply span & VPOS undervoltage checks for seated tiles
+        if tile is not None and ("VPOS" in norm_rails or "VNEG" in norm_rails):
+            vpos = norm_rails.get("VPOS", 0.0)
+            vneg = norm_rails.get("VNEG", 0.0)
+            has_neg = "VNEG" in norm_rails and vneg < -_EPS
+
+            if has_neg:
+                span = vpos - vneg
+                if span > tile.v_supply_max + _EPS:
+                    add_error(
+                        "SUPPLY_SPAN_EXCEEDED",
+                        (
+                            f"Bay '{bay_id}' dual-supply span VPOS-VNEG = {vpos:.2f}V - ({vneg:.2f}V) "
+                            f"= {span:.2f}V exceeds '{tile.part_id}' max supply {tile.v_supply_max:.2f}V."
+                        ),
+                        bay_id=bay_id,
+                        dedup_key="SUPPLY_SPAN",
+                    )
+
+            if "VPOS" in norm_rails and vpos > _EPS:
+                eff_span = (vpos - vneg) if (has_neg and tile.supports_negative_rail) else vpos
+                if eff_span < tile.v_supply_min - _EPS:
+                    add_warning(
+                        "UNDERVOLTAGE_RAIL",
+                        (
+                            f"Bay '{bay_id}' supply span {eff_span:.2f}V (VPOS={vpos:.2f}V, VNEG={vneg:.2f}V) "
+                            f"is below '{tile.part_id}' recommended min {tile.v_supply_min:.2f}V."
+                        ),
+                        bay_id=bay_id,
+                        dedup_key="VPOS",
+                    )
+
+    # Precompute active supply state for every seated bay
+    bay_supply_state: Dict[str, Tuple[bool, Optional[float], Optional[float]]] = {}
+    for bay_id, tile in board_state.seated_tiles.items():
+        if bay_id in spec.bays:
+            bay_supply_state[bay_id] = _resolve_active_supply(
+                spec.bays[bay_id],
+                tile,
+                normalized_bay_rails.get(bay_id, {}),
+            )
+
+    # ------------------------------------------------------------------
+    # 2. Net-level, pin-level, ESD/back-power, contention & switch checks
+    # ------------------------------------------------------------------
+    routes_by_net: Dict[str, List["RouteAllocation"]] = {}
+    if board_state.routes is not None:
+        for r in board_state.routes:
+            routes_by_net.setdefault(r.net_name, []).append(r)
+
     for net in board_state.nets:
+        # 2a. Finite & range checks on LogicalNet metadata
+        if (
+            not _is_finite_number(net.min_voltage_v)
+            or not _is_finite_number(net.max_voltage_v)
+            or not _is_finite_number(net.est_current_ma)
+        ):
+            add_error(
+                "NON_FINITE_VALUE",
+                (
+                    f"Net '{net.name}' contains non-finite electrical parameters "
+                    f"(min_v={net.min_voltage_v}, max_v={net.max_voltage_v}, est_i={net.est_current_ma})."
+                ),
+                net_name=net.name,
+                dedup_key="NET_PARAMS",
+            )
+            continue
+
+        net_min_v = float(net.min_voltage_v)
+        net_max_v = float(net.max_voltage_v)
+        net_est_ma = float(net.est_current_ma)
+
+        if net_min_v > net_max_v + _EPS:
+            add_error(
+                "INVALID_VOLTAGE_RANGE",
+                f"Net '{net.name}' has min_voltage_v ({net_min_v:.2f}V) > max_voltage_v ({net_max_v:.2f}V).",
+                net_name=net.name,
+                dedup_key="VOLTAGE_RANGE",
+            )
+            net_min_v, net_max_v = net_max_v, net_min_v
+
+        if net_est_ma < -_EPS:
+            add_error(
+                "INVALID_CURRENT",
+                f"Net '{net.name}' has negative est_current_ma ({net_est_ma:.2f}mA).",
+                net_name=net.name,
+                dedup_key="CURRENT",
+            )
+            net_est_ma = abs(net_est_ma)
+
+        # 2b. Parse & deduplicate all endpoints using router.parse_endpoint()
+        seen_node_ids: Set[str] = set()
+        parsed_eps: List[ParsedEndpoint] = []
+        for ep in net.endpoints:
+            pe = parse_endpoint(ep, spec)
+            if pe.kind == "UNKNOWN":
+                add_error(
+                    "UNKNOWN_ENDPOINT",
+                    f"Net '{net.name}' references unknown or malformed endpoint {ep!r}.",
+                    net_name=net.name,
+                    dedup_key=pe.node_id,
+                )
+                continue
+            if pe.node_id in seen_node_ids:
+                continue
+            seen_node_ids.add(pe.node_id)
+            parsed_eps.append(pe)
+
+        # 2c. Resolve pins, rails, instruments, and collect KCL currents & driver lists
         rail_endpoints: List[str] = []
         gnd_endpoints: List[str] = []
+        awg_endpoints: List[str] = []
+        bay_pins: List[Tuple[ParsedEndpoint, BaySpec, TileDef, object]] = []
+        net_bay_ids: Set[str] = set()
+
         pwr_pos_pins = 0
         pwr_neg_pins = 0
         pwr_gnd_pins = 0
         dig_out_pins: List[Tuple[str, int]] = []
-        open_drain_pins: List[Tuple[str, int]] = []
-        has_analog_or_passive = False
-        max_pin_current_ma = net.est_current_ma
+        analog_out_pins: List[Tuple[str, int]] = []
+        strict_open_drain_pins: List[Tuple[str, int]] = []
+        strict_analog_pins: List[Tuple[str, int]] = []
 
-        for ep in net.endpoints:
-            target, port = ep
-            if isinstance(port, str) or _is_power_rail_name(target):
-                label = target.upper()
-                if label in {"GND", "PGND"}:
-                    gnd_endpoints.append(label)
-                elif _is_power_rail_name(label):
-                    rail_endpoints.append(label)
+        sources_ma: List[float] = []
+        sinks_ma: List[float] = []
+        bidir_ma: List[float] = []
+
+        for pe in parsed_eps:
+            if pe.kind == "RAIL" and pe.rail_name:
+                if pe.rail_name in GROUND_RAILS:
+                    gnd_endpoints.append(pe.rail_name)
+                else:
+                    rail_endpoints.append(pe.rail_name)
                 continue
 
-            bay_id = target
-            pin_num = int(port)
+            if pe.kind == "INST" and pe.inst_name:
+                if pe.inst_name.startswith("AWG"):
+                    awg_endpoints.append(pe.inst_name)
+                continue
+
+            if pe.kind != "BAY_PIN" or pe.bay_id is None or pe.pin_num is None:
+                continue
+
+            bay_id = pe.bay_id
+            pin_num = pe.pin_num
+            bay = spec.bays[bay_id]
+            net_bay_ids.add(bay_id)
+
             tile = board_state.seated_tiles.get(bay_id)
             if tile is None:
-                errors.append(
-                    ERCError(
-                        "EMPTY_BAY_NET",
-                        "ERROR",
-                        f"Net '{net.name}' references empty bay '{bay_id}' pin P{pin_num}.",
-                        bay_id=bay_id,
-                        net_name=net.name,
-                    )
+                add_error(
+                    "EMPTY_BAY_NET",
+                    f"Net '{net.name}' references empty bay '{bay_id}' pin P{pin_num}.",
+                    bay_id=bay_id,
+                    net_name=net.name,
+                    dedup_key=f"{bay_id}.P{pin_num}",
                 )
                 continue
+
             pin_def = tile.pins.get(pin_num)
             if pin_def is None:
-                errors.append(
-                    ERCError(
-                        "INVALID_PIN",
-                        "ERROR",
-                        f"Net '{net.name}' references missing pin P{pin_num} on '{tile.part_id}' in '{bay_id}'.",
-                        bay_id=bay_id,
-                        net_name=net.name,
-                    )
+                add_error(
+                    "INVALID_PIN",
+                    f"Net '{net.name}' references missing pin P{pin_num} on '{tile.part_id}' in '{bay_id}'.",
+                    bay_id=bay_id,
+                    net_name=net.name,
+                    dedup_key=f"{bay_id}.P{pin_num}",
                 )
                 continue
 
-            max_pin_current_ma = max(max_pin_current_ma, pin_def.est_current_ma)
+            bay_pins.append((pe, bay, tile, pin_def))
 
-            # Check signal voltage against pin rating
-            if net.max_voltage_v > pin_def.max_v + 1e-6 or net.min_voltage_v < pin_def.min_v - 1e-6:
-                errors.append(
-                    ERCError(
-                        "PIN_OVERVOLTAGE",
-                        "ERROR",
-                        (
-                            f"Net '{net.name}' swing [{net.min_voltage_v:.2f}V, {net.max_voltage_v:.2f}V] "
-                            f"exceeds '{tile.part_id}' {bay_id}.P{pin_num} ({pin_def.name}) rating "
-                            f"[{pin_def.min_v:.2f}V, {pin_def.max_v:.2f}V]."
-                        ),
-                        bay_id=bay_id,
-                        net_name=net.name,
-                    )
-                )
+            role = pin_def.role
+            eff_roles = set(pin_def.effective_roles())
 
-            if pin_def.role == "PWR_POS":
+            if role in _SOURCE_ROLES:
+                sources_ma.append(pin_def.est_current_ma)
+            elif role in _SINK_ROLES:
+                sinks_ma.append(pin_def.est_current_ma)
+            elif role in _BIDIR_ROLES:
+                bidir_ma.append(pin_def.est_current_ma)
+
+            if role == "PWR_POS":
                 pwr_pos_pins += 1
-            elif pin_def.role == "PWR_NEG":
+            elif role == "PWR_NEG":
                 pwr_neg_pins += 1
-            elif pin_def.role == "PWR_GND":
+            elif role == "PWR_GND":
                 pwr_gnd_pins += 1
-            elif pin_def.role == "DIG_OUT":
+            elif role == "DIG_OUT":
                 dig_out_pins.append((bay_id, pin_num))
-            elif pin_def.role == "OPEN_DRAIN":
-                open_drain_pins.append((bay_id, pin_num))
-            elif pin_def.role in {"ANALOG_IN", "ANALOG_OUT", "ANALOG_IO"}:
-                has_analog_or_passive = True
+            elif role == "OPEN_DRAIN":
+                if not (eff_roles & _DIGITAL_COMPAT_ROLES):
+                    strict_open_drain_pins.append((bay_id, pin_num))
+            elif role == "ANALOG_OUT":
+                analog_out_pins.append((bay_id, pin_num))
+                if not (eff_roles & _DIGITAL_COMPAT_ROLES):
+                    strict_analog_pins.append((bay_id, pin_num))
+            elif role in {"ANALOG_IN", "ANALOG_IO"}:
+                if not (eff_roles & _DIGITAL_COMPAT_ROLES):
+                    strict_analog_pins.append((bay_id, pin_num))
 
-        # Rail-to-rail or rail-to-GND short check
-        distinct_rails = set(rail_endpoints)
-        if len(distinct_rails) > 1:
-            errors.append(
-                ERCError(
-                    "RAIL_TO_RAIL_SHORT",
-                    "ERROR",
-                    f"Net '{net.name}' shorts distinct power rails together: {sorted(distinct_rails)}.",
+        eff_current_ma = _compute_kcl_current_ma(net_est_ma, sources_ma, sinks_ma, bidir_ma)
+
+        # 2d. Derive effective net voltage envelope [eff_min_v, eff_max_v]
+        #     from caller bounds, connected rail voltages, and active driving pin supplies.
+        eff_min_v = net_min_v
+        eff_max_v = net_max_v
+
+        for rname in gnd_endpoints:
+            eff_min_v = min(eff_min_v, 0.0)
+            eff_max_v = max(eff_max_v, 0.0)
+            for bid in net_bay_ids:
+                if rname in normalized_bay_rails.get(bid, {}):
+                    rv = normalized_bay_rails[bid][rname]
+                    eff_min_v = min(eff_min_v, rv)
+                    eff_max_v = max(eff_max_v, rv)
+
+        for rname in rail_endpoints:
+            rail_voltages: List[float] = [
+                normalized_bay_rails[bid][rname]
+                for bid in net_bay_ids
+                if rname in normalized_bay_rails.get(bid, {})
+            ]
+            if not rail_voltages:
+                rail_voltages = [
+                    rdict[rname]
+                    for rdict in normalized_bay_rails.values()
+                    if rname in rdict
+                ]
+            for rv in rail_voltages:
+                eff_min_v = min(eff_min_v, rv)
+                eff_max_v = max(eff_max_v, rv)
+
+        for pe, bay, tile, pin_def in bay_pins:
+            is_powered, active_vdd, active_vss = bay_supply_state.get(bay.bay_id, (False, None, None))
+            if not is_powered or active_vdd is None:
+                continue
+            vss_val = active_vss if active_vss is not None else 0.0
+            role = pin_def.role
+            if role in {"DIG_OUT", "ANALOG_OUT", "OPEN_DRAIN", "PWR_POS"}:
+                eff_max_v = max(eff_max_v, active_vdd)
+                eff_min_v = min(eff_min_v, vss_val)
+            elif role == "PWR_NEG":
+                eff_min_v = min(eff_min_v, vss_val)
+            elif role == "PWR_HIGH_I" and tile.v_supply_min > 0.0:
+                eff_max_v = max(eff_max_v, active_vdd)
+                eff_min_v = min(eff_min_v, vss_val)
+
+        # 2e. Pin-level static rating, back-powering, and active ESD clamp checks
+        for pe, bay, tile, pin_def in bay_pins:
+            bay_id = bay.bay_id
+            pin_num = pin_def.pin_num
+
+            if eff_max_v > pin_def.max_v + _EPS or eff_min_v < pin_def.min_v - _EPS:
+                add_error(
+                    "PIN_OVERVOLTAGE",
+                    (
+                        f"Net '{net.name}' effective swing [{eff_min_v:.2f}V, {eff_max_v:.2f}V] "
+                        f"exceeds '{tile.part_id}' {bay_id}.P{pin_num} ({pin_def.name}) rating "
+                        f"[{pin_def.min_v:.2f}V, {pin_def.max_v:.2f}V]."
+                    ),
+                    bay_id=bay_id,
                     net_name=net.name,
+                    dedup_key=f"{bay_id}.P{pin_num}",
                 )
+
+            if tile.v_supply_min > 0.0 and pin_def.role not in {"PWR_POS", "PWR_NEG", "PWR_GND", "NC"}:
+                is_powered, active_vdd, active_vss = bay_supply_state.get(bay_id, (False, None, None))
+                if not is_powered:
+                    if eff_max_v > _BACKPOWER_THRESHOLD_V + _EPS or eff_min_v < -_BACKPOWER_THRESHOLD_V - _EPS:
+                        add_error(
+                            "BACKPOWER_UNPOWERED_TILE",
+                            (
+                                f"Net '{net.name}' ([{eff_min_v:.2f}V, {eff_max_v:.2f}V]) back-powers "
+                                f"unpowered active tile '{tile.part_id}' in bay '{bay_id}' via P{pin_num} "
+                                f"({pin_def.name}). Energize bay supply rail before driving signal pins."
+                            ),
+                            bay_id=bay_id,
+                            net_name=net.name,
+                            dedup_key=bay_id,
+                        )
+                elif active_vdd is not None and not pin_def.overvoltage_tolerant:
+                    esd_max = active_vdd + _ESD_MARGIN_V
+                    esd_min = (active_vss if active_vss is not None else 0.0) - _ESD_MARGIN_V
+                    if eff_max_v > esd_max + _EPS or eff_min_v < esd_min - _EPS:
+                        add_error(
+                            "PIN_ESD_OVERVOLTAGE",
+                            (
+                                f"Net '{net.name}' swing [{eff_min_v:.2f}V, {eff_max_v:.2f}V] exceeds "
+                                f"active ESD clamp rating [{esd_min:.2f}V, {esd_max:.2f}V] of '{tile.part_id}' "
+                                f"{bay_id}.P{pin_num} ({pin_def.name}) at VDD={active_vdd:.2f}V."
+                            ),
+                            bay_id=bay_id,
+                            net_name=net.name,
+                            dedup_key=f"{bay_id}.P{pin_num}",
+                        )
+
+        # 2f. Rail-to-rail, rail-to-GND, and power-pin short checks
+        distinct_rails = set(rail_endpoints)
+        has_pos_rail = bool(distinct_rails & POSITIVE_RAILS)
+        has_neg_rail = bool(distinct_rails & NEGATIVE_RAILS)
+
+        if len(distinct_rails) > 1:
+            add_error(
+                "RAIL_TO_RAIL_SHORT",
+                f"Net '{net.name}' shorts distinct power rails together: {sorted(distinct_rails)}.",
+                net_name=net.name,
+                dedup_key="RAIL_TO_RAIL",
             )
         if distinct_rails and gnd_endpoints:
-            errors.append(
-                ERCError(
-                    "RAIL_TO_GND_SHORT",
-                    "ERROR",
-                    f"Net '{net.name}' shorts power rail(s) {sorted(distinct_rails)} directly to {gnd_endpoints[0]}!",
-                    net_name=net.name,
-                )
+            add_error(
+                "RAIL_TO_GND_SHORT",
+                f"Net '{net.name}' shorts power rail(s) {sorted(distinct_rails)} directly to {gnd_endpoints[0]}!",
+                net_name=net.name,
+                dedup_key="RAIL_TO_GND",
             )
-        if pwr_pos_pins > 0 and (pwr_gnd_pins > 0 or gnd_endpoints):
-            errors.append(
-                ERCError(
-                    "PIN_RAIL_GND_SHORT",
-                    "ERROR",
-                    f"Net '{net.name}' connects a PWR_POS tile pin to GND.",
-                    net_name=net.name,
-                )
+        if (pwr_pos_pins > 0 and (pwr_gnd_pins > 0 or bool(gnd_endpoints))) or (
+            has_pos_rail and pwr_gnd_pins > 0
+        ):
+            add_error(
+                "PIN_RAIL_GND_SHORT",
+                f"Net '{net.name}' connects a positive power rail/pin to GND.",
+                net_name=net.name,
+                dedup_key="PIN_RAIL_GND",
             )
-        if pwr_pos_pins > 0 and pwr_neg_pins > 0:
-            errors.append(
-                ERCError(
-                    "POS_NEG_RAIL_SHORT",
-                    "ERROR",
-                    f"Net '{net.name}' shorts PWR_POS to PWR_NEG.",
-                    net_name=net.name,
-                )
+        if (pwr_neg_pins > 0 and (pwr_gnd_pins > 0 or bool(gnd_endpoints))) or (
+            has_neg_rail and pwr_gnd_pins > 0
+        ):
+            add_error(
+                "NEG_RAIL_GND_SHORT",
+                f"Net '{net.name}' shorts PWR_NEG/VNEG to GND.",
+                net_name=net.name,
+                dedup_key="NEG_RAIL_GND",
+            )
+        if (
+            (pwr_pos_pins > 0 and pwr_neg_pins > 0)
+            or (pwr_pos_pins > 0 and has_neg_rail)
+            or (pwr_neg_pins > 0 and has_pos_rail)
+        ):
+            add_error(
+                "POS_NEG_RAIL_SHORT",
+                f"Net '{net.name}' shorts PWR_POS to PWR_NEG.",
+                net_name=net.name,
+                dedup_key="POS_NEG",
             )
 
-        # Digital multi-driver contention check
+        # 2g. Multi-driver contention & Open-Drain conflict checks
         if len(dig_out_pins) > 1:
             locs = ", ".join(f"{b}.P{p}" for b, p in dig_out_pins)
-            errors.append(
-                ERCError(
-                    "DIG_MULTI_DRIVER",
-                    "ERROR",
-                    f"Digital push-pull contention on net '{net.name}': multiple DIG_OUT pins ({locs}).",
-                    net_name=net.name,
-                )
+            add_error(
+                "DIG_MULTI_DRIVER",
+                f"Digital push-pull contention on net '{net.name}': multiple DIG_OUT pins ({locs}).",
+                net_name=net.name,
+                dedup_key="DIG_MULTI",
             )
 
-        # Open-drain pin mixed with push-pull output
-        if open_drain_pins and dig_out_pins:
-            errors.append(
-                ERCError(
-                    "OD_PUSHPULL_CONFLICT",
-                    "ERROR",
-                    f"Net '{net.name}' mixes OPEN_DRAIN pins with push-pull DIG_OUT.",
-                    net_name=net.name,
-                )
+        if strict_open_drain_pins and dig_out_pins:
+            add_error(
+                "OD_PUSHPULL_CONFLICT",
+                f"Net '{net.name}' mixes strict OPEN_DRAIN pins with push-pull DIG_OUT.",
+                net_name=net.name,
+                dedup_key="OD_PP",
             )
 
-        # Check routed resource limits if routes are attached
+        analog_drivers: List[str] = [f"{b}.P{p}" for b, p in analog_out_pins] + list(awg_endpoints)
+        if len(analog_drivers) > 1:
+            add_error(
+                "ANALOG_MULTI_DRIVER",
+                f"Analog driver contention on net '{net.name}': multiple low-Z analog drivers ({', '.join(analog_drivers)}).",
+                net_name=net.name,
+                dedup_key="ANALOG_MULTI",
+            )
+
+        # 2h. Routed resource & ALL-switch rating checks
         if board_state.routes is not None:
-            matching = [r for r in board_state.routes if r.net_name == net.name]
+            matching = routes_by_net.get(net.name, [])
+            if not matching:
+                add_error(
+                    "UNROUTED_NET",
+                    f"Net '{net.name}' has no route allocation in board_state.routes.",
+                    net_name=net.name,
+                    dedup_key="UNROUTED",
+                )
             for route in matching:
-                uses_ch446q = "CH446Q_PASS" in route.switches_used
-                uses_fpga = "FPGA_IO_BUFFER" in route.switches_used
+                switches_to_check: List[str] = list(route.switches_used)
+                for branch in getattr(route, "branches", ()):
+                    for sw in branch.switches:
+                        if sw not in switches_to_check:
+                            switches_to_check.append(sw)
 
-                if uses_ch446q:
-                    if max_pin_current_ma > ch446q.i_max * 1000.0 + 1e-6:
-                        errors.append(
-                            ERCError(
+                for sw_name in switches_to_check:
+                    sw_model = SWITCH_MODELS.get(sw_name)
+                    if sw_model is None:
+                        continue
+                    sw_i_max_ma = sw_model.i_max * 1000.0
+                    if eff_current_ma > sw_i_max_ma + _EPS:
+                        if sw_name == "CH446Q_PASS":
+                            add_error(
                                 "CROSSPOINT_OVERCURRENT",
-                                "ERROR",
                                 (
-                                    f"Net '{net.name}' routed through CH446Q carries {max_pin_current_ma:.1f}mA "
-                                    f"(exceeds 25mA CH446Q limit). Use Power Zone relay or rail clamp FET."
+                                    f"Net '{net.name}' routed through CH446Q carries {eff_current_ma:.1f}mA "
+                                    f"(exceeds {sw_i_max_ma:.0f}mA CH446Q limit). Use Power Zone relay."
                                 ),
                                 net_name=net.name,
+                                dedup_key=sw_name,
                             )
-                        )
-                    if net.max_voltage_v > ch446q.v_max + 1e-6 or net.min_voltage_v < ch446q.v_min - 1e-6:
-                        errors.append(
-                            ERCError(
-                                "CROSSPOINT_OVERVOLTAGE",
-                                "ERROR",
-                                f"Net '{net.name}' voltage [{net.min_voltage_v}V, {net.max_voltage_v}V] exceeds CH446Q ±12V limit.",
+                        else:
+                            add_error(
+                                "SWITCH_OVERCURRENT",
+                                (
+                                    f"Net '{net.name}' carries {eff_current_ma:.1f}mA through switch "
+                                    f"'{sw_name}' (exceeds {sw_i_max_ma:.1f}mA limit)."
+                                ),
                                 net_name=net.name,
+                                dedup_key=sw_name,
                             )
-                        )
+                    if eff_max_v > sw_model.v_max + _EPS or eff_min_v < sw_model.v_min - _EPS:
+                        if sw_name == "CH446Q_PASS":
+                            add_error(
+                                "CROSSPOINT_OVERVOLTAGE",
+                                (
+                                    f"Net '{net.name}' effective voltage [{eff_min_v:.2f}V, {eff_max_v:.2f}V] "
+                                    f"exceeds CH446Q [{sw_model.v_min:.1f}V, {sw_model.v_max:.1f}V] limit."
+                                ),
+                                net_name=net.name,
+                                dedup_key=sw_name,
+                            )
+                        else:
+                            add_error(
+                                "SWITCH_OVERVOLTAGE",
+                                (
+                                    f"Net '{net.name}' effective voltage [{eff_min_v:.2f}V, {eff_max_v:.2f}V] "
+                                    f"exceeds '{sw_name}' rating [{sw_model.v_min:.1f}V, {sw_model.v_max:.1f}V]."
+                                ),
+                                net_name=net.name,
+                                dedup_key=sw_name,
+                            )
 
-                if uses_fpga and open_drain_pins:
-                    errors.append(
-                        ERCError(
-                            "OD_ON_FPGA_PUSHPULL",
-                            "ERROR",
-                            f"Open-drain net '{net.name}' routed through push-pull FPGA buffer instead of OD_BUS FET switch.",
-                            net_name=net.name,
-                        )
+                uses_fpga = "FPGA_IO_BUFFER" in switches_to_check
+                if uses_fpga and strict_open_drain_pins:
+                    add_error(
+                        "OD_ON_FPGA_PUSHPULL",
+                        f"Open-drain net '{net.name}' routed through push-pull FPGA buffer instead of OD_BUS FET switch.",
+                        net_name=net.name,
+                        dedup_key="OD_FPGA",
                     )
 
-                if uses_fpga and has_analog_or_passive and not route.resource.startswith("BRIDGE"):
-                    errors.append(
-                        ERCError(
-                            "ANALOG_ON_FPGA",
-                            "ERROR",
-                            f"Analog/passive pin on net '{net.name}' routed through digital FPGA buffer.",
-                            net_name=net.name,
-                        )
+                if uses_fpga and strict_analog_pins and not route.resource.startswith("BRIDGE"):
+                    add_error(
+                        "ANALOG_ON_FPGA",
+                        f"Analog/passive pin on net '{net.name}' routed through digital FPGA buffer.",
+                        net_name=net.name,
+                        dedup_key="ANALOG_FPGA",
                     )
 
-    # 3. Check for duplicate physical bus resource allocation across nets
+    # ------------------------------------------------------------------
+    # 3. Duplicate physical bus resource allocation across nets
+    # ------------------------------------------------------------------
     if board_state.routes is not None:
         used_resources: Dict[str, str] = {}
         for r in board_state.routes:
             if r.resource in {"FPGA_CROSSBAR", "RAIL_CLAMP"} or r.resource.startswith("RAIL_"):
                 continue
-            # Multiple nets cannot share the same ABUS, OD_BUS, or BRIDGE line
             for bus_id in r.buses_allocated:
                 if bus_id in used_resources and used_resources[bus_id] != r.net_name:
-                    errors.append(
-                        ERCError(
-                            "BUS_COLLISION",
-                            "ERROR",
-                            f"Bus '{bus_id}' allocated to both '{used_resources[bus_id]}' and '{r.net_name}'.",
-                            net_name=r.net_name,
-                        )
+                    add_error(
+                        "BUS_COLLISION",
+                        f"Bus '{bus_id}' allocated to both '{used_resources[bus_id]}' and '{r.net_name}'.",
+                        net_name=r.net_name,
+                        dedup_key=bus_id,
                     )
                 used_resources[bus_id] = r.net_name
 
