@@ -1,0 +1,146 @@
+"""Shared Pydantic v2 schemas for BenchBackend REST API, WebSocket stream, and future MCP gateway."""
+
+from __future__ import annotations
+
+from typing import Any, Dict, List, Literal, Optional, Tuple, Union
+
+from pydantic import BaseModel, Field
+
+
+BackendMode = Literal["SIMULATED", "HYBRID", "HARDWARE"]
+EventSeverity = Literal["INFO", "WARN", "ERC_BLOCK", "SOA_TRIP", "ESTOP", "SIM", "ERROR"]
+ScopeMode = Literal["opamp_parasitics", "i2c", "psrr_replay", "cosim"]
+EndpointTuple = Tuple[str, Union[int, str]]
+
+
+class PlaceTileRequest(BaseModel):
+    bay_id: str = Field(..., description="Target bay identifier (D0-D2, A0-A2, P0-P1)")
+    part_id: str = Field(..., description="Tile library part_id")
+
+
+class SetRailRequest(BaseModel):
+    bay_id: str
+    rail_name: str
+    voltage_v: float
+    current_limit_a: Optional[float] = Field(
+        default=None,
+        description="Optional per-rail OCP clamp in Amps; defaults to zone-safe limit",
+    )
+
+
+class ConnectNetRequest(BaseModel):
+    name: str = Field(..., min_length=1, max_length=64)
+    endpoints: List[EndpointTuple] = Field(..., min_length=2)
+    net_class: str = Field(default="AUTO")
+    est_current_ma: float = Field(default=1.0, ge=0.0)
+    max_voltage_v: float = Field(default=3.3)
+    min_voltage_v: float = Field(default=0.0)
+
+
+class EstopRequest(BaseModel):
+    reason: str = Field(default="operator_estop")
+
+
+class ScopeCaptureRequest(BaseModel):
+    mode: ScopeMode = Field(default="opamp_parasitics")
+    rf_ohms_list: Optional[List[float]] = Field(
+        default=None,
+        description="Optional feedback resistor sweep (Ohms) for opamp_parasitics mode",
+    )
+    pullup_ohms: float = Field(default=2200.0, gt=50.0, le=100000.0)
+    bus_freq_hz: float = Field(default=400000.0, ge=10000.0, le=2000000.0)
+
+
+class FuzzerRequest(BaseModel):
+    i_min: float = Field(default=0.1, ge=0.0, le=5.0)
+    i_max: float = Field(default=2.0, gt=0.0, le=5.0)
+    coarse_points: int = Field(default=8, ge=2, le=24)
+    zoom_points: int = Field(default=16, ge=0, le=40)
+    soa_max_a: float = Field(default=2.2, gt=0.1, le=5.0)
+    knee_current_a: float = Field(default=1.35, ge=0.2, le=4.5)
+    test_soa_trip: bool = Field(
+        default=False,
+        description="If true, intentionally probe above soa_max_a to verify live SOA trip blocking",
+    )
+
+
+class LogicAnalyzerRequest(BaseModel):
+    include_yosys_stats: bool = Field(default=False)
+
+
+class SpiceExportRequest(BaseModel):
+    include_inductance: bool = Field(default=True)
+    include_instrument_loads: bool = Field(default=True)
+    allow_partial: bool = Field(default=True)
+
+
+class EventRecord(BaseModel):
+    id: int
+    timestamp: str
+    severity: EventSeverity
+    source: str
+    message: str
+    data: Dict[str, Any] = Field(default_factory=dict)
+
+
+class ERCIssueModel(BaseModel):
+    code: str
+    severity: str
+    message: str
+    bay_id: Optional[str] = None
+    net_name: Optional[str] = None
+
+
+class ERCReportModel(BaseModel):
+    passed: bool
+    errors: List[ERCIssueModel] = Field(default_factory=list)
+    warnings: List[ERCIssueModel] = Field(default_factory=list)
+
+
+class RoutingSnapshotModel(BaseModel):
+    success: bool
+    allocations: List[Dict[str, Any]] = Field(default_factory=list)
+    failed_nets: List[str] = Field(default_factory=list)
+    bus_utilization: Dict[str, int] = Field(default_factory=dict)
+
+
+class BoardStateSnapshot(BaseModel):
+    backend_mode: BackendMode
+    power_enabled: bool
+    estop_latched: bool
+    estop_reason: Optional[str] = None
+    active_preset: Optional[str] = None
+    sim_busy: bool = False
+    sim_active_job: Optional[str] = None
+    seated_tiles: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    bay_rails: Dict[str, Dict[str, float]] = Field(default_factory=dict)
+    bay_ocp_limits: Dict[str, Dict[str, float]] = Field(default_factory=dict)
+    nets: List[Dict[str, Any]] = Field(default_factory=list)
+    routing: Optional[RoutingSnapshotModel] = None
+    erc: ERCReportModel
+    telemetry: Dict[str, Any] = Field(default_factory=dict)
+    recent_events: List[EventRecord] = Field(default_factory=list)
+
+
+class PresetSummary(BaseModel):
+    id: str
+    name: str
+    description: str
+    has_intentional_fault: bool = False
+
+
+class CatalogResponse(BaseModel):
+    backend_mode: BackendMode
+    board_spec: Dict[str, Any]
+    zone_allowed_rails: Dict[str, List[str]]
+    zone_voltage_limits: Dict[str, List[float]]
+    zone_default_ocp_a: Dict[str, float]
+    zone_max_ocp_a: Dict[str, float]
+    net_classes: List[str]
+    tiles: List[Dict[str, Any]]
+    presets: List[PresetSummary]
+
+
+class WSMessage(BaseModel):
+    type: Literal["state_snapshot", "event", "sim_status"]
+    payload: Dict[str, Any]

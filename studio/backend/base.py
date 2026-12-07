@@ -1,0 +1,117 @@
+"""Abstract pluggable BenchBackend contract (Phase 0 Simulated -> Phase 1 Hybrid -> Phase 2-3 Hardware)."""
+
+from __future__ import annotations
+
+from abc import ABC, abstractmethod
+from typing import Any, Callable, Coroutine, Dict, List, Optional
+
+from .schemas import (
+    BackendMode,
+    BoardStateSnapshot,
+    CatalogResponse,
+    ConnectNetRequest,
+    EventRecord,
+    FuzzerRequest,
+    LogicAnalyzerRequest,
+    PlaceTileRequest,
+    ScopeCaptureRequest,
+    SetRailRequest,
+    SpiceExportRequest,
+)
+
+
+BroadcastCallback = Callable[[str, Dict[str, Any]], Coroutine[Any, Any, None]]
+
+
+class BenchBackend(ABC):
+    """Hardware-agnostic async contract implemented by SimulatedBackend, HybridBackend, and HardwareBackend."""
+
+    backend_mode: BackendMode = "SIMULATED"
+
+    @abstractmethod
+    def set_broadcaster(self, callback: Optional[BroadcastCallback]) -> None:
+        """Attach an async WebSocket broadcast callback ``(msg_type, payload)``."""
+
+    @abstractmethod
+    async def get_catalog(self) -> CatalogResponse:
+        """Return BoardSpec geometry, zone rail limits, 13-tile library, and built-in presets."""
+
+    @abstractmethod
+    async def get_state(self) -> BoardStateSnapshot:
+        """Return the complete live board snapshot, ERC status, telemetry, and recent events."""
+
+    @abstractmethod
+    async def get_events(self, limit: int = 100) -> List[EventRecord]:
+        """Return recent safety, routing, and simulation event records."""
+
+    @abstractmethod
+    async def place_tile(self, req: PlaceTileRequest) -> Dict[str, Any]:
+        """Seat a tile into a bay (requires de-energized bench)."""
+
+    @abstractmethod
+    async def remove_tile(self, bay_id: str) -> Dict[str, Any]:
+        """Remove a tile from a bay (requires de-energized bench)."""
+
+    @abstractmethod
+    async def set_rail(self, req: SetRailRequest) -> Dict[str, Any]:
+        """Configure a bay rail voltage and optional OCP current limit (requires de-energized bench)."""
+
+    @abstractmethod
+    async def clear_rail(self, bay_id: str, rail_name: Optional[str] = None) -> Dict[str, Any]:
+        """Clear one or all configured rails on a bay (requires de-energized bench)."""
+
+    @abstractmethod
+    async def connect_net(self, req: ConnectNetRequest) -> Dict[str, Any]:
+        """Create or update a logical net between endpoints (requires de-energized bench)."""
+
+    @abstractmethod
+    async def disconnect_net(self, net_name: str) -> Dict[str, Any]:
+        """Remove a logical net by name (requires de-energized bench)."""
+
+    @abstractmethod
+    async def route_all(self) -> Dict[str, Any]:
+        """Execute AutoRouter across all logical nets (requires de-energized bench)."""
+
+    @abstractmethod
+    async def run_erc(self) -> Dict[str, Any]:
+        """Execute deterministic pre-energize ERC & OCP validation."""
+
+    @abstractmethod
+    async def energize(self) -> Dict[str, Any]:
+        """Route (if needed), validate ERC/OCP/E-STOP latch, and energize rails if safe."""
+
+    @abstractmethod
+    async def de_energize(self) -> Dict[str, Any]:
+        """Safely disarm all bay rails and unlock board mutations."""
+
+    @abstractmethod
+    async def estop(self, reason: str = "operator_estop") -> Dict[str, Any]:
+        """Immediately kill power and latch E-STOP safety state."""
+
+    @abstractmethod
+    async def clear_estop(self) -> Dict[str, Any]:
+        """Clear the latched E-STOP condition so operator can re-energize after inspection."""
+
+    @abstractmethod
+    async def reset_board(self) -> Dict[str, Any]:
+        """De-energize (if needed) and clear all tiles, rails, nets, and routes."""
+
+    @abstractmethod
+    async def load_preset(self, preset_id: str) -> Dict[str, Any]:
+        """Load a named canonical bench scenario cleanly."""
+
+    @abstractmethod
+    async def export_spice(self, req: SpiceExportRequest) -> Dict[str, Any]:
+        """Export live P0.5 back-annotated ngspice subcircuit netlist for the current board."""
+
+    @abstractmethod
+    async def capture_scope(self, req: ScopeCaptureRequest) -> Dict[str, Any]:
+        """Run on-demand ngspice scope/Bode/eye/PSRR/co-sim capture without blocking the event loop."""
+
+    @abstractmethod
+    async def run_fuzzer(self, req: FuzzerRequest) -> Dict[str, Any]:
+        """Run on-demand target-agnostic adaptive ngspice fuzzer with live SOA protection."""
+
+    @abstractmethod
+    async def capture_logic_analyzer(self, req: LogicAnalyzerRequest) -> Dict[str, Any]:
+        """Run on-demand iverilog simulation of rtl/fpga_crossbar.v and return digital waveforms."""
