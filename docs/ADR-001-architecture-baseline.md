@@ -1,7 +1,7 @@
 # ADR-001: Rev-1 8-Bay Hardware Baseline & Unified BenchBackend / Tessera OS Stack
 
-- **Status:** Accepted
-- **Date:** 2026-12-06
+- **Status:** Accepted (Rev-1 Electrical Baseline Frozen in P0.5)
+- **Date:** 2026-12-07
 - **Scope:** Phase 0 → Phase 3 architecture alignment
 
 ---
@@ -26,10 +26,26 @@ Two key architectural questions needed to be resolved before transitioning from 
 - **Routing Fabric:**
   - `12` Analog Buses (`ABUS0`–`ABUS11`)
   - `4` Inter-Zone Bridge Lines (`BRIDGE0`–`BRIDGE3`)
-  - `3` Bridge Pins per Digital Bay (`P6`–`P8`, isolated/clamped to `3.3 V` Digital domain ceiling) — to be re-validated on a true randomized `TILE_LIBRARY` Monte Carlo benchmark
+  - `3` Bridge Pins per Digital Bay (`P6`–`P8`, isolated/clamped to `3.3 V` Digital domain ceiling) — **validated** on the randomized `TILE_LIBRARY` Monte Carlo benchmark (`98.72%` routability across `1,250` trials, `596` crosspoint switches / `6` `CH446Q` ICs; vs. `48.88%` with `2` bridge pins and `92.80%` with `10 ABUS`)
   - `2` Dedicated Open-Drain Buses (`OD_BUS0`–`OD_BUS1`) via `SN74CB3Q` passive FET switches
   - `24`-pin FPGA soft crossbar (`D0`–`D2`) redesigned for real synthesis (explicit `SB_IO`/`IOBUF` wrapper, SPI slave config + CDC, tile-side contention sense, and no-reset BRAM logic analyzer)
   - `2` Power bays with `5 A / 40 V` power contacts & relay buses + 2 bridged `CTRL_FB` pins each
+
+#### Frozen Rev-1 Electrical & Parasitic Specification (`virtual_bench/spec.py`)
+
+| Parameter / Fabric Element | Frozen Rev-1 Value | Notes |
+| :--- | :--- | :--- |
+| **Digital Zone (`D0`–`D2`)** | `-0.3 V` to `+3.6 V`, `VDD_DIG` + `GND` pads | `8` signal pins (`P1`–`P2` OD+FPGA, `P3`–`P5` FPGA, `P6`–`P8` FPGA+Bridge) |
+| **Analog Zone (`A0`–`A2`)** | `-12.0 V` to `+12.0 V`, `VPOS` + `VNEG` + `GND` pads | `8` signal pins (`P1`–`P8` on `12 ABUS` + `4 BRIDGE`) |
+| **Power Zone (`P0`–`P1`)** | `-40.0 V` to `+40.0 V`, `VIN_PWR` + `PGND` pads | `P1`–`P4` `5 A / 40 V` relay contacts; `P5`–`P6` bridged `CTRL_FB` |
+| **`POGO_CONTACT`** | `30 mΩ`, `1.5 pF`, `2.5 nH`, `3 A / ±36 V` | Signal bay spring-leaf / pogo contact |
+| **`POWER_CONTACT`** | `12 mΩ`, `2.5 pF`, `1.5 nH`, `5 A / ±40 V` | Paired heavy Power Zone `P1`–`P4` contact |
+| **`CH446Q_PASS`** | `65 Ω`, `22 pF` (`C_gnd`), `12 pF` (`C_oss`), `3.0 nH`, `25 mA / ±12 V` | `6` `8×16` ICs (`5` full-plane + `1` bridge-only, `596` crosspoints) |
+| **`CB3Q_FET_BUS`** | `5 Ω`, `6 pF` (`C_gnd`), `3.5 pF` (`C_oss`), `1.8 nH`, `0.25 ns`, `64 mA / 0..5 V` | Dedicated `OD_BUS0`–`OD_BUS1` for I²C / 1-Wire |
+| **`FPGA_IO_BUFFER`** | `100 Ω`, `8 pF` (`C_gnd`), `6 pF` (`C_oss`), `3.5 nH`, `5.0 ns`, `24 mA / -0.3..3.6 V` | Active 1:N buffered crossbar + `100 Ω` series protection |
+| **`POWER_RELAY`** | `15 mΩ`, `5 pF` (`C_gnd`), `5 pF` (`C_oss`), `4.0 nH`, `5 A / ±40 V` | `6` Power Zone relay buses (`PWR_VIN`/`VOUT`/`PGND`/`LOAD`/`AUX0..1`) |
+| **4-Layer PCB Bus Trace `C`** | `ABUS = 8 pF`, `BRIDGE = 10 pF`, `OD_BUS = 5 pF`, `PWR_BUS = 12 pF` | Combined with inactive bus `C_oss` and pin off-fabric `C_oss` in router & SPICE back-annotation |
+| **Route-to-SPICE Contract** | `virtual_bench/spice_backannotate.py` | Passive nets export symmetric π-branch star `.subckt`s (`C_pin`/`R`/`L`/`C_hub`); `FPGA_CROSSBAR` nets export active buffered `5 ns` delay `.subckt`s with `gnd_ref` substrate port |
 
 ### 2. Unified `BenchBackend` Daemon + Local Web GUI (`Tessera Studio` → `Tessera OS`)
 - **Backend:** Local Python `FastAPI` + WebSocket daemon exposing a single pluggable `BenchBackend` contract:

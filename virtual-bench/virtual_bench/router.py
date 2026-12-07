@@ -222,6 +222,9 @@ class RouteBranch:
     c_pf: float
     l_nh: float
     t_pd_ns: float
+    c_switch_pf: float = 0.0
+    c_off_pf: float = 0.0
+    c_load_pf: float = 0.0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -240,6 +243,7 @@ class RouteAllocation:
     l_series_nh: float = 0.0
     hop_paths: List[List[str]] = field(default_factory=list)
     branches: List[RouteBranch] = field(default_factory=list)
+    c_bus_shunt_pf: float = 0.0
 
     def to_dict(self) -> dict:
         return {
@@ -250,6 +254,7 @@ class RouteAllocation:
             "switches_used": list(self.switches_used),
             "r_series_ohm": self.r_series_ohm,
             "c_total_pf": self.c_total_pf,
+            "c_bus_shunt_pf": self.c_bus_shunt_pf,
             "t_pd_ns": self.t_pd_ns,
             "l_series_nh": self.l_series_nh,
             "hop_paths": [list(p) for p in self.hop_paths],
@@ -460,7 +465,18 @@ class AutoRouter:
                 if sw not in switches_seen:
                     switches_seen.append(sw)
             r_b = float(data.get("r_on", 0.0))
-            c_b = float(data.get("c_gnd", 0.0)) + float(self.base_graph.nodes[en].get("c_load_pf", 0.0))
+            c_sw = float(data.get("c_gnd", 0.0))
+            node_attrs = self.base_graph.nodes[en]
+            c_load = float(node_attrs.get("c_load_pf", 0.0))
+            if node_attrs.get("kind") == "BAY_PIN":
+                c_off = self.spec.pin_off_fabric_capacitance_pf(
+                    str(node_attrs["bay_id"]),
+                    int(node_attrs["pin"]),
+                    sws,
+                )
+            else:
+                c_off = 0.0
+            c_b = c_sw + c_off + c_load
             l_b = float(data.get("l_nh", 0.0))
             t_b = float(data.get("t_pd_ns", 0.0))
             branches.append(
@@ -472,6 +488,9 @@ class AutoRouter:
                     c_pf=round(c_b, 3),
                     l_nh=round(l_b, 3),
                     t_pd_ns=round(t_b, 3),
+                    c_switch_pf=round(c_sw, 3),
+                    c_off_pf=round(c_off, 3),
+                    c_load_pf=round(c_load, 3),
                 )
             )
             hop_paths.append([en, hub])
@@ -479,24 +498,36 @@ class AutoRouter:
         if not branches:
             r_series = 0.0
             c_total = 0.0
+            c_bus_shunt = 0.0
             l_series = 0.0
             t_pd = 0.0
         elif active_buffered:
             # Active FPGA crossbar isolates per-pin R/C/L across buffers
             r_series = max(b.r_ohm for b in branches)
             c_total = max(b.c_pf for b in branches)
+            c_bus_shunt = 0.0
             l_series = max(b.l_nh for b in branches)
             t_pd = max(b.t_pd_ns for b in branches)
         else:
-            # Passive star bus: total capacitance sums across all connected branches;
+            # Passive star bus: total capacitance sums across all connected branches plus
+            # shared bus PCB trace capacitance and inactive switch/IC C_oss;
             # worst-case point-to-point R, L, t_pd is the sum of the two largest branches.
+            switched_eps = [b.endpoint for b in branches if b.switches]
+            total_switched_ports = sum(
+                1 for nbr in self.base_graph.neighbors(hub) if self.base_graph.edges[hub, nbr].get("switches")
+            )
+            c_bus_shunt = self.spec.bus_shunt_capacitance_pf(
+                hub,
+                switched_eps,
+                total_bus_ports=total_switched_ports,
+            )
             r_sorted = sorted((b.r_ohm for b in branches), reverse=True)
             l_sorted = sorted((b.l_nh for b in branches), reverse=True)
             t_sorted = sorted((b.t_pd_ns for b in branches), reverse=True)
             r_series = sum(r_sorted[:2])
             l_series = sum(l_sorted[:2])
             t_pd = sum(t_sorted[:2])
-            c_total = sum(b.c_pf for b in branches)
+            c_total = sum(b.c_pf for b in branches) + c_bus_shunt
 
         return RouteAllocation(
             net_name=net_name,
@@ -510,6 +541,7 @@ class AutoRouter:
             l_series_nh=round(l_series, 3),
             hop_paths=hop_paths,
             branches=branches,
+            c_bus_shunt_pf=round(c_bus_shunt, 3),
         )
 
     def _classify_net(

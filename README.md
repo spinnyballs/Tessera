@@ -26,7 +26,7 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1–0.2 Done; 0.3–0.4 reopened for audit hardening; 0.5–0.6 ready) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1, 0.2, 0.5 Done; 0.3–0.4 reopened for audit hardening; 0.6 ready) |
 | **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
@@ -34,6 +34,7 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 ### Key Track A Simulation Findings (Already Verified)
 - **Bus Sizing Sweet Spot:** `12 ABUS` + `3 digital bridge pins/bay` achieves **98.72% routability** across 1,250 randomized `TILE_LIBRARY` Monte Carlo trials (`596` crosspoint switches / `6` `CH446Q` ICs, zero silent net drops — vs. `48.88%` with 2 bridge pins and `92.80%` with `10 ABUS`).
 - **Deterministic Pre-Energize ERC & Interlocks:** `39/39` ERC error/warning rules (`100%` test coverage) enforce zone voltage ceilings, polarity/span, derived net voltage envelopes, active ESD clamp & unpowered back-powering blocks, all-switch KCL limits, and mandatory `VirtualBench` power-down interlocks.
+- **Route-to-SPICE Parasitic Back-Annotation (Rev-1 Spec Frozen):** Any routed net or full board exports an `ngspice`-verified `.subckt` netlist (`virtual_bench/spice_backannotate.py`) uniting switch `R`/`C`/`L`, 6-chip `CH446Q` / `SN74CB3Q` / `POWER_RELAY` off-state `C_oss`, 4-layer bus trace capacitance, and active `5 ns` `FPGA_CROSSBAR` delay buffers.
 - **Op-Amp Matrix Design Rule:** Keep matrix-routed feedback `Rf ≤ 10 kΩ` (or keep `Rf/Rg` local on the tile); `100 kΩ` across `CH446Q` summing-node capacitance causes `+14.45 dB` peaking.
 - **I²C Switch Selection:** Dedicated `SN74CB3Q` open-drain FET switches pass `400 kHz` and `1 MHz` Fast-Mode Plus cleanly, whereas `CH446Q` fails `1 MHz` rise time and `V_OL`.
 - **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `< 1%`.
