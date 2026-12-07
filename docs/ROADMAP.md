@@ -43,9 +43,9 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
   - **Deliverables:** `virtual_bench/erc.py`, `virtual_bench/bench_api.py`, full `test_virtual_bench.py` ERC matrix (`18/18` CI tests green).
   - **Goal / Exit Criteria:** Shared `parse_endpoint()` closing JSON string-port bypass, full zone rail/polarity/span/empty-bay/`3.6 V` Digital ceiling validation, derived net voltage envelopes + active ESD/back-powering checks, analog/AWG contention & all-switch KCL limits, `VirtualBench` stale-route/hot-switch interlocks (`de_energize()`/`estop()`), and `39/39` ERC rules (`100%` coverage) + adversarial faults verified in CI.
 
-- **0.3 — `ngspice` Parasitics Lab, 2-Port Co-Sim & Adaptive Fuzzer** *(Reopened — Audit Hardening)*
-  - **Deliverables:** `virtual_bench/spice_sim.py`, `virtual_bench/fuzzer.py`.
-  - **Goal / Exit Criteria:** Drive SPICE parasitics from `spec.py`/`router.py` (with bus/clamp cap), add DC gain error (`±0.5 dB`) to op-amp `safe_for_matrix`, fix I²C (`30–70%`, `3 mA` ACK, split switches) & PSRR steady-state settling, batch `ngspice` sweeps, and harden Windows `ngspice` execution. *(N-D active fuzzer & noise-robust 2-port SOLT de-embedding tracked into P2.4.)*
+- **0.3 — `ngspice` Parasitics Lab, 2-Port Co-Sim & Adaptive Fuzzer** *(Done — Hardened in #7)*
+  - **Deliverables:** `virtual_bench/spice_sim.py`, `virtual_bench/fuzzer.py`, batched runner + `22/22` CI tests green, regenerated `results/benchmark_results.json`.
+  - **Goal / Exit Criteria:** Op-Amp and I²C labs instantiate P0.5 routed `export_route_subckt()` netlists (unmasking `1.50 dB` `Rf=2 kΩ` DC gain error and `114.5 pF` summing-node peaking), I²C validates `30–70%` rise time + MCU & `3 mA`/FM+ sensor ACK `V_OL`, PSRR settles `352 µs` with `2.5 ns` PWL + `10 mA` Stage-2 load + `50 Ω` AWG/Bias-T attenuation, adaptive fuzzer removes all target leakage (verified under shifted `0.85 A` knee) and decouples `benchmark_adaptive_fuzzer()`, and batched `ngspice` + router caching cut full `run_all_experiments.py` runtime by >12× (`~5.7 s` Windows / `< 5 s` Linux). *(N-D active fuzzer & noise-robust 2-port SOLT de-embedding tracked into P2.4.)*
 
 - **0.4 — Synthesizable FPGA Soft Crossbar RTL** *(Reopened — Pre-P1.3 Synthesis Gate)*
   - **Deliverables:** `rtl/fpga_crossbar.v`, `rtl/tb_fpga_crossbar.v`, Yosys `synth_ice40` / Gowin synthesis check in CI.

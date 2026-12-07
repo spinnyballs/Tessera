@@ -26,7 +26,7 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1, 0.2, 0.5 Done; 0.3–0.4 reopened for audit hardening; 0.6 ready) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1, 0.2, 0.3, 0.5 Done; 0.4 reopened for synthesis hardening; 0.6 ready) |
 | **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
@@ -35,10 +35,11 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 - **Bus Sizing Sweet Spot:** `12 ABUS` + `3 digital bridge pins/bay` achieves **98.72% routability** across 1,250 randomized `TILE_LIBRARY` Monte Carlo trials (`596` crosspoint switches / `6` `CH446Q` ICs, zero silent net drops — vs. `48.88%` with 2 bridge pins and `92.80%` with `10 ABUS`).
 - **Deterministic Pre-Energize ERC & Interlocks:** `39/39` ERC error/warning rules (`100%` test coverage) enforce zone voltage ceilings, polarity/span, derived net voltage envelopes, active ESD clamp & unpowered back-powering blocks, all-switch KCL limits, and mandatory `VirtualBench` power-down interlocks.
 - **Route-to-SPICE Parasitic Back-Annotation (Rev-1 Spec Frozen):** Any routed net or full board exports an `ngspice`-verified `.subckt` netlist (`virtual_bench/spice_backannotate.py`) uniting switch `R`/`C`/`L`, 6-chip `CH446Q` / `SN74CB3Q` / `POWER_RELAY` off-state `C_oss`, 4-layer bus trace capacitance, and active `5 ns` `FPGA_CROSSBAR` delay buffers.
-- **Op-Amp Matrix Design Rule:** Keep matrix-routed feedback `Rf ≤ 10 kΩ` (or keep `Rf/Rg` local on the tile); `100 kΩ` across `CH446Q` summing-node capacitance causes `+14.45 dB` peaking.
-- **I²C Switch Selection:** Dedicated `SN74CB3Q` open-drain FET switches pass `400 kHz` and `1 MHz` Fast-Mode Plus cleanly, whereas `CH446Q` fails `1 MHz` rise time and `V_OL`.
-- **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `< 1%`.
-- **Adaptive Hardware Fuzzer:** Concentrates `62.5%` of zoom samples around the `~1.35 A` inductor saturation knee (`0.86 mA` `I_crit` error) under hard SOA clamps.
+- **Op-Amp Matrix Design Rule:** With P0.5 back-annotated `130 Ω` `CH446Q` `R_on` and `114.5 pF` multi-chip summing-node capacitance, low `Rf` (`2 kΩ`) fails `±0.5 dB` DC gain accuracy (`1.50 dB` error) while high `Rf` (`10–100 kΩ`) hits `2.94–18.88 dB` peaking—proving precision `Rf`/`Rg` feedback dividers should remain local on the op-amp tile.
+- **I²C Switch Selection (NXP 30%–70% + Sensor ACK):** Dedicated `SN74CB3Q` (`OD_BUS0`) switches pass `400 kHz` (`129.9 ns`) and `1 MHz` Fast-Mode Plus (`39.9 ns`, `V_OL_ack = 0.204 V`), whereas `CH446Q` fails `1 MHz` sensor ACK `V_OL` (`0.408 V > 0.40 V`).
+- **Settled PSRR Ripple Replay:** Stage-1 buck settled past its `23 kHz` LC resonance (`352 µs`, `87.3 mVpp` steady ripple, `2.5 ns` PWL) quantifies `~24 dB` attenuation on unbuffered `50 Ω` AWG + Bias-T injection (requiring a low-Z buffer) and `~52 dB` ripple rejection (`~100 mV` IR drop at `10 mA`) with a `10 Ω / 10 µF` RC filter.
+- **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `0.00%` in a single batched `.ac` run.
+- **Target-Agnostic Adaptive Fuzzer:** Pure curvature/gradient acquisition (zero target leakage, verified under shifted `0.85 A` knee) concentrates `62.5%` of zoom samples around the saturation knee (`0.37 mA` `I_crit` error vs `2.13 mA` uniform) under hard SOA clamps.
 
 ---
 

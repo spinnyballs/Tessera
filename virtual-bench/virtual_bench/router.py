@@ -305,6 +305,45 @@ class AutoRouter:
     def __init__(self, spec: BoardSpec) -> None:
         self.spec = spec
         self.base_graph = self._build_hardware_graph(spec)
+        # Precompute immutable per-router parasitic lookup tables (avoids O(N) rebuilds per net)
+        port_to_bank, full_banks, bridge_banks = spec._ch446q_plane_partitions()
+        self._ch446q_port_to_bank: Dict[str, str] = port_to_bank
+        self._ch446q_full_banks: FrozenSet[str] = frozenset(full_banks)
+        self._ch446q_bridge_banks: FrozenSet[str] = frozenset(full_banks) | frozenset(bridge_banks)
+        self._ch446q_c_oss_pf: float = SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12
+        self._cb3q_c_oss_pf: float = SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12
+        self._pwr_relay_c_oss_pf: float = SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
+        self._hub_total_switched_ports: Dict[str, int] = {
+            node: sum(1 for nbr in self.base_graph.neighbors(node) if self.base_graph.edges[node, nbr].get("switches"))
+            for node in self.base_graph.nodes
+            if self.base_graph.nodes[node].get("kind") in {"ABUS", "BRIDGE", "OD_BUS", "PWR_BUS"}
+        }
+        self._pin_off_fabric_cache: Dict[Tuple[str, int, Tuple[str, ...]], float] = {}
+
+    def _cached_bus_shunt_pf(self, hub: str, switched_eps: Sequence[str]) -> float:
+        if hub.startswith("ABUS"):
+            banks = self._ch446q_full_banks
+            active = {self._ch446q_port_to_bank[ep] for ep in switched_eps if ep in self._ch446q_port_to_bank} & banks
+            return round(self.spec.abus_trace_c_pf + max(0, len(banks) - len(active)) * self._ch446q_c_oss_pf, 3)
+        if hub.startswith("BRIDGE"):
+            banks = self._ch446q_bridge_banks
+            active = {self._ch446q_port_to_bank[ep] for ep in switched_eps if ep in self._ch446q_port_to_bank} & banks
+            return round(self.spec.bridge_trace_c_pf + max(0, len(banks) - len(active)) * self._ch446q_c_oss_pf, 3)
+        if hub.startswith("OD_BUS"):
+            n_total = self._hub_total_switched_ports.get(hub, 0)
+            return round(self.spec.od_bus_trace_c_pf + max(0, n_total - len(switched_eps)) * self._cb3q_c_oss_pf, 3)
+        if hub.startswith("PWR_"):
+            n_total = self._hub_total_switched_ports.get(hub, 0)
+            return round(self.spec.power_bus_trace_c_pf + max(0, n_total - len(switched_eps)) * self._pwr_relay_c_oss_pf, 3)
+        return 0.0
+
+    def _cached_pin_off_fabric_pf(self, bay_id: str, pin_num: int, sws_tuple: Tuple[str, ...]) -> float:
+        key = (bay_id, pin_num, sws_tuple)
+        val = self._pin_off_fabric_cache.get(key)
+        if val is None:
+            val = self.spec.pin_off_fabric_capacitance_pf(bay_id, pin_num, sws_tuple)
+            self._pin_off_fabric_cache[key] = val
+        return val
 
     @staticmethod
     def _build_hardware_graph(spec: BoardSpec) -> nx.Graph:
@@ -460,8 +499,9 @@ class AutoRouter:
             if en == hub:
                 continue
             data = self.base_graph.edges[en, hub]
-            sws = list(data.get("switches", ()))
-            for sw in sws:
+            sws_tuple: Tuple[str, ...] = data.get("switches", ())
+            sws = list(sws_tuple)
+            for sw in sws_tuple:
                 if sw not in switches_seen:
                     switches_seen.append(sw)
             r_b = float(data.get("r_on", 0.0))
@@ -469,10 +509,10 @@ class AutoRouter:
             node_attrs = self.base_graph.nodes[en]
             c_load = float(node_attrs.get("c_load_pf", 0.0))
             if node_attrs.get("kind") == "BAY_PIN":
-                c_off = self.spec.pin_off_fabric_capacitance_pf(
+                c_off = self._cached_pin_off_fabric_pf(
                     str(node_attrs["bay_id"]),
                     int(node_attrs["pin"]),
-                    sws,
+                    sws_tuple,
                 )
             else:
                 c_off = 0.0
@@ -513,14 +553,7 @@ class AutoRouter:
             # shared bus PCB trace capacitance and inactive switch/IC C_oss;
             # worst-case point-to-point R, L, t_pd is the sum of the two largest branches.
             switched_eps = [b.endpoint for b in branches if b.switches]
-            total_switched_ports = sum(
-                1 for nbr in self.base_graph.neighbors(hub) if self.base_graph.edges[hub, nbr].get("switches")
-            )
-            c_bus_shunt = self.spec.bus_shunt_capacitance_pf(
-                hub,
-                switched_eps,
-                total_bus_ports=total_switched_ports,
-            )
+            c_bus_shunt = self._cached_bus_shunt_pf(hub, switched_eps)
             r_sorted = sorted((b.r_ohm for b in branches), reverse=True)
             l_sorted = sorted((b.l_nh for b in branches), reverse=True)
             t_sorted = sorted((b.t_pd_ns for b in branches), reverse=True)
@@ -644,19 +677,14 @@ class AutoRouter:
 
         return "ANALOG_SIGNAL"
 
-    def route(
+    def _prepare_work(
         self,
         nets: Sequence[LogicalNet],
-        seated_tiles: Optional[Dict[str, TileDef]] = None,
-    ) -> RoutingResult:
-        seated_tiles = seated_tiles or {}
-        used_buses: Set[str] = set()
-        used_exclusive_nodes: Set[str] = set()
-        allocations: List[RouteAllocation] = []
-        failed: List[Tuple[str, str]] = []
-
-        # Validate net_class and parse endpoints upfront
+        seated_tiles: Dict[str, TileDef],
+    ) -> Tuple[List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]], List[Tuple[str, str]]]:
+        """Validate, parse, classify, and priority-sort nets upfront."""
         valid_work: List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]] = []
+        failed: List[Tuple[str, str]] = []
 
         base_priority = {
             "RAIL": 0,
@@ -697,6 +725,30 @@ class AutoRouter:
             valid_work.append((prio, nclass, net, parsed, unique_nodes))
 
         valid_work.sort(key=lambda item: item[0])
+        return valid_work, failed
+
+    def route(
+        self,
+        nets: Sequence[LogicalNet],
+        seated_tiles: Optional[Dict[str, TileDef]] = None,
+        *,
+        collect_allocations: bool = True,
+        _prepared_work: Optional[
+            Tuple[List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]], List[Tuple[str, str]]]
+        ] = None,
+    ) -> RoutingResult:
+        seated_tiles = seated_tiles or {}
+        used_buses: Set[str] = set()
+        used_exclusive_nodes: Set[str] = set()
+        allocations: List[RouteAllocation] = []
+        adj = self.base_graph._adj
+        nodes = self.base_graph._node
+
+        if _prepared_work is not None:
+            valid_work, base_failed = _prepared_work
+            failed: List[Tuple[str, str]] = list(base_failed)
+        else:
+            valid_work, failed = self._prepare_work(nets, seated_tiles)
 
         fpga_net_idx = 0
 
@@ -736,62 +788,65 @@ class AutoRouter:
 
                 # Path A: Direct per-pin clamp FET (only when custom BoardSpec populates rail_clamp_pins)
                 if bay_ep_nodes and len(bay_ep_nodes) == len([n for n in ep_nodes if n != target_rail]) and all(
-                    self.base_graph.has_edge(bn, target_rail) for bn in bay_ep_nodes
+                    target_rail in adj[bn] for bn in bay_ep_nodes
                 ):
                     used_exclusive_nodes.update(excl_nodes)
-                    allocations.append(
-                        self._build_allocation(
-                            net_name=net.name,
-                            resolved_class=nclass,
-                            resource=f"RAIL_{target_rail}",
-                            buses_allocated=[],
-                            hub=target_rail,
-                            ep_nodes=ep_nodes,
+                    if collect_allocations:
+                        allocations.append(
+                            self._build_allocation(
+                                net_name=net.name,
+                                resolved_class=nclass,
+                                resource=f"RAIL_{target_rail}",
+                                buses_allocated=[],
+                                hub=target_rail,
+                                ep_nodes=ep_nodes,
+                            )
                         )
-                    )
                     continue
 
                 # Path B: Power-Zone rail routed over dedicated POWER_RELAY bus
                 if target_rail in POWER_RAIL_TO_BUS:
                     pbus = POWER_RAIL_TO_BUS[target_rail]
-                    if pbus not in used_buses and all(self.base_graph.has_edge(en, pbus) for en in ep_nodes):
+                    pbus_adj = adj[pbus]
+                    if pbus not in used_buses and all(en in pbus_adj for en in ep_nodes):
                         used_buses.add(pbus)
                         used_exclusive_nodes.update(excl_nodes)
-                        allocations.append(
-                            self._build_allocation(
-                                net_name=net.name,
-                                resolved_class="POWER_HIGH_I",
-                                resource=pbus,
-                                buses_allocated=[pbus],
-                                hub=pbus,
-                                ep_nodes=ep_nodes,
+                        if collect_allocations:
+                            allocations.append(
+                                self._build_allocation(
+                                    net_name=net.name,
+                                    resolved_class="POWER_HIGH_I",
+                                    resource=pbus,
+                                    buses_allocated=[pbus],
+                                    hub=pbus,
+                                    ep_nodes=ep_nodes,
+                                )
                             )
-                        )
                         continue
                     failed.append((net.name, f"No available Power Zone relay bus reaches all endpoints for {target_rail}"))
                     continue
 
                 # Path C: Signal-level AGND reference via analog crosspoint (ABUS / BRIDGE)
                 if target_rail == "GND":
-                    candidates = [
-                        b
-                        for b in (self.spec.analog_buses + self.spec.bridge_lines)
-                        if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
-                    ]
-                    if candidates:
-                        chosen = candidates[0]
+                    chosen = None
+                    for b in self.spec.analog_buses + self.spec.bridge_lines:
+                        if b not in used_buses and all(en in adj[b] for en in ep_nodes):
+                            chosen = b
+                            break
+                    if chosen is not None:
                         used_buses.add(chosen)
                         used_exclusive_nodes.update(excl_nodes)
-                        allocations.append(
-                            self._build_allocation(
-                                net_name=net.name,
-                                resolved_class=nclass,
-                                resource=chosen,
-                                buses_allocated=[chosen],
-                                hub=chosen,
-                                ep_nodes=ep_nodes,
+                        if collect_allocations:
+                            allocations.append(
+                                self._build_allocation(
+                                    net_name=net.name,
+                                    resolved_class=nclass,
+                                    resource=chosen,
+                                    buses_allocated=[chosen],
+                                    hub=chosen,
+                                    ep_nodes=ep_nodes,
+                                )
                             )
-                        )
                         continue
 
                 failed.append(
@@ -819,84 +874,110 @@ class AutoRouter:
                         "PWR_LOAD_BUS",
                     )
 
-                candidates = [
-                    b
-                    for b in search_order
-                    if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
-                ]
-                if not candidates:
+                chosen = None
+                for b in search_order:
+                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
+                        chosen = b
+                        break
+                if chosen is None:
                     failed.append((net.name, "No available Power Zone relay bus reaches all endpoints"))
                     continue
-                chosen = candidates[0]
                 used_buses.add(chosen)
                 used_exclusive_nodes.update(excl_nodes)
-                allocations.append(
-                    self._build_allocation(
-                        net_name=net.name,
-                        resolved_class=nclass,
-                        resource=chosen,
-                        buses_allocated=[chosen],
-                        hub=chosen,
-                        ep_nodes=ep_nodes,
+                if collect_allocations:
+                    allocations.append(
+                        self._build_allocation(
+                            net_name=net.name,
+                            resolved_class=nclass,
+                            resource=chosen,
+                            buses_allocated=[chosen],
+                            hub=chosen,
+                            ep_nodes=ep_nodes,
+                        )
                     )
-                )
                 continue
 
             if nclass == "OPEN_DRAIN":
-                candidates = [
-                    b
-                    for b in self.spec.od_buses
-                    if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
-                ]
-                if not candidates:
+                chosen = None
+                for b in self.spec.od_buses:
+                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
+                        chosen = b
+                        break
+                if chosen is None:
                     failed.append((net.name, "No free OD_BUS (CB3Q FET switch) reaching all endpoints"))
                     continue
-                chosen = candidates[0]
                 used_buses.add(chosen)
                 used_exclusive_nodes.update(excl_nodes)
-                allocations.append(
-                    self._build_allocation(
-                        net_name=net.name,
-                        resolved_class=nclass,
-                        resource=chosen,
-                        buses_allocated=[chosen],
-                        hub=chosen,
-                        ep_nodes=ep_nodes,
+                if collect_allocations:
+                    allocations.append(
+                        self._build_allocation(
+                            net_name=net.name,
+                            resolved_class=nclass,
+                            resource=chosen,
+                            buses_allocated=[chosen],
+                            hub=chosen,
+                            ep_nodes=ep_nodes,
+                        )
                     )
-                )
                 continue
 
             if nclass == "DIGITAL_PUSH_PULL":
-                if not all(self.base_graph.has_edge(en, "FPGA_CROSSBAR") for en in ep_nodes):
+                fpga_adj = adj["FPGA_CROSSBAR"]
+                if not all(en in fpga_adj for en in ep_nodes):
                     failed.append((net.name, "Not all endpoints connect to FPGA_CROSSBAR"))
                     continue
                 used_exclusive_nodes.update(excl_nodes)
                 fpga_net_idx += 1
-                allocations.append(
-                    self._build_allocation(
-                        net_name=net.name,
-                        resolved_class=nclass,
-                        resource="FPGA_CROSSBAR",
-                        buses_allocated=[f"FPGA_NET_{fpga_net_idx}"],
-                        hub="FPGA_CROSSBAR",
-                        ep_nodes=ep_nodes,
-                        active_buffered=True,
+                if collect_allocations:
+                    allocations.append(
+                        self._build_allocation(
+                            net_name=net.name,
+                            resolved_class=nclass,
+                            resource="FPGA_CROSSBAR",
+                            buses_allocated=[f"FPGA_NET_{fpga_net_idx}"],
+                            hub="FPGA_CROSSBAR",
+                            ep_nodes=ep_nodes,
+                            active_buffered=True,
+                        )
                     )
-                )
                 continue
 
             if nclass == "MIXED_BRIDGE":
-                candidates = [
-                    b
-                    for b in self.spec.bridge_lines
-                    if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
-                ]
-                if not candidates:
+                chosen = None
+                for b in self.spec.bridge_lines:
+                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
+                        chosen = b
+                        break
+                if chosen is None:
                     failed.append((net.name, "No free BRIDGE line reaching all endpoints (check digital bridge pins)"))
                     continue
-                chosen = candidates[0]
                 used_buses.add(chosen)
                 used_exclusive_nodes.update(excl_nodes)
+                if collect_allocations:
+                    allocations.append(
+                        self._build_allocation(
+                            net_name=net.name,
+                            resolved_class=nclass,
+                            resource=chosen,
+                            buses_allocated=[chosen],
+                            hub=chosen,
+                            ep_nodes=ep_nodes,
+                        )
+                    )
+                continue
+
+            # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE if ABUS exhausted
+            chosen = None
+            for b in self.spec.analog_buses + self.spec.bridge_lines:
+                if b not in used_buses and all(en in adj[b] for en in ep_nodes):
+                    chosen = b
+                    break
+            if chosen is None:
+                failed.append((net.name, "Analog bus exhaustion (all ABUS/BRIDGE lines occupied)"))
+                continue
+            used_buses.add(chosen)
+            used_exclusive_nodes.update(excl_nodes)
+            if collect_allocations:
                 allocations.append(
                     self._build_allocation(
                         net_name=net.name,
@@ -907,30 +988,6 @@ class AutoRouter:
                         ep_nodes=ep_nodes,
                     )
                 )
-                continue
-
-            # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE if ABUS exhausted
-            candidates = [
-                b
-                for b in (self.spec.analog_buses + self.spec.bridge_lines)
-                if b not in used_buses and all(self.base_graph.has_edge(en, b) for en in ep_nodes)
-            ]
-            if not candidates:
-                failed.append((net.name, "Analog bus exhaustion (all ABUS/BRIDGE lines occupied)"))
-                continue
-            chosen = candidates[0]
-            used_buses.add(chosen)
-            used_exclusive_nodes.update(excl_nodes)
-            allocations.append(
-                self._build_allocation(
-                    net_name=net.name,
-                    resolved_class=nclass,
-                    resource=chosen,
-                    buses_allocated=[chosen],
-                    hub=chosen,
-                    ep_nodes=ep_nodes,
-                )
-            )
 
         return RoutingResult(success=len(failed) == 0, allocations=allocations, failed_nets=failed)
 
@@ -1333,13 +1390,22 @@ def benchmark_bus_sizing(
     rng = random.Random(seed)
     templates = _generate_benchmark_circuit_templates()
 
-    # Pre-generate randomized trial netlists + real seated_tiles so every config faces identical trials
+    # Pre-generate & pre-parse randomized trial netlists so every config faces identical trials
     superset_spec = build_default_board_spec(num_analog_buses=20, bridge_pins_per_digital_bay=4)
-    trial_suite: List[Tuple[str, Dict[str, TileDef], List[LogicalNet]]] = []
+    superset_router = AutoRouter(superset_spec)
+    trial_suite: List[
+        Tuple[
+            str,
+            Dict[str, TileDef],
+            List[LogicalNet],
+            Tuple[List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]], List[Tuple[str, str]]],
+        ]
+    ] = []
     for tmpl in templates:
         for _ in range(trials_per_circuit):
             seated, nets = _instantiate_trial_nets(tmpl, superset_spec, rng)
-            trial_suite.append((tmpl["name"], seated, nets))
+            prepared = superset_router._prepare_work(nets, seated)
+            trial_suite.append((tmpl["name"], seated, nets, prepared))
 
     grid_results: List[dict] = []
     for n_abus in analog_bus_counts:
@@ -1354,8 +1420,8 @@ def benchmark_bus_sizing(
             passed = 0
             per_template_passes: Dict[str, int] = {t["name"]: 0 for t in templates}
 
-            for tname, seated, nets in trial_suite:
-                if router.route(nets, seated).success:
+            for tname, seated, nets, prepared in trial_suite:
+                if router.route(nets, seated, collect_allocations=False, _prepared_work=prepared).success:
                     passed += 1
                     per_template_passes[tname] += 1
 

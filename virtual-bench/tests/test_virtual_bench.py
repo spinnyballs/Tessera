@@ -13,7 +13,12 @@ import pytest
 
 from virtual_bench.bench_api import VirtualBench, run_agent_session_demo
 from virtual_bench.erc import BoardState, run_erc
-from virtual_bench.fuzzer import characterize_and_cosim, run_adaptive_fuzzer
+from virtual_bench.fuzzer import (
+    _select_next_zoom_points,
+    benchmark_adaptive_fuzzer,
+    characterize_and_cosim,
+    run_adaptive_fuzzer,
+)
 from virtual_bench.router import (
     AutoRouter,
     LogicalNet,
@@ -43,6 +48,8 @@ from virtual_bench.spice_backannotate import (
     sanitize_spice_identifier,
 )
 from virtual_bench.spice_sim import (
+    _ensure_ngspice,
+    _measure_step_overshoot,
     _run_ngspice_deck,
     sim_i2c_switch_comparison,
     sim_opamp_matrix_parasitics,
@@ -865,32 +872,66 @@ def test_run_all_experiments_presets():
 
 def test_ngspice_opamp_parasitics():
     res = sim_opamp_matrix_parasitics()
+    assert res["sourced_parasitics"]["sum_node_c_total_pf"] > 100.0
+    assert res["sourced_parasitics"]["sum_node_c_bus_shunt_pf"] > 0.0
     by_rf = {c["rf_ohm"]: c for c in res["cases"]}
-    assert by_rf[2000]["safe_for_matrix"] is True
-    assert by_rf[10000]["safe_for_matrix"] is True
-    # High feedback resistor on CH446Q summing node causes substantial peaking & overshoot
-    assert by_rf[47000]["matrix"]["peaking_db"] > by_rf[2000]["matrix"]["peaking_db"] + 3.0
-    assert by_rf[100000]["matrix"]["overshoot_pct"] > 30.0
+
+    # Rf=2 kOhm MUST fail safe_for_matrix due to CH446Q R_on DC gain error (> 0.5 dB)
+    assert by_rf[2000]["dc_gain_error_db"] > 1.0
+    assert by_rf[2000]["passes_dc_gain"] is False
+    assert by_rf[2000]["safe_for_matrix"] is False
+
+    # Rf=10 kOhm passes DC gain accuracy with dedicated bay GND pad, but ~114.5 pF summing cap adds peaking
+    assert by_rf[10000]["passes_dc_gain"] is True
+    assert by_rf[10000]["matrix"]["peaking_db"] > 2.0
+
+    # High Rf causes severe peaking, high overshoot, and unsettled step response (20 ns delay subtracted)
+    assert by_rf[47000]["matrix"]["peaking_db"] > by_rf[2000]["matrix"]["peaking_db"] + 8.0
+    assert by_rf[47000]["matrix"]["settled"] is False
+    assert by_rf[47000]["matrix"]["settle_ns"] <= 2480.5
+    assert by_rf[100000]["matrix"]["overshoot_pct"] > 50.0
+    assert by_rf[100000]["matrix"]["settled"] is False
     assert by_rf[100000]["safe_for_matrix"] is False
 
 
 def test_ngspice_i2c_switch_comparison():
     res = sim_i2c_switch_comparison()
+    assert "30%-70%" in res["rise_time_thresholds"]
+    assert res["sourced_parasitics"]["CB3Q_resource"] == "OD_BUS0"
+    assert res["sourced_parasitics"]["CH446Q_resource"] == "ABUS0"
+
     for sc in res["scenarios"]:
-        assert sc["CB3Q"]["v_ol_v"] < sc["CH446Q"]["v_ol_v"]
-        assert sc["CB3Q"]["t_rise_10_90_ns"] < sc["CH446Q"]["t_rise_10_90_ns"]
+        assert sc["CB3Q"]["v_ol_mcu_v"] < sc["CH446Q"]["v_ol_mcu_v"]
+        assert sc["CB3Q"]["v_ol_sensor_ack_v"] < sc["CH446Q"]["v_ol_sensor_ack_v"]
+        assert sc["CB3Q"]["v_ol_sensor_ack_v"] > sc["CB3Q"]["v_ol_mcu_v"]
+        assert sc["CB3Q"]["t_rise_30_70_ns"] < sc["CH446Q"]["t_rise_30_70_ns"]
         assert sc["CB3Q"]["passes_i2c_spec"] is True
-    # 1MHz Fast-Mode Plus fails on CH446Q due to capacitance & V_OL
+
+    # 1MHz Fast-Mode Plus fails on CH446Q under sensor ACK V_OL (> 0.4 V)
     fm_plus = next(s for s in res["scenarios"] if s["freq_hz"] >= 1e6)
+    assert fm_plus["CH446Q"]["v_ol_sensor_ack_v"] > 0.4
     assert fm_plus["CH446Q"]["passes_i2c_spec"] is False
 
 
 def test_ngspice_psrr_ripple_replay():
     res = sim_psrr_ripple_replay()
+    # Stage-1 buck settled past 23 kHz LC startup transient (>= 300 us, drift < 5 mV)
+    assert res["stage1_settle_us"] >= 300.0
+    assert res["stage1_startup_drift_mv"] < 5.0
+    # High-resolution PWL preserves 5 ns switching edges (<= 4 ns spacing)
+    assert res["pwl_num_points"] >= 1500
+    assert res["pwl_dt_ns"] <= 4.0
     assert res["stage1_ripple_vpp_mv"] > 20.0
+    # Realistic 10 mA Stage-2 supply current creates ~100 mV IR drop across 10 Ohm RC filter
+    assert 80.0 <= res["rc_filter_dc_drop_mv"] <= 120.0
+    # 50 Ohm AWG + Bias-T into 100 nF decoupling exhibits >10 dB attenuation (buffer required)
+    assert res["awg_biast_attenuation_db"] > 10.0
+    assert res["awg_buffer_required"] is True
+    # Buffered raw replay vs naive DC vs RC-filtered PSRR attenuation
     assert res["naive_dc_output_noise_mvpp"] < 0.01
     assert res["injected_raw_output_noise_mvpp"] > 1.0
-    assert res["filtered_output_noise_mvpp"] < res["injected_raw_output_noise_mvpp"] * 0.2
+    assert res["filtered_output_noise_mvpp"] < res["injected_raw_output_noise_mvpp"] * 0.1
+    assert res["attenuation_db"] > 25.0
 
 
 def test_impedance_cosim_accuracy():
@@ -900,11 +941,57 @@ def test_impedance_cosim_accuracy():
 
 
 def test_adaptive_fuzzer_convergence_and_soa():
-    res = run_adaptive_fuzzer()
+    # Production run_adaptive_fuzzer executes ONLY coarse + zoom budget (no 60-pt oracle)
+    prod = run_adaptive_fuzzer()
+    assert prod["eval_count"] == prod["budget"] == 24
+    assert "dense_reference" not in prod and "uniform_samples" not in prod
+    assert prod["soa_clamp_verified"] is True
+    ovd = prod["opamp_phase_reversal_corner"]
+    assert ovd["sweep_mode"] == "dc"
+    assert len(ovd["points"]) >= 40
+    assert abs(ovd["detected_threshold_v"] - 2.85) <= 0.1
+
+    # Decoupled benchmark harness verifies adaptive strictly beats uniform with zero target leakage
+    res = benchmark_adaptive_fuzzer()
     assert res["soa_clamp_verified"] is True
     assert res["zoom_knee_concentration_pct"] >= 50.0
-    assert res["adaptive_error_ma"] <= res["uniform_error_ma"] + 5.0
-    assert abs(res["adaptive_icrit_a"] - res["true_icrit_a"]) < 0.05
+    assert res["adaptive_error_ma"] < res["uniform_error_ma"]
+    assert res["adaptive_error_ma"] < 10.0
+    assert abs(res["adaptive_icrit_a"] - res["true_icrit_a"]) < 0.015
+
+
+def test_p03_fuzzer_anti_leakage_midpoint_and_runner_hardening(monkeypatch):
+    # 1. Shifted-knee invariance proves ZERO 4.75V / [1.15, 1.60] target leakage!
+    shifted = benchmark_adaptive_fuzzer(knee_current_a=0.85)
+    assert shifted["knee_band_a"][0] < 0.85 < shifted["knee_band_a"][1]
+    assert shifted["zoom_knee_concentration_pct"] >= 45.0
+    assert shifted["adaptive_error_ma"] < shifted["uniform_error_ma"]
+    assert shifted["adaptive_error_ma"] < 15.0
+
+    # 2. _select_next_zoom_points never stalls on a fixed midpoint when all intervals < 0.004 A
+    tight_samples = [
+        {"i_load_a": 1.000 + k * 0.00005, "v_real_v": 4.9 - k * 0.01, "divergence_score": 10.0 + k * 5.0}
+        for k in range(5)
+    ]
+    tight_samples.append({"i_load_a": 1.0004, "v_real_v": 4.8, "divergence_score": 40.0})
+    picks = _select_next_zoom_points(tight_samples, count=2, min_spacing_a=0.004)
+    assert len(picks) == 2
+    assert picks[0] != pytest.approx(0.5 * (1.0 + 1.0004))
+
+    # 3. _measure_step_overshoot subtracts 20 ns delay and flags unsettled ringing traces
+    import numpy as np
+
+    t = np.linspace(0.0, 100e-9, 501)
+    v_ring = np.where(t < 20e-9, 0.0, 1.0 + 0.15 * np.sin(2.0 * np.pi * 50e6 * (t - 20e-9)))
+    ov_r, set_r, settled_r = _measure_step_overshoot(t, v_ring, 1.0, t_delay_s=20e-9)
+    assert settled_r is False
+    assert set_r == pytest.approx(80.0, abs=0.5)
+    assert ov_r >= 14.0
+
+    # 4. NGSPICE_BIN invalid override raises explicit RuntimeError (not AssertionError)
+    monkeypatch.setenv("NGSPICE_BIN", "definitely_nonexistent_ngspice_binary_xyz")
+    with pytest.raises(RuntimeError, match="NGSPICE_BIN"):
+        _ensure_ngspice()
 
 
 def test_verilog_fpga_crossbar():
