@@ -5,6 +5,7 @@ from __future__ import annotations
 import importlib.util
 import json
 import os
+import shutil
 import subprocess
 import tempfile
 from pathlib import Path
@@ -999,14 +1000,60 @@ def test_verilog_fpga_crossbar():
     rtl_tb = ROOT / "rtl" / "tb_fpga_crossbar.v"
     with tempfile.TemporaryDirectory(prefix="vbench_rtl_") as tmpdir:
         vvp_path = os.path.join(tmpdir, "sim.vvp")
-        subprocess.run(
-            ["iverilog", "-g2012", "-o", vvp_path, str(rtl_top), str(rtl_tb)],
+        comp = subprocess.run(
+            ["iverilog", "-g2012", "-Wall", "-o", vvp_path, str(rtl_top), str(rtl_tb)],
             check=True,
             capture_output=True,
             text=True,
         )
+        assert comp.stderr.strip() == "", f"Unexpected iverilog warnings:\n{comp.stderr}"
         run = subprocess.run(["vvp", vvp_path], check=True, capture_output=True, text=True)
+        for test_num in range(1, 9):
+            assert f"PASS Test {test_num}:" in run.stdout, f"Missing PASS Test {test_num} in:\n{run.stdout}"
         assert "ALL FPGA CROSSBAR TESTS PASSED" in run.stdout
+
+
+def test_p04_yosys_ice40_synthesis():
+    """Synthesize rtl/fpga_crossbar.v for Lattice iCE40HX and verify BRAM, SB_IO, IO count & LUT budget."""
+    yosys_bin = shutil.which("yosys") or shutil.which("yowasp-yosys")
+    assert yosys_bin is not None, "Neither yosys nor yowasp-yosys found on PATH."
+    with tempfile.TemporaryDirectory(prefix="vbench_yosys_") as tmpdir:
+        stat_path = os.path.join(tmpdir, "synth_stat.json").replace("\\", "/")
+        cmd = (
+            "read_verilog -lib +/ice40/cells_sim.v; "
+            "read_verilog rtl/fpga_crossbar.v; "
+            "hierarchy -check -top fpga_crossbar; "
+            "proc; opt; scc -expect 0; "
+            "synth_ice40 -top fpga_crossbar -device hx -noabc9; "
+            "scc -expect 0; "
+            f"tee -q -o {stat_path} stat -json"
+        )
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        proc = subprocess.run(
+            [yosys_bin, "-q", "-p", cmd],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            creationflags=creationflags,
+        )
+        assert proc.returncode == 0, f"Yosys synthesis failed:\nSTDOUT:\n{proc.stdout}\nSTDERR:\n{proc.stderr}"
+        with open(stat_path, "r", encoding="utf-8") as f:
+            stats = json.load(f)
+
+    top_mod = stats["modules"]["\\fpga_crossbar"]
+    cells = top_mod["num_cells_by_type"]
+
+    # Exact 56 user IOs (2 clk/rst + 24 bay_drive + 24 tile_sense + 6 SPI/safety) -> locks >=64-IO package
+    assert top_mod["num_port_bits"] == 56
+    # Explicit 24x SB_IO tristate primitives (no behavioral bufif1)
+    assert cells.get("SB_IO", 0) == 24
+    # Real 1024x24 BRAM inference: 6x SB_RAM40_4K (1024x4 each) with zero unmapped memories
+    assert cells.get("SB_RAM40_4K", 0) == 6
+    assert top_mod["num_memories"] == 0
+    # Zero inferred latches
+    assert not any("LATCH" in k.upper() for k in cells)
+    # Fits comfortably inside Lattice iCE40HX4K-TQ144 (3,520 LUTs, 20 BRAMs, 96 IOs)
+    assert 0 < cells.get("SB_LUT4", 0) <= 3520
 
 
 # ---------------------------------------------------------------------------

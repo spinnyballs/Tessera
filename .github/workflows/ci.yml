@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ngspice and Icarus Verilog
+      - name: Install ngspice, Icarus Verilog, and Yosys
         run: |
           sudo apt-get update
-          sudo apt-get install -y ngspice iverilog
+          sudo apt-get install -y ngspice iverilog yosys
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -30,5 +30,8 @@ jobs:
       - name: Install Python dependencies
         run: pip install numpy scipy networkx pytest
 
-      - name: Run full pytest suite (Python + ngspice + iverilog)
+      - name: Verify Yosys Lattice iCE40 synthesis (rtl/fpga_crossbar.v)
+        run: yosys -s rtl/synth_check.ys
+
+      - name: Run full pytest suite (Python + ngspice + iverilog + yosys)
         run: pytest -v

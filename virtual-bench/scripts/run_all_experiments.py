@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import json
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -27,8 +28,53 @@ from virtual_bench.spice_sim import (
 )
 
 
+def run_yosys_ice40_synth() -> dict:
+    """Run Yosys synth_ice40 on rtl/fpga_crossbar.v and return verified cell/IO statistics."""
+    yosys_bin = shutil.which("yosys") or shutil.which("yowasp-yosys")
+    if not yosys_bin:
+        raise RuntimeError("Neither 'yosys' nor 'yowasp-yosys' found on PATH.")
+    with tempfile.TemporaryDirectory(prefix="vbench_yosys_") as tmpdir:
+        stat_path = os.path.join(tmpdir, "synth_stat.json").replace("\\", "/")
+        cmd = (
+            "read_verilog -lib +/ice40/cells_sim.v; "
+            "read_verilog rtl/fpga_crossbar.v; "
+            "hierarchy -check -top fpga_crossbar; "
+            "proc; opt; scc -expect 0; "
+            "synth_ice40 -top fpga_crossbar -device hx -noabc9; "
+            "scc -expect 0; "
+            f"tee -q -o {stat_path} stat -json"
+        )
+        creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        subprocess.run(
+            [yosys_bin, "-q", "-p", cmd],
+            cwd=str(ROOT),
+            capture_output=True,
+            text=True,
+            check=True,
+            creationflags=creationflags,
+        )
+        with open(stat_path, "r", encoding="utf-8") as f:
+            raw = json.load(f)
+
+    top_mod = raw["modules"]["\\fpga_crossbar"]
+    cells = top_mod["num_cells_by_type"]
+    dff_total = sum(v for k, v in cells.items() if k.startswith("SB_DFF"))
+    return {
+        "creator": raw.get("creator", ""),
+        "target_fpga": "Lattice iCE40HX4K-TQ144 (3520 LUTs, 20 BRAMs, 96 IOs)",
+        "total_ios": int(top_mod["num_port_bits"]),
+        "sb_io": int(cells.get("SB_IO", 0)),
+        "sb_ram40_4k": int(cells.get("SB_RAM40_4K", 0)),
+        "sb_lut4": int(cells.get("SB_LUT4", 0)),
+        "sb_dff_total": int(dff_total),
+        "sb_carry": int(cells.get("SB_CARRY", 0)),
+        "unmapped_memories": int(top_mod["num_memories"]),
+        "cells_by_type": cells,
+    }
+
+
 def run_verilog_crossbar() -> dict:
-    """Compile and execute the Verilog FPGA crossbar testbench via iverilog + vvp."""
+    """Compile and execute the Verilog FPGA crossbar testbench via iverilog + vvp + Yosys stats."""
     rtl_top = ROOT / "rtl" / "fpga_crossbar.v"
     rtl_tb = ROOT / "rtl" / "tb_fpga_crossbar.v"
     with tempfile.TemporaryDirectory(prefix="vbench_rtl_") as tmpdir:
@@ -36,7 +82,7 @@ def run_verilog_crossbar() -> dict:
         trace_path = os.path.join(tmpdir, "fpga_trace.json")
 
         cproc = subprocess.run(
-            ["iverilog", "-g2012", "-o", vvp_path, str(rtl_top), str(rtl_tb)],
+            ["iverilog", "-g2012", "-Wall", "-o", vvp_path, str(rtl_top), str(rtl_tb)],
             capture_output=True,
             text=True,
             check=True,
@@ -51,6 +97,7 @@ def run_verilog_crossbar() -> dict:
             trace_data = json.load(f)
         trace_data["stdout_lines"] = [ln.strip() for ln in rproc.stdout.splitlines() if ln.strip()]
         trace_data["compile_warnings"] = cproc.stderr.strip()
+        trace_data["yosys_ice40_synth"] = run_yosys_ice40_synth()
         return trace_data
 
 
