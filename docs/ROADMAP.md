@@ -51,9 +51,9 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
   - **Deliverables:** `rtl/fpga_crossbar.v`, `rtl/tb_fpga_crossbar.v`, Yosys `synth_ice40` / Gowin synthesis check in CI.
   - **Goal / Exit Criteria:** Replace `bufif1 (weak0,weak1)` & `!==`/`===` with explicit `SB_IO`/`IOBUF` wrapper, redesign physically valid tile-side contention sensing (setting P1.3 FPGA IO package), add 6-pin SPI slave + CDC + atomic `cfg_commit` + `safe_tristate_n`, fix no-reset BRAM LA inference (`≥1024` depth), and pass synthesis + expanded testbench.
 
-- **0.5 — Rev-1 Spec Freeze & Route-to-SPICE Parasitic Back-Annotation** *(Ready)*
-  - **Deliverables:** Update default `BoardSpec` to `bridge_pins_per_digital_bay=3`, add automated SPICE parasitic back-annotation exporter (`RouteAllocation` → subcircuit `R`/`C`/`L` injection), verify full `pytest` suite & regenerate `benchmark_results.json`.
-  - **Goal / Exit Criteria:** Any routed netlist exports a back-annotated `ngspice` subcircuit automatically; 8-bay Rev-1 spec frozen in code and ADR-001.
+- **0.5 — Rev-1 Spec Freeze & Route-to-SPICE Parasitic Back-Annotation** *(Done — #9)*
+  - **Deliverables:** Frozen Rev-1 constants (`12 ABUS`, `3` digital bridge pins/bay, 4-layer bus trace `C`, 6-IC `CH446Q` bank mapping & off-state `C_oss`) in `virtual_bench/spec.py` and `docs/ADR-001-architecture-baseline.md`, aligned `RouteBranch`/`RouteAllocation` parasitics in `virtual_bench/router.py`, automated SPICE subcircuit exporter (`virtual_bench/spice_backannotate.py` + `VirtualBench.export_spice_netlist()`), P0.5 unit + live `ngspice` tests (`21/21` CI tests green), and regenerated `results/benchmark_results.json`.
+  - **Goal / Exit Criteria:** Any routed netlist exports a back-annotated `ngspice` subcircuit automatically (symmetric π-branch star for passive fabrics, active `5 ns` delay buffer for `FPGA_CROSSBAR`); 8-bay Rev-1 spec frozen in code and ADR-001.
 
 - **0.6 — `BenchBackend` Daemon & Tessera Studio v0 GUI** *(Ready)*
   - **Deliverables:**

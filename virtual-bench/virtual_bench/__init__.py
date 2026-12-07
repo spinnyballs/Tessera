@@ -9,6 +9,14 @@ from .spec import (
     POSITIVE_RAILS,
     PinDef,
     RAIL_ALIASES,
+    REV1_ABUS_TRACE_C_PF,
+    REV1_ANALOG_BUS_COUNT,
+    REV1_BRIDGE_LINE_COUNT,
+    REV1_BRIDGE_TRACE_C_PF,
+    REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
+    REV1_OD_BUS_COUNT,
+    REV1_OD_BUS_TRACE_C_PF,
+    REV1_POWER_BUS_TRACE_C_PF,
     SWITCH_MODELS,
     SwitchModel,
     TILE_LIBRARY,
@@ -32,6 +40,13 @@ from .router import (
     parse_endpoint,
 )
 from .bench_api import VirtualBench
+from .spice_backannotate import (
+    SpiceBoardExport,
+    SpiceSubcktExport,
+    export_route_subckt,
+    export_routing_to_spice,
+    sanitize_spice_identifier,
+)
 
 __all__ = [
     "ALL_CANONICAL_RAILS",
@@ -42,6 +57,14 @@ __all__ = [
     "POSITIVE_RAILS",
     "PinDef",
     "RAIL_ALIASES",
+    "REV1_ABUS_TRACE_C_PF",
+    "REV1_ANALOG_BUS_COUNT",
+    "REV1_BRIDGE_LINE_COUNT",
+    "REV1_BRIDGE_TRACE_C_PF",
+    "REV1_DIGITAL_BRIDGE_PINS_PER_BAY",
+    "REV1_OD_BUS_COUNT",
+    "REV1_OD_BUS_TRACE_C_PF",
+    "REV1_POWER_BUS_TRACE_C_PF",
     "SWITCH_MODELS",
     "SwitchModel",
     "TILE_LIBRARY",
@@ -63,5 +86,10 @@ __all__ = [
     "VALID_NET_CLASSES",
     "benchmark_bus_sizing",
     "parse_endpoint",
+    "SpiceBoardExport",
+    "SpiceSubcktExport",
+    "export_route_subckt",
+    "export_routing_to_spice",
+    "sanitize_spice_identifier",
     "VirtualBench",
 ]

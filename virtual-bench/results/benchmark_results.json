@@ -1,6 +1,6 @@
 {
-  "generated_at_epoch": 1796518048.6777425,
-  "elapsed_sec": 24.11,
+  "generated_at_epoch": 1796630363.6529415,
+  "elapsed_sec": 74.34,
   "switch_models": {
     "PWR_CLAMP_FET": {
       "name": "PWR_CLAMP_FET",
@@ -2039,7 +2039,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.03,
-          "c_total_pf": 45.5,
+          "c_total_pf": 89.5,
+          "c_bus_shunt_pf": 44.0,
           "l_series_nh": 8.5,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2053,7 +2054,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "GND",
@@ -2064,7 +2068,10 @@
               "r_ohm": 65.0,
               "c_pf": 22.0,
               "l_nh": 3.0,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 22.0,
+              "c_off_pf": 0.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2087,7 +2094,8 @@
             "CB3Q_FET_BUS"
           ],
           "r_series_ohm": 10.06,
-          "c_total_pf": 15.0,
+          "c_total_pf": 46.0,
+          "c_bus_shunt_pf": 19.0,
           "l_series_nh": 8.6,
           "t_pd_ns": 0.5,
           "branches": [
@@ -2099,9 +2107,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P1",
@@ -2111,9 +2122,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2136,7 +2150,8 @@
             "CB3Q_FET_BUS"
           ],
           "r_series_ohm": 10.06,
-          "c_total_pf": 15.0,
+          "c_total_pf": 46.0,
+          "c_bus_shunt_pf": 19.0,
           "l_series_nh": 8.6,
           "t_pd_ns": 0.5,
           "branches": [
@@ -2148,9 +2163,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P2",
@@ -2160,9 +2178,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2185,7 +2206,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 74.0,
+          "c_total_pf": 126.0,
+          "c_bus_shunt_pf": 46.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2197,9 +2219,12 @@
                 "CH446Q_PASS"
               ],
               "r_ohm": 65.03,
-              "c_pf": 23.5,
+              "c_pf": 29.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A0.P3",
@@ -2211,7 +2236,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "AWG1",
@@ -2222,7 +2250,10 @@
               "r_ohm": 65.0,
               "c_pf": 27.0,
               "l_nh": 3.0,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 22.0,
+              "c_off_pf": 0.0,
+              "c_load_pf": 5.0
             }
           ],
           "endpoints": [
@@ -2249,7 +2280,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 84.0,
+          "c_total_pf": 116.0,
+          "c_bus_shunt_pf": 32.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2263,7 +2295,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A1.P1",
@@ -2275,7 +2310,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "SCOPE_CH1",
@@ -2286,7 +2324,10 @@
               "r_ohm": 65.0,
               "c_pf": 37.0,
               "l_nh": 3.0,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 22.0,
+              "c_off_pf": 0.0,
+              "c_load_pf": 15.0
             }
           ],
           "endpoints": [
@@ -2313,7 +2354,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 70.5,
+          "c_total_pf": 114.5,
+          "c_bus_shunt_pf": 44.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2327,7 +2369,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A1.P2",
@@ -2339,7 +2384,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A1.P3",
@@ -2351,7 +2399,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2369,7 +2420,48 @@
             ]
           ]
         }
-      ]
+      ],
+      "spice_backannotation": {
+        "top_subckt_name": "tessera_preset_mixed_sensor_amp",
+        "ports": [
+          "A1_P4",
+          "GND",
+          "D0_P1",
+          "D1_P1",
+          "D0_P2",
+          "D1_P2",
+          "D0_P8",
+          "A0_P3",
+          "AWG1",
+          "A0_P6",
+          "A1_P1",
+          "SCOPE_CH1",
+          "A0_P2",
+          "A1_P2",
+          "A1_P3",
+          "gnd_ref"
+        ],
+        "port_map": {
+          "A1.P4": "A1_P4",
+          "GND": "GND",
+          "D0.P1": "D0_P1",
+          "D1.P1": "D1_P1",
+          "D0.P2": "D0_P2",
+          "D1.P2": "D1_P2",
+          "D0.P8": "D0_P8",
+          "A0.P3": "A0_P3",
+          "AWG1": "AWG1",
+          "A0.P6": "A0_P6",
+          "A1.P1": "A1_P1",
+          "SCOPE_CH1": "SCOPE_CH1",
+          "A0.P2": "A0_P2",
+          "A1.P2": "A1_P2",
+          "A1.P3": "A1_P3"
+        },
+        "ref_port": "gnd_ref",
+        "num_nets": 6,
+        "spice_text": "* Tessera Route-to-SPICE Back-Annotation: net=AMP_RG_GND class=RAIL resource=ABUS0\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.03 Ohm | L_series=8.5 nH | t_pd=0.0 ns\n.subckt tessera_net_AMP_RG_GND A1_P4 GND gnd_ref\n* Branch 1: A1.P4 -> ABUS0 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 A1_P4 gnd_ref 11.75p\nR_br_1 A1_P4 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: GND -> ABUS0 (CH446Q_PASS, R=65.0 Ohm, L=3.0 nH, C_sw=22.0 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 GND gnd_ref 11p\nR_br_2 GND n_mid_2 65\nL_br_2 n_mid_2 n_hub 3n\n* Shared hub shunt (ABUS0): C_bus_shunt=44.0 pF + sum(0.5*C_sw)=22.75 pF\nC_hub n_hub gnd_ref 66.75p\n.ends tessera_net_AMP_RG_GND\n\n* Tessera Route-to-SPICE Back-Annotation: net=I2C_SDA class=OPEN_DRAIN resource=OD_BUS0\n* Switches: POGO_CONTACT, CB3Q_FET_BUS | R_series=10.06 Ohm | L_series=8.6 nH | t_pd=0.5 ns\n.subckt tessera_net_I2C_SDA D0_P1 D1_P1 gnd_ref\n* Branch 1: D0.P1 -> OD_BUS0 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_1 D0_P1 gnd_ref 9.75p\nR_br_1 D0_P1 n_mid_1 5.03\nL_br_1 n_mid_1 n_hub 4.3n\n* Branch 2: D1.P1 -> OD_BUS0 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_2 D1_P1 gnd_ref 9.75p\nR_br_2 D1_P1 n_mid_2 5.03\nL_br_2 n_mid_2 n_hub 4.3n\n* Shared hub shunt (OD_BUS0): C_bus_shunt=19.0 pF + sum(0.5*C_sw)=7.5 pF\nC_hub n_hub gnd_ref 26.5p\n.ends tessera_net_I2C_SDA\n\n* Tessera Route-to-SPICE Back-Annotation: net=I2C_SCL class=OPEN_DRAIN resource=OD_BUS1\n* Switches: POGO_CONTACT, CB3Q_FET_BUS | R_series=10.06 Ohm | L_series=8.6 nH | t_pd=0.5 ns\n.subckt tessera_net_I2C_SCL D0_P2 D1_P2 gnd_ref\n* Branch 1: D0.P2 -> OD_BUS1 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_1 D0_P2 gnd_ref 9.75p\nR_br_1 D0_P2 n_mid_1 5.03\nL_br_1 n_mid_1 n_hub 4.3n\n* Branch 2: D1.P2 -> OD_BUS1 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_2 D1_P2 gnd_ref 9.75p\nR_br_2 D1_P2 n_mid_2 5.03\nL_br_2 n_mid_2 n_hub 4.3n\n* Shared hub shunt (OD_BUS1): C_bus_shunt=19.0 pF + sum(0.5*C_sw)=7.5 pF\nC_hub n_hub gnd_ref 26.5p\n.ends tessera_net_I2C_SCL\n\n* Tessera Route-to-SPICE Back-Annotation: net=SIG_DAC_TO_AMP class=MIXED_BRIDGE resource=BRIDGE0\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_SIG_DAC_TO_AMP D0_P8 A0_P3 AWG1 gnd_ref\n* Branch 1: D0.P8 -> BRIDGE0 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_1 D0_P8 gnd_ref 17.75p\nR_br_1 D0_P8 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: A0.P3 -> BRIDGE0 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 A0_P3 gnd_ref 11.75p\nR_br_2 A0_P3 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Branch 3: AWG1 -> BRIDGE0 (CH446Q_PASS, R=65.0 Ohm, L=3.0 nH, C_sw=22.0 pF, C_off=0.0 pF, C_load=5.0 pF)\nC_pin_3 AWG1 gnd_ref 16p\nR_br_3 AWG1 n_mid_3 65\nL_br_3 n_mid_3 n_hub 3n\n* Shared hub shunt (BRIDGE0): C_bus_shunt=46.0 pF + sum(0.5*C_sw)=34.5 pF\nC_hub n_hub gnd_ref 80.5p\n.ends tessera_net_SIG_DAC_TO_AMP\n\n* Tessera Route-to-SPICE Back-Annotation: net=AMP_OUT class=ANALOG_SIGNAL resource=ABUS1\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_AMP_OUT A0_P6 A1_P1 SCOPE_CH1 gnd_ref\n* Branch 1: A0.P6 -> ABUS1 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 A0_P6 gnd_ref 11.75p\nR_br_1 A0_P6 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: A1.P1 -> ABUS1 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 A1_P1 gnd_ref 11.75p\nR_br_2 A1_P1 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Branch 3: SCOPE_CH1 -> ABUS1 (CH446Q_PASS, R=65.0 Ohm, L=3.0 nH, C_sw=22.0 pF, C_off=0.0 pF, C_load=15.0 pF)\nC_pin_3 SCOPE_CH1 gnd_ref 26p\nR_br_3 SCOPE_CH1 n_mid_3 65\nL_br_3 n_mid_3 n_hub 3n\n* Shared hub shunt (ABUS1): C_bus_shunt=32.0 pF + sum(0.5*C_sw)=34.5 pF\nC_hub n_hub gnd_ref 66.5p\n.ends tessera_net_AMP_OUT\n\n* Tessera Route-to-SPICE Back-Annotation: net=AMP_SUM_NODE class=ANALOG_SIGNAL resource=ABUS2\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_AMP_SUM_NODE A0_P2 A1_P2 A1_P3 gnd_ref\n* Branch 1: A0.P2 -> ABUS2 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 A0_P2 gnd_ref 11.75p\nR_br_1 A0_P2 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: A1.P2 -> ABUS2 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 A1_P2 gnd_ref 11.75p\nR_br_2 A1_P2 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Branch 3: A1.P3 -> ABUS2 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_3 A1_P3 gnd_ref 11.75p\nR_br_3 A1_P3 n_mid_3 65.03\nL_br_3 n_mid_3 n_hub 5.5n\n* Shared hub shunt (ABUS2): C_bus_shunt=44.0 pF + sum(0.5*C_sw)=35.25 pF\nC_hub n_hub gnd_ref 79.25p\n.ends tessera_net_AMP_SUM_NODE\n\n* Tessera Full-Board Routed Interconnect (6 nets)\n.subckt tessera_preset_mixed_sensor_amp A1_P4 GND D0_P1 D1_P1 D0_P2 D1_P2 D0_P8 A0_P3 AWG1 A0_P6 A1_P1 SCOPE_CH1 A0_P2 A1_P2 A1_P3 gnd_ref\nX_AMP_RG_GND A1_P4 GND gnd_ref tessera_net_AMP_RG_GND\nX_I2C_SDA D0_P1 D1_P1 gnd_ref tessera_net_I2C_SDA\nX_I2C_SCL D0_P2 D1_P2 gnd_ref tessera_net_I2C_SCL\nX_SIG_DAC_TO_AMP D0_P8 A0_P3 AWG1 gnd_ref tessera_net_SIG_DAC_TO_AMP\nX_AMP_OUT A0_P6 A1_P1 SCOPE_CH1 gnd_ref tessera_net_AMP_OUT\nX_AMP_SUM_NODE A0_P2 A1_P2 A1_P3 gnd_ref tessera_net_AMP_SUM_NODE\n.ends tessera_preset_mixed_sensor_amp\n"
+      }
     },
     "closed_loop_buck": {
       "name": "Closed-Loop Buck + Shunt Sense + MCU Telemetry",
@@ -2416,7 +2508,8 @@
             "POWER_RELAY"
           ],
           "r_series_ohm": 0.042,
-          "c_total_pf": 32.5,
+          "c_total_pf": 99.5,
+          "c_bus_shunt_pf": 67.0,
           "l_series_nh": 9.5,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2430,7 +2523,10 @@
               "r_ohm": 0.027,
               "c_pf": 7.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "ELOAD",
@@ -2441,7 +2537,10 @@
               "r_ohm": 0.015,
               "c_pf": 25.0,
               "l_nh": 4.0,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 5.0,
+              "c_off_pf": 0.0,
+              "c_load_pf": 20.0
             }
           ],
           "endpoints": [
@@ -2464,7 +2563,8 @@
             "POWER_RELAY"
           ],
           "r_series_ohm": 0.054,
-          "c_total_pf": 15.0,
+          "c_total_pf": 77.0,
+          "c_bus_shunt_pf": 62.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2478,7 +2578,10 @@
               "r_ohm": 0.027,
               "c_pf": 7.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "P1.P1",
@@ -2490,7 +2593,10 @@
               "r_ohm": 0.027,
               "c_pf": 7.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2513,7 +2619,8 @@
             "CB3Q_FET_BUS"
           ],
           "r_series_ohm": 10.06,
-          "c_total_pf": 15.0,
+          "c_total_pf": 46.0,
+          "c_bus_shunt_pf": 19.0,
           "l_series_nh": 8.6,
           "t_pd_ns": 0.5,
           "branches": [
@@ -2525,9 +2632,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P1",
@@ -2537,9 +2647,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2562,7 +2675,8 @@
             "CB3Q_FET_BUS"
           ],
           "r_series_ohm": 10.06,
-          "c_total_pf": 15.0,
+          "c_total_pf": 46.0,
+          "c_bus_shunt_pf": 19.0,
           "l_series_nh": 8.6,
           "t_pd_ns": 0.5,
           "branches": [
@@ -2574,9 +2688,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P2",
@@ -2586,9 +2703,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2611,7 +2731,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 47.0,
+          "c_total_pf": 105.0,
+          "c_bus_shunt_pf": 58.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2625,7 +2746,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A0.P3",
@@ -2637,7 +2761,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2660,7 +2787,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 47.0,
+          "c_total_pf": 105.0,
+          "c_bus_shunt_pf": 58.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2674,7 +2802,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A0.P4",
@@ -2686,7 +2817,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2709,7 +2843,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 84.0,
+          "c_total_pf": 136.0,
+          "c_bus_shunt_pf": 46.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2723,7 +2858,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P7",
@@ -2733,9 +2871,12 @@
                 "CH446Q_PASS"
               ],
               "r_ohm": 65.03,
-              "c_pf": 23.5,
+              "c_pf": 29.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "SCOPE_CH1",
@@ -2746,7 +2887,10 @@
               "r_ohm": 65.0,
               "c_pf": 37.0,
               "l_nh": 3.0,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 22.0,
+              "c_off_pf": 0.0,
+              "c_load_pf": 15.0
             }
           ],
           "endpoints": [
@@ -2773,7 +2917,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 47.0,
+          "c_total_pf": 123.0,
+          "c_bus_shunt_pf": 70.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -2785,9 +2930,12 @@
                 "CH446Q_PASS"
               ],
               "r_ohm": 65.03,
-              "c_pf": 23.5,
+              "c_pf": 29.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "P0.P5",
@@ -2799,7 +2947,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2813,7 +2964,52 @@
             ]
           ]
         }
-      ]
+      ],
+      "spice_backannotation": {
+        "top_subckt_name": "tessera_preset_closed_loop_buck",
+        "ports": [
+          "P1_P2",
+          "ELOAD",
+          "P0_P2",
+          "P1_P1",
+          "D0_P1",
+          "D1_P1",
+          "D0_P2",
+          "D1_P2",
+          "P1_P5",
+          "A0_P3",
+          "P1_P6",
+          "A0_P4",
+          "A0_P1",
+          "D1_P7",
+          "SCOPE_CH1",
+          "D0_P8",
+          "P0_P5",
+          "gnd_ref"
+        ],
+        "port_map": {
+          "P1.P2": "P1_P2",
+          "ELOAD": "ELOAD",
+          "P0.P2": "P0_P2",
+          "P1.P1": "P1_P1",
+          "D0.P1": "D0_P1",
+          "D1.P1": "D1_P1",
+          "D0.P2": "D0_P2",
+          "D1.P2": "D1_P2",
+          "P1.P5": "P1_P5",
+          "A0.P3": "A0_P3",
+          "P1.P6": "P1_P6",
+          "A0.P4": "A0_P4",
+          "A0.P1": "A0_P1",
+          "D1.P7": "D1_P7",
+          "SCOPE_CH1": "SCOPE_CH1",
+          "D0.P8": "D0_P8",
+          "P0.P5": "P0_P5"
+        },
+        "ref_port": "gnd_ref",
+        "num_nets": 8,
+        "spice_text": "* Tessera Route-to-SPICE Back-Annotation: net=SHUNT_TO_LOAD class=POWER_HIGH_I resource=PWR_LOAD_BUS\n* Switches: POWER_CONTACT, POWER_RELAY | R_series=0.042 Ohm | L_series=9.5 nH | t_pd=0.0 ns\n.subckt tessera_net_SHUNT_TO_LOAD P1_P2 ELOAD gnd_ref\n* Branch 1: P1.P2 -> PWR_LOAD_BUS (POWER_CONTACT+POWER_RELAY, R=0.027 Ohm, L=5.5 nH, C_sw=7.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 P1_P2 gnd_ref 3.75p\nR_br_1 P1_P2 n_mid_1 0.027\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: ELOAD -> PWR_LOAD_BUS (POWER_RELAY, R=0.015 Ohm, L=4.0 nH, C_sw=5.0 pF, C_off=0.0 pF, C_load=20.0 pF)\nC_pin_2 ELOAD gnd_ref 22.5p\nR_br_2 ELOAD n_mid_2 0.015\nL_br_2 n_mid_2 n_hub 4n\n* Shared hub shunt (PWR_LOAD_BUS): C_bus_shunt=67.0 pF + sum(0.5*C_sw)=6.25 pF\nC_hub n_hub gnd_ref 73.25p\n.ends tessera_net_SHUNT_TO_LOAD\n\n* Tessera Route-to-SPICE Back-Annotation: net=BUCK_SW_TO_SHUNT class=POWER_HIGH_I resource=PWR_AUX_BUS0\n* Switches: POWER_CONTACT, POWER_RELAY | R_series=0.054 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_BUCK_SW_TO_SHUNT P0_P2 P1_P1 gnd_ref\n* Branch 1: P0.P2 -> PWR_AUX_BUS0 (POWER_CONTACT+POWER_RELAY, R=0.027 Ohm, L=5.5 nH, C_sw=7.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 P0_P2 gnd_ref 3.75p\nR_br_1 P0_P2 n_mid_1 0.027\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: P1.P1 -> PWR_AUX_BUS0 (POWER_CONTACT+POWER_RELAY, R=0.027 Ohm, L=5.5 nH, C_sw=7.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 P1_P1 gnd_ref 3.75p\nR_br_2 P1_P1 n_mid_2 0.027\nL_br_2 n_mid_2 n_hub 5.5n\n* Shared hub shunt (PWR_AUX_BUS0): C_bus_shunt=62.0 pF + sum(0.5*C_sw)=7.5 pF\nC_hub n_hub gnd_ref 69.5p\n.ends tessera_net_BUCK_SW_TO_SHUNT\n\n* Tessera Route-to-SPICE Back-Annotation: net=I2C_SDA class=OPEN_DRAIN resource=OD_BUS0\n* Switches: POGO_CONTACT, CB3Q_FET_BUS | R_series=10.06 Ohm | L_series=8.6 nH | t_pd=0.5 ns\n.subckt tessera_net_I2C_SDA D0_P1 D1_P1 gnd_ref\n* Branch 1: D0.P1 -> OD_BUS0 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_1 D0_P1 gnd_ref 9.75p\nR_br_1 D0_P1 n_mid_1 5.03\nL_br_1 n_mid_1 n_hub 4.3n\n* Branch 2: D1.P1 -> OD_BUS0 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_2 D1_P1 gnd_ref 9.75p\nR_br_2 D1_P1 n_mid_2 5.03\nL_br_2 n_mid_2 n_hub 4.3n\n* Shared hub shunt (OD_BUS0): C_bus_shunt=19.0 pF + sum(0.5*C_sw)=7.5 pF\nC_hub n_hub gnd_ref 26.5p\n.ends tessera_net_I2C_SDA\n\n* Tessera Route-to-SPICE Back-Annotation: net=I2C_SCL class=OPEN_DRAIN resource=OD_BUS1\n* Switches: POGO_CONTACT, CB3Q_FET_BUS | R_series=10.06 Ohm | L_series=8.6 nH | t_pd=0.5 ns\n.subckt tessera_net_I2C_SCL D0_P2 D1_P2 gnd_ref\n* Branch 1: D0.P2 -> OD_BUS1 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_1 D0_P2 gnd_ref 9.75p\nR_br_1 D0_P2 n_mid_1 5.03\nL_br_1 n_mid_1 n_hub 4.3n\n* Branch 2: D1.P2 -> OD_BUS1 (POGO_CONTACT+CB3Q_FET_BUS, R=5.03 Ohm, L=4.3 nH, C_sw=7.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_2 D1_P2 gnd_ref 9.75p\nR_br_2 D1_P2 n_mid_2 5.03\nL_br_2 n_mid_2 n_hub 4.3n\n* Shared hub shunt (OD_BUS1): C_bus_shunt=19.0 pF + sum(0.5*C_sw)=7.5 pF\nC_hub n_hub gnd_ref 26.5p\n.ends tessera_net_I2C_SCL\n\n* Tessera Route-to-SPICE Back-Annotation: net=CSA_SHUNT_P class=MIXED_BRIDGE resource=BRIDGE0\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_CSA_SHUNT_P P1_P5 A0_P3 gnd_ref\n* Branch 1: P1.P5 -> BRIDGE0 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 P1_P5 gnd_ref 11.75p\nR_br_1 P1_P5 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: A0.P3 -> BRIDGE0 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 A0_P3 gnd_ref 11.75p\nR_br_2 A0_P3 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Shared hub shunt (BRIDGE0): C_bus_shunt=58.0 pF + sum(0.5*C_sw)=23.5 pF\nC_hub n_hub gnd_ref 81.5p\n.ends tessera_net_CSA_SHUNT_P\n\n* Tessera Route-to-SPICE Back-Annotation: net=CSA_SHUNT_N class=MIXED_BRIDGE resource=BRIDGE1\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_CSA_SHUNT_N P1_P6 A0_P4 gnd_ref\n* Branch 1: P1.P6 -> BRIDGE1 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 P1_P6 gnd_ref 11.75p\nR_br_1 P1_P6 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: A0.P4 -> BRIDGE1 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 A0_P4 gnd_ref 11.75p\nR_br_2 A0_P4 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Shared hub shunt (BRIDGE1): C_bus_shunt=58.0 pF + sum(0.5*C_sw)=23.5 pF\nC_hub n_hub gnd_ref 81.5p\n.ends tessera_net_CSA_SHUNT_N\n\n* Tessera Route-to-SPICE Back-Annotation: net=CSA_TO_ADC class=MIXED_BRIDGE resource=BRIDGE2\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_CSA_TO_ADC A0_P1 D1_P7 SCOPE_CH1 gnd_ref\n* Branch 1: A0.P1 -> BRIDGE2 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_1 A0_P1 gnd_ref 11.75p\nR_br_1 A0_P1 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: D1.P7 -> BRIDGE2 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_2 D1_P7 gnd_ref 17.75p\nR_br_2 D1_P7 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Branch 3: SCOPE_CH1 -> BRIDGE2 (CH446Q_PASS, R=65.0 Ohm, L=3.0 nH, C_sw=22.0 pF, C_off=0.0 pF, C_load=15.0 pF)\nC_pin_3 SCOPE_CH1 gnd_ref 26p\nR_br_3 SCOPE_CH1 n_mid_3 65\nL_br_3 n_mid_3 n_hub 3n\n* Shared hub shunt (BRIDGE2): C_bus_shunt=46.0 pF + sum(0.5*C_sw)=34.5 pF\nC_hub n_hub gnd_ref 80.5p\n.ends tessera_net_CSA_TO_ADC\n\n* Tessera Route-to-SPICE Back-Annotation: net=MCU_EN_BUCK class=MIXED_BRIDGE resource=BRIDGE3\n* Switches: POGO_CONTACT, CH446Q_PASS | R_series=130.06 Ohm | L_series=11.0 nH | t_pd=0.0 ns\n.subckt tessera_net_MCU_EN_BUCK D0_P8 P0_P5 gnd_ref\n* Branch 1: D0.P8 -> BRIDGE3 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=6.0 pF, C_load=0.0 pF)\nC_pin_1 D0_P8 gnd_ref 17.75p\nR_br_1 D0_P8 n_mid_1 65.03\nL_br_1 n_mid_1 n_hub 5.5n\n* Branch 2: P0.P5 -> BRIDGE3 (POGO_CONTACT+CH446Q_PASS, R=65.03 Ohm, L=5.5 nH, C_sw=23.5 pF, C_off=0.0 pF, C_load=0.0 pF)\nC_pin_2 P0_P5 gnd_ref 11.75p\nR_br_2 P0_P5 n_mid_2 65.03\nL_br_2 n_mid_2 n_hub 5.5n\n* Shared hub shunt (BRIDGE3): C_bus_shunt=70.0 pF + sum(0.5*C_sw)=23.5 pF\nC_hub n_hub gnd_ref 93.5p\n.ends tessera_net_MCU_EN_BUCK\n\n* Tessera Full-Board Routed Interconnect (8 nets)\n.subckt tessera_preset_closed_loop_buck P1_P2 ELOAD P0_P2 P1_P1 D0_P1 D1_P1 D0_P2 D1_P2 P1_P5 A0_P3 P1_P6 A0_P4 A0_P1 D1_P7 SCOPE_CH1 D0_P8 P0_P5 gnd_ref\nX_SHUNT_TO_LOAD P1_P2 ELOAD gnd_ref tessera_net_SHUNT_TO_LOAD\nX_BUCK_SW_TO_SHUNT P0_P2 P1_P1 gnd_ref tessera_net_BUCK_SW_TO_SHUNT\nX_I2C_SDA D0_P1 D1_P1 gnd_ref tessera_net_I2C_SDA\nX_I2C_SCL D0_P2 D1_P2 gnd_ref tessera_net_I2C_SCL\nX_CSA_SHUNT_P P1_P5 A0_P3 gnd_ref tessera_net_CSA_SHUNT_P\nX_CSA_SHUNT_N P1_P6 A0_P4 gnd_ref tessera_net_CSA_SHUNT_N\nX_CSA_TO_ADC A0_P1 D1_P7 SCOPE_CH1 gnd_ref tessera_net_CSA_TO_ADC\nX_MCU_EN_BUCK D0_P8 P0_P5 gnd_ref tessera_net_MCU_EN_BUCK\n.ends tessera_preset_closed_loop_buck\n"
+      }
     },
     "fault_overvoltage": {
       "name": "ERC Safety Block: 12V Rail on 3.3V BME280 Sensor",
@@ -2917,7 +3113,8 @@
             "CB3Q_FET_BUS"
           ],
           "r_series_ohm": 10.06,
-          "c_total_pf": 15.0,
+          "c_total_pf": 46.0,
+          "c_bus_shunt_pf": 19.0,
           "l_series_nh": 8.6,
           "t_pd_ns": 0.5,
           "branches": [
@@ -2929,9 +3126,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P1",
@@ -2941,9 +3141,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -2966,7 +3169,8 @@
             "CB3Q_FET_BUS"
           ],
           "r_series_ohm": 10.06,
-          "c_total_pf": 15.0,
+          "c_total_pf": 46.0,
+          "c_bus_shunt_pf": 19.0,
           "l_series_nh": 8.6,
           "t_pd_ns": 0.5,
           "branches": [
@@ -2978,9 +3182,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P2",
@@ -2990,9 +3197,12 @@
                 "CB3Q_FET_BUS"
               ],
               "r_ohm": 5.03,
-              "c_pf": 7.5,
+              "c_pf": 13.5,
               "l_nh": 4.3,
-              "t_pd_ns": 0.25
+              "t_pd_ns": 0.25,
+              "c_switch_pf": 7.5,
+              "c_off_pf": 6.0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -3006,7 +3216,8 @@
             ]
           ]
         }
-      ]
+      ],
+      "spice_backannotation": null
     },
     "fault_crosspoint_current": {
       "name": "ERC Safety Block: 800mA Power Load Routed via CH446Q",
@@ -3044,7 +3255,8 @@
             "CH446Q_PASS"
           ],
           "r_series_ohm": 130.06,
-          "c_total_pf": 47.0,
+          "c_total_pf": 91.0,
+          "c_bus_shunt_pf": 44.0,
           "l_series_nh": 11.0,
           "t_pd_ns": 0.0,
           "branches": [
@@ -3058,7 +3270,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "A1.P1",
@@ -3070,7 +3285,10 @@
               "r_ohm": 65.03,
               "c_pf": 23.5,
               "l_nh": 5.5,
-              "t_pd_ns": 0.0
+              "t_pd_ns": 0.0,
+              "c_switch_pf": 23.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -3084,7 +3302,8 @@
             ]
           ]
         }
-      ]
+      ],
+      "spice_backannotation": null
     },
     "fault_dig_contention": {
       "name": "ERC Safety Block: Two Push-Pull DIG_OUT Fighting on FPGA Net",
@@ -3126,6 +3345,7 @@
           ],
           "r_series_ohm": 100.03,
           "c_total_pf": 9.5,
+          "c_bus_shunt_pf": 0.0,
           "l_series_nh": 6.0,
           "t_pd_ns": 5.0,
           "branches": [
@@ -3139,7 +3359,10 @@
               "r_ohm": 100.03,
               "c_pf": 9.5,
               "l_nh": 6.0,
-              "t_pd_ns": 5.0
+              "t_pd_ns": 5.0,
+              "c_switch_pf": 9.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             },
             {
               "endpoint": "D1.P4",
@@ -3151,7 +3374,10 @@
               "r_ohm": 100.03,
               "c_pf": 9.5,
               "l_nh": 6.0,
-              "t_pd_ns": 5.0
+              "t_pd_ns": 5.0,
+              "c_switch_pf": 9.5,
+              "c_off_pf": 0,
+              "c_load_pf": 0.0
             }
           ],
           "endpoints": [
@@ -3165,7 +3391,8 @@
             ]
           ]
         }
-      ]
+      ],
+      "spice_backannotation": null
     }
   },
   "opamp_parasitics": {
@@ -12534,7 +12761,7 @@
       "PASS Test 3: Inline fault injector flipped P5 (1 -> 0) for 1 cycle",
       "PASS Test 4: Contention detected in 3 cycles and P5 auto-tristated to High-Z",
       "ALL FPGA CROSSBAR TESTS PASSED",
-      "/home/antigravity/virtual-bench/rtl/tb_fpga_crossbar.v:270: $finish called at 557000 (1ps)"
+      "C:\\Users\\spinn\\Desktop\\Tessera\\virtual-bench\\rtl\\tb_fpga_crossbar.v:270: $finish called at 557000 (1ps)"
     ],
     "compile_warnings": ""
   },
@@ -12640,7 +12867,8 @@
           "CB3Q_FET_BUS"
         ],
         "r_series_ohm": 10.06,
-        "c_total_pf": 15.0,
+        "c_total_pf": 46.0,
+        "c_bus_shunt_pf": 19.0,
         "t_pd_ns": 0.5,
         "l_series_nh": 8.6,
         "hop_paths": [
@@ -12662,9 +12890,12 @@
               "CB3Q_FET_BUS"
             ],
             "r_ohm": 5.03,
-            "c_pf": 7.5,
+            "c_pf": 13.5,
             "l_nh": 4.3,
-            "t_pd_ns": 0.25
+            "t_pd_ns": 0.25,
+            "c_switch_pf": 7.5,
+            "c_off_pf": 6.0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "D1.P1",
@@ -12674,9 +12905,12 @@
               "CB3Q_FET_BUS"
             ],
             "r_ohm": 5.03,
-            "c_pf": 7.5,
+            "c_pf": 13.5,
             "l_nh": 4.3,
-            "t_pd_ns": 0.25
+            "t_pd_ns": 0.25,
+            "c_switch_pf": 7.5,
+            "c_off_pf": 6.0,
+            "c_load_pf": 0.0
           }
         ]
       },
@@ -12692,7 +12926,8 @@
           "CB3Q_FET_BUS"
         ],
         "r_series_ohm": 10.06,
-        "c_total_pf": 15.0,
+        "c_total_pf": 46.0,
+        "c_bus_shunt_pf": 19.0,
         "t_pd_ns": 0.5,
         "l_series_nh": 8.6,
         "hop_paths": [
@@ -12714,9 +12949,12 @@
               "CB3Q_FET_BUS"
             ],
             "r_ohm": 5.03,
-            "c_pf": 7.5,
+            "c_pf": 13.5,
             "l_nh": 4.3,
-            "t_pd_ns": 0.25
+            "t_pd_ns": 0.25,
+            "c_switch_pf": 7.5,
+            "c_off_pf": 6.0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "D1.P2",
@@ -12726,9 +12964,12 @@
               "CB3Q_FET_BUS"
             ],
             "r_ohm": 5.03,
-            "c_pf": 7.5,
+            "c_pf": 13.5,
             "l_nh": 4.3,
-            "t_pd_ns": 0.25
+            "t_pd_ns": 0.25,
+            "c_switch_pf": 7.5,
+            "c_off_pf": 6.0,
+            "c_load_pf": 0.0
           }
         ]
       },
@@ -12744,7 +12985,8 @@
           "CH446Q_PASS"
         ],
         "r_series_ohm": 130.06,
-        "c_total_pf": 47.0,
+        "c_total_pf": 111.0,
+        "c_bus_shunt_pf": 58.0,
         "t_pd_ns": 0.0,
         "l_series_nh": 11.0,
         "hop_paths": [
@@ -12766,9 +13008,12 @@
               "CH446Q_PASS"
             ],
             "r_ohm": 65.03,
-            "c_pf": 23.5,
+            "c_pf": 29.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 6.0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "A0.P3",
@@ -12780,7 +13025,10 @@
             "r_ohm": 65.03,
             "c_pf": 23.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 0,
+            "c_load_pf": 0.0
           }
         ]
       },
@@ -12796,7 +13044,8 @@
           "CH446Q_PASS"
         ],
         "r_series_ohm": 130.06,
-        "c_total_pf": 84.0,
+        "c_total_pf": 116.0,
+        "c_bus_shunt_pf": 32.0,
         "t_pd_ns": 0.0,
         "l_series_nh": 11.0,
         "hop_paths": [
@@ -12824,7 +13073,10 @@
             "r_ohm": 65.03,
             "c_pf": 23.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "A1.P1",
@@ -12836,7 +13088,10 @@
             "r_ohm": 65.03,
             "c_pf": 23.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "SCOPE_CH1",
@@ -12847,7 +13102,10 @@
             "r_ohm": 65.0,
             "c_pf": 37.0,
             "l_nh": 3.0,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 22.0,
+            "c_off_pf": 0.0,
+            "c_load_pf": 15.0
           }
         ]
       },
@@ -12863,7 +13121,8 @@
           "CH446Q_PASS"
         ],
         "r_series_ohm": 130.06,
-        "c_total_pf": 70.5,
+        "c_total_pf": 114.5,
+        "c_bus_shunt_pf": 44.0,
         "t_pd_ns": 0.0,
         "l_series_nh": 11.0,
         "hop_paths": [
@@ -12891,7 +13150,10 @@
             "r_ohm": 65.03,
             "c_pf": 23.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "A1.P2",
@@ -12903,7 +13165,10 @@
             "r_ohm": 65.03,
             "c_pf": 23.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 0,
+            "c_load_pf": 0.0
           },
           {
             "endpoint": "A1.P3",
@@ -12915,7 +13180,10 @@
             "r_ohm": 65.03,
             "c_pf": 23.5,
             "l_nh": 5.5,
-            "t_pd_ns": 0.0
+            "t_pd_ns": 0.0,
+            "c_switch_pf": 23.5,
+            "c_off_pf": 0,
+            "c_load_pf": 0.0
           }
         ]
       }

@@ -5,7 +5,7 @@ from __future__ import annotations
 import json
 import math
 from dataclasses import asdict, dataclass, field
-from typing import Dict, FrozenSet, List, Literal, Optional, Tuple
+from typing import Dict, FrozenSet, List, Literal, Optional, Sequence, Tuple
 
 
 ZoneType = Literal["DIGITAL", "ANALOG", "POWER"]
@@ -737,16 +737,30 @@ def _default_rc_block_values() -> Dict[str, dict]:
     }
 
 
+# ---------------------------------------------------------------------------
+# Frozen Rev-1 8-Bay Electrical Baseline Constants (ADR-001)
+# ---------------------------------------------------------------------------
+
+REV1_ANALOG_BUS_COUNT: int = 12
+REV1_OD_BUS_COUNT: int = 2
+REV1_BRIDGE_LINE_COUNT: int = 4
+REV1_DIGITAL_BRIDGE_PINS_PER_BAY: int = 3
+REV1_ABUS_TRACE_C_PF: float = 8.0
+REV1_BRIDGE_TRACE_C_PF: float = 10.0
+REV1_OD_BUS_TRACE_C_PF: float = 5.0
+REV1_POWER_BUS_TRACE_C_PF: float = 12.0
+
+
 @dataclass
 class BoardSpec:
     """Parameterized architecture of the Rev-1 8-Bay Zoned Programmable Matrix."""
 
     name: str = "Rev-1 8-Bay Zoned Matrix"
-    num_analog_buses: int = 12
-    num_od_buses: int = 2
-    num_bridge_lines: int = 4
-    bridge_pins_per_digital_bay: int = 3
-    bays: Dict[str, BaySpec] = field(default_factory=_build_default_bays)
+    num_analog_buses: int = REV1_ANALOG_BUS_COUNT
+    num_od_buses: int = REV1_OD_BUS_COUNT
+    num_bridge_lines: int = REV1_BRIDGE_LINE_COUNT
+    bridge_pins_per_digital_bay: int = REV1_DIGITAL_BRIDGE_PINS_PER_BAY
+    bays: Dict[str, BaySpec] = field(default_factory=dict)
     rc_blocks: List[str] = field(default_factory=lambda: ["RC0", "RC1"])
     rc_block_values: Dict[str, dict] = field(default_factory=_default_rc_block_values)
     scope_channels: List[str] = field(
@@ -765,8 +779,13 @@ class BoardSpec:
             "LOAD_BUS",
         ]
     )
+    abus_trace_c_pf: float = REV1_ABUS_TRACE_C_PF
+    bridge_trace_c_pf: float = REV1_BRIDGE_TRACE_C_PF
+    od_bus_trace_c_pf: float = REV1_OD_BUS_TRACE_C_PF
+    power_bus_trace_c_pf: float = REV1_POWER_BUS_TRACE_C_PF
 
     def __post_init__(self) -> None:
+        self.bridge_pins_per_digital_bay = max(0, min(4, int(self.bridge_pins_per_digital_bay)))
         if not self.bays:
             self.bays = _build_default_bays(self.bridge_pins_per_digital_bay)
 
@@ -829,12 +848,151 @@ class BoardSpec:
             non_analog_bridge_pins, self.num_bridge_lines
         )
 
+    def _ch446q_plane_partitions(self) -> Tuple[Dict[str, str], List[str], List[str]]:
+        """Map every CH446Q-connected graph node deterministically to its physical IC bank.
+
+        Returns ``(port_to_bank, full_plane_banks, bridge_only_banks)``.
+        For the frozen Rev-1 baseline (12 ABUS + 4 BRIDGE, 3 digital bridge pins/bay),
+        this yields 5 full-plane 8x16 ICs (``U_CH446Q_FULL_0``..``4``) and 1 bridge-only
+        16x8 IC (``U_CH446Q_BR_0``), matching ``ch446q_ic_count() == 6``.
+        """
+        full_ports: List[str] = []
+        for bay in self.bays.values():
+            for p in bay.analog_pins:
+                full_ports.append(f"{bay.bay_id}.P{p}")
+        for rc in self.rc_blocks:
+            full_ports.append(f"{rc}.T1")
+            full_ports.append(f"{rc}.T2")
+        full_ports.extend(self.scope_channels)
+        full_ports.extend(self.awg_channels)
+        full_ports.append("DMM_SMU")
+        if "GND" in self.power_rails:
+            full_ports.append("GND")
+
+        bridge_ports: List[str] = []
+        for bay in self.bays.values():
+            for p in bay.bridge_pins:
+                if p not in bay.analog_pins:
+                    bridge_ports.append(f"{bay.bay_id}.P{p}")
+
+        full_buses = self.num_analog_buses + self.num_bridge_lines
+        # Choose IC port-axis width consistent with ch446q_ic_count() tiling
+        full_width = 8 if full_buses <= 16 else 16
+        bridge_width = 16 if self.num_bridge_lines <= 8 else 8
+
+        port_to_bank: Dict[str, str] = {}
+        full_banks: List[str] = []
+        for idx, node_id in enumerate(full_ports):
+            bank = f"U_CH446Q_FULL_{idx // full_width}"
+            port_to_bank[node_id] = bank
+            if bank not in full_banks:
+                full_banks.append(bank)
+
+        bridge_banks: List[str] = []
+        for idx, node_id in enumerate(bridge_ports):
+            bank = f"U_CH446Q_BR_{idx // bridge_width}"
+            port_to_bank[node_id] = bank
+            if bank not in bridge_banks:
+                bridge_banks.append(bank)
+
+        return port_to_bank, full_banks, bridge_banks
+
+    def ch446q_port_bank_id(self, node_id: str) -> Optional[str]:
+        """Return the physical CH446Q IC bank ID serving ``node_id``, or None."""
+        port_to_bank, _, _ = self._ch446q_plane_partitions()
+        return port_to_bank.get(node_id)
+
+    def ch446q_bus_banks(self, bus_name: str) -> List[str]:
+        """Return all physical CH446Q IC banks whose bus pins tie onto ``bus_name``."""
+        _, full_banks, bridge_banks = self._ch446q_plane_partitions()
+        if bus_name.startswith("ABUS"):
+            return list(full_banks)
+        if bus_name.startswith("BRIDGE"):
+            return list(full_banks) + list(bridge_banks)
+        return []
+
+    def bus_shunt_capacitance_pf(
+        self,
+        bus_name: str,
+        active_endpoints: Sequence[str],
+        total_bus_ports: int = 0,
+    ) -> float:
+        """Compute static shared-bus shunt capacitance in pF (PCB trace + inactive C_oss).
+
+        - ``ABUS*`` / ``BRIDGE*``: PCB trace cap + inactive CH446Q IC bus pins * ``CH446Q_PASS.c_oss``
+        - ``OD_BUS*``: PCB trace cap + open SN74CB3Q bus ports * ``CB3Q_FET_BUS.c_oss``
+        - ``PWR_*``: copper pour cap + open POWER_RELAY ports * ``POWER_RELAY.c_oss``
+        - ``FPGA_CROSSBAR`` / ``RAIL_*``: 0.0 pF (active buffered or direct rail)
+        """
+        if bus_name.startswith("ABUS"):
+            banks = self.ch446q_bus_banks(bus_name)
+            port_to_bank, _, _ = self._ch446q_plane_partitions()
+            active_banks = {port_to_bank[ep] for ep in active_endpoints if ep in port_to_bank} & set(banks)
+            n_inactive = max(0, len(banks) - len(active_banks))
+            c_oss_pf = SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12
+            return round(self.abus_trace_c_pf + n_inactive * c_oss_pf, 3)
+
+        if bus_name.startswith("BRIDGE"):
+            banks = self.ch446q_bus_banks(bus_name)
+            port_to_bank, _, _ = self._ch446q_plane_partitions()
+            active_banks = {port_to_bank[ep] for ep in active_endpoints if ep in port_to_bank} & set(banks)
+            n_inactive = max(0, len(banks) - len(active_banks))
+            c_oss_pf = SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12
+            return round(self.bridge_trace_c_pf + n_inactive * c_oss_pf, 3)
+
+        if bus_name.startswith("OD_BUS"):
+            n_total = total_bus_ports if total_bus_ports > 0 else sum(len(b.od_pins) for b in self.bays.values())
+            n_inactive = max(0, n_total - len(active_endpoints))
+            c_oss_pf = SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12
+            return round(self.od_bus_trace_c_pf + n_inactive * c_oss_pf, 3)
+
+        if bus_name.startswith("PWR_"):
+            n_total = total_bus_ports if total_bus_ports > 0 else sum(
+                len(b.power_relay_pins) for b in self.bays.values()
+            )
+            n_inactive = max(0, n_total - len(active_endpoints))
+            c_oss_pf = SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
+            return round(self.power_bus_trace_c_pf + n_inactive * c_oss_pf, 3)
+
+        return 0.0
+
+    def pin_off_fabric_capacitance_pf(
+        self,
+        bay_id: str,
+        pin_num: int,
+        active_switches: Sequence[str],
+    ) -> float:
+        """Compute off-state capacitance (pF) from unused parallel switch fabrics wired to a bay pin."""
+        bay = self.bays.get(bay_id)
+        if bay is None:
+            return 0.0
+
+        attached_fabrics: List[str] = []
+        if pin_num in bay.fpga_pins:
+            attached_fabrics.append("FPGA_IO_BUFFER")
+        if pin_num in bay.od_pins:
+            attached_fabrics.append("CB3Q_FET_BUS")
+        if pin_num in bay.analog_pins or pin_num in bay.bridge_pins:
+            attached_fabrics.append("CH446Q_PASS")
+        if pin_num in bay.power_relay_pins:
+            attached_fabrics.append("POWER_RELAY")
+        if pin_num in bay.rail_clamp_pins:
+            attached_fabrics.append("PWR_CLAMP_FET")
+
+        active_set = set(active_switches)
+        c_off_pf = sum(
+            SWITCH_MODELS[sw].c_oss * 1e12
+            for sw in attached_fabrics
+            if sw not in active_set
+        )
+        return round(c_off_pf, 3)
+
 
 def build_default_board_spec(
-    num_analog_buses: int = 12,
-    num_od_buses: int = 2,
-    num_bridge_lines: int = 4,
-    bridge_pins_per_digital_bay: int = 3,
+    num_analog_buses: int = REV1_ANALOG_BUS_COUNT,
+    num_od_buses: int = REV1_OD_BUS_COUNT,
+    num_bridge_lines: int = REV1_BRIDGE_LINE_COUNT,
+    bridge_pins_per_digital_bay: int = REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
 ) -> BoardSpec:
     """Create the parameterized Rev-1 8-bay zoned baseboard specification."""
     bridge_pins_per_digital_bay = max(0, min(4, bridge_pins_per_digital_bay))

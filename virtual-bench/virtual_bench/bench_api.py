@@ -15,6 +15,7 @@ from .spec import (
     build_default_board_spec,
     normalize_rail_name,
 )
+from .spice_backannotate import SpiceBoardExport, export_routing_to_spice
 from .spice_sim import sim_i2c_switch_comparison, sim_opamp_matrix_parasitics, sim_psrr_ripple_replay
 
 
@@ -154,6 +155,28 @@ class VirtualBench:
 
     def run_adaptive_fuzz(self, **kwargs) -> dict:
         return run_adaptive_fuzzer(**kwargs)
+
+    def export_spice_netlist(
+        self,
+        *,
+        include_inductance: bool = True,
+        include_instrument_loads: bool = True,
+        allow_partial: bool = False,
+        top_subckt_name: str = "tessera_board_interconnect",
+    ) -> SpiceBoardExport:
+        """Export the current routed board topology as back-annotated ngspice subcircuits."""
+        if self.last_routing is None:
+            self.route_all()
+        assert self.last_routing is not None
+        return export_routing_to_spice(
+            self.last_routing,
+            self.spec,
+            seated_tiles=self.seated_tiles,
+            include_inductance=include_inductance,
+            include_instrument_loads=include_instrument_loads,
+            allow_partial=allow_partial,
+            top_subckt_name=top_subckt_name,
+        )
 
 
 def run_agent_session_demo() -> dict:

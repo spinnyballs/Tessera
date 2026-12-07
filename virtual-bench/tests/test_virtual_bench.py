@@ -24,6 +24,10 @@ from virtual_bench.router import (
 from virtual_bench.spec import (
     BoardSpec,
     PinDef,
+    REV1_ANALOG_BUS_COUNT,
+    REV1_BRIDGE_LINE_COUNT,
+    REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
+    REV1_OD_BUS_COUNT,
     SWITCH_MODELS,
     TILE_LIBRARY,
     TileDef,
@@ -33,7 +37,13 @@ from virtual_bench.spec import (
     export_tile_library_json,
     normalize_rail_name,
 )
+from virtual_bench.spice_backannotate import (
+    export_route_subckt,
+    export_routing_to_spice,
+    sanitize_spice_identifier,
+)
 from virtual_bench.spice_sim import (
+    _run_ngspice_deck,
     sim_i2c_switch_comparison,
     sim_opamp_matrix_parasitics,
     sim_psrr_ripple_replay,
@@ -835,6 +845,8 @@ def test_run_all_experiments_presets():
         p = presets[healthy_key]
         assert p["routing_success"] is True, f"{healthy_key} failed routing: {p['failed_nets']}"
         assert p["erc_passed"] is True, f"{healthy_key} failed ERC: {p['erc_errors']}"
+        assert p["spice_backannotation"] is not None
+        assert ".subckt tessera_preset_" in p["spice_backannotation"]["spice_text"]
 
     # Fault presets must trigger their intended ERC blocks
     assert presets["fault_overvoltage"]["erc_passed"] is False
@@ -908,3 +920,296 @@ def test_verilog_fpga_crossbar():
         )
         run = subprocess.run(["vvp", vvp_path], check=True, capture_output=True, text=True)
         assert "ALL FPGA CROSSBAR TESTS PASSED" in run.stdout
+
+
+# ---------------------------------------------------------------------------
+# Phase 0.5 (#9): Rev-1 Spec Freeze & Route-to-SPICE Parasitic Back-Annotation
+# ---------------------------------------------------------------------------
+
+def test_p05_rev1_spec_freeze_and_boardspec_consistency():
+    spec_direct = BoardSpec()
+    spec_factory = build_default_board_spec()
+
+    assert spec_direct.num_analog_buses == REV1_ANALOG_BUS_COUNT == 12
+    assert spec_direct.num_od_buses == REV1_OD_BUS_COUNT == 2
+    assert spec_direct.num_bridge_lines == REV1_BRIDGE_LINE_COUNT == 4
+    assert spec_direct.bridge_pins_per_digital_bay == REV1_DIGITAL_BRIDGE_PINS_PER_BAY == 3
+    assert spec_direct.total_crosspoint_switches() == spec_factory.total_crosspoint_switches() == 596
+    assert spec_direct.ch446q_ic_count() == spec_factory.ch446q_ic_count() == 6
+
+    for bid in ("D0", "D1", "D2"):
+        assert spec_direct.bays[bid].bridge_pins == [6, 7, 8]
+        assert spec_factory.bays[bid].bridge_pins == [6, 7, 8]
+
+    # Direct BoardSpec(bridge_pins_per_digital_bay=...) must build matching bays & clamp bounds
+    spec_2 = BoardSpec(bridge_pins_per_digital_bay=2)
+    assert spec_2.bridge_pins_per_digital_bay == 2
+    assert spec_2.bays["D0"].bridge_pins == [7, 8]
+
+    spec_hi = BoardSpec(bridge_pins_per_digital_bay=99)
+    assert spec_hi.bridge_pins_per_digital_bay == 4
+    assert spec_hi.bays["D0"].bridge_pins == [5, 6, 7, 8]
+
+    spec_lo = BoardSpec(bridge_pins_per_digital_bay=-2)
+    assert spec_lo.bridge_pins_per_digital_bay == 0
+    assert spec_lo.bays["D0"].bridge_pins == []
+
+    # Deterministic 6-chip CH446Q bank partitioning & bus shunt / off-fabric C_oss math
+    assert len(spec_direct.ch446q_bus_banks("ABUS0")) == 5
+    assert len(spec_direct.ch446q_bus_banks("BRIDGE0")) == 6
+    assert spec_direct.ch446q_port_bank_id("A0.P2") != spec_direct.ch446q_port_bank_id("A1.P2")
+    assert spec_direct.ch446q_port_bank_id("A1.P2") == spec_direct.ch446q_port_bank_id("A1.P3")
+    assert spec_direct.ch446q_port_bank_id("D0.P8") == "U_CH446Q_BR_0"
+
+    # ABUS0 with A0.P2, A1.P2, A1.P3 activates 2 chips -> 3 inactive * 12 pF + 8 pF trace = 44.0 pF
+    assert spec_direct.bus_shunt_capacitance_pf("ABUS0", ["A0.P2", "A1.P2", "A1.P3"]) == pytest.approx(44.0)
+    # BRIDGE0 with D0.P8, A0.P3 activates 2 chips -> 4 inactive * 12 pF + 10 pF trace = 58.0 pF
+    assert spec_direct.bus_shunt_capacitance_pf("BRIDGE0", ["D0.P8", "A0.P3"]) == pytest.approx(58.0)
+    # OD_BUS0 with 2 active ports out of 6 -> 4 inactive * 3.5 pF + 5 pF trace = 19.0 pF
+    assert spec_direct.bus_shunt_capacitance_pf("OD_BUS0", ["D0.P1", "D1.P1"], total_bus_ports=6) == pytest.approx(19.0)
+
+    # Pin off-state parallel switch fabric C_oss
+    assert spec_direct.pin_off_fabric_capacitance_pf("D0", 1, ["POGO_CONTACT", "CB3Q_FET_BUS"]) == pytest.approx(6.0)
+    assert spec_direct.pin_off_fabric_capacitance_pf("D0", 1, ["POGO_CONTACT", "FPGA_IO_BUFFER"]) == pytest.approx(3.5)
+    assert spec_direct.pin_off_fabric_capacitance_pf("D0", 8, ["POGO_CONTACT", "CH446Q_PASS"]) == pytest.approx(6.0)
+    assert spec_direct.pin_off_fabric_capacitance_pf("D0", 8, ["POGO_CONTACT", "FPGA_IO_BUFFER"]) == pytest.approx(12.0)
+    assert spec_direct.pin_off_fabric_capacitance_pf("A0", 2, ["POGO_CONTACT", "CH446Q_PASS"]) == pytest.approx(0.0)
+
+
+def test_p05_route_to_spice_subckt_topologies():
+    assert sanitize_spice_identifier("A0.P2") == "A0_P2"
+    assert sanitize_spice_identifier("1_bad-net/name") == "N_1_bad_net_name"
+
+    bench = VirtualBench()
+    bench.place_tile("D0", "RP2040_XIAO")
+    bench.place_tile("D1", "BME280_I2C")
+    bench.place_tile("A0", "OPA172_OPAMP")
+    bench.place_tile("A1", "PASSIVE_RC_PAIR")
+    bench.place_tile("P0", "TPS5430_BUCK")
+    bench.place_tile("P1", "SHUNT_100MOHM")
+
+    bench.connect_net(LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], max_voltage_v=3.3))
+    bench.connect_net(LogicalNet("SPI_SCK", [("D0", 3), ("D1", 2), ("LOGIC_ANALYZER", "CH0")], max_voltage_v=3.3))
+    bench.connect_net(LogicalNet("DAC_BRIDGE", [("D0", 8), ("A0", 3)], max_voltage_v=3.3))
+    bench.connect_net(LogicalNet("AMP_SUM", [("A0", 2), ("A1", 2), ("A1", 3)], max_voltage_v=5.0, min_voltage_v=-5.0))
+    bench.connect_net(LogicalNet("AMP_OUT", [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], max_voltage_v=10.0, min_voltage_v=-10.0))
+    bench.connect_net(LogicalNet("AMP_RG_GND", [("A1", 4), ("GND", "RAIL")], net_class="RAIL", max_voltage_v=0.0))
+    bench.connect_net(LogicalNet("VIN_FEED", [("P0", 1), ("VIN_PWR", "RAIL")], est_current_ma=2500.0, max_voltage_v=12.0))
+
+    routing = bench.route_all()
+    assert routing.success, f"Expected clean routing: {routing.failed_nets}"
+    by_name = {a.net_name: a for a in routing.allocations}
+
+    # 1. Passive ABUS summing node: total C matches router exactly (70.5 pF branches + 44.0 pF bus shunt = 114.5 pF)
+    exp_sum = export_route_subckt(by_name["AMP_SUM"], bench.spec, seated_tiles=bench.seated_tiles)
+    assert exp_sum.total_c_pf == pytest.approx(114.5, abs=0.05)
+    assert exp_sum.total_c_pf == pytest.approx(by_name["AMP_SUM"].c_total_pf, abs=0.05)
+    assert exp_sum.c_bus_shunt_pf == pytest.approx(44.0)
+    assert exp_sum.ports == ["A0_P2", "A1_P2", "A1_P3", "gnd_ref"]
+    assert "L_br_1 " in exp_sum.spice_text and "C_hub n_hub gnd_ref" in exp_sum.spice_text
+
+    # RC-only mode strips inductors while preserving exact capacitance
+    exp_sum_rc = export_route_subckt(by_name["AMP_SUM"], bench.spec, include_inductance=False)
+    assert "L_br_" not in exp_sum_rc.spice_text
+    assert exp_sum_rc.max_pair_l_nh == 0.0
+    assert exp_sum_rc.total_c_pf == pytest.approx(exp_sum.total_c_pf)
+
+    # 2. Instrument load toggle removes exact 15 pF SCOPE_CH1 load capacitance
+    exp_out_with = export_route_subckt(by_name["AMP_OUT"], bench.spec, include_instrument_loads=True)
+    exp_out_without = export_route_subckt(by_name["AMP_OUT"], bench.spec, include_instrument_loads=False)
+    assert exp_out_with.total_c_pf - exp_out_without.total_c_pf == pytest.approx(15.0, abs=0.05)
+
+    # 3. Routed GND rail tap does not collide case-insensitively with substrate reference gnd_ref
+    exp_gnd = export_route_subckt(by_name["AMP_RG_GND"], bench.spec)
+    assert "GND" in exp_gnd.ports and "gnd_ref" in exp_gnd.ports
+    assert len({p.lower() for p in exp_gnd.ports}) == len(exp_gnd.ports)
+
+    # 4. Mixed-zone bridge includes D0.P8 FPGA off-state cap (6 pF) + 58 pF bridge bus shunt
+    exp_br = export_route_subckt(by_name["DAC_BRIDGE"], bench.spec)
+    assert exp_br.c_bus_shunt_pf == pytest.approx(58.0)
+    assert exp_br.total_c_pf == pytest.approx(by_name["DAC_BRIDGE"].c_total_pf, abs=0.05)
+
+    # 5. Open-drain I2C uses CB3Q symmetric branches + 19 pF OD bus shunt + 6 pF FPGA C_oss per pin
+    exp_i2c = export_route_subckt(by_name["I2C_SDA"], bench.spec)
+    assert exp_i2c.c_bus_shunt_pf == pytest.approx(19.0)
+    assert exp_i2c.total_c_pf == pytest.approx(46.0, abs=0.05)
+
+    # 6. FPGA_CROSSBAR uses active 5 ns transmission-line buffer, identifies D0.P3 DIG_OUT driver, and zero-load LA tap
+    exp_spi = export_route_subckt(by_name["SPI_SCK"], bench.spec, seated_tiles=bench.seated_tiles)
+    assert exp_spi.driver_endpoint == "D0.P3"
+    assert exp_spi.c_bus_shunt_pf == 0.0
+    assert "T_xbar_pd" in exp_spi.spice_text and "TD=5n" in exp_spi.spice_text
+    assert "E_la_" in exp_spi.spice_text and "E_iob_" in exp_spi.spice_text
+
+    # Explicit tuple driver_endpoint override works cleanly
+    exp_spi_override = export_route_subckt(by_name["SPI_SCK"], bench.spec, driver_endpoint=("D1", 2))
+    assert exp_spi_override.driver_endpoint == "D1.P2"
+
+    # Custom rail-clamp BoardSpec exposes target rail as a port on RAIL_<target> allocations
+    custom_spec = build_default_board_spec()
+    custom_spec.bays["A0"].rail_clamp_pins = [1]
+    clamp_routing = AutoRouter(custom_spec).route(
+        [LogicalNet("CLAMP_VPOS", [("A0", 1), ("VPOS", "RAIL")], net_class="RAIL")],
+        {"A0": TILE_LIBRARY["OPA172_OPAMP"]},
+    )
+    assert clamp_routing.success
+    exp_clamp = export_route_subckt(clamp_routing.allocations[0], custom_spec)
+    assert exp_clamp.ports == ["A0_P1", "VPOS", "gnd_ref"]
+    assert "L_br_1 n_mid_1 VPOS " in exp_clamp.spice_text
+
+    # 7. Power rail DIRECT_TIE emits micro-ohm non-singular tie
+    exp_vin = export_route_subckt(by_name["VIN_FEED"], bench.spec)
+    assert "1e-06" in exp_vin.spice_text
+
+    # 8. Full-board export via VirtualBench
+    board_exp = bench.export_spice_netlist()
+    assert board_exp.top_subckt_name == "tessera_board_interconnect"
+    assert len(board_exp.net_exports) == 7
+    assert ".subckt tessera_board_interconnect " in board_exp.spice_text
+    assert "X_AMP_SUM " in board_exp.spice_text and "X_SPI_SCK " in board_exp.spice_text
+    assert json.dumps(board_exp.to_dict())
+
+    # 9. Partial/failed routing raises ValueError unless allow_partial=True
+    failed_routing = bench.router.route(
+        [LogicalNet("BAD_NET", [("A0", 2), ("A0", 2)])],
+        bench.seated_tiles,
+    )
+    assert not failed_routing.success
+    with pytest.raises(ValueError):
+        export_routing_to_spice(failed_routing, bench.spec)
+
+
+def test_p05_ngspice_backannotated_subckt_execution():
+    """Execute exported passive CH446Q, active FPGA_CROSSBAR, and full-board .subckt netlists in ngspice."""
+    spec = build_default_board_spec()
+    router = AutoRouter(spec)
+    tiles = {
+        "D0": TILE_LIBRARY["RP2040_XIAO"],
+        "D1": TILE_LIBRARY["BME280_I2C"],
+        "D2": TILE_LIBRARY["SHT40_I2C"],
+        "A0": TILE_LIBRARY["OPA172_OPAMP"],
+        "A1": TILE_LIBRARY["PASSIVE_RC_PAIR"],
+    }
+    nets = [
+        LogicalNet("ANA_LINK", [("A0", 2), ("A1", 2)], max_voltage_v=5.0),
+        LogicalNet("AMP_RG_GND", [("A1", 4), ("GND", "RAIL")], net_class="RAIL", max_voltage_v=0.0),
+        LogicalNet(
+            "FPGA_FANOUT",
+            [("D0", 3), ("D1", 3), ("D2", 2), ("LOGIC_ANALYZER", "CH0")],
+            max_voltage_v=3.3,
+        ),
+    ]
+    routing = router.route(nets, tiles)
+    assert routing.success, f"Routing failed: {routing.failed_nets}"
+    by_name = {a.net_name: a for a in routing.allocations}
+
+    # A. Verify CH446Q passive pi-network DC drop and AC -3 dB roll-off in ngspice
+    ana_exp = export_route_subckt(by_name["ANA_LINK"], spec, seated_tiles=tiles)
+    deck_ana = f"""* P0.5 Back-Annotated Passive CH446Q Verification
+{ana_exp.spice_text}
+V_src src 0 DC 1.0 AC 1.0
+X_ana src load 0 {ana_exp.subckt_name}
+R_load load 0 1k
+
+.control
+set wr_singlescale
+set wr_vecnames
+ac dec 40 1k 100Meg
+let vmag = vm(load)
+wrdata ana_ac.dat vmag
+.endc
+.end
+"""
+    ana_out = _run_ngspice_deck(deck_ana, ["ana_ac.dat"])
+    _, ac_arr = ana_out["ana_ac.dat"]
+    freq_hz = ac_arr[:, 0]
+    vmag = ac_arr[:, 1]
+
+    # Exact DC voltage divider: 1000 / (1000 + 2 * 65.03) = 0.88491 V
+    expected_dc = 1000.0 / (1000.0 + by_name["ANA_LINK"].r_series_ohm)
+    assert abs(float(vmag[0]) - expected_dc) < 1e-3
+
+    # Verify -3 dB bandwidth drops into MHz range consistent with ~100 pF bus + switch capacitance
+    below_3db = freq_hz[vmag <= float(vmag[0]) / (2.0 ** 0.5)]
+    assert len(below_3db) > 0
+    f_3db_mhz = float(below_3db[0]) / 1e6
+    assert 10.0 < f_3db_mhz < 60.0
+
+    # B. Verify FPGA_CROSSBAR active 1:2 fanout isolation, 5 ns propagation delay, and LA tap in ngspice
+    fpga_exp = export_route_subckt(by_name["FPGA_FANOUT"], spec, seated_tiles=tiles)
+    assert fpga_exp.driver_endpoint == "D0.P3"
+    port_args = " ".join(fpga_exp.port_map[ep] for ep in fpga_exp.port_map) + " 0"
+    # Map D0.P3=drv, D1.P3=rx_ok, D2.P2=rx_shorted, LOGIC_ANALYZER=la_tap
+    node_alias = {
+        "D0.P3": "drv_in",
+        "D1.P3": "rx_ok",
+        "D2.P2": "rx_short",
+        "LOGIC_ANALYZER": "la_tap",
+    }
+    inst_nodes = " ".join(node_alias[ep] for ep in fpga_exp.port_map) + " 0"
+    deck_fpga = f"""* P0.5 Back-Annotated Active FPGA_CROSSBAR Verification ({port_args})
+{fpga_exp.spice_text}
+V_drv drv_in 0 PULSE(0 3.3 10n 0.5n 0.5n 30n 60n)
+X_fpga {inst_nodes} {fpga_exp.subckt_name}
+R_ok rx_ok 0 10Meg
+R_short rx_short 0 10
+R_la la_tap 0 10Meg
+
+.control
+set wr_singlescale
+set wr_vecnames
+tran 0.1n 40n
+wrdata fpga_tran.dat v(drv_in) v(rx_ok) v(rx_short) v(la_tap)
+.endc
+.end
+"""
+    fpga_out = _run_ngspice_deck(deck_fpga, ["fpga_tran.dat"])
+    _, tr = fpga_out["fpga_tran.dat"]
+    t_ns = tr[:, 0] * 1e9
+    v_drv = tr[:, 1]
+    v_ok = tr[:, 2]
+    v_short = tr[:, 3]
+    v_la = tr[:, 4]
+
+    # Active IOB isolation: heavy 10 Ohm short on rx_short pulls rx_short low (< 0.4 V)
+    # without affecting rx_ok or la_tap (> 3.25 V)!
+    assert float(v_short[-1]) < 0.4
+    assert float(v_ok[-1]) > 3.25
+    assert float(v_la[-1]) > 3.25
+
+    # Propagation delay from drv_in 50% crossing to la_tap & rx_ok 50% crossing (~5.0 ns + IOB RC)
+    t_drv_50 = float(t_ns[v_drv >= 1.65][0])
+    t_la_50 = float(t_ns[v_la >= 1.65][0])
+    t_ok_50 = float(t_ns[v_ok >= 1.65][0])
+    assert 4.5 <= (t_la_50 - t_drv_50) <= 6.5
+    assert 4.5 <= (t_ok_50 - t_drv_50) <= 8.5
+
+    # C. Full board wrapper .subckt executes cleanly in ngspice (including routed GND vs gnd_ref)
+    board_exp = export_routing_to_spice(routing, spec, seated_tiles=tiles)
+    board_inst_nodes = []
+    for ep in board_exp.port_map:
+        board_inst_nodes.append("0" if ep == "GND" else f"n_{board_exp.port_map[ep]}")
+    board_inst_nodes.append("0")
+    deck_board = f"""* P0.5 Full-Board Interconnect Wrapper Verification
+{board_exp.spice_text}
+X_board {' '.join(board_inst_nodes)} {board_exp.top_subckt_name}
+V_a0 n_A0_P2 0 DC 2.0
+R_a1 n_A1_P2 0 1k
+R_a1_rg n_A1_P4 0 1k
+V_d0 n_D0_P3 0 DC 3.3
+R_d1 n_D1_P3 0 100k
+R_d2 n_D2_P2 0 100k
+R_la n_LOGIC_ANALYZER 0 100k
+
+.control
+set wr_singlescale
+set wr_vecnames
+dc V_a0 2.0 2.0 1.0
+wrdata board_dc.dat v(n_A1_P2) v(n_D1_P3)
+.endc
+.end
+"""
+    board_out = _run_ngspice_deck(deck_board, ["board_dc.dat"])
+    _, b_arr = board_out["board_dc.dat"]
+    assert abs(float(b_arr[0, 1]) - 2.0 * expected_dc) < 2e-3
+    assert abs(float(b_arr[0, 2]) - 3.3) < 5e-2

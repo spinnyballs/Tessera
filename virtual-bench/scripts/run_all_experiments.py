@@ -19,6 +19,7 @@ from virtual_bench.erc import BoardState, run_erc
 from virtual_bench.fuzzer import characterize_and_cosim, run_adaptive_fuzzer
 from virtual_bench.router import AutoRouter, LogicalNet, benchmark_bus_sizing
 from virtual_bench.spec import SWITCH_MODELS, TILE_LIBRARY, build_default_board_spec
+from virtual_bench.spice_backannotate import export_routing_to_spice
 from virtual_bench.spice_sim import (
     sim_i2c_switch_comparison,
     sim_opamp_matrix_parasitics,
@@ -57,7 +58,7 @@ def build_preset_board_scenarios() -> dict:
     """Route and ERC-check canonical presets for the interactive architecture view."""
     spec = build_default_board_spec()
 
-    def eval_preset(name: str, tiles: dict, rails: dict, nets: list) -> dict:
+    def eval_preset(preset_key: str, name: str, tiles: dict, rails: dict, nets: list) -> dict:
         router = AutoRouter(spec)
         t_objs = {bid: TILE_LIBRARY[pid] for bid, pid in tiles.items()}
         rres = router.route(nets, t_objs)
@@ -70,6 +71,22 @@ def build_preset_board_scenarios() -> dict:
                 routes=rres.allocations,
             )
         )
+        spice_backannotation = None
+        if rres.success and erc.passed:
+            spice_exp = export_routing_to_spice(
+                rres,
+                spec,
+                seated_tiles=t_objs,
+                top_subckt_name=f"tessera_preset_{preset_key}",
+            )
+            spice_backannotation = {
+                "top_subckt_name": spice_exp.top_subckt_name,
+                "ports": spice_exp.ports,
+                "port_map": spice_exp.port_map,
+                "ref_port": spice_exp.ref_port,
+                "num_nets": len(spice_exp.net_exports),
+                "spice_text": spice_exp.spice_text,
+            }
         return {
             "name": name,
             "tiles": tiles,
@@ -87,6 +104,7 @@ def build_preset_board_scenarios() -> dict:
                     "switches_used": a.switches_used,
                     "r_series_ohm": a.r_series_ohm,
                     "c_total_pf": a.c_total_pf,
+                    "c_bus_shunt_pf": a.c_bus_shunt_pf,
                     "l_series_nh": a.l_series_nh,
                     "t_pd_ns": a.t_pd_ns,
                     "branches": [b.to_dict() for b in a.branches],
@@ -94,10 +112,12 @@ def build_preset_board_scenarios() -> dict:
                 }
                 for a in rres.allocations
             ],
+            "spice_backannotation": spice_backannotation,
         }
 
     presets = {
         "mixed_sensor_amp": eval_preset(
+            "mixed_sensor_amp",
             "MCU + BME280 I2C + 10x OPA172 Pre-Amp (Healthy)",
             tiles={
                 "D0": "RP2040_XIAO",
@@ -120,6 +140,7 @@ def build_preset_board_scenarios() -> dict:
             ],
         ),
         "closed_loop_buck": eval_preset(
+            "closed_loop_buck",
             "Closed-Loop Buck + Shunt Sense + MCU Telemetry",
             tiles={
                 "D0": "RP2040_XIAO",
@@ -147,6 +168,7 @@ def build_preset_board_scenarios() -> dict:
             ],
         ),
         "fault_overvoltage": eval_preset(
+            "fault_overvoltage",
             "ERC Safety Block: 12V Rail on 3.3V BME280 Sensor",
             tiles={"D0": "RP2040_XIAO", "D1": "BME280_I2C"},
             rails={
@@ -159,6 +181,7 @@ def build_preset_board_scenarios() -> dict:
             ],
         ),
         "fault_crosspoint_current": eval_preset(
+            "fault_crosspoint_current",
             "ERC Safety Block: 800mA Power Load Routed via CH446Q",
             tiles={"A0": "OPA172_OPAMP", "A1": "PASSIVE_RC_PAIR"},
             rails={"A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0}},
@@ -167,6 +190,7 @@ def build_preset_board_scenarios() -> dict:
             ],
         ),
         "fault_dig_contention": eval_preset(
+            "fault_dig_contention",
             "ERC Safety Block: Two Push-Pull DIG_OUT Fighting on FPGA Net",
             tiles={"D0": "RP2040_XIAO", "D1": "MCP3202_SPI_ADC"},
             rails={
