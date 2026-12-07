@@ -16,7 +16,7 @@ if str(ROOT) not in sys.path:
 
 from virtual_bench.bench_api import VirtualBench, run_agent_session_demo
 from virtual_bench.erc import BoardState, run_erc
-from virtual_bench.fuzzer import characterize_and_cosim, run_adaptive_fuzzer
+from virtual_bench.fuzzer import benchmark_adaptive_fuzzer, characterize_and_cosim
 from virtual_bench.router import AutoRouter, LogicalNet, benchmark_bus_sizing
 from virtual_bench.spec import SWITCH_MODELS, TILE_LIBRARY, build_default_board_spec
 from virtual_bench.spice_backannotate import export_routing_to_spice
@@ -218,35 +218,36 @@ def main() -> None:
     opamp_exp = sim_opamp_matrix_parasitics()
     for c in opamp_exp["cases"]:
         print(
-            f"      Rf={c['rf_ohm']:>6} Ohm | Ideal peak={c['ideal']['peaking_db']:>5.2f} dB, ov={c['ideal']['overshoot_pct']:>5.1f}% "
-            f"| Matrix peak={c['matrix']['peaking_db']:>5.2f} dB, ov={c['matrix']['overshoot_pct']:>5.1f}% | safe={c['safe_for_matrix']}"
+            f"      Rf={c['rf_ohm']:>6} Ohm | DC err={c['dc_gain_error_db']:>4.2f} dB "
+            f"| Matrix peak={c['matrix']['peaking_db']:>5.2f} dB, ov={c['matrix']['overshoot_pct']:>5.1f}%, "
+            f"settled={c['matrix']['settled']} | safe={c['safe_for_matrix']}"
         )
 
-    print("[4/7] Running ngspice Exp 2: I2C CH446Q vs. SN74CB3Q FET bus switches...")
+    print("[4/7] Running ngspice Exp 2: I2C CH446Q vs. SN74CB3Q FET bus switches (30%-70%, MCU + sensor ACK)...")
     i2c_exp = sim_i2c_switch_comparison()
     for sc in i2c_exp["scenarios"]:
         print(
-            f"      {sc['mode']}: CH446Q(tr={sc['CH446Q']['t_rise_10_90_ns']}ns, VOL={sc['CH446Q']['v_ol_v']}V, pass={sc['CH446Q']['passes_i2c_spec']}) "
-            f"vs CB3Q(tr={sc['CB3Q']['t_rise_10_90_ns']}ns, VOL={sc['CB3Q']['v_ol_v']}V, pass={sc['CB3Q']['passes_i2c_spec']})"
+            f"      {sc['mode']}: CH446Q(tr30-70={sc['CH446Q']['t_rise_30_70_ns']}ns, VOL_mcu={sc['CH446Q']['v_ol_mcu_v']}V, VOL_ack={sc['CH446Q']['v_ol_sensor_ack_v']}V, pass={sc['CH446Q']['passes_i2c_spec']}) "
+            f"vs CB3Q(tr30-70={sc['CB3Q']['t_rise_30_70_ns']}ns, VOL_mcu={sc['CB3Q']['v_ol_mcu_v']}V, VOL_ack={sc['CB3Q']['v_ol_sensor_ack_v']}V, pass={sc['CB3Q']['passes_i2c_spec']})"
         )
 
-    print("[5/7] Running ngspice Exp 3: Stage-1 Buck Ripple -> Stage-2 AWG PSRR Replay...")
+    print("[5/7] Running ngspice Exp 3: Stage-1 Settled Buck Ripple -> Stage-2 AWG/Bias-T & PSRR Replay...")
     psrr_exp = sim_psrr_ripple_replay()
     print(
-        f"      Stage1 ripple={psrr_exp['stage1_ripple_vpp_mv']}mVpp | "
-        f"Naive={psrr_exp['naive_dc_output_noise_mvpp']}mVpp -> Raw Replay={psrr_exp['injected_raw_output_noise_mvpp']}mVpp "
-        f"-> RC Filtered={psrr_exp['filtered_output_noise_mvpp']}mVpp ({psrr_exp['attenuation_db']} dB)"
+        f"      Stage1 ripple={psrr_exp['stage1_ripple_vpp_mv']}mVpp (drift={psrr_exp['stage1_startup_drift_mv']}mV) | "
+        f"AWG+Bias-T atten={psrr_exp['awg_biast_attenuation_db']}dB | RC drop={psrr_exp['rc_filter_dc_drop_mv']}mV | "
+        f"Raw={psrr_exp['injected_raw_output_noise_mvpp']}mVpp -> RC Filtered={psrr_exp['filtered_output_noise_mvpp']}mVpp ({psrr_exp['attenuation_db']} dB)"
     )
 
-    print("[6/7] Running 2-port impedance-corrected co-sim + adaptive ngspice fuzzer...")
+    print("[6/7] Running 2-port impedance-corrected co-sim + target-agnostic adaptive ngspice fuzzer...")
     cosim_exp = characterize_and_cosim()
     print(
         f"      Co-Sim max error: Naive={cosim_exp['naive_max_complex_error_pct']}% vs "
         f"2-Port Corrected={cosim_exp['cosim_max_complex_error_pct']}%"
     )
-    fuzz_exp = run_adaptive_fuzzer()
+    fuzz_exp = benchmark_adaptive_fuzzer()
     print(
-        f"      Adaptive Fuzzer: True I_crit={fuzz_exp['true_icrit_a']}A | "
+        f"      Adaptive Fuzzer: True I_crit={fuzz_exp['true_icrit_a']}A (knee={fuzz_exp['true_knee_a']}A) | "
         f"Uniform err={fuzz_exp['uniform_error_ma']}mA vs Adaptive err={fuzz_exp['adaptive_error_ma']}mA | "
         f"Knee zoom concentration={fuzz_exp['zoom_knee_concentration_pct']}%"
     )

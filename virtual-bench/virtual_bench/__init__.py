@@ -40,6 +40,7 @@ from .router import (
     parse_endpoint,
 )
 from .bench_api import VirtualBench
+from .fuzzer import benchmark_adaptive_fuzzer, characterize_and_cosim, run_adaptive_fuzzer
 from .spice_backannotate import (
     SpiceBoardExport,
     SpiceSubcktExport,
@@ -91,5 +92,8 @@ __all__ = [
     "export_route_subckt",
     "export_routing_to_spice",
     "sanitize_spice_identifier",
+    "benchmark_adaptive_fuzzer",
+    "characterize_and_cosim",
+    "run_adaptive_fuzzer",
     "VirtualBench",
 ]
