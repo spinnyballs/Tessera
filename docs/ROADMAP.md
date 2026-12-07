@@ -55,14 +55,15 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
   - **Deliverables:** Frozen Rev-1 constants (`12 ABUS`, `3` digital bridge pins/bay, 4-layer bus trace `C`, 6-IC `CH446Q` bank mapping & off-state `C_oss`) in `virtual_bench/spec.py` and `docs/ADR-001-architecture-baseline.md`, aligned `RouteBranch`/`RouteAllocation` parasitics in `virtual_bench/router.py`, automated SPICE subcircuit exporter (`virtual_bench/spice_backannotate.py` + `VirtualBench.export_spice_netlist()`), P0.5 unit + live `ngspice` tests (`21/21` CI tests green), and regenerated `results/benchmark_results.json`.
   - **Goal / Exit Criteria:** Any routed netlist exports a back-annotated `ngspice` subcircuit automatically (symmetric π-branch star for passive fabrics, active `5 ns` delay buffer for `FPGA_CROSSBAR`); 8-bay Rev-1 spec frozen in code and ADR-001.
 
-- **0.6 — `BenchBackend` Daemon & Tessera Studio v0 GUI** *(Ready)*
+- **0.6 — `BenchBackend` Daemon & Tessera Studio v0 GUI** *(Done — #10)*
   - **Deliverables:**
-    - `studio/backend/` (`FastAPI` + WebSocket daemon with pluggable `BenchBackend` interface and `SimulatedBackend` wrapping `VirtualBench`).
+    - `virtual_bench/bench_api.py` lifecycle & OCP hardening (`remove_tile()`, `disconnect_net()`, `clear_rail()`, `clear_board()`, `get_state()`, per-bay OCP `current_limit_a`, simulated `INA219` telemetry).
+    - `studio/backend/` (`FastAPI` + WebSocket daemon with pluggable `BenchBackend` ABC, Pydantic v2 schemas, `asyncio.Lock` + `asyncio.to_thread()` non-blocking `ngspice`/`iverilog`, `SimulatedBackend` wrapping `VirtualBench`, and pytest integration suite).
     - `studio/web/` (`React` + `TypeScript` + `Vite` + `Tailwind` workbench):
-      - Interactive **8-Bay Board Canvas** (drag-and-drop tiles, per-bay rail sliders, pin-to-pin net wiring, live router path & parasitic `R/C` overlays, live ERC error/warning banner, `ENERGIZE` / `E-STOP` top bar).
-      - Interactive **Virtual Instrument Rack** (on-demand `ngspice` Bode/step, I²C eyes, PSRR replay, 2-port co-sim, adaptive fuzzer, and `iverilog` Logic Analyzer timing view).
-      - Live **Event & Safety Console** streaming ERC blocks, SOA trips, and simulation logs.
-  - **Goal / Exit Criteria:** Full end-to-end circuit build, ERC fault block, correction, energize, and live simulation run performed purely through Tessera Studio v0 with zero precomputed JSON dependency.
+      - Interactive **8-Bay Board Canvas** (drag-and-drop tiles, per-bay rail & OCP sliders, pin-to-pin net wiring, live SVG router path & parasitic `R/C/L` overlays, live P0.5 SPICE `.subckt` viewer, clickable ERC error/warning inspector, persistent `ENERGIZE` / `E-STOP` top bar).
+      - Interactive **Virtual Instrument Rack** (100% live on-demand `ngspice` Op-Amp Bode/step, I²C eyes, PSRR replay, 2-port co-sim, adaptive fuzzer + SOA trip verifier, and `iverilog` FPGA Logic Analyzer timing view).
+      - Live **Event & Safety Console** streaming ERC blocks, SOA trips, E-STOP latches, and simulation logs over `/ws/events`.
+  - **Goal / Exit Criteria:** Verified end-to-end live in browser (circuit build → 12V ERC fault block → fix → energize → live `ngspice`/`iverilog` captures → `E-STOP`) with zero precomputed JSON dependency and full CI coverage (`virtual-bench` + `studio-backend` + `studio-web`).
 
 ---
 

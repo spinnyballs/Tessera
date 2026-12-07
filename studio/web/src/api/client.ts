@@ -1,0 +1,151 @@
+import type {
+  BoardStateSnapshot,
+  CatalogResponse,
+  CosimCaptureResponse,
+  EndpointTuple,
+  FuzzerCaptureResponse,
+  I2CCaptureResponse,
+  LogicAnalyzerResponse,
+  OpAmpCaptureResponse,
+  PsrrCaptureResponse,
+  ScopeMode,
+  SpiceExportResponse,
+} from '../types/bench'
+
+async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+  const res = await fetch(path, {
+    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
+    ...init,
+  })
+  if (!res.ok) {
+    let detail = `${res.status} ${res.statusText}`
+    try {
+      const body = (await res.json()) as { detail?: string }
+      if (body?.detail) detail = body.detail
+    } catch {
+      // ignore json parse failure
+    }
+    throw new Error(detail)
+  }
+  return (await res.json()) as T
+}
+
+export const benchApi = {
+  getCatalog: () => apiFetch<CatalogResponse>('/api/catalog'),
+  getState: () => apiFetch<BoardStateSnapshot>('/api/state'),
+
+  placeTile: (bay_id: string, part_id: string) =>
+    apiFetch<{ state: BoardStateSnapshot }>('/api/tiles', {
+      method: 'POST',
+      body: JSON.stringify({ bay_id, part_id }),
+    }),
+
+  removeTile: (bay_id: string) =>
+    apiFetch<{ state: BoardStateSnapshot }>(`/api/tiles/${encodeURIComponent(bay_id)}`, {
+      method: 'DELETE',
+    }),
+
+  setRail: (bay_id: string, rail_name: string, voltage_v: number, current_limit_a?: number) =>
+    apiFetch<{ state: BoardStateSnapshot }>('/api/rails', {
+      method: 'POST',
+      body: JSON.stringify({
+        bay_id,
+        rail_name,
+        voltage_v,
+        ...(current_limit_a !== undefined ? { current_limit_a } : {}),
+      }),
+    }),
+
+  clearRail: (bay_id: string, rail_name?: string) => {
+    const q = rail_name ? `?rail_name=${encodeURIComponent(rail_name)}` : ''
+    return apiFetch<{ state: BoardStateSnapshot }>(
+      `/api/rails/${encodeURIComponent(bay_id)}${q}`,
+      { method: 'DELETE' },
+    )
+  },
+
+  connectNet: (payload: {
+    name: string
+    endpoints: EndpointTuple[]
+    net_class?: string
+    est_current_ma?: number
+    max_voltage_v?: number
+    min_voltage_v?: number
+  }) =>
+    apiFetch<{ state: BoardStateSnapshot }>('/api/nets', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  disconnectNet: (net_name: string) =>
+    apiFetch<{ state: BoardStateSnapshot }>(`/api/nets/${encodeURIComponent(net_name)}`, {
+      method: 'DELETE',
+    }),
+
+  routeAll: () => apiFetch<{ state: BoardStateSnapshot }>('/api/route', { method: 'POST' }),
+  runErc: () => apiFetch<{ state: BoardStateSnapshot }>('/api/erc', { method: 'POST' }),
+  energize: () =>
+    apiFetch<{ result: Record<string, unknown>; state: BoardStateSnapshot }>('/api/energize', {
+      method: 'POST',
+    }),
+  deEnergize: () =>
+    apiFetch<{ result: Record<string, unknown>; state: BoardStateSnapshot }>('/api/de-energize', {
+      method: 'POST',
+    }),
+  estop: (reason = 'operator_estop') =>
+    apiFetch<{ result: Record<string, unknown>; state: BoardStateSnapshot }>('/api/estop', {
+      method: 'POST',
+      body: JSON.stringify({ reason }),
+    }),
+  clearEstop: () =>
+    apiFetch<{ state: BoardStateSnapshot }>('/api/estop/clear', { method: 'POST' }),
+  resetBoard: () => apiFetch<{ state: BoardStateSnapshot }>('/api/reset', { method: 'POST' }),
+  loadPreset: (preset_id: string) =>
+    apiFetch<{ state: BoardStateSnapshot }>(`/api/presets/${encodeURIComponent(preset_id)}`, {
+      method: 'POST',
+    }),
+
+  exportSpice: (include_inductance = true, include_instrument_loads = true) =>
+    apiFetch<SpiceExportResponse>('/api/spice/export', {
+      method: 'POST',
+      body: JSON.stringify({ include_inductance, include_instrument_loads, allow_partial: true }),
+    }),
+
+  captureScope: <T = OpAmpCaptureResponse | I2CCaptureResponse | PsrrCaptureResponse | CosimCaptureResponse>(
+    payload: {
+      mode: ScopeMode
+      rf_ohms_list?: number[]
+      pullup_ohms?: number
+      bus_freq_hz?: number
+    },
+  ) =>
+    apiFetch<T>('/api/instruments/scope', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  runFuzzer: (payload: {
+    i_min?: number
+    i_max?: number
+    coarse_points?: number
+    zoom_points?: number
+    soa_max_a?: number
+    knee_current_a?: number
+    test_soa_trip?: boolean
+  }) =>
+    apiFetch<FuzzerCaptureResponse>('/api/instruments/fuzzer', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
+
+  captureLogicAnalyzer: (include_yosys_stats = false) =>
+    apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', {
+      method: 'POST',
+      body: JSON.stringify({ include_yosys_stats }),
+    }),
+}
+
+export function getWebSocketUrl(): string {
+  const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
+  return `${proto}//${window.location.host}/ws/events`
+}

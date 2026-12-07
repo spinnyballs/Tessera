@@ -1,0 +1,386 @@
+export type BackendMode = 'SIMULATED' | 'HYBRID' | 'HARDWARE'
+export type ZoneType = 'DIGITAL' | 'ANALOG' | 'POWER'
+export type EventSeverity = 'INFO' | 'WARN' | 'ERC_BLOCK' | 'SOA_TRIP' | 'ESTOP' | 'SIM' | 'ERROR'
+export type ScopeMode = 'opamp_parasitics' | 'i2c' | 'psrr_replay' | 'cosim'
+export type EndpointTuple = [string, number | string]
+
+export interface PinDef {
+  pin_num: number
+  name: string
+  role: string
+  max_v: number
+  min_v: number
+  est_current_ma: number
+  notes?: string
+  allowed_roles: string[]
+}
+
+export interface TileDef {
+  part_id: string
+  tile_type: string
+  part_name: string
+  preferred_zone: ZoneType
+  v_supply_min: number
+  v_supply_max: number
+  pins: Record<string, PinDef>
+  apriltag_id: number
+  description: string
+  power_pads: string[]
+  est_supply_ma: number
+  footprint_u: number
+}
+
+export interface BaySpecInfo {
+  bay_id: string
+  zone: ZoneType
+  num_pins: number
+  power_pads: string[]
+  fpga_pins: number[]
+  od_pins: number[]
+  analog_pins: number[]
+  bridge_pins: number[]
+  power_relay_pins: number[]
+  power_ctrl_pins: number[]
+  has_od_bus: boolean
+  has_fpga: boolean
+  has_analog_matrix: boolean
+  has_power_relays: boolean
+  ina219_addr: number | null
+  allowed_rails: string[]
+  voltage_limits: [number, number]
+}
+
+export interface PresetSummary {
+  id: string
+  name: string
+  description: string
+  has_intentional_fault: boolean
+}
+
+export interface CatalogResponse {
+  backend_mode: BackendMode
+  board_spec: {
+    name: string
+    bays: Record<string, BaySpecInfo>
+    num_analog_buses: number
+    num_bridge_lines: number
+    num_od_buses: number
+    bridge_pins_per_digital_bay: number
+    rc_blocks: string[]
+    scope_channels: string[]
+    awg_channels: string[]
+    instruments: string[]
+    total_crosspoint_switches: number
+    ch446q_ic_count: number
+  }
+  zone_allowed_rails: Record<ZoneType, string[]>
+  zone_voltage_limits: Record<ZoneType, [number, number]>
+  zone_default_ocp_a: Record<ZoneType, number>
+  zone_max_ocp_a: Record<ZoneType, number>
+  net_classes: string[]
+  tiles: TileDef[]
+  presets: PresetSummary[]
+}
+
+export interface LogicalNetItem {
+  name: string
+  endpoints: EndpointTuple[]
+  net_class: string
+  est_current_ma: number
+  max_voltage_v: number
+  min_voltage_v: number
+}
+
+export interface RouteBranch {
+  endpoint: string
+  target_bus: string
+  switches: string[]
+  r_ohm: number
+  c_pf: number
+  l_nh: number
+  t_pd_ns: number
+  c_switch_pf: number
+  c_off_pf: number
+  c_load_pf: number
+}
+
+export interface RouteAllocation {
+  net_name: string
+  resolved_class: string
+  resource: string
+  buses_allocated: string[]
+  switches_used: string[]
+  r_series_ohm: number
+  c_total_pf: number
+  c_bus_shunt_pf: number
+  t_pd_ns: number
+  l_series_nh: number
+  branches: RouteBranch[]
+}
+
+export interface RoutingSnapshot {
+  success: boolean
+  allocations: RouteAllocation[]
+  failed_nets: string[]
+  bus_utilization: Record<string, number>
+}
+
+export interface ERCIssue {
+  code: string
+  severity: string
+  message: string
+  bay_id: string | null
+  net_name: string | null
+}
+
+export interface ERCReport {
+  passed: boolean
+  errors: ERCIssue[]
+  warnings: ERCIssue[]
+}
+
+export interface RailTelemetry {
+  set_v: number
+  measured_v: number
+  current_ma: number
+  power_mw: number
+  ocp_limit_a: number
+}
+
+export interface BayTelemetry {
+  zone: ZoneType
+  energized: boolean
+  total_power_mw: number
+  rails: Record<string, RailTelemetry>
+}
+
+export interface EventRecord {
+  id: number
+  timestamp: string
+  severity: EventSeverity
+  source: string
+  message: string
+  data: Record<string, unknown>
+}
+
+export interface BoardStateSnapshot {
+  backend_mode: BackendMode
+  power_enabled: boolean
+  estop_latched: boolean
+  estop_reason: string | null
+  active_preset: string | null
+  sim_busy: boolean
+  sim_active_job: string | null
+  seated_tiles: Record<string, TileDef>
+  bay_rails: Record<string, Record<string, number>>
+  bay_ocp_limits: Record<string, Record<string, number>>
+  nets: LogicalNetItem[]
+  routing: RoutingSnapshot | null
+  erc: ERCReport
+  telemetry: Record<string, BayTelemetry>
+  recent_events: EventRecord[]
+}
+
+export interface SpiceExportResponse {
+  top_subckt_name: string
+  net_count: number
+  failed_nets: string[]
+  port_map: Record<string, string>
+  nets?: Array<{
+    net_name: string
+    subckt_name: string
+    resource: string
+    total_c_pf: number
+    c_bus_shunt_pf: number
+    max_pair_r_ohm: number
+    max_pair_l_nh: number
+  }>
+  spice_text: string
+}
+
+export interface OpAmpMetrics {
+  dc_gain_db: number
+  peaking_db: number
+  bw_3db_mhz: number
+  overshoot_pct: number
+  settle_ns: number
+  settled: boolean
+  freq_hz: number[]
+  gain_db: number[]
+  phase_deg: number[]
+  time_ns: number[]
+  v_step: number[]
+}
+
+export interface OpAmpCaptureResponse {
+  experiment: string
+  topology: string
+  elapsed_ms: number
+  captured_at: string
+  sourced_parasitics: Record<string, number | string>
+  cases: Array<{
+    rf_ohm: number
+    rg_ohm: number
+    ideal: OpAmpMetrics
+    matrix: OpAmpMetrics
+    dc_gain_error_db: number
+    passes_dc_gain: boolean
+    passes_stability: boolean
+    safe_for_matrix: boolean
+  }>
+  engineering_rule: string
+}
+
+export interface I2CSwitchResult {
+  v_ol_mcu_v: number
+  v_ol_sensor_ack_v: number
+  v_ol_v: number
+  t_rise_30_70_ns: number
+  total_bus_c_pf: number
+  r_series_ohm: number
+  passes_timing: boolean
+  passes_vol: boolean
+  passes_i2c_spec: boolean
+  time_ns: number[]
+  v_sda: number[]
+  v_mcu: number[]
+}
+
+export interface I2CCaptureResponse {
+  experiment: string
+  rise_time_thresholds: string
+  elapsed_ms: number
+  captured_at: string
+  sourced_parasitics: Record<string, number | string>
+  scenarios: Array<{
+    mode: string
+    freq_hz: number
+    pullup_ohm: number
+    tr_limit_ns: number
+    vol_limit_v: number
+    sensor_ack_model: string
+    CH446Q: I2CSwitchResult
+    CB3Q: I2CSwitchResult
+  }>
+}
+
+export interface PsrrCaptureResponse {
+  experiment: string
+  elapsed_ms: number
+  captured_at: string
+  stage1_settle_us: number
+  stage1_startup_drift_mv: number
+  pwl_num_points: number
+  pwl_dt_ns: number
+  stage2_load_ma: number
+  stage1_vdc_v: number
+  stage1_ripple_vpp_mv: number
+  awg_biast_unbuffered_rail_mvpp: number
+  awg_biast_attenuation_db: number
+  awg_buffer_required: boolean
+  rc_filter_dc_drop_mv: number
+  naive_dc_output_noise_mvpp: number
+  awg_biast_output_noise_mvpp: number
+  injected_raw_output_noise_mvpp: number
+  filtered_output_noise_mvpp: number
+  attenuation_db: number
+  waveforms: {
+    time_us: number[]
+    stage1_rail_v: number[]
+    awg_biast_rail_v: number[]
+    filtered_rail_v: number[]
+    naive_amp_out_v: number[]
+    raw_amp_out_v: number[]
+    filtered_amp_out_v: number[]
+  }
+}
+
+export interface CosimCaptureResponse {
+  experiment: string
+  elapsed_ms: number
+  captured_at: string
+  naive_max_mag_error_pct: number
+  naive_mean_mag_error_pct: number
+  naive_max_complex_error_pct: number
+  cosim_max_mag_error_pct: number
+  cosim_mean_mag_error_pct: number
+  cosim_max_complex_error_pct: number
+  freq_hz: number[]
+  true_mag_db: number[]
+  naive_mag_db: number[]
+  cosim_mag_db: number[]
+  true_phase_deg: number[]
+  naive_phase_deg: number[]
+  cosim_phase_deg: number[]
+}
+
+export interface FuzzerSample {
+  i_load_a: number
+  v_ideal_v: number
+  v_real_v: number
+  ripple_ideal_mvpp: number
+  ripple_real_mvpp: number
+  droop_pct: number
+  divergence_score: number
+  phase?: 'coarse' | 'zoom'
+  zoom_step?: number
+}
+
+export interface FuzzerCaptureResponse {
+  experiment: string
+  soa_tripped: boolean
+  blocked?: boolean
+  probe_current_a?: number
+  reason?: string
+  elapsed_ms: number
+  captured_at: string
+  budget?: number
+  eval_count?: number
+  soa_max_a: number
+  soa_clamp_verified?: boolean
+  adaptive_icrit_a?: number
+  detected_knee_a?: number
+  adaptive_samples?: FuzzerSample[]
+  opamp_phase_reversal_corner?: {
+    threshold_v: number
+    detected_threshold_v: number
+    sweep_mode: string
+    points: Array<{ v_in: number; v_ideal: number; v_real: number }>
+  }
+}
+
+export interface LogicAnalyzerSample {
+  cycle: number
+  sck_in: number
+  mosi_in: number
+  cs_in: number
+  sck_out: number
+  mosi_out: number
+  cs_out: number
+  fanout_clk2: number
+  fanout_clk3: number
+  glitch_p5: number
+  ext_fight_p5: number
+  fault_p5: number
+  la_capturing: number
+  la_done: number
+}
+
+export interface LogicAnalyzerResponse {
+  experiment: string
+  elapsed_ms: number
+  captured_at: string
+  compile_warnings: string
+  stdout_lines: string[]
+  trace: LogicAnalyzerSample[]
+  summary: Record<string, number | string>
+  active_fpga_nets: RouteAllocation[]
+  yosys_ice40_synth?: {
+    target_fpga: string
+    total_ios: number
+    sb_io: number
+    sb_ram40_4k: number
+    sb_lut4: number
+    sb_dff_total: number
+  }
+}
