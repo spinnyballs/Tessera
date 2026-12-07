@@ -1347,3 +1347,62 @@ wrdata board_dc.dat v(n_A1_P2) v(n_D1_P3)
     _, b_arr = board_out["board_dc.dat"]
     assert abs(float(b_arr[0, 1]) - 2.0 * expected_dc) < 2e-3
     assert abs(float(b_arr[0, 2]) - 3.3) < 5e-2
+
+
+# ---------------------------------------------------------------------------
+# Phase 0.6 (#10): VirtualBench Lifecycle, OCP Limits & Canonical State Snapshot
+# ---------------------------------------------------------------------------
+
+def test_p06_virtual_bench_lifecycle_and_ocp():
+    bench = VirtualBench()
+    bench.place_tile("D0", "RP2040_XIAO")
+    bench.place_tile("D1", "BME280_I2C")
+
+    # OCP validation: negative or > zone max rejected
+    with pytest.raises(ValueError):
+        bench.set_rail("D0", "VDD_DIG", 3.3, current_limit_a=0.0)
+    with pytest.raises(ValueError):
+        bench.set_rail("D0", "VDD_DIG", 3.3, current_limit_a=5.0)
+
+    # OCP too low for RP2040 (est_supply_ma = 45 mA > 20 mA) blocks energize
+    r_ocp = bench.set_rail("D0", "VDD_DIG", 3.3, current_limit_a=0.02)
+    assert r_ocp["current_limit_a"] == 0.02
+    bench.set_rail("D0", "GND", 0.0)
+    bench.set_rail("D1", "VDD_DIG", 3.3, current_limit_a=0.1)
+    bench.set_rail("D1", "GND", 0.0)
+    bench.connect_net(LogicalNet("I2C_SDA", [("D0", 1), ("D1", 1)], est_current_ma=3.0, max_voltage_v=3.3))
+
+    en_fail = bench.energize()
+    assert en_fail["energized"] is False
+    assert any(e["code"] == "OCP_LIMIT_EXCEEDED" for e in en_fail["erc_errors"])
+
+    # Raise OCP to 0.2A -> energizes cleanly with simulated telemetry
+    bench.set_rail("D0", "VDD_DIG", 3.3, current_limit_a=0.2)
+    en_ok = bench.energize()
+    assert en_ok["energized"] is True
+
+    snap = bench.get_state()
+    assert snap["power_enabled"] is True
+    assert snap["telemetry"]["D0"]["rails"]["VDD_DIG"]["current_ma"] == 45.0
+    assert snap["telemetry"]["D0"]["rails"]["VDD_DIG"]["ocp_limit_a"] == 0.2
+    assert json.dumps(snap)
+
+    # Hot-switch interlock blocks new removal/clear methods while energized
+    with pytest.raises(RuntimeError):
+        bench.remove_tile("D1")
+    with pytest.raises(RuntimeError):
+        bench.clear_rail("D1", "VDD_DIG")
+    with pytest.raises(RuntimeError):
+        bench.disconnect_net("I2C_SDA")
+    with pytest.raises(RuntimeError):
+        bench.clear_board()
+
+    bench.de_energize()
+    assert bench.disconnect_net("I2C_SDA")["removed"] is True
+    assert bench.disconnect_net("I2C_SDA")["removed"] is False
+    assert bench.clear_rail("D1", "VDD_DIG")["cleared_rails"] == ["VDD_DIG"]
+    assert bench.remove_tile("D1")["removed"] is True
+    assert "D1" not in bench.seated_tiles
+    assert "D1" not in bench.bay_rails
+    assert bench.clear_board()["cleared"] is True
+    assert not bench.seated_tiles and not bench.nets and not bench.bay_rails

@@ -1,0 +1,261 @@
+"""FastAPI + WebSocket HTTP daemon for Tessera Studio v0 / Tessera OS."""
+
+from __future__ import annotations
+
+from pathlib import Path
+from typing import Any, Dict, Optional
+
+from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.staticfiles import StaticFiles
+
+from .base import BenchBackend
+from .schemas import (
+    BoardStateSnapshot,
+    CatalogResponse,
+    ConnectNetRequest,
+    EstopRequest,
+    FuzzerRequest,
+    LogicAnalyzerRequest,
+    PlaceTileRequest,
+    ScopeCaptureRequest,
+    SetRailRequest,
+    SpiceExportRequest,
+)
+from .simulated import SimulatedBackend
+from .ws_hub import WebSocketHub
+
+
+def _translate_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, RuntimeError) and "interlock" in str(exc).lower():
+        return HTTPException(status_code=409, detail=str(exc))
+    if isinstance(exc, ValueError):
+        return HTTPException(status_code=400, detail=str(exc))
+    return HTTPException(status_code=500, detail=str(exc))
+
+
+def create_app(
+    backend: Optional[BenchBackend] = None,
+    *,
+    serve_static: bool = True,
+) -> FastAPI:
+    """Create the Tessera Studio FastAPI application backed by any ``BenchBackend`` implementation."""
+    app = FastAPI(
+        title="Tessera Studio / BenchBackend API",
+        version="0.6.0",
+        description="Pluggable Control OS daemon for Tessera 8-Bay Electronic Development Station",
+    )
+
+    app.add_middleware(
+        CORSMiddleware,
+        allow_origins=["*"],
+        allow_credentials=True,
+        allow_methods=["*"],
+        allow_headers=["*"],
+    )
+
+    hub = WebSocketHub()
+    active_backend: BenchBackend = backend or SimulatedBackend(load_default_preset=False)
+    active_backend.set_broadcaster(hub.broadcast)
+
+    app.state.backend = active_backend
+    app.state.ws_hub = hub
+
+    # ------------------------------------------------------------------
+    # Health, Catalog, State & Event Log
+    # ------------------------------------------------------------------
+
+    @app.get("/api/health")
+    async def health() -> Dict[str, Any]:
+        return {
+            "status": "ok",
+            "backend_mode": active_backend.backend_mode,
+            "ws_clients": hub.client_count,
+        }
+
+    @app.get("/api/catalog", response_model=CatalogResponse)
+    async def get_catalog() -> CatalogResponse:
+        return await active_backend.get_catalog()
+
+    @app.get("/api/state", response_model=BoardStateSnapshot)
+    async def get_state() -> BoardStateSnapshot:
+        return await active_backend.get_state()
+
+    @app.get("/api/events")
+    async def get_events(limit: int = Query(default=100, ge=1, le=250)) -> Dict[str, Any]:
+        events = await active_backend.get_events(limit=limit)
+        return {"events": [e.model_dump() for e in events]}
+
+    # ------------------------------------------------------------------
+    # Board Configuration Endpoints
+    # ------------------------------------------------------------------
+
+    @app.post("/api/tiles")
+    async def place_tile(req: PlaceTileRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.place_tile(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.delete("/api/tiles/{bay_id}")
+    async def remove_tile(bay_id: str) -> Dict[str, Any]:
+        try:
+            return await active_backend.remove_tile(bay_id)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/rails")
+    async def set_rail(req: SetRailRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_rail(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.delete("/api/rails/{bay_id}")
+    async def clear_rail(
+        bay_id: str,
+        rail_name: Optional[str] = Query(default=None),
+    ) -> Dict[str, Any]:
+        try:
+            return await active_backend.clear_rail(bay_id, rail_name=rail_name)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/nets")
+    async def connect_net(req: ConnectNetRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.connect_net(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.delete("/api/nets/{net_name}")
+    async def disconnect_net(net_name: str) -> Dict[str, Any]:
+        try:
+            return await active_backend.disconnect_net(net_name)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/route")
+    async def route_all() -> Dict[str, Any]:
+        try:
+            return await active_backend.route_all()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/erc")
+    async def run_erc() -> Dict[str, Any]:
+        try:
+            return await active_backend.run_erc()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    # ------------------------------------------------------------------
+    # Safety / Power / Presets
+    # ------------------------------------------------------------------
+
+    @app.post("/api/energize")
+    async def energize() -> Dict[str, Any]:
+        try:
+            return await active_backend.energize()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/de-energize")
+    async def de_energize() -> Dict[str, Any]:
+        try:
+            return await active_backend.de_energize()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/estop")
+    async def estop(req: Optional[EstopRequest] = None) -> Dict[str, Any]:
+        reason = req.reason if req is not None else "operator_estop"
+        return await active_backend.estop(reason=reason)
+
+    @app.post("/api/estop/clear")
+    async def clear_estop() -> Dict[str, Any]:
+        return await active_backend.clear_estop()
+
+    @app.post("/api/reset")
+    async def reset_board() -> Dict[str, Any]:
+        return await active_backend.reset_board()
+
+    @app.post("/api/presets/{preset_id}")
+    async def load_preset(preset_id: str) -> Dict[str, Any]:
+        try:
+            return await active_backend.load_preset(preset_id)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    # ------------------------------------------------------------------
+    # SPICE Back-Annotation & On-Demand Live Instruments
+    # ------------------------------------------------------------------
+
+    @app.post("/api/spice/export")
+    async def export_spice(req: Optional[SpiceExportRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.export_spice(req or SpiceExportRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/instruments/scope")
+    async def capture_scope(req: ScopeCaptureRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.capture_scope(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/instruments/fuzzer")
+    async def run_fuzzer(req: FuzzerRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.run_fuzzer(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/instruments/logic-analyzer")
+    async def capture_logic_analyzer(req: Optional[LogicAnalyzerRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.capture_logic_analyzer(req or LogicAnalyzerRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    # ------------------------------------------------------------------
+    # WebSocket Live State & Safety Stream
+    # ------------------------------------------------------------------
+
+    @app.websocket("/ws/events")
+    async def ws_events(websocket: WebSocket) -> None:
+        await hub.connect(websocket)
+        try:
+            snap = await active_backend.get_state()
+            await websocket.send_json({"type": "state_snapshot", "payload": snap.model_dump()})
+            while True:
+                # Keep-alive / ping echo loop
+                msg = await websocket.receive_text()
+                if msg.strip().lower() == "ping":
+                    await websocket.send_json({"type": "sim_status", "payload": {"pong": True}})
+        except WebSocketDisconnect:
+            await hub.disconnect(websocket)
+        except Exception:
+            await hub.disconnect(websocket)
+
+    # Optional single-command kiosk static SPA mount (when studio/web/dist is built)
+    dist_dir = Path(__file__).resolve().parents[1] / "web" / "dist"
+    if serve_static and dist_dir.is_dir():
+        app.mount("/", StaticFiles(directory=str(dist_dir), html=True), name="studio-web")
+
+    return app
+
+
+app = create_app()
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(
+        "studio.backend.app:app",
+        host="127.0.0.1",
+        port=8000,
+        reload=False,
+    )

@@ -26,8 +26,8 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1–0.5 Done; 0.6 ready) |
-| **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | **Complete (0.1–0.6 Done)** |
+| **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Ready to Start |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
 
@@ -51,7 +51,7 @@ Tessera/
 ├── docs/                        # Roadmap, Architecture Decision Records (ADRs), design specs
 ├── virtual-bench/               # Phase 0 Track A digital twin (ERC, router, ngspice, fuzzer, Verilog RTL)
 ├── virtual_bench_explorer.html  # Standalone interactive Track A simulation results viewer
-├── studio/                      # [Phase 0.6] FastAPI BenchBackend daemon + React/TS Tessera Studio/OS GUI
+├── studio/                      # FastAPI BenchBackend daemon + React/TS Tessera Studio v0 / OS GUI
 ├── fpga/                        # [Phase 1] Target FPGA project, constraints & bitstream build
 ├── hardware/                    # [Phase 1] KiCad baseboard, blank tile panel & mechanical CAD
 ├── firmware/                    # [Phase 1] RP2040 baseboard controller & self-diagnostics
@@ -63,19 +63,21 @@ Tessera/
 
 ---
 
-## Quick Start (Phase 0 — Track A Digital Twin)
+## Quick Start (Phase 0 — Digital Twin & Tessera Studio v0)
 
-Requires Python `≥ 3.10`, `ngspice`, and `iverilog` (Icarus Verilog) on `PATH`:
+Requires Python `≥ 3.10`, `ngspice`, `iverilog` (Icarus Verilog), `yosys`, and Node.js `≥ 20` on `PATH`:
 
 ```bash
+# 1. Run Track A digital twin verification suite (Python + ngspice + iverilog + yosys)
 cd virtual-bench
 pip install numpy scipy networkx pytest
-
-# Run full verification suite (Python + ngspice + iverilog)
 pytest -v
 
-# Regenerate consolidated benchmark & waveform dataset
-python scripts/run_all_experiments.py
+# 2. Launch Tessera Studio v0 (BenchBackend FastAPI/WS daemon + React/TS GUI)
+cd ..
+pip install -r studio/backend/requirements.txt
+cd studio/web && npm install && npm run build && cd ../..
+python -m uvicorn studio.backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-To inspect precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.
+Open **http://127.0.0.1:8000** for the live interactive **Tessera Studio v0** workbench (see [studio/README.md](studio/README.md) for dev mode and API details). To inspect static precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.

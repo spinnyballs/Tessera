@@ -39,7 +39,7 @@ from .router import (
     benchmark_bus_sizing,
     parse_endpoint,
 )
-from .bench_api import VirtualBench
+from .bench_api import VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A
 from .fuzzer import benchmark_adaptive_fuzzer, characterize_and_cosim, run_adaptive_fuzzer
 from .spice_backannotate import (
     SpiceBoardExport,
@@ -96,4 +96,6 @@ __all__ = [
     "characterize_and_cosim",
     "run_adaptive_fuzzer",
     "VirtualBench",
+    "ZONE_DEFAULT_OCP_A",
+    "ZONE_MAX_OCP_A",
 ]

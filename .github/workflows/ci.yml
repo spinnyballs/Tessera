@@ -35,3 +35,53 @@ jobs:
 
       - name: Run full pytest suite (Python + ngspice + iverilog + yosys)
         run: pytest -v
+
+  studio-backend-tests:
+    runs-on: ubuntu-latest
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Install ngspice and Icarus Verilog
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y ngspice iverilog
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+
+      - name: Install virtual-bench and studio/backend dependencies
+        run: |
+          pip install numpy scipy networkx pytest
+          pip install -r studio/backend/requirements.txt
+
+      - name: Run BenchBackend FastAPI & WebSocket integration suite
+        run: pytest -v studio/backend/tests/test_backend_api.py
+
+  studio-web-build:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: studio/web
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: studio/web/package-lock.json
+
+      - name: Install frontend dependencies
+        run: npm ci
+
+      - name: TypeScript typecheck & Vite production build
+        run: |
+          npm run typecheck
+          npm run build

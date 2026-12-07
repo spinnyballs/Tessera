@@ -1,0 +1,957 @@
+"""SimulatedBackend wrapping Phase 0 VirtualBench, live ngspice, and live iverilog RTL."""
+
+from __future__ import annotations
+
+import asyncio
+from collections import deque
+from datetime import datetime, timezone
+import json
+import os
+from pathlib import Path
+import shutil
+import subprocess
+import sys
+import tempfile
+import time
+from typing import Any, Deque, Dict, List, Optional
+
+# Ensure virtual-bench package is importable when running from repo root
+_REPO_ROOT = Path(__file__).resolve().parents[2]
+_VBENCH_ROOT = _REPO_ROOT / "virtual-bench"
+if str(_VBENCH_ROOT) not in sys.path:
+    sys.path.insert(0, str(_VBENCH_ROOT))
+
+# Ensure portable Windows simulator binaries (.venv/tools/simenv/Library/bin) are discoverable
+_WIN_SIM_BIN = _VBENCH_ROOT / ".venv" / "tools" / "simenv" / "Library" / "bin"
+if os.name == "nt" and _WIN_SIM_BIN.is_dir():
+    _cur_path = os.environ.get("PATH", "")
+    if str(_WIN_SIM_BIN) not in _cur_path:
+        os.environ["PATH"] = f"{_WIN_SIM_BIN}{os.pathsep}{_cur_path}"
+
+from virtual_bench.bench_api import VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A  # noqa: E402
+from virtual_bench.fuzzer import (  # noqa: E402
+    _eval_power_stage_spice_batch,
+    characterize_and_cosim,
+    run_adaptive_fuzzer,
+)
+from virtual_bench.router import LogicalNet, VALID_NET_CLASSES  # noqa: E402
+from virtual_bench.spec import (  # noqa: E402
+    TILE_LIBRARY,
+    ZONE_ALLOWED_RAILS,
+    ZONE_VOLTAGE_LIMITS,
+)
+from virtual_bench.spice_sim import (  # noqa: E402
+    sim_i2c_switch_comparison,
+    sim_opamp_matrix_parasitics,
+    sim_psrr_ripple_replay,
+)
+
+from .base import BenchBackend, BroadcastCallback
+from .schemas import (
+    BackendMode,
+    BoardStateSnapshot,
+    CatalogResponse,
+    ConnectNetRequest,
+    ERCReportModel,
+    EventRecord,
+    EventSeverity,
+    FuzzerRequest,
+    LogicAnalyzerRequest,
+    PlaceTileRequest,
+    PresetSummary,
+    RoutingSnapshotModel,
+    ScopeCaptureRequest,
+    SetRailRequest,
+    SpiceExportRequest,
+)
+
+
+PRESETS: Dict[str, Dict[str, Any]] = {
+    "erc_fault_demo": {
+        "name": "Demo: 12V ERC Fault → Fix → Energize",
+        "description": (
+            "Canonical Issue #10 walkthrough: RP2040 + BME280 + OPA172 + RC pair with an intentional "
+            "12.0V fault on D1 (3.6V max BME280). Try ENERGIZE to see ERC block it, fix D1 to 3.3V, then energize."
+        ),
+        "has_intentional_fault": True,
+        "tiles": {
+            "D0": "RP2040_XIAO",
+            "D1": "BME280_I2C",
+            "A0": "OPA172_OPAMP",
+            "A1": "PASSIVE_RC_PAIR",
+        },
+        "rails": {
+            "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+            "D1": {"VDD_DIG": 12.0, "GND": 0.0},
+            "A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0},
+        },
+        "nets": [
+            {"name": "I2C_SDA", "endpoints": [("D0", 1), ("D1", 1)], "est_current_ma": 3.0, "max_voltage_v": 3.3},
+            {"name": "I2C_SCL", "endpoints": [("D0", 2), ("D1", 2)], "est_current_ma": 3.0, "max_voltage_v": 3.3},
+            {"name": "AMP_IN", "endpoints": [("D0", 8), ("A0", 3)], "max_voltage_v": 3.3},
+            {"name": "AMP_OUT", "endpoints": [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], "max_voltage_v": 10.0, "min_voltage_v": -10.0},
+            {"name": "AMP_SUM", "endpoints": [("A0", 2), ("A1", 2), ("A1", 3)], "max_voltage_v": 5.0, "min_voltage_v": -5.0},
+        ],
+    },
+    "opamp_feedback_lab": {
+        "name": "Op-Amp 10× Feedback Lab (Analog Zone)",
+        "description": "Clean OPA172 + PASSIVE_RC_PAIR + AWG1 + SCOPE_CH1 routed on CH446Q ABUS for live Bode/step parasitic study.",
+        "has_intentional_fault": False,
+        "tiles": {
+            "A0": "OPA172_OPAMP",
+            "A1": "PASSIVE_RC_PAIR",
+        },
+        "rails": {
+            "A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0},
+        },
+        "nets": [
+            {"name": "AMP_IN", "endpoints": [("AWG1", "OUT"), ("A0", 3)], "max_voltage_v": 3.3},
+            {"name": "AMP_OUT", "endpoints": [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], "max_voltage_v": 10.0, "min_voltage_v": -10.0},
+            {"name": "AMP_SUM", "endpoints": [("A0", 2), ("A1", 2), ("A1", 3)], "max_voltage_v": 5.0, "min_voltage_v": -5.0},
+        ],
+    },
+    "i2c_multi_sensor": {
+        "name": "3-Bay I²C Multi-Sensor Bus (Digital Zone)",
+        "description": "RP2040 + BME280 + SHT40 routed over dedicated SN74CB3Q OD_BUS0/OD_BUS1 plus SPI clock tapped on Logic Analyzer.",
+        "has_intentional_fault": False,
+        "tiles": {
+            "D0": "RP2040_XIAO",
+            "D1": "BME280_I2C",
+            "D2": "SHT40_I2C",
+        },
+        "rails": {
+            "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+            "D1": {"VDD_DIG": 3.3, "GND": 0.0},
+            "D2": {"VDD_DIG": 3.3, "GND": 0.0},
+        },
+        "nets": [
+            {"name": "I2C_SDA", "endpoints": [("D0", 1), ("D1", 1), ("D2", 1)], "net_class": "OPEN_DRAIN", "est_current_ma": 3.0, "max_voltage_v": 3.3},
+            {"name": "I2C_SCL", "endpoints": [("D0", 2), ("D1", 2), ("D2", 2)], "net_class": "OPEN_DRAIN", "est_current_ma": 3.0, "max_voltage_v": 3.3},
+            {"name": "SPI_SCK_LA", "endpoints": [("D0", 3), ("D1", 3), ("LOGIC_ANALYZER", "CH0")], "max_voltage_v": 3.3},
+        ],
+    },
+    "mixed_signal_buck": {
+        "name": "Full 3-Zone Mixed-Signal + 5V Buck Stage",
+        "description": "Exercises all 3 zones simultaneously: RP2040 + BME280 (Digital), OPA172 + INA240 (Analog), TPS5430 Buck + 100mΩ Shunt + ELOAD (Power).",
+        "has_intentional_fault": False,
+        "tiles": {
+            "D0": "RP2040_XIAO",
+            "D1": "BME280_I2C",
+            "A0": "OPA172_OPAMP",
+            "A1": "INA240_CSA",
+            "P0": "TPS5430_BUCK",
+            "P1": "SHUNT_100MOHM",
+        },
+        "rails": {
+            "D0": {"VDD_DIG": 3.3, "GND": 0.0},
+            "D1": {"VDD_DIG": 3.3, "GND": 0.0},
+            "A0": {"VPOS": 5.0, "GND": 0.0},
+            "A1": {"VPOS": 5.0, "GND": 0.0},
+            "P0": {"VIN_PWR": 12.0, "PGND": 0.0},
+        },
+        "nets": [
+            {"name": "I2C_SDA", "endpoints": [("D0", 1), ("D1", 1)], "est_current_ma": 3.0, "max_voltage_v": 3.3},
+            {"name": "I2C_SCL", "endpoints": [("D0", 2), ("D1", 2)], "est_current_ma": 3.0, "max_voltage_v": 3.3},
+            {"name": "BUCK_VOUT_SHUNT", "endpoints": [("P0", 2), ("P1", 1)], "est_current_ma": 1500.0, "max_voltage_v": 5.5},
+            {"name": "SHUNT_TO_ELOAD", "endpoints": [("P1", 2), ("ELOAD", "IN")], "est_current_ma": 1500.0, "max_voltage_v": 5.5},
+            {"name": "CSA_SENSE_P", "endpoints": [("P1", 5), ("A1", 1)], "max_voltage_v": 5.5},
+            {"name": "CSA_SENSE_N", "endpoints": [("P1", 6), ("A1", 2)], "max_voltage_v": 5.5},
+            {"name": "CSA_OUT_SCOPE", "endpoints": [("A1", 3), ("SCOPE_CH1", "IN")], "max_voltage_v": 5.0},
+        ],
+    },
+}
+
+
+def _now_iso() -> str:
+    return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
+
+
+def _run_iverilog_crossbar_sync(include_yosys: bool = False) -> Dict[str, Any]:
+    """Compile and run rtl/fpga_crossbar.v + tb_fpga_crossbar.v live via iverilog & vvp."""
+    iverilog_bin = shutil.which("iverilog")
+    vvp_bin = shutil.which("vvp")
+    if not iverilog_bin or not vvp_bin:
+        raise RuntimeError("iverilog/vvp binaries not found on PATH.")
+
+    rtl_top = _VBENCH_ROOT / "rtl" / "fpga_crossbar.v"
+    rtl_tb = _VBENCH_ROOT / "rtl" / "tb_fpga_crossbar.v"
+    creationflags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+
+    t0 = time.perf_counter()
+    with tempfile.TemporaryDirectory(prefix="tessera_la_") as tmpdir:
+        vvp_path = os.path.join(tmpdir, "sim_crossbar.vvp")
+        trace_path = os.path.join(tmpdir, "fpga_trace.json")
+
+        cproc = subprocess.run(
+            [iverilog_bin, "-g2012", "-Wall", "-o", vvp_path, str(rtl_top), str(rtl_tb)],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=creationflags,
+        )
+        if cproc.returncode != 0:
+            raise RuntimeError(f"iverilog compile failed:\n{cproc.stderr}\n{cproc.stdout}")
+
+        rproc = subprocess.run(
+            [vvp_bin, vvp_path, f"+TRACE_OUT={trace_path}"],
+            capture_output=True,
+            text=True,
+            timeout=30,
+            creationflags=creationflags,
+        )
+        if rproc.returncode != 0:
+            raise RuntimeError(f"vvp simulation failed:\n{rproc.stderr}\n{rproc.stdout}")
+
+        with open(trace_path, "r", encoding="utf-8") as f:
+            trace_data = json.load(f)
+
+    elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+    samples = trace_data.get("samples", trace_data.get("trace", []))
+    result: Dict[str, Any] = {
+        "experiment": "fpga_logic_analyzer",
+        "elapsed_ms": elapsed_ms,
+        "compile_warnings": cproc.stderr.strip(),
+        "stdout_lines": [ln.strip() for ln in rproc.stdout.splitlines() if ln.strip()],
+        "trace": samples,
+        "summary": {k: v for k, v in trace_data.items() if k not in ("trace", "samples")},
+    }
+
+    if include_yosys:
+        yosys_bin = shutil.which("yosys") or shutil.which("yowasp-yosys")
+        if yosys_bin:
+            with tempfile.TemporaryDirectory(prefix="tessera_yosys_") as ytmp:
+                stat_path = os.path.join(ytmp, "synth_stat.json").replace("\\", "/")
+                cmd = (
+                    "read_verilog -lib +/ice40/cells_sim.v; "
+                    "read_verilog rtl/fpga_crossbar.v; "
+                    "hierarchy -check -top fpga_crossbar; "
+                    "proc; opt; scc -expect 0; "
+                    "synth_ice40 -top fpga_crossbar -device hx -noabc9; "
+                    "scc -expect 0; "
+                    f"tee -q -o {stat_path} stat -json"
+                )
+                subprocess.run(
+                    [yosys_bin, "-q", "-p", cmd],
+                    cwd=str(_VBENCH_ROOT),
+                    capture_output=True,
+                    text=True,
+                    check=True,
+                    timeout=90,
+                    creationflags=creationflags,
+                )
+                with open(stat_path, "r", encoding="utf-8") as f:
+                    raw = json.load(f)
+            top_mod = raw["modules"]["\\fpga_crossbar"]
+            cells = top_mod["num_cells_by_type"]
+            result["yosys_ice40_synth"] = {
+                "target_fpga": "Lattice iCE40HX4K-TQ144",
+                "total_ios": int(top_mod["num_port_bits"]),
+                "sb_io": int(cells.get("SB_IO", 0)),
+                "sb_ram40_4k": int(cells.get("SB_RAM40_4K", 0)),
+                "sb_lut4": int(cells.get("SB_LUT4", 0)),
+                "sb_dff_total": int(sum(v for k, v in cells.items() if k.startswith("SB_DFF"))),
+            }
+
+    return result
+
+
+class SimulatedBackend(BenchBackend):
+    """Phase 0 SimulatedBackend wrapping VirtualBench + async ngspice/iverilog execution."""
+
+    backend_mode: BackendMode = "SIMULATED"
+
+    def __init__(self, *, load_default_preset: bool = False) -> None:
+        self._bench = VirtualBench()
+        self._state_lock = asyncio.Lock()
+        self._sim_lock = asyncio.Lock()
+        self._broadcaster: Optional[BroadcastCallback] = None
+        self._events: Deque[EventRecord] = deque(maxlen=250)
+        self._event_seq: int = 0
+        self._estop_latched: bool = False
+        self._estop_reason: Optional[str] = None
+        self._active_preset: Optional[str] = None
+        self._sim_busy: bool = False
+        self._sim_active_job: Optional[str] = None
+
+        self._record_event_sync(
+            "INFO",
+            "backend",
+            "Tessera SimulatedBackend initialized (Rev-1 8-Bay Digital Twin).",
+            {"backend_mode": self.backend_mode},
+        )
+        if load_default_preset:
+            self._apply_preset_sync("erc_fault_demo")
+
+    def set_broadcaster(self, callback: Optional[BroadcastCallback]) -> None:
+        self._broadcaster = callback
+
+    def _record_event_sync(
+        self,
+        severity: EventSeverity,
+        source: str,
+        message: str,
+        data: Optional[Dict[str, Any]] = None,
+    ) -> EventRecord:
+        self._event_seq += 1
+        rec = EventRecord(
+            id=self._event_seq,
+            timestamp=_now_iso(),
+            severity=severity,
+            source=source,
+            message=message,
+            data=data or {},
+        )
+        self._events.append(rec)
+        return rec
+
+    async def _emit(self, msg_type: str, payload: Dict[str, Any]) -> None:
+        if self._broadcaster is not None:
+            await self._broadcaster(msg_type, payload)
+
+    async def _log_and_broadcast_event(
+        self,
+        severity: EventSeverity,
+        source: str,
+        message: str,
+        data: Optional[Dict[str, Any]] = None,
+    ) -> EventRecord:
+        rec = self._record_event_sync(severity, source, message, data)
+        await self._emit("event", rec.model_dump())
+        return rec
+
+    def _build_snapshot_sync(self) -> BoardStateSnapshot:
+        raw = self._bench.get_state()
+        routing_obj = (
+            RoutingSnapshotModel(**raw["routing"]) if raw["routing"] is not None else None
+        )
+        return BoardStateSnapshot(
+            backend_mode=self.backend_mode,
+            power_enabled=bool(raw["power_enabled"]),
+            estop_latched=self._estop_latched,
+            estop_reason=self._estop_reason,
+            active_preset=self._active_preset,
+            sim_busy=self._sim_busy,
+            sim_active_job=self._sim_active_job,
+            seated_tiles=raw["seated_tiles"],
+            bay_rails=raw["bay_rails"],
+            bay_ocp_limits=raw["bay_ocp_limits"],
+            nets=raw["nets"],
+            routing=routing_obj,
+            erc=ERCReportModel(**raw["erc"]),
+            telemetry=raw["telemetry"],
+            recent_events=list(self._events)[-60:],
+        )
+
+    async def _broadcast_snapshot(self) -> BoardStateSnapshot:
+        snap = self._build_snapshot_sync()
+        await self._emit("state_snapshot", snap.model_dump())
+        return snap
+
+    def _auto_route_if_nets_sync(self) -> None:
+        if self._bench.nets and not self._bench.power_enabled:
+            self._bench.route_all()
+
+    def _apply_preset_sync(self, preset_id: str) -> None:
+        if preset_id not in PRESETS:
+            raise ValueError(f"Unknown preset '{preset_id}'. Available: {list(PRESETS.keys())}")
+        preset = PRESETS[preset_id]
+        if self._bench.power_enabled:
+            self._bench.de_energize()
+        self._bench.clear_board()
+        self._estop_latched = False
+        self._estop_reason = None
+        for bay_id, part_id in preset["tiles"].items():
+            self._bench.place_tile(bay_id, part_id)
+        for bay_id, rails in preset["rails"].items():
+            for rail_name, voltage_v in rails.items():
+                self._bench.set_rail(bay_id, rail_name, float(voltage_v))
+        for net_cfg in preset["nets"]:
+            self._bench.connect_net(
+                LogicalNet(
+                    name=net_cfg["name"],
+                    endpoints=[tuple(ep) for ep in net_cfg["endpoints"]],
+                    net_class=net_cfg.get("net_class", "AUTO"),
+                    est_current_ma=float(net_cfg.get("est_current_ma", 1.0)),
+                    max_voltage_v=float(net_cfg.get("max_voltage_v", 3.3)),
+                    min_voltage_v=float(net_cfg.get("min_voltage_v", 0.0)),
+                )
+            )
+        self._auto_route_if_nets_sync()
+        self._active_preset = preset_id
+
+    # ------------------------------------------------------------------
+    # Catalog & State Reads
+    # ------------------------------------------------------------------
+
+    async def get_catalog(self) -> CatalogResponse:
+        spec = self._bench.spec
+        bays_info = {
+            bid: {
+                "bay_id": bay.bay_id,
+                "zone": bay.zone,
+                "num_pins": bay.num_pins,
+                "power_pads": list(bay.power_pads),
+                "fpga_pins": list(bay.fpga_pins),
+                "od_pins": list(bay.od_pins),
+                "analog_pins": list(bay.analog_pins),
+                "bridge_pins": list(bay.bridge_pins),
+                "power_relay_pins": list(bay.power_relay_pins),
+                "power_ctrl_pins": list(bay.power_ctrl_pins),
+                "has_od_bus": bool(bay.od_pins),
+                "has_fpga": bool(bay.fpga_pins),
+                "has_analog_matrix": bool(bay.analog_pins),
+                "has_power_relays": bool(bay.power_relay_pins),
+                "ina219_addr": bay.ina219_addr,
+                "allowed_rails": list(ZONE_ALLOWED_RAILS[bay.zone]),
+                "voltage_limits": list(ZONE_VOLTAGE_LIMITS[bay.zone]),
+            }
+            for bid, bay in spec.bays.items()
+        }
+        board_spec_payload = {
+            "name": spec.name,
+            "bays": bays_info,
+            "num_analog_buses": spec.num_analog_buses,
+            "num_bridge_lines": spec.num_bridge_lines,
+            "num_od_buses": spec.num_od_buses,
+            "bridge_pins_per_digital_bay": spec.bridge_pins_per_digital_bay,
+            "rc_blocks": list(spec.rc_blocks),
+            "scope_channels": list(spec.scope_channels),
+            "awg_channels": list(spec.awg_channels),
+            "instruments": [
+                *spec.scope_channels,
+                *spec.awg_channels,
+                "DMM_SMU",
+                "ELOAD",
+                "LOGIC_ANALYZER",
+            ],
+            "total_crosspoint_switches": spec.total_crosspoint_switches(),
+            "ch446q_ic_count": spec.ch446q_ic_count(),
+        }
+        return CatalogResponse(
+            backend_mode=self.backend_mode,
+            board_spec=board_spec_payload,
+            zone_allowed_rails={z: list(rs) for z, rs in ZONE_ALLOWED_RAILS.items()},
+            zone_voltage_limits={z: [lo, hi] for z, (lo, hi) in ZONE_VOLTAGE_LIMITS.items()},
+            zone_default_ocp_a=dict(ZONE_DEFAULT_OCP_A),
+            zone_max_ocp_a=dict(ZONE_MAX_OCP_A),
+            net_classes=sorted(VALID_NET_CLASSES),
+            tiles=[t.to_dict() for t in TILE_LIBRARY.values()],
+            presets=[
+                PresetSummary(
+                    id=pid,
+                    name=cfg["name"],
+                    description=cfg["description"],
+                    has_intentional_fault=bool(cfg.get("has_intentional_fault", False)),
+                )
+                for pid, cfg in PRESETS.items()
+            ],
+        )
+
+    async def get_state(self) -> BoardStateSnapshot:
+        async with self._state_lock:
+            return self._build_snapshot_sync()
+
+    async def get_events(self, limit: int = 100) -> List[EventRecord]:
+        async with self._state_lock:
+            return list(self._events)[-max(1, min(limit, 250)) :]
+
+    # ------------------------------------------------------------------
+    # Board Configuration Mutations (Interlocked while Energized)
+    # ------------------------------------------------------------------
+
+    async def place_tile(self, req: PlaceTileRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.place_tile(req.bay_id, req.part_id)
+            self._auto_route_if_nets_sync()
+            await self._log_and_broadcast_event(
+                "INFO",
+                "board",
+                f"Placed {req.part_id} into bay {req.bay_id} ({res['zone']} zone).",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def remove_tile(self, bay_id: str) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.remove_tile(bay_id)
+            self._auto_route_if_nets_sync()
+            await self._log_and_broadcast_event(
+                "INFO",
+                "board",
+                f"Removed tile {res['part_id'] or '(empty)'} from bay {bay_id}.",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def set_rail(self, req: SetRailRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.set_rail(
+                req.bay_id,
+                req.rail_name,
+                req.voltage_v,
+                current_limit_a=req.current_limit_a,
+            )
+            await self._log_and_broadcast_event(
+                "INFO",
+                "rails",
+                f"Set {req.bay_id}.{res['rail']} = {res['voltage_v']:.2f} V (OCP {res['current_limit_a']:.3f} A).",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def clear_rail(self, bay_id: str, rail_name: Optional[str] = None) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.clear_rail(bay_id, rail_name)
+            await self._log_and_broadcast_event(
+                "INFO",
+                "rails",
+                f"Cleared rails on {bay_id}: {res['cleared_rails'] or ['none']}.",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def connect_net(self, req: ConnectNetRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            net = LogicalNet(
+                name=req.name,
+                endpoints=[tuple(ep) for ep in req.endpoints],
+                net_class=req.net_class,  # type: ignore[arg-type]
+                est_current_ma=req.est_current_ma,
+                max_voltage_v=req.max_voltage_v,
+                min_voltage_v=req.min_voltage_v,
+            )
+            res = self._bench.connect_net(net)
+            self._auto_route_if_nets_sync()
+            await self._log_and_broadcast_event(
+                "INFO",
+                "router",
+                f"Connected net '{req.name}' ({len(req.endpoints)} endpoints).",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def disconnect_net(self, net_name: str) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.disconnect_net(net_name)
+            self._auto_route_if_nets_sync()
+            await self._log_and_broadcast_event(
+                "INFO",
+                "router",
+                f"Disconnected net '{net_name}'.",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def route_all(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            routing = self._bench.route_all()
+            sev: EventSeverity = "INFO" if routing.success else "WARN"
+            failed_strs = [f"{n}: {r}" for n, r in routing.failed_nets]
+            msg = (
+                f"AutoRouter succeeded: {len(routing.allocations)} net(s) routed."
+                if routing.success
+                else f"AutoRouter failed on {len(failed_strs)} net(s): {', '.join(failed_strs)}."
+            )
+            await self._log_and_broadcast_event(
+                sev,
+                "router",
+                msg,
+                {"success": routing.success, "failed_nets": failed_strs},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"routing": snap.routing.model_dump() if snap.routing else None, "state": snap.model_dump()}
+
+    async def run_erc(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            snap = self._build_snapshot_sync()
+            erc = snap.erc
+            sev: EventSeverity = "INFO" if erc.passed else "ERC_BLOCK"
+            await self._log_and_broadcast_event(
+                sev,
+                "erc",
+                f"ERC {'PASS' if erc.passed else 'FAIL'}: {len(erc.errors)} error(s), {len(erc.warnings)} warning(s).",
+                {"passed": erc.passed, "error_codes": [e.code for e in erc.errors]},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"erc": snap.erc.model_dump(), "state": snap.model_dump()}
+
+    # ------------------------------------------------------------------
+    # Safety, Energize, De-Energize, E-STOP & Reset
+    # ------------------------------------------------------------------
+
+    async def energize(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            if self._estop_latched:
+                res = {
+                    "energized": False,
+                    "blocked_by_estop": True,
+                    "estop_reason": self._estop_reason,
+                    "erc_passed": False,
+                    "erc_errors": [
+                        {
+                            "code": "ESTOP_LATCHED",
+                            "severity": "ERROR",
+                            "bay_id": None,
+                            "net_name": None,
+                            "message": f"E-STOP is latched ({self._estop_reason}). Inspect board and clear E-STOP before energizing.",
+                        }
+                    ],
+                }
+                await self._log_and_broadcast_event(
+                    "ESTOP",
+                    "safety",
+                    f"ENERGIZE blocked: E-STOP latch active ({self._estop_reason}).",
+                    res,
+                )
+                snap = await self._broadcast_snapshot()
+                return {"result": res, "state": snap.model_dump()}
+
+            res = self._bench.energize()
+            if res["energized"]:
+                await self._log_and_broadcast_event(
+                    "INFO",
+                    "safety",
+                    f"Bench ENERGIZED safely ({res['routed_nets']} routed net(s), {len(res.get('erc_warnings', []))} warning(s)).",
+                    res,
+                )
+            else:
+                err_codes = [e["code"] for e in res.get("erc_errors", [])]
+                failed = [
+                    f"{n}: {r}" if isinstance(n, str) else str(n)
+                    for item in res.get("failed_nets", [])
+                    for n, r in ([item] if isinstance(item, (list, tuple)) and len(item) == 2 else [(str(item), "")])
+                ]
+                detail = ", ".join(err_codes) if err_codes else f"Routing failed: {', '.join(failed)}"
+                await self._log_and_broadcast_event(
+                    "ERC_BLOCK",
+                    "safety",
+                    f"ENERGIZE BLOCKED by pre-energize safety gate ({detail}).",
+                    res,
+                )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def de_energize(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.de_energize()
+            await self._log_and_broadcast_event(
+                "INFO",
+                "safety",
+                "Bench safely DE-ENERGIZED. Board mutations unlocked.",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def estop(self, reason: str = "operator_estop") -> Dict[str, Any]:
+        # Acquires only _state_lock so E-STOP interrupts immediately even while ngspice/iverilog runs
+        async with self._state_lock:
+            res = self._bench.estop(reason=reason)
+            self._estop_latched = True
+            self._estop_reason = reason
+            await self._log_and_broadcast_event(
+                "ESTOP",
+                "safety",
+                f"E-STOP TRIGGERED ({reason}) — all bay rails killed immediately and latched.",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
+    async def clear_estop(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            was_latched = self._estop_latched
+            self._estop_latched = False
+            self._estop_reason = None
+            await self._log_and_broadcast_event(
+                "INFO",
+                "safety",
+                "E-STOP latch cleared by operator (rails remain OFF until ENERGIZE).",
+                {"was_latched": was_latched},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"cleared": True, "was_latched": was_latched, "state": snap.model_dump()}
+
+    async def reset_board(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            if self._bench.power_enabled:
+                self._bench.de_energize()
+            self._bench.clear_board()
+            self._estop_latched = False
+            self._estop_reason = None
+            self._active_preset = None
+            await self._log_and_broadcast_event(
+                "INFO",
+                "board",
+                "Board cleared to empty state (all tiles, rails, nets removed).",
+                {},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"cleared": True, "state": snap.model_dump()}
+
+    async def load_preset(self, preset_id: str) -> Dict[str, Any]:
+        async with self._state_lock:
+            self._apply_preset_sync(preset_id)
+            preset = PRESETS[preset_id]
+            sev: EventSeverity = "WARN" if preset.get("has_intentional_fault") else "INFO"
+            await self._log_and_broadcast_event(
+                sev,
+                "preset",
+                f"Loaded preset '{preset['name']}'.",
+                {"preset_id": preset_id, "has_intentional_fault": preset.get("has_intentional_fault", False)},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"preset_id": preset_id, "state": snap.model_dump()}
+
+    # ------------------------------------------------------------------
+    # Live P0.5 SPICE Export & Async On-Demand Instruments
+    # ------------------------------------------------------------------
+
+    async def export_spice(self, req: SpiceExportRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            if not self._bench.nets:
+                return {
+                    "top_subckt_name": "tessera_board_interconnect",
+                    "net_count": 0,
+                    "failed_nets": [],
+                    "port_map": {},
+                    "spice_text": "* No logical nets configured on the board yet.\n",
+                }
+            export = self._bench.export_spice_netlist(
+                include_inductance=req.include_inductance,
+                include_instrument_loads=req.include_instrument_loads,
+                allow_partial=req.allow_partial,
+            )
+            failed_nets = (
+                [f"{n}: {r}" for n, r in self._bench.last_routing.failed_nets]
+                if self._bench.last_routing is not None
+                else []
+            )
+            return {
+                "top_subckt_name": export.top_subckt_name,
+                "net_count": len(export.net_exports),
+                "failed_nets": failed_nets,
+                "port_map": dict(export.port_map),
+                "nets": [
+                    {
+                        "net_name": ne.net_name,
+                        "subckt_name": ne.subckt_name,
+                        "resource": ne.resource,
+                        "total_c_pf": ne.total_c_pf,
+                        "c_bus_shunt_pf": ne.c_bus_shunt_pf,
+                        "max_pair_r_ohm": ne.max_pair_r_ohm,
+                        "max_pair_l_nh": ne.max_pair_l_nh,
+                    }
+                    for ne in export.net_exports
+                ],
+                "spice_text": export.spice_text,
+            }
+
+    async def _set_sim_status(self, busy: bool, job: Optional[str]) -> None:
+        self._sim_busy = busy
+        self._sim_active_job = job
+        await self._emit("sim_status", {"sim_busy": busy, "sim_active_job": job})
+
+    async def capture_scope(self, req: ScopeCaptureRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            live_ctx = {
+                "power_enabled": self._bench.power_enabled,
+                "seated_tile_ids": {bid: t.part_id for bid, t in self._bench.seated_tiles.items()},
+                "routed_nets": [
+                    {
+                        "net_name": a.net_name,
+                        "resource": a.resource,
+                        "r_series_ohm": a.r_series_ohm,
+                        "c_total_pf": a.c_total_pf,
+                        "t_pd_ns": a.t_pd_ns,
+                    }
+                    for a in (self._bench.last_routing.allocations if self._bench.last_routing else [])
+                ],
+            }
+
+        async with self._sim_lock:
+            await self._set_sim_status(True, f"ngspice:{req.mode}")
+            await self._log_and_broadcast_event(
+                "SIM",
+                "ngspice",
+                f"Starting live ngspice capture ({req.mode})...",
+                {"mode": req.mode},
+            )
+            t0 = time.perf_counter()
+            try:
+                if req.mode == "opamp_parasitics":
+                    rf_list = req.rf_ohms_list or [2000.0, 10000.0, 22000.0, 47000.0, 100000.0]
+                    data = await asyncio.to_thread(
+                        sim_opamp_matrix_parasitics,
+                        rf_ohms_list=rf_list,
+                        spec=self._bench.spec,
+                    )
+                elif req.mode == "i2c":
+                    data = await asyncio.to_thread(
+                        sim_i2c_switch_comparison,
+                        pullup_ohms=req.pullup_ohms,
+                        bus_freq_hz=req.bus_freq_hz,
+                        spec=self._bench.spec,
+                    )
+                elif req.mode == "psrr_replay":
+                    data = await asyncio.to_thread(sim_psrr_ripple_replay)
+                elif req.mode == "cosim":
+                    data = await asyncio.to_thread(characterize_and_cosim)
+                else:
+                    raise ValueError(f"Unsupported scope mode '{req.mode}'.")
+            except Exception as exc:
+                await self._log_and_broadcast_event(
+                    "ERROR",
+                    "ngspice",
+                    f"ngspice capture ({req.mode}) failed: {exc}",
+                    {"mode": req.mode},
+                )
+                raise
+            finally:
+                await self._set_sim_status(False, None)
+
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            data["elapsed_ms"] = elapsed_ms
+            data["captured_at"] = _now_iso()
+            data["live_board_context"] = live_ctx
+            await self._log_and_broadcast_event(
+                "SIM",
+                "ngspice",
+                f"Completed live ngspice capture ({req.mode}) in {elapsed_ms:.0f} ms.",
+                {"mode": req.mode, "elapsed_ms": elapsed_ms},
+            )
+            return data
+
+    async def run_fuzzer(self, req: FuzzerRequest) -> Dict[str, Any]:
+        async with self._sim_lock:
+            await self._set_sim_status(True, "ngspice:adaptive_fuzzer")
+            t0 = time.perf_counter()
+            try:
+                # Explicit SOA trip probe or out-of-bounds i_max triggers the real hardware SOA guard
+                if req.test_soa_trip or req.i_max > req.soa_max_a:
+                    probe_a = round(max(req.i_max, req.soa_max_a + 0.35), 3)
+                    try:
+                        await asyncio.to_thread(
+                            _eval_power_stage_spice_batch,
+                            [probe_a],
+                            soa_max_a=req.soa_max_a,
+                            knee_current_a=req.knee_current_a,
+                        )
+                    except ValueError as soa_exc:
+                        elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+                        await self._log_and_broadcast_event(
+                            "SOA_TRIP",
+                            "fuzzer",
+                            f"SOA GUARD TRIPPED: {soa_exc}",
+                            {"probe_a": probe_a, "soa_max_a": req.soa_max_a},
+                        )
+                        return {
+                            "experiment": "adaptive_hardware_fuzzing",
+                            "soa_tripped": True,
+                            "blocked": True,
+                            "probe_current_a": probe_a,
+                            "soa_max_a": req.soa_max_a,
+                            "reason": str(soa_exc),
+                            "elapsed_ms": elapsed_ms,
+                            "captured_at": _now_iso(),
+                        }
+
+                await self._log_and_broadcast_event(
+                    "SIM",
+                    "fuzzer",
+                    (
+                        f"Starting live adaptive ngspice fuzzer "
+                        f"[{req.i_min:.2f}A..{req.i_max:.2f}A, {req.coarse_points}+{req.zoom_points} pts, "
+                        f"SOA<={req.soa_max_a:.2f}A]..."
+                    ),
+                    req.model_dump(),
+                )
+                data = await asyncio.to_thread(
+                    run_adaptive_fuzzer,
+                    i_min=req.i_min,
+                    i_max=req.i_max,
+                    coarse_points=req.coarse_points,
+                    zoom_points=req.zoom_points,
+                    soa_max_a=req.soa_max_a,
+                    knee_current_a=req.knee_current_a,
+                )
+            except Exception as exc:
+                await self._log_and_broadcast_event(
+                    "ERROR",
+                    "fuzzer",
+                    f"Adaptive fuzzer failed: {exc}",
+                    {},
+                )
+                raise
+            finally:
+                await self._set_sim_status(False, None)
+
+            elapsed_ms = round((time.perf_counter() - t0) * 1000.0, 1)
+            data["soa_tripped"] = False
+            data["elapsed_ms"] = elapsed_ms
+            data["captured_at"] = _now_iso()
+            await self._log_and_broadcast_event(
+                "SIM",
+                "fuzzer",
+                (
+                    f"Adaptive fuzzer converged in {elapsed_ms:.0f} ms ({data['eval_count']} evals): "
+                    f"detected knee={data['detected_knee_a']:.3f} A, I_crit={data['adaptive_icrit_a']:.3f} A."
+                ),
+                {
+                    "detected_knee_a": data["detected_knee_a"],
+                    "adaptive_icrit_a": data["adaptive_icrit_a"],
+                    "soa_clamp_verified": data["soa_clamp_verified"],
+                },
+            )
+            return data
+
+    async def capture_logic_analyzer(self, req: LogicAnalyzerRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            fpga_nets = [
+                a.to_dict()
+                for a in (self._bench.last_routing.allocations if self._bench.last_routing else [])
+                if a.resource == "FPGA_CROSSBAR"
+            ]
+
+        async with self._sim_lock:
+            await self._set_sim_status(True, "iverilog:fpga_crossbar")
+            await self._log_and_broadcast_event(
+                "SIM",
+                "iverilog",
+                "Compiling & running rtl/fpga_crossbar.v live in Icarus Verilog...",
+                {"include_yosys_stats": req.include_yosys_stats},
+            )
+            try:
+                data = await asyncio.to_thread(
+                    _run_iverilog_crossbar_sync,
+                    req.include_yosys_stats,
+                )
+            except Exception as exc:
+                await self._log_and_broadcast_event(
+                    "ERROR",
+                    "iverilog",
+                    f"iverilog Logic Analyzer simulation failed: {exc}",
+                    {},
+                )
+                raise
+            finally:
+                await self._set_sim_status(False, None)
+
+            data["captured_at"] = _now_iso()
+            data["active_fpga_nets"] = fpga_nets
+            await self._log_and_broadcast_event(
+                "SIM",
+                "iverilog",
+                (
+                    f"FPGA Logic Analyzer capture completed in {data['elapsed_ms']:.0f} ms "
+                    f"({len(data['trace'])} clock cycles captured)."
+                ),
+                {"cycles": len(data["trace"]), "elapsed_ms": data["elapsed_ms"]},
+            )
+            return data

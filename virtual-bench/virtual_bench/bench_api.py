@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import copy
+import math
 from typing import Dict, List, Optional
 
 from .erc import BoardState, ERCReport, run_erc
@@ -10,6 +11,7 @@ from .fuzzer import characterize_and_cosim, run_adaptive_fuzzer
 from .router import AutoRouter, LogicalNet, RoutingResult
 from .spec import (
     BoardSpec,
+    GROUND_RAILS,
     TILE_LIBRARY,
     TileDef,
     build_default_board_spec,
@@ -17,6 +19,19 @@ from .spec import (
 )
 from .spice_backannotate import SpiceBoardExport, export_routing_to_spice
 from .spice_sim import sim_i2c_switch_comparison, sim_opamp_matrix_parasitics, sim_psrr_ripple_replay
+
+
+ZONE_DEFAULT_OCP_A: Dict[str, float] = {
+    "DIGITAL": 0.5,
+    "ANALOG": 0.25,
+    "POWER": 3.0,
+}
+
+ZONE_MAX_OCP_A: Dict[str, float] = {
+    "DIGITAL": 1.0,
+    "ANALOG": 0.5,
+    "POWER": 5.0,
+}
 
 
 class VirtualBench:
@@ -27,6 +42,7 @@ class VirtualBench:
         self.router = AutoRouter(self.spec)
         self.seated_tiles: Dict[str, TileDef] = {}
         self.bay_rails: Dict[str, Dict[str, float]] = {}
+        self.bay_ocp_limits: Dict[str, Dict[str, float]] = {}
         self.nets: List[LogicalNet] = []
         self.last_routing: Optional[RoutingResult] = None
         self.power_enabled: bool = False
@@ -49,6 +65,7 @@ class VirtualBench:
         self.seated_tiles[bay_id] = tile
         # Invalidate stale routing cache and clear any prior bay rails from previous tile
         self.bay_rails.pop(bay_id, None)
+        self.bay_ocp_limits.pop(bay_id, None)
         self.last_routing = None
         return {
             "bay_id": bay_id,
@@ -59,17 +76,85 @@ class VirtualBench:
             "power_pads": list(tile.power_pads),
         }
 
-    def set_rail(self, bay_id: str, rail_name: str, voltage_v: float) -> dict:
+    def remove_tile(self, bay_id: str) -> dict:
+        """Unseat a tile from ``bay_id``, clearing its bay rails and invalidating stale routes."""
+        self._require_de_energized("remove_tile")
+        if bay_id not in self.spec.bays:
+            raise ValueError(f"Unknown bay '{bay_id}'.")
+        removed = self.seated_tiles.pop(bay_id, None)
+        self.bay_rails.pop(bay_id, None)
+        self.bay_ocp_limits.pop(bay_id, None)
+        self.last_routing = None
+        return {
+            "bay_id": bay_id,
+            "removed": removed is not None,
+            "part_id": removed.part_id if removed is not None else None,
+        }
+
+    def set_rail(
+        self,
+        bay_id: str,
+        rail_name: str,
+        voltage_v: float,
+        current_limit_a: Optional[float] = None,
+    ) -> dict:
         self._require_de_energized("set_rail")
         if bay_id not in self.spec.bays:
             raise ValueError(f"Unknown bay '{bay_id}'.")
+        v_val = float(voltage_v)
+        if not math.isfinite(v_val):
+            raise ValueError(f"Rail voltage must be finite (got {voltage_v!r}).")
         zone = self.spec.bays[bay_id].zone
         canonical_rail = normalize_rail_name(rail_name, zone=zone)
-        self.bay_rails.setdefault(bay_id, {})[canonical_rail] = float(voltage_v)
+
+        if canonical_rail in GROUND_RAILS:
+            ocp_a = 0.0
+        else:
+            max_ocp = ZONE_MAX_OCP_A[zone]
+            if current_limit_a is None:
+                ocp_a = self.bay_ocp_limits.get(bay_id, {}).get(
+                    canonical_rail, ZONE_DEFAULT_OCP_A[zone]
+                )
+            else:
+                ocp_a = float(current_limit_a)
+                if not math.isfinite(ocp_a) or ocp_a <= 0.0 or ocp_a > max_ocp:
+                    raise ValueError(
+                        f"OCP current_limit_a={ocp_a!r}A out of bounds for {zone} zone "
+                        f"(allowed (0, {max_ocp}A])."
+                    )
+
+        self.bay_rails.setdefault(bay_id, {})[canonical_rail] = v_val
+        if canonical_rail not in GROUND_RAILS:
+            self.bay_ocp_limits.setdefault(bay_id, {})[canonical_rail] = round(ocp_a, 4)
         return {
             "bay_id": bay_id,
             "rail": canonical_rail,
-            "voltage_v": float(voltage_v),
+            "voltage_v": v_val,
+            "current_limit_a": round(ocp_a, 4),
+        }
+
+    def clear_rail(self, bay_id: str, rail_name: Optional[str] = None) -> dict:
+        """Clear one canonical rail on ``bay_id`` or all rails on ``bay_id`` if ``rail_name`` is None."""
+        self._require_de_energized("clear_rail")
+        if bay_id not in self.spec.bays:
+            raise ValueError(f"Unknown bay '{bay_id}'.")
+        if rail_name is None:
+            cleared = list(self.bay_rails.pop(bay_id, {}).keys())
+            self.bay_ocp_limits.pop(bay_id, None)
+            return {"bay_id": bay_id, "cleared_rails": cleared}
+        zone = self.spec.bays[bay_id].zone
+        canonical_rail = normalize_rail_name(rail_name, zone=zone)
+        rails = self.bay_rails.get(bay_id, {})
+        removed = rails.pop(canonical_rail, None) is not None
+        if not rails and bay_id in self.bay_rails:
+            self.bay_rails.pop(bay_id, None)
+        ocps = self.bay_ocp_limits.get(bay_id, {})
+        ocps.pop(canonical_rail, None)
+        if not ocps and bay_id in self.bay_ocp_limits:
+            self.bay_ocp_limits.pop(bay_id, None)
+        return {
+            "bay_id": bay_id,
+            "cleared_rails": [canonical_rail] if removed else [],
         }
 
     def connect_net(self, net: LogicalNet) -> dict:
@@ -82,6 +167,26 @@ class VirtualBench:
             "net_name": net_copy.name,
             "endpoints": list(net_copy.endpoints),
         }
+
+    def disconnect_net(self, net_name: str) -> dict:
+        """Remove a logical net by name and invalidate stale routing."""
+        self._require_de_energized("disconnect_net")
+        before = len(self.nets)
+        self.nets = [n for n in self.nets if n.name != net_name]
+        removed = len(self.nets) < before
+        if removed:
+            self.last_routing = None
+        return {"net_name": net_name, "removed": removed}
+
+    def clear_board(self) -> dict:
+        """Reset all seated tiles, bay rails, OCP limits, nets, and routes (must be de-energized)."""
+        self._require_de_energized("clear_board")
+        self.seated_tiles.clear()
+        self.bay_rails.clear()
+        self.bay_ocp_limits.clear()
+        self.nets.clear()
+        self.last_routing = None
+        return {"cleared": True}
 
     def route_all(self) -> RoutingResult:
         self._require_de_energized("route_all")
@@ -98,6 +203,125 @@ class VirtualBench:
             routes=routes,
         )
         return run_erc(state)
+
+    def _check_ocp_violations(self) -> List[dict]:
+        """Check whether seated tile steady-state supply current exceeds any bay rail OCP limit."""
+        violations: List[dict] = []
+        for bay_id, tile in self.seated_tiles.items():
+            if tile.est_supply_ma <= 0.0:
+                continue
+            est_a = tile.est_supply_ma / 1000.0
+            rails = self.bay_rails.get(bay_id, {})
+            ocps = self.bay_ocp_limits.get(bay_id, {})
+            for rname, v_val in rails.items():
+                if rname in GROUND_RAILS or abs(v_val) < 1e-6:
+                    continue
+                lim_a = ocps.get(rname, ZONE_DEFAULT_OCP_A[self.spec.bays[bay_id].zone])
+                if est_a > lim_a + 1e-9:
+                    violations.append(
+                        {
+                            "code": "OCP_LIMIT_EXCEEDED",
+                            "severity": "ERROR",
+                            "bay_id": bay_id,
+                            "net_name": None,
+                            "message": (
+                                f"Bay {bay_id} ({tile.part_id}) estimated supply current "
+                                f"{tile.est_supply_ma:.1f} mA exceeds {rname} OCP clamp "
+                                f"{lim_a * 1000.0:.1f} mA ({lim_a:.3f} A)."
+                            ),
+                        }
+                    )
+        return violations
+
+    def _compute_simulated_telemetry(self) -> Dict[str, dict]:
+        """Compute per-bay simulated INA219 voltage/current/power telemetry."""
+        telemetry: Dict[str, dict] = {}
+        for bay_id, bay in self.spec.bays.items():
+            tile = self.seated_tiles.get(bay_id)
+            rails = self.bay_rails.get(bay_id, {})
+            ocps = self.bay_ocp_limits.get(bay_id, {})
+            rail_readings: Dict[str, dict] = {}
+            total_power_mw = 0.0
+            for rname, v_set in rails.items():
+                v_meas = float(v_set) if self.power_enabled else 0.0
+                if self.power_enabled and tile is not None and rname not in GROUND_RAILS and abs(v_set) > 1e-6:
+                    i_ma = float(tile.est_supply_ma)
+                else:
+                    i_ma = 0.0
+                p_mw = abs(v_meas) * i_ma
+                total_power_mw += p_mw
+                rail_readings[rname] = {
+                    "set_v": round(float(v_set), 3),
+                    "measured_v": round(v_meas, 3),
+                    "current_ma": round(i_ma, 2),
+                    "power_mw": round(p_mw, 2),
+                    "ocp_limit_a": round(
+                        ocps.get(rname, 0.0 if rname in GROUND_RAILS else ZONE_DEFAULT_OCP_A[bay.zone]),
+                        4,
+                    ),
+                }
+            telemetry[bay_id] = {
+                "zone": bay.zone,
+                "energized": self.power_enabled and bool(rails),
+                "total_power_mw": round(total_power_mw, 2),
+                "rails": rail_readings,
+            }
+        return telemetry
+
+    def get_state(self) -> dict:
+        """Return a complete, JSON-serializable snapshot of the VirtualBench hardware state."""
+        erc = self.run_erc()
+        ocp_errors = self._check_ocp_violations()
+        all_errors = [e.__dict__ for e in erc.errors] + ocp_errors
+        erc_passed = erc.passed and len(ocp_errors) == 0
+        routing_payload = None
+        if self.last_routing is not None:
+            bus_util: Dict[str, int] = {}
+            for a in self.last_routing.allocations:
+                for b in a.buses_allocated:
+                    if b.startswith("ABUS"):
+                        key = "ABUS"
+                    elif b.startswith("BRIDGE"):
+                        key = "BRIDGE"
+                    elif b.startswith("OD_BUS"):
+                        key = "OD_BUS"
+                    elif b.startswith("FPGA"):
+                        key = "FPGA_CROSSBAR"
+                    elif b.startswith("PWR_"):
+                        key = "POWER_RELAY"
+                    else:
+                        key = b
+                    bus_util[key] = bus_util.get(key, 0) + 1
+            routing_payload = {
+                "success": self.last_routing.success,
+                "allocations": [a.to_dict() for a in self.last_routing.allocations],
+                "failed_nets": [f"{n}: {r}" for n, r in self.last_routing.failed_nets],
+                "bus_utilization": bus_util,
+            }
+        return {
+            "power_enabled": self.power_enabled,
+            "seated_tiles": {bid: tile.to_dict() for bid, tile in self.seated_tiles.items()},
+            "bay_rails": {bid: dict(rails) for bid, rails in self.bay_rails.items()},
+            "bay_ocp_limits": {bid: dict(ocps) for bid, ocps in self.bay_ocp_limits.items()},
+            "nets": [
+                {
+                    "name": n.name,
+                    "endpoints": [list(ep) for ep in n.endpoints],
+                    "net_class": n.net_class,
+                    "est_current_ma": n.est_current_ma,
+                    "max_voltage_v": n.max_voltage_v,
+                    "min_voltage_v": n.min_voltage_v,
+                }
+                for n in self.nets
+            ],
+            "routing": routing_payload,
+            "erc": {
+                "passed": erc_passed,
+                "errors": all_errors,
+                "warnings": [w.__dict__ for w in erc.warnings],
+            },
+            "telemetry": self._compute_simulated_telemetry(),
+        }
 
     def de_energize(self) -> dict:
         """Safely disarm all bay power rails and unlock hardware mutations."""
@@ -126,14 +350,17 @@ class VirtualBench:
             self.route_all()
         assert self.last_routing is not None
         erc = self.run_erc()
-        if not self.last_routing.success or not erc.passed:
+        ocp_errors = self._check_ocp_violations()
+        all_errors = [e.__dict__ for e in erc.errors] + ocp_errors
+        erc_passed = erc.passed and len(ocp_errors) == 0
+        if not self.last_routing.success or not erc_passed:
             self.power_enabled = False
             return {
                 "energized": False,
                 "routing_success": self.last_routing.success,
                 "failed_nets": self.last_routing.failed_nets,
-                "erc_passed": erc.passed,
-                "erc_errors": [e.__dict__ for e in erc.errors],
+                "erc_passed": erc_passed,
+                "erc_errors": all_errors,
             }
         self.power_enabled = True
         return {
