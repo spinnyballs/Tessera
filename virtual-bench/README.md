@@ -9,8 +9,9 @@ virtual-bench/
 ├── pyproject.toml
 ├── README.md
 ├── rtl/
-│   ├── fpga_crossbar.v          # Synthesizable 24-pin soft crossbar + 3-cycle contention cutoff + glitch injector + BRAM logic analyzer
-│   └── tb_fpga_crossbar.v       # Self-checking Verilog testbench (SPI + 1:3 clock fanout, BRAM LA, glitch, contention)
+│   ├── fpga_crossbar.v          # Synthesizable 56-IO 24-pin soft crossbar (SB_IO + RP2040 SPI + tile-side contention + 1024x24 BRAM LA)
+│   ├── tb_fpga_crossbar.v       # Self-checking Verilog testbench (8 tests over 12.5 MHz SPI + 100 Ohm contention fixture)
+│   └── synth_check.ys           # Yosys Lattice iCE40HX synthesis verification script (BRAM, SB_IO, 0 comb loops)
 ├── virtual_bench/
 │   ├── __init__.py
 │   ├── spec.py                  # 8-bay zoned baseboard spec, datasheet switch parasitics, 1U/2U tile schema

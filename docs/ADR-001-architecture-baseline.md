@@ -28,7 +28,9 @@ Two key architectural questions needed to be resolved before transitioning from 
   - `4` Inter-Zone Bridge Lines (`BRIDGE0`–`BRIDGE3`)
   - `3` Bridge Pins per Digital Bay (`P6`–`P8`, isolated/clamped to `3.3 V` Digital domain ceiling) — **validated** on the randomized `TILE_LIBRARY` Monte Carlo benchmark (`98.72%` routability across `1,250` trials, `596` crosspoint switches / `6` `CH446Q` ICs; vs. `48.88%` with `2` bridge pins and `92.80%` with `10 ABUS`)
   - `2` Dedicated Open-Drain Buses (`OD_BUS0`–`OD_BUS1`) via `SN74CB3Q` passive FET switches
-  - `24`-pin FPGA soft crossbar (`D0`–`D2`) redesigned for real synthesis (explicit `SB_IO`/`IOBUF` wrapper, SPI slave config + CDC, tile-side contention sense, and no-reset BRAM logic analyzer)
+  - `24`-pin FPGA soft crossbar (`D0`–`D2`) **verified synthesizable in P0.4** (`yosys synth_ice40`: `3,297` `SB_LUT4`, `1,358` DFFs, `6 × SB_RAM40_4K` `1024×24` circular pre-trigger BRAM LA, `24 × SB_IO` tristate pads, `0` combinational loops, `0` latches):
+    - **Exact IO Lock = `56` user IOs** (`2` clk/rst + `24` `bay_drive` + `24` dedicated `tile_sense` inputs past the `100 Ω` series protection resistors + `6` RP2040 SPI/safety pins `SCLK`/`MOSI`/`MISO`/`CS_N`/`SAFE_TRISTATE_N`/`FAULT_IRQ`).
+    - **Package Lock for P1.3:** Rules out 48-pin `iCE40UP5K-SG48` (`39` user IOs); locks Rev-1 Digital Zone FPGA to **`Lattice iCE40HX4K-TQ144`** (`96` IOs, `3,520` LUTs, `20` BRAMs, 100% open-source toolchain) or **`Gowin GW1N-LV4QN88` / `GW2A`**.
   - `2` Power bays with `5 A / 40 V` power contacts & relay buses + 2 bridged `CTRL_FB` pins each
 
 #### Frozen Rev-1 Electrical & Parasitic Specification (`virtual_bench/spec.py`)

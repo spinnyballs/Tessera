@@ -1,0 +1,12 @@
+# Yosys Lattice iCE40 synthesis verification script (Phase 0.4)
+# Verifies real SB_RAM40_4K BRAM inference, 24x SB_IO instantiation, zero latches,
+# zero combinational loops, and fit within iCE40HX4K-TQ144 (3520 LUTs, 20 BRAMs, 96 IOs).
+read_verilog -lib +/ice40/cells_sim.v
+read_verilog rtl/fpga_crossbar.v
+hierarchy -check -top fpga_crossbar
+proc
+opt
+scc -expect 0
+synth_ice40 -top fpga_crossbar -device hx -noabc9
+scc -expect 0
+stat

@@ -26,7 +26,7 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1, 0.2, 0.3, 0.5 Done; 0.4 reopened for synthesis hardening; 0.6 ready) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | In Progress (0.1–0.5 Done; 0.6 ready) |
 | **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Planned |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
@@ -40,6 +40,7 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 - **Settled PSRR Ripple Replay:** Stage-1 buck settled past its `23 kHz` LC resonance (`352 µs`, `87.3 mVpp` steady ripple, `2.5 ns` PWL) quantifies `~24 dB` attenuation on unbuffered `50 Ω` AWG + Bias-T injection (requiring a low-Z buffer) and `~52 dB` ripple rejection (`~100 mV` IR drop at `10 mA`) with a `10 Ω / 10 µF` RC filter.
 - **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `0.00%` in a single batched `.ac` run.
 - **Target-Agnostic Adaptive Fuzzer:** Pure curvature/gradient acquisition (zero target leakage, verified under shifted `0.85 A` knee) concentrates `62.5%` of zoom samples around the saturation knee (`0.37 mA` `I_crit` error vs `2.13 mA` uniform) under hard SOA clamps.
+- **Synthesizable FPGA Soft Crossbar (P1.3 Package Locked):** Verified via `yosys synth_ice40` (`3,297` `SB_LUT4`, `6 × SB_RAM40_4K` `1024×24` circular pre-trigger BRAM LA, `24 × SB_IO`, `56` exact user IOs, `0` combinational loops, `0` latches — locking Rev-1 Digital Zone to `iCE40HX4K-TQ144` or ≥64-IO Gowin) with 8/8 `iverilog` tests passing over 12.5 MHz SPI.
 
 ---
 
