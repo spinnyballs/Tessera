@@ -1,8 +1,10 @@
 import { useMemo } from 'react'
-import type { BoardStateSnapshot, ZoneType } from '../types/bench'
+import type { BoardStateSnapshot, CatalogResponse, ZoneType } from '../types/bench'
+import { profileLabel, tapBudget } from '../lib/board'
 import { usePartitions, type CouplingMode } from '../hooks/usePartitions'
 
 interface MacroSheetProps {
+  catalog: CatalogResponse
   state: BoardStateSnapshot
   onOpenSchematic: () => void
 }
@@ -13,9 +15,6 @@ const COUPLING: Record<CouplingMode, { label: string; hint: string }> = {
   TWO_PORT: { label: '2-Port Load', hint: 'Power or load crossing modelled as a characterised 2-port' },
 }
 
-/** Rev-1 physical tap budget for the one HW board. */
-const AWG_BUDGET = 2
-const SCOPE_BUDGET = 4
 
 const BLOCK_W = 250
 const BLOCK_GAP = 170
@@ -25,7 +24,9 @@ const BLOCK_GAP = 170
  * Read-only for the circuit itself until the backend supports multi-board
  * coupling; choosing a coupling mode here is planning data only.
  */
-export function MacroSheet({ state, onOpenSchematic }: MacroSheetProps) {
+export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps) {
+  // Physical tap budget of the one HW board, from the board profile.
+  const { awg: AWG_BUDGET, scope: SCOPE_BUDGET } = tapBudget(catalog)
   const { part, subcctOf, setCoupling } = usePartitions(state.active_preset ?? 'custom')
   const ks = Array.from({ length: part.count }, (_, i) => i + 1)
   const hwK = ks.find((k) => part.exec[k] === 'HW') ?? null
@@ -150,7 +151,7 @@ export function MacroSheet({ state, onOpenSchematic }: MacroSheetProps) {
                 </div>
                 {blk.hw && (
                   <div className="pt-2 mt-1 border-t border-panel-800 space-y-1.5 font-mono text-[11px]" data-testid="tap-budget">
-                    <div className="text-[10px] text-panel-400">REV-1 TAP BUDGET</div>
+                    <div className="text-[10px] text-panel-400">TAP BUDGET · {profileLabel(catalog).toUpperCase()}</div>
                     <Budget label="AWG inputs" used={awgUsed} max={AWG_BUDGET} />
                     <Budget label="Scope outputs" used={scopeUsed} max={SCOPE_BUDGET} />
                   </div>
@@ -195,7 +196,7 @@ export function MacroSheet({ state, onOpenSchematic }: MacroSheetProps) {
         )}
         {(awgUsed > AWG_BUDGET || scopeUsed > SCOPE_BUDGET) && (
           <div className="rounded-md border border-safety-warn bg-safety-warn-bg p-2.5 text-[13px] text-safety-warn">
-            The HW board needs more taps than Rev-1 has ({AWG_BUDGET} AWG, {SCOPE_BUDGET} scope). Move a crossing to another mode or keep it inside one Sub-CCT.
+            The HW board needs more taps than this board has ({AWG_BUDGET} AWG, {SCOPE_BUDGET} scope). Move a crossing to another mode or keep it inside one Sub-CCT.
           </div>
         )}
       </aside>

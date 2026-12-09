@@ -14,7 +14,7 @@ EndpointTuple = Tuple[str, Union[int, str]]
 
 
 class PlaceTileRequest(BaseModel):
-    bay_id: str = Field(..., description="Target bay identifier (D0-D2, A0-A2, P0-P1)")
+    bay_id: str = Field(..., description="Target bay identifier (e.g. D0-D8, A0-A8, P0-P5 on the 24-bay board)")
     part_id: str = Field(..., description="Tile library part_id")
 
 
@@ -35,6 +35,10 @@ class ConnectNetRequest(BaseModel):
     est_current_ma: float = Field(default=1.0, ge=0.0)
     max_voltage_v: float = Field(default=3.3)
     min_voltage_v: float = Field(default=0.0)
+
+
+class BoardProfileRequest(BaseModel):
+    profile_id: str = Field(..., min_length=1, max_length=64)
 
 
 class EstopRequest(BaseModel):
@@ -106,6 +110,7 @@ class RoutingSnapshotModel(BaseModel):
 
 class BoardStateSnapshot(BaseModel):
     backend_mode: BackendMode
+    board_profile: str = "rev1"
     power_enabled: bool
     estop_latched: bool
     estop_reason: Optional[str] = None

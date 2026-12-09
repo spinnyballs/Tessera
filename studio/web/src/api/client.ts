@@ -105,6 +105,11 @@ export const benchApi = {
   clearEstop: () =>
     apiFetch<{ state: BoardStateSnapshot }>('/api/estop/clear', { method: 'POST' }),
   resetBoard: () => apiFetch<{ state: BoardStateSnapshot }>('/api/reset', { method: 'POST' }),
+  setBoardProfile: (profile_id: string) =>
+    apiFetch<{ state: BoardStateSnapshot }>('/api/board-profile', {
+      method: 'POST',
+      body: JSON.stringify({ profile_id }),
+    }),
   loadPreset: (preset_id: string) =>
     apiFetch<{ state: BoardStateSnapshot }>(`/api/presets/${encodeURIComponent(preset_id)}`, {
       method: 'POST',

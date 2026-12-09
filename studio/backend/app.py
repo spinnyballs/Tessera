@@ -15,6 +15,7 @@ from .schemas import (
     BoardStateSnapshot,
     CatalogResponse,
     ConnectNetRequest,
+    BoardProfileRequest,
     EstopRequest,
     FuzzerRequest,
     LogicAnalyzerRequest,
@@ -49,7 +50,7 @@ def create_app(
     app = FastAPI(
         title="Tessera Studio / BenchBackend API",
         version="0.7.0",
-        description="Pluggable Control OS daemon for Tessera 8-Bay Electronic Development Station",
+        description="Pluggable Control OS daemon for the Tessera Electronic Development Station",
     )
 
     sec = security or SecurityConfig.from_env()
@@ -186,6 +187,13 @@ def create_app(
     @app.post("/api/reset")
     async def reset_board() -> Dict[str, Any]:
         return await active_backend.reset_board()
+
+    @app.post("/api/board-profile")
+    async def set_board_profile(req: BoardProfileRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_board_profile(req.profile_id)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
 
     @app.post("/api/presets/{preset_id}")
     async def load_preset(preset_id: str) -> Dict[str, Any]:

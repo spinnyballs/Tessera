@@ -16,6 +16,7 @@ import {
 } from 'lucide-react'
 import { benchApi } from '../api/client'
 import { ABUS_LIMIT_V, FABRIC_ORDER, FABRIC_STYLES, fabricClass, type FabricClass } from '../lib/fabric'
+import { bayRange, fabricSummary, profileLabel, zoneBays } from '../lib/board'
 import type {
   BaySpecInfo,
   BoardStateSnapshot,
@@ -261,7 +262,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
   // the rest are safe only as long as they stay inside their declared envelope.
   const abusOverrides = useMemo(() => {
     const out: Record<string, { rails: number; nets: Array<{ name: string; over: boolean }> }> = {}
-    for (const bayId of ['A0', 'A1', 'A2']) {
+    for (const bayId of zoneBays(catalog, 'ANALOG')) {
       const rails = state.bay_rails[bayId] ?? {}
       const swing = Math.max(Math.abs(rails.VPOS ?? 0), Math.abs(rails.VNEG ?? 0))
       if (swing <= ABUS_LIMIT_V) continue
@@ -276,7 +277,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
       if (nets.length) out[bayId] = { rails: swing, nets }
     }
     return out
-  }, [state.bay_rails, state.routing, state.nets, ercNetCodes])
+  }, [catalog, state.bay_rails, state.routing, state.nets, ercNetCodes])
 
   const moveNetToHv = (netName: string) => {
     const net = state.nets.find((n) => n.name === netName)
@@ -295,9 +296,17 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
     })
   }
 
-  const digitalBays = ['D0', 'D1', 'D2']
-  const analogBays = ['A0', 'A1', 'A2']
-  const powerBays = ['P0', 'P1']
+  const digitalBays = zoneBays(catalog, 'DIGITAL')
+  const analogBays = zoneBays(catalog, 'ANALOG')
+  const powerBays = zoneBays(catalog, 'POWER')
+  const profiles = catalog.board_spec.profiles ?? []
+  const profileId = catalog.board_spec.profile_id ?? ''
+  const changeProfile = (id: string) => {
+    if (id === profileId || state.power_enabled) return
+    onAction(`board profile ${id}`, async () => {
+      await benchApi.setBoardProfile(id)
+    })
+  }
 
   const renderBayCard = (bayId: string) => {
     const bay: BaySpecInfo | undefined = catalog.board_spec.bays[bayId]
@@ -541,7 +550,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
         </div>
       </aside>
 
-      {/* CENTER: Interactive 8-Bay Rev-1 PCB Board + Live SVG Net/Parasitic Overlay */}
+      {/* CENTER: Interactive baseboard (bays from the board profile) + Live SVG Net/Parasitic Overlay */}
       <main className="flex-1 min-w-0 overflow-y-auto p-3 bg-panel-950 flex flex-col gap-2.5">
         {/* Draft Wire Builder Bar */}
         <div className="bezel rounded-md border border-panel-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap min-h-11">
@@ -632,10 +641,28 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           {/* Floating Parasitic Overlay Banner */}
           <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono z-10">
             <div className="flex items-center gap-2 text-panel-300">
-              <span className="font-sans text-[15px] font-semibold text-panel-50 whitespace-nowrap">Rev-1 baseboard</span>
-              <span className="text-panel-500 text-[10.5px]">
-                12 ABUS, 4 BRIDGE, 2 OD_BUS, 596 switches (6× CH446Q ±6 V), 2 HV_ABUS (4× ADG1414 ±15 V), iCE40HX4K
-              </span>
+              {profiles.length > 1 ? (
+                <label className="flex items-center gap-1.5 font-sans">
+                  <span className="sr-only">Board profile</span>
+                  <select
+                    data-testid="board-profile"
+                    value={profileId}
+                    disabled={state.power_enabled}
+                    title={state.power_enabled ? 'De-energize to change the board' : 'Changing the board clears tiles, rails and nets'}
+                    onChange={(e) => changeProfile(e.target.value)}
+                    className="bg-panel-900 border border-panel-700 rounded-md px-2 py-1 text-[14px] font-semibold text-panel-50 cursor-pointer disabled:cursor-not-allowed"
+                  >
+                    {profiles.map((p) => (
+                      <option key={p.id} value={p.id}>
+                        {p.name}
+                      </option>
+                    ))}
+                  </select>
+                </label>
+              ) : (
+                <span className="font-sans text-[15px] font-semibold text-panel-50 whitespace-nowrap">{profileLabel(catalog)}</span>
+              )}
+              <span className="text-panel-500 text-[10.5px]">{fabricSummary(catalog)}</span>
             </div>
             {activeAlloc && (
               <div
@@ -749,7 +776,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               <ZoneHeading
                 tone="bg-signal-400"
                 label="Digital"
-                bays="D0–D2"
+                bays={bayRange(digitalBays)}
                 detail="−0.3 to +3.6 V, FPGA soft crossbar, SN74CB3Q OD_BUS, P6–P8 bridge"
               />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
@@ -762,8 +789,8 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               <ZoneHeading
                 tone="bg-zone-analog"
                 label="Analog"
-                bays="A0–A2"
-                detail="±15 V rail pads, 6× CH446Q ±6 V matrix, 12 ABUS + 4 BRIDGE, 2 HV_ABUS ±15 V"
+                bays={bayRange(analogBays)}
+                detail={`±15 V rail pads, ${catalog.board_spec.ch446q_ic_count}× CH446Q ±6 V matrix, ${catalog.board_spec.num_analog_buses} ABUS + ${catalog.board_spec.num_bridge_lines} BRIDGE, ${catalog.board_spec.num_hv_abus} HV_ABUS ±15 V`}
               />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {analogBays.map(renderBayCard)}
@@ -775,7 +802,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               <ZoneHeading
                 tone="bg-zone-power"
                 label="Power"
-                bays="P0–P1"
+                bays={bayRange(powerBays)}
                 detail="±40 V / 5 A heavy contacts and power relays, P5–P6 bridged CTRL_FB"
               />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">

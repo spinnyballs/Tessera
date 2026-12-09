@@ -96,6 +96,10 @@ class BenchBackend(ABC):
     async def reset_board(self) -> Dict[str, Any]:
         """De-energize (if needed) and clear all tiles, rails, nets, and routes."""
 
+    async def set_board_profile(self, profile_id: str) -> Dict[str, Any]:
+        """Switch the board profile (e.g. ``rev1`` or ``tessera-24``); clears the board."""
+        raise NotImplementedError("This backend has a fixed board profile.")
+
     @abstractmethod
     async def load_preset(self, preset_id: str) -> Dict[str, Any]:
         """Load a named canonical bench scenario cleanly."""

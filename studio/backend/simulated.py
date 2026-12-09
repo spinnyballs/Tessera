@@ -29,6 +29,7 @@ if os.name == "nt" and _WIN_SIM_BIN.is_dir():
         os.environ["PATH"] = f"{_WIN_SIM_BIN}{os.pathsep}{_cur_path}"
 
 from virtual_bench.bench_api import VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A  # noqa: E402
+from virtual_bench.spec import BOARD_PROFILES, DEFAULT_STUDIO_PROFILE, build_board_spec  # noqa: E402
 from virtual_bench.fuzzer import (  # noqa: E402
     _eval_power_stage_spice_batch,
     characterize_and_cosim,
@@ -260,8 +261,9 @@ class SimulatedBackend(BenchBackend):
 
     backend_mode: BackendMode = "SIMULATED"
 
-    def __init__(self, *, load_default_preset: bool = False) -> None:
-        self._bench = VirtualBench()
+    def __init__(self, *, load_default_preset: bool = False, board_profile: Optional[str] = None) -> None:
+        profile = board_profile or os.environ.get("TESSERA_BOARD_PROFILE") or DEFAULT_STUDIO_PROFILE
+        self._bench = VirtualBench(build_board_spec(profile))
         self._state_lock = asyncio.Lock()
         self._sim_lock = asyncio.Lock()
         self._broadcaster: Optional[BroadcastCallback] = None
@@ -276,8 +278,8 @@ class SimulatedBackend(BenchBackend):
         self._record_event_sync(
             "INFO",
             "backend",
-            "Tessera SimulatedBackend initialized (Rev-1 8-Bay Digital Twin).",
-            {"backend_mode": self.backend_mode},
+            f"Tessera SimulatedBackend initialized ({self._bench.spec.name}).",
+            {"backend_mode": self.backend_mode, "board_profile": self._bench.spec.profile_id},
         )
         if load_default_preset:
             self._apply_preset_sync("erc_fault_demo")
@@ -326,6 +328,7 @@ class SimulatedBackend(BenchBackend):
         )
         return BoardStateSnapshot(
             backend_mode=self.backend_mode,
+            board_profile=self._bench.spec.profile_id,
             power_enabled=bool(raw["power_enabled"]),
             estop_latched=self._estop_latched,
             estop_reason=self._estop_reason,
@@ -403,6 +406,9 @@ class SimulatedBackend(BenchBackend):
                 "hv_abus_pins": list(bay.hv_abus_pins),
                 "has_power_relays": bool(bay.power_relay_pins),
                 "ina219_addr": bay.ina219_addr,
+                "module": bay.module,
+                "x_mm": bay.x_mm,
+                "y_mm": bay.y_mm,
                 "allowed_rails": list(ZONE_ALLOWED_RAILS[bay.zone]),
                 "voltage_limits": list(ZONE_VOLTAGE_LIMITS[bay.zone]),
             }
@@ -410,6 +416,10 @@ class SimulatedBackend(BenchBackend):
         }
         board_spec_payload = {
             "name": spec.name,
+            "profile_id": spec.profile_id,
+            "num_modules": spec.num_modules,
+            "profiles": [{"id": pid, "name": pname} for pid, pname in BOARD_PROFILES.items()],
+            "zone_bays": {z: spec.zone_bays(z) for z in ("DIGITAL", "ANALOG", "POWER")},
             "bays": bays_info,
             "num_analog_buses": spec.num_analog_buses,
             "num_bridge_lines": spec.num_bridge_lines,
@@ -698,6 +708,25 @@ class SimulatedBackend(BenchBackend):
             )
             snap = await self._broadcast_snapshot()
         return {"cleared": True, "state": snap.model_dump()}
+
+    async def set_board_profile(self, profile_id: str) -> Dict[str, Any]:
+        async with self._state_lock:
+            if profile_id not in BOARD_PROFILES:
+                raise ValueError(f"Unknown board profile '{profile_id}'. Available: {list(BOARD_PROFILES)}")
+            if self._bench.power_enabled:
+                raise RuntimeError(
+                    "Hardware interlock active: cannot change the board profile while the bench is energized."
+                )
+            self._bench = VirtualBench(build_board_spec(profile_id))
+            self._active_preset = None
+            await self._log_and_broadcast_event(
+                "INFO",
+                "board",
+                f"Board profile set to {self._bench.spec.name}; board cleared.",
+                {"board_profile": profile_id},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"board_profile": profile_id, "state": snap.model_dump()}
 
     async def load_preset(self, preset_id: str) -> Dict[str, Any]:
         async with self._state_lock:

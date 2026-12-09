@@ -47,6 +47,10 @@ export interface BaySpecInfo {
   hv_abus_pins: number[]
   has_power_relays: boolean
   ina219_addr: number | null
+  /** Module index within the board profile (0 on Rev-1). */
+  module?: number
+  x_mm?: number
+  y_mm?: number
   allowed_rails: string[]
   voltage_limits: [number, number]
 }
@@ -62,6 +66,10 @@ export interface CatalogResponse {
   backend_mode: BackendMode
   board_spec: {
     name: string
+    profile_id?: string
+    num_modules?: number
+    profiles?: Array<{ id: string; name: string }>
+    zone_bays?: Record<ZoneType, string[]>
     bays: Record<string, BaySpecInfo>
     num_analog_buses: number
     num_bridge_lines: number
@@ -169,6 +177,7 @@ export interface EventRecord {
 
 export interface BoardStateSnapshot {
   backend_mode: BackendMode
+  board_profile?: string
   power_enabled: boolean
   estop_latched: boolean
   estop_reason: string | null

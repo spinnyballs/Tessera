@@ -1586,3 +1586,78 @@ def test_p07_virtual_bench_hv_lane_and_spice_backannotation():
     hv_exp = next(e for e in exp.net_exports if e.net_name == "AMP_OUT")
     assert hv_exp.resource == "HV_ABUS0"
     assert "ADG1414_HV" in hv_exp.spice_text or "HV_ABUS0" in hv_exp.spice_text
+
+
+# ---------------------------------------------------------------------------
+# Board profiles (ADR-002): Rev-1 stays frozen, 24-bay 9D + 9A + 6P target board
+# ---------------------------------------------------------------------------
+
+
+def test_board_profiles_rev1_unchanged_and_24_bay_layout():
+    from virtual_bench.spec import (
+        BOARD_PROFILES,
+        PROFILE_REV1,
+        PROFILE_TESSERA24,
+        build_board_spec,
+        build_default_board_spec,
+    )
+
+    assert set(BOARD_PROFILES) == {PROFILE_REV1, PROFILE_TESSERA24}
+    rev1 = build_board_spec(PROFILE_REV1)
+    legacy = build_default_board_spec()
+    assert sorted(rev1.bays) == sorted(legacy.bays) == ["A0", "A1", "A2", "D0", "D1", "D2", "P0", "P1"]
+    assert rev1.total_crosspoint_switches() == 596
+    assert rev1.ch446q_ic_count() == 6
+    assert rev1.adg1414_ic_count() == 4
+    for bid, bay in legacy.bays.items():
+        assert (bay.x_mm, bay.y_mm, bay.ina219_addr, bay.span_2u_partner) == (
+            rev1.bays[bid].x_mm,
+            rev1.bays[bid].y_mm,
+            rev1.bays[bid].ina219_addr,
+            rev1.bays[bid].span_2u_partner,
+        )
+
+    t24 = build_board_spec(PROFILE_TESSERA24)
+    assert t24.zone_bays("DIGITAL") == [f"D{i}" for i in range(9)]
+    assert t24.zone_bays("ANALOG") == [f"A{i}" for i in range(9)]
+    assert t24.zone_bays("POWER") == [f"P{i}" for i in range(6)]
+    assert t24.num_modules == 3
+    # Each module is a Rev-1 bay group: same INA219 addresses per I2C segment, partners stay in-module.
+    for bay in t24.bays.values():
+        assert bay.module == int(bay.bay_id[1:]) // (2 if bay.zone == "POWER" else 3)
+        if bay.span_2u_partner:
+            assert t24.bays[bay.span_2u_partner].module == bay.module
+    assert len({(b.module, b.ina219_addr) for b in t24.bays.values()}) == 24
+    assert set(t24.rc_block_values) == set(t24.rc_blocks)
+
+    with pytest.raises(ValueError):
+        build_board_spec("nope")
+
+
+def test_24_bay_cross_module_nets_route_and_pass_erc():
+    from virtual_bench.spec import PROFILE_TESSERA24, build_board_spec
+
+    bench = VirtualBench(build_board_spec(PROFILE_TESSERA24))
+    bench.place_tile("D0", "RP2040_XIAO")
+    bench.place_tile("D8", "BME280_I2C")
+    bench.place_tile("A0", "OPA172_OPAMP")
+    bench.place_tile("A8", "PASSIVE_RC_PAIR")
+    for bay in ("D0", "D8"):
+        bench.set_rail(bay, "VDD_DIG", 3.3)
+        bench.set_rail(bay, "GND", 0.0)
+    bench.set_rail("A0", "VPOS", 12.0)
+    bench.set_rail("A0", "VNEG", -12.0)
+    bench.set_rail("A0", "GND", 0.0)
+    bench.connect_net(LogicalNet("SDA", [("D0", 1), ("D8", 1)], net_class="OPEN_DRAIN", max_voltage_v=3.3))
+    bench.connect_net(LogicalNet("IN", [("D0", 8), ("A0", 3)], max_voltage_v=3.3))
+    bench.connect_net(
+        LogicalNet("OUT", [("A0", 6), ("A8", 1), ("SCOPE_CH9", "IN")], max_voltage_v=10.0, min_voltage_v=-10.0)
+    )
+    routing = bench.route_all()
+    assert routing.success, routing.failed_nets
+    res = {a.net_name: a.resource for a in routing.allocations}
+    assert res["SDA"].startswith("OD_BUS")
+    assert res["OUT"].startswith("HV_ABUS")
+    report = bench.run_erc()
+    assert report.passed, [e.code for e in report.errors]
+    assert bench.energize()["energized"] is True

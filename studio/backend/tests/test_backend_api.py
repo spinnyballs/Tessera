@@ -22,16 +22,28 @@ STUDIO_ORIGIN = "http://127.0.0.1:5173"
 LOCAL_WS = "ws://127.0.0.1:8000"
 
 
-def _make_client(security: SecurityConfig | None = None) -> TestClient:
+PROFILES = ("tessera-24", "rev1")
+_PROFILE = {"id": PROFILES[0]}
+
+
+@pytest.fixture(autouse=True, params=PROFILES)
+def board_profile(request):
+    """Run every test on the Studio default (24-bay) and the Rev-1 proof profile."""
+    _PROFILE["id"] = request.param
+    yield request.param
+    _PROFILE["id"] = PROFILES[0]
+
+
+def _make_client(security: SecurityConfig | None = None, profile: str | None = None) -> TestClient:
     app = create_app(
-        SimulatedBackend(load_default_preset=False),
+        SimulatedBackend(load_default_preset=False, board_profile=profile or _PROFILE["id"]),
         serve_static=False,
         security=security or SecurityConfig.from_env(allowed_origins=None, allowed_hosts=None, api_token=""),
     )
     return TestClient(app, base_url=LOCAL_BASE)
 
 
-def test_health_and_catalog_contract():
+def test_health_and_catalog_contract(board_profile):
     client = _make_client()
     h = client.get("/api/health")
     assert h.status_code == 200
@@ -41,13 +53,28 @@ def test_health_and_catalog_contract():
     assert cat.status_code == 200
     data = cat.json()
     assert data["backend_mode"] == "SIMULATED"
-    assert len(data["board_spec"]["bays"]) == 8
-    assert data["board_spec"]["num_analog_buses"] == 12
-    assert data["board_spec"]["total_crosspoint_switches"] == 596
-    assert data["board_spec"]["ch446q_ic_count"] == 6
-    assert data["board_spec"]["num_hv_abus"] == 2
-    assert data["board_spec"]["adg1414_ic_count"] == 4
-    assert len(data["board_spec"]["hv_abus_taps"]) == 16
+    bs = data["board_spec"]
+    assert bs["profile_id"] == board_profile
+    assert {p["id"] for p in bs["profiles"]} == set(PROFILES)
+    if board_profile == "rev1":
+        assert len(bs["bays"]) == 8
+        assert [len(bs["zone_bays"][z]) for z in ("DIGITAL", "ANALOG", "POWER")] == [3, 3, 2]
+        assert bs["num_analog_buses"] == 12
+        assert bs["total_crosspoint_switches"] == 596
+        assert bs["ch446q_ic_count"] == 6
+        assert bs["num_hv_abus"] == 2
+        assert bs["adg1414_ic_count"] == 4
+        assert len(bs["hv_abus_taps"]) == 16
+    else:
+        assert len(bs["bays"]) == 24
+        assert bs["zone_bays"]["DIGITAL"] == [f"D{i}" for i in range(9)]
+        assert bs["zone_bays"]["ANALOG"] == [f"A{i}" for i in range(9)]
+        assert bs["zone_bays"]["POWER"] == [f"P{i}" for i in range(6)]
+        assert bs["num_modules"] == 3
+        assert {b["module"] for b in bs["bays"].values()} == {0, 1, 2}
+        assert bs["num_analog_buses"] == 36
+        assert bs["num_hv_abus"] == 6
+        assert len(bs["scope_channels"]) == 12 and len(bs["awg_channels"]) == 6
     assert data["zone_voltage_limits"]["ANALOG"] == [-15.0, 15.0]
     assert "HV_ANALOG" in data["net_classes"]
     assert len(data["tiles"]) == 13
@@ -306,3 +333,48 @@ def test_every_preset_loads_with_known_tiles():
     state = r.json()["state"]
     assert state["seated_tiles"]["A1"]["part_id"] == "INA219_CSA"
     assert state["erc"]["passed"] is True
+
+
+def test_board_profile_switch_and_interlock(board_profile):
+    client = _make_client()
+    other = "rev1" if board_profile == "tessera-24" else "tessera-24"
+    assert client.get("/api/state").json()["board_profile"] == board_profile
+    assert client.post("/api/board-profile", json={"profile_id": "nope"}).status_code == 400
+
+    r = client.post("/api/board-profile", json={"profile_id": other})
+    assert r.status_code == 200
+    assert r.json()["state"]["board_profile"] == other
+    assert client.get("/api/catalog").json()["board_spec"]["profile_id"] == other
+
+    # Interlock: no profile change while energized.
+    assert client.post("/api/presets/opamp_feedback_lab").status_code == 200
+    assert client.post("/api/energize").json()["result"]["energized"] is True
+    assert client.post("/api/board-profile", json={"profile_id": board_profile}).status_code == 409
+    client.post("/api/de-energize")
+    assert client.post("/api/board-profile", json={"profile_id": board_profile}).status_code == 200
+
+
+def test_24_bay_far_bays_route_and_pass_erc(board_profile):
+    if board_profile != "tessera-24":
+        pytest.skip("24-bay only")
+    client = _make_client()
+    for bay, part in (("D0", "RP2040_XIAO"), ("D8", "BME280_I2C"), ("A0", "OPA172_OPAMP"), ("A8", "PASSIVE_RC_PAIR")):
+        assert client.post("/api/tiles", json={"bay_id": bay, "part_id": part}).status_code == 200
+    for bay in ("D0", "D8"):
+        assert client.post("/api/rails", json={"bay_id": bay, "rail_name": "VDD_DIG", "voltage_v": 3.3}).status_code == 200
+        assert client.post("/api/rails", json={"bay_id": bay, "rail_name": "GND", "voltage_v": 0.0}).status_code == 200
+    for rail, v in (("VPOS", 5.0), ("GND", 0.0)):
+        assert client.post("/api/rails", json={"bay_id": "A0", "rail_name": rail, "voltage_v": v}).status_code == 200
+    nets = [
+        {"name": "SDA", "endpoints": [["D0", 1], ["D8", 1]], "net_class": "OPEN_DRAIN", "max_voltage_v": 3.3},
+        {"name": "SCL", "endpoints": [["D0", 2], ["D8", 2]], "net_class": "OPEN_DRAIN", "max_voltage_v": 3.3},
+        {"name": "FB", "endpoints": [["A0", 2], ["A8", 2], ["SCOPE_CH9", "IN"]], "max_voltage_v": 5.0},
+    ]
+    for n in nets:
+        assert client.post("/api/nets", json=n).status_code == 200
+    route = client.post("/api/route").json()["routing"]
+    assert route["success"] is True, route["failed_nets"]
+    allocs = {a["net_name"]: a["resource"] for a in route["allocations"]}
+    assert set(allocs) == {"SDA", "SCL", "FB"}
+    erc = client.post("/api/erc").json()["erc"]
+    assert erc["passed"] is True, erc
