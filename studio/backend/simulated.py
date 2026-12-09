@@ -48,6 +48,7 @@ from virtual_bench.spice_sim import (  # noqa: E402
 )
 
 from .base import BenchBackend, BroadcastCallback
+from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
     BackendMode,
     BoardStateSnapshot,
@@ -160,6 +161,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
             {"name": "CSA_OUT_SCOPE", "endpoints": [("A1", 1), ("SCOPE_CH1", "IN")], "max_voltage_v": 5.0},
         ],
     },
+    "dual_fan_demo": DUAL_FAN_DEMO_PRESET,
 }
 
 
@@ -358,6 +360,12 @@ class SimulatedBackend(BenchBackend):
         if preset_id not in PRESETS:
             raise ValueError(f"Unknown preset '{preset_id}'. Available: {list(PRESETS.keys())}")
         preset = PRESETS[preset_id]
+        needs = preset.get("board_profile")
+        if needs and needs != self._bench.spec.profile_id:
+            raise ValueError(
+                f"Preset '{preset_id}' needs the '{needs}' board profile "
+                f"(current: '{self._bench.spec.profile_id}'). Switch profile first."
+            )
         if self._bench.power_enabled:
             self._bench.de_energize()
         self._bench.clear_board()
@@ -458,6 +466,7 @@ class SimulatedBackend(BenchBackend):
                     has_intentional_fault=bool(cfg.get("has_intentional_fault", False)),
                 )
                 for pid, cfg in PRESETS.items()
+                if cfg.get("board_profile") in (None, spec.profile_id)
             ],
         )
 

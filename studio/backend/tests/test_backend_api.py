@@ -378,3 +378,36 @@ def test_24_bay_far_bays_route_and_pass_erc(board_profile):
     assert set(allocs) == {"SDA", "SCL", "FB"}
     erc = client.post("/api/erc").json()["erc"]
     assert erc["passed"] is True, erc
+
+
+def test_dual_fan_demo_preset(board_profile):
+    """Dual-fan reference design (docs/designs/dual-fan-demo): 24-bay only, one intended ERC fault."""
+    client = _make_client()
+    listed = {p["id"] for p in client.get("/api/catalog").json()["presets"]}
+    if board_profile != "tessera-24":
+        assert "dual_fan_demo" not in listed
+        r = client.post("/api/presets/dual_fan_demo")
+        assert r.status_code == 400 and "tessera-24" in r.text
+        return
+
+    assert "dual_fan_demo" in listed
+    state = client.post("/api/presets/dual_fan_demo").json()["state"]
+    assert len(state["seated_tiles"]) == 18  # 20 bays: two 2U tiles span D0+D1 and D3+D4
+    routing = state["routing"]
+    assert routing["success"] is True, routing["failed_nets"]
+    # The only ERC errors are the missing 1.8 V <-> 3.3 V level shifter on the SHT40's I2C pins.
+    errs = state["erc"]["errors"]
+    assert {(e["code"], e["bay_id"], e["net_name"]) for e in errs} == {
+        ("PIN_ESD_OVERVOLTAGE", "D2", "I2C_SDA"),
+        ("PIN_ESD_OVERVOLTAGE", "D2", "I2C_SCL"),
+    }
+    blocked = client.post("/api/energize").json()
+    assert blocked["result"]["energized"] is False
+
+    # Documented fix: run the SHT40 at 3.3 V, then ERC passes and the bench energizes.
+    assert client.post("/api/rails", json={"bay_id": "D2", "rail_name": "VDD_DIG", "voltage_v": 3.3}).status_code == 200
+    client.post("/api/route")
+    erc = client.post("/api/erc").json()["erc"]
+    assert erc["passed"] is True, erc
+    assert erc["warnings"] == []
+    assert client.post("/api/energize").json()["result"]["energized"] is True
