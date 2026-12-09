@@ -10,8 +10,8 @@
  *
  * The look is a bench instrument front panel: neutral graphite panels,
  * recessed readout wells, DIN-style condensed legends and monospace numerics.
- * Colour carries meaning only: zones (digital = signal, analog = amber,
- * power = rose), safety state (emerald live, amber blocked, red E-STOP).
+ * Colour carries meaning only: zones (digital = signal, analog = violet,
+ * power = rose) and safety state (locked tokens below).
  */
 @theme {
   --font-sans: "Barlow Semi Condensed", ui-sans-serif, system-ui, sans-serif;
@@ -49,6 +49,32 @@
 
   /* Readout well (LCD) */
   --color-well: #0a0c0a;
+}
+
+/*
+ * Locked safety tokens. `@theme inline` bakes the literal values into the
+ * generated utilities (bg-safety-*, text-safety-*), so a theme that overrides
+ * CSS variables can never recolour a hazard. Keep these out of any theme file,
+ * and do not reuse these hues for zones, wires or data series.
+ */
+@theme inline {
+  --color-safety-estop: #c4242b;
+  --color-safety-estop-hi: #ff6b6f;
+  --color-safety-live: #34d399;
+  --color-safety-live-bg: #0d2a1f;
+  --color-safety-warn: #f5a524;
+  --color-safety-warn-bg: #2b2110;
+  --color-safety-soa: #e040fb;
+}
+
+/*
+ * Zone colours (themeable). Analog is violet, not amber, so a zone stripe
+ * never reads as an ERC warning.
+ */
+@theme {
+  --color-zone-digital: #4fb3da;
+  --color-zone-analog: #b49cff;
+  --color-zone-power: #f0839a;
 }
 
 @layer base {
