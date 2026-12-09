@@ -7,11 +7,6 @@ const COPY: Partial<Record<StudioView, { title: string; body: string; stage: str
     stage: 'Stage 4',
     body: 'Each Sub-CCT as a macro block with its boundary ports (AWG Replay, Scope → PWL, 2-Port Load) and the Rev-1 tap budget. Read-only until the backend supports multi-board coupling.',
   },
-  schematic: {
-    title: 'Sub-CCT Schematic',
-    stage: 'Stage 3',
-    body: 'Editable schematic of the circuit or one Sub-CCT, with lasso partitioning and live V, mA and H/L badges on pins and nets.',
-  },
 }
 
 /** Placeholder for document tabs that later redesign stages fill in. */

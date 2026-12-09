@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, X } from 'lucide-react'
 import { benchApi, getWebSocketUrl } from './api/client'
 import { BoardCanvas } from './components/BoardCanvas'
+import { SchematicView } from './components/SchematicView'
 import { EventConsole } from './components/EventConsole'
 import { InstrumentRack } from './components/InstrumentRack'
 import { StudioHeader, type StudioView } from './components/shell/StudioHeader'
@@ -195,6 +196,8 @@ export default function App() {
         </div>
       ) : activeView === 'floorplan' ? (
         <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
+      ) : activeView === 'schematic' ? (
+        <SchematicView state={state} />
       ) : activeView === 'instruments' ? (
         <InstrumentRack state={state} onError={(m) => setErrorBanner(m)} />
       ) : (
