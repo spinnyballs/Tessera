@@ -1,0 +1,467 @@
+* Tessera reference design: dual-fan thermal + light PWM controller
+*
+* Whole-design reference deck for the 0.10 import -> partition -> evaluate pipeline
+* (ADR-002, issues #43-#48). Self-contained: every model and subcircuit is inline, there
+* is no .control block, and every result is a .meas line, so the deck runs in the
+* stage-1 sandbox (batch ngspice) as it is:
+*
+*     ngspice -b dual_fan_demo.cir
+*
+* Design (see README.md in this folder for the block diagram and the Delta-audit table):
+*   24 V in -> TPS5430 buck 12 V (fan 2) and TPS5430 buck 5 V (fan 1, LDOs, analog)
+*   5 V -> TLV755 LDO 3.3 V (MCU, ADC) -> TLV755 LDO 1.8 V (SHT40 cold-junction sensor)
+*   K thermocouple (41 uV/C, the mV path) -> RC filter -> 3-op-amp INA (OPA172 x3, G=666)
+*   Photodiode (50 nA/lux) -> OPA172 transimpedance amp (47k)
+*   Fan-1 shunt (0.1 R) -> INA180A2 (50 V/V)
+*   ADS1115 (16 bit, +/-4.096 V FSR) -> RP2040 fan curve -> two 25 kHz PWM outputs
+*   PWM 3.3 V -> gate driver at 5 V -> low-side MOSFET + flyback diode -> fans (tach read back)
+*   1.8 V <-> 3.3 V I2C through an NMOS level shifter
+*
+* Time base: electrical behaviour runs in real time (500 kHz bucks, 25 kHz PWM). The
+* temperature and light stimuli and the fan rotor inertia are TIME-COMPRESSED so four
+* operating points fit in 32 ms. Tach frequencies are real (2 pulses per revolution).
+*
+*   segment  time       hot junction  light    expected duty fan1 / fan2
+*   S1       0-8 ms     25 C          800 lux  25 %  /  0 %
+*   S2       8-16 ms    45 C          800 lux  62.5% / 40 %
+*   S3       16-24 ms   45 C           50 lux  62.5% / 16 %
+*   S4       24-32 ms   65 C           50 lux  100 % / 40 %
+*
+* Part names in subcircuit names (TPS5430, OPA172, LM358, INA180, ADS1115, RP2040,
+* SHT40) and the 10uH / 0.1 R values let the Studio import wizard map parts to tiles.
+
+* ======================================================================
+* Design parameters
+* ======================================================================
+.param VIN_NOM=24
+.param SEEBECK=41u
+.param TCJ_C=25
+.param RG_INA=150
+.param RF_INA=49.9k
+.param G_INA={1+2*RF_INA/RG_INA}
+.param VREF_INA=0.2519
+.param RESP_PD=50n
+.param RF_TIA=47k
+.param LSB_ADC=125u
+.param F_PWM=25k
+* Parasitic coupling from the fan-2 switch node onto the thermocouple + lead (0 = none)
+.param C_PWM_TC=0.5p
+* Op-amp input offsets (0 = nominal design; OPA172 typ 0.2 mV, max 1 mV)
+.param VOS_U1=0 VOS_U2=0 VOS_U3=0 VOS_U4=0
+
+* ======================================================================
+* Models
+* ======================================================================
+.model B340A D(IS=5u RS=25m N=1.05 CJO=200p M=0.5 BV=40 IBV=1m)
+.model SS14 D(IS=1u RS=40m N=1.0 CJO=110p M=0.5 BV=40 IBV=1m)
+.model DESD D(IS=1e-14 RS=10 N=1 CJO=2p)
+.model DCLAMP D(IS=1e-12 N=0.2 RS=1)
+.model SWHS SW(VT=0.5 VH=0.05 RON=0.11 ROFF=10Meg)
+.model SWOD SW(VT=0.5 VH=0.05 RON=20 ROFF=100Meg)
+.model SWSH SW(VT=0.5 VH=0.05 RON=10 ROFF=1T)
+.model AO3400 VDMOS(Rg=3 Vto=1.1 Rd=10m Rs=8m Rb=15m Kp=40 Cgdmax=0.3n Cgdmin=0.05n
++ Cgs=0.5n Cjo=0.12n Is=1p ksubthres=0.1 Vds=30)
+.model DMG1012T VDMOS(Rg=5 Vto=0.75 Rd=0.2 Rs=0.2 Rb=0.3 Kp=1.2 Cgdmax=20p Cgdmin=5p
++ Cgs=40p Cjo=20p Is=1e-13 ksubthres=0.1 Vds=20)
+
+* ======================================================================
+* Generic op-amp macromodel: single-pole gm stage, slew limit, rail clamps
+*   GBW: gain-bandwidth (Hz); SR: slew rate (V/s); VOS: input offset (V)
+*   DOH/DOL: output headroom to V+ / V- (V); PSRR: input-referred supply coupling (V/V)
+* ======================================================================
+.subckt OPAMP_MACRO inp inn vcc vee out GBW=10Meg SR=10Meg VOS=0 DOH=0.02 DOL=0.02 PSRR=1u
++ IQ=1.6m RO=60
+.param GM=1m
+.param CC={GM/(6.2832*GBW)}
+.param VLIM={SR*CC/GM}
+Bin  vdi 0 V=max(min(v(inp,inn)+VOS+PSRR*(v(vcc,vee)-5), VLIM), -VLIM)
+Gm   0 n1 vdi 0 {GM}
+Cc   n1 0 {CC}
+Rn   n1 0 1G
+Ehi  hi 0 vcc 0 1
+Elo  lo 0 vee 0 1
+Dhi  n1 hi DCLAMP
+Dlo  lo n1 DCLAMP
+Bout oi 0 V=max(min(v(n1), v(vcc)-DOH), v(vee)+DOL)
+Ro   oi out {RO}
+Rq   vcc vee {5/IQ}
+.ends OPAMP_MACRO
+
+* TI OPA172: 36 V, 10 MHz, 10 V/us, rail-to-rail output (pins: in+ in- V+ V- out)
+.subckt OPA172 inp inn vcc vee out VOS=0
+X1 inp inn vcc vee out OPAMP_MACRO GBW=10Meg SR=10Meg VOS={VOS} DOH=0.02 DOL=0.02 IQ=1.6m
+.ends OPA172
+
+* LM358 (one section): 0.7 MHz, 0.3 V/us, output to V- but only to V+ - 1.5 V
+.subckt LM358 inp inn vcc vee out VOS=0
+X1 inp inn vcc vee out OPAMP_MACRO GBW=0.7Meg SR=0.3Meg VOS={VOS} DOH=1.5 DOL=0.005 IQ=0.35m RO=100
+.ends LM358
+
+* ======================================================================
+* POWER: TPS5430 3 A 500 kHz buck (1.221 V reference, 87 % max duty), behavioural.
+*   Fixed 500 kHz PWM with input feed-forward duty (10 % margin). At each clock edge a
+*   sampled FB comparator decides whether the cycle runs or is skipped (FB above the
+*   soft-start reference). This gives the right switching frequency, soft start and
+*   light-load pulse skipping; it does NOT model the TPS5430's internal voltage-mode
+*   compensation, so ripple shape and load-step recovery are approximate.
+*   pins: VIN PH GND FB ENA.  VNOM = nominal output (sets the feed-forward duty)
+* ======================================================================
+.subckt TPS5430 vin ph gnd fb ena VNOM=5 TSS=3m FSW=500k
+Ren  ena vin 1Meg
+Ben  en gnd V=v(ena,gnd) > 1.3 ? 1 : 0
+* linear soft start: the reference ramps 0 -> 1.221 V in TSS once enabled
+Gss  gnd ss value={v(en,gnd) > 0.5 ? (v(ss,gnd) < 1.221 ? 1.221*1n/TSS : 0) : -1m*v(ss,gnd)}
+Css  ss gnd 1n
+Rss  ss gnd 1G
+Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 0 {1/FSW})
+Bduty duty gnd V=v(en,gnd)*min(1.1*VNOM/max(v(vin,gnd), 1), 0.87)
+* sample (FB < reference) for 20 ns at each clock edge and hold it for the cycle
+Vclk clk gnd PULSE(0 1 0 1n 1n 20n {1/FSW})
+Bcmp cmp gnd V=v(fb,gnd) < v(ss,gnd) ? 1 : 0
+Ssh  cmp q clk gnd SWSH
+Cq   q gnd 10p
+Bgate gate gnd V=(v(q,gnd) > 0.5 && v(duty,gnd) > v(ramp,gnd)) ? 1 : 0
+S1   vin ph gate gnd SWHS
+Rq   vin gnd 8k
+.ends TPS5430
+
+* Complete buck stage: controller, catch diode, 10 uH inductor, output caps, FB divider
+.subckt BUCK_STAGE vin vout gnd ena RTOP=88.7k RBOT=10k VNOM=12
+XU   vin ph gnd fb ena TPS5430 VNOM={VNOM}
+D1   gnd ph B340A
+L1   ph lx 10uH
+RL1  lx vout 25m
+Cin  vin cinx 10u
+RCin cinx gnd 5m
+Co1  vout co1x 47u
+RCo1 co1x gnd 80m
+Co2  vout co2x 10u
+RCo2 co2x gnd 5m
+Rtop vout fb {RTOP}
+Rbot fb gnd {RBOT}
+.ends BUCK_STAGE
+
+* ======================================================================
+* POWER: TLV755 500 mA LDO (pins: IN OUT GND), 60 dB PSRR, 0.24 V dropout, 50 mOhm out
+* ======================================================================
+.subckt TLV755 in out gnd VOUT=3.3 DROP=0.24
+Bset set gnd V=min(VOUT + 1m*(v(in,gnd)-VOUT-1), max(v(in,gnd)-DROP, 0))
+Rout set out 0.05
+Co   out gnd 1u
+Rq   in gnd 50k
+.ends TLV755
+
+* ======================================================================
+* SENSOR: type-K thermocouple, hot junction t_hot (V = degC), cold junction t_cj (V = degC)
+* ======================================================================
+.subckt TC_TYPE_K tp tn t_hot t_cj SEEBECK=41u RLEAD=5
+Btc  tpi tni V=SEEBECK*(v(t_hot)-v(t_cj))
+Rlp  tpi tp {RLEAD}
+Rln  tni tn {RLEAD}
+.ends TC_TYPE_K
+
+* SENSOR: photodiode (BPW34-class) in photovoltaic mode. lux node in V = lux.
+.subckt PHOTODIODE k a lux RESP=50n
+Gph  k a lux 0 {RESP}
+Dj   a k DPD
+.model DPD D(IS=2n N=1.1 CJO=70p M=0.5 BV=32)
+.ends PHOTODIODE
+
+* SENSOR: Sensirion SHT40 on the 1.8 V rail. tcj_c is the temperature it reports over
+* I2C (V = degC, 0.01 C steps). It acks by pulling SDA low during the I2C burst.
+.subckt SHT40 sda scl vdd gnd t_amb tcj_c
+Dsp  sda vdd DESD
+Dsn  gnd sda DESD
+Dcp  scl vdd DESD
+Dcn  gnd scl DESD
+Vack ack gnd PULSE(0 1 3.01m 20n 20n 9.98u 20u 50)
+Sack sda gnd ack gnd SWOD
+Btcj tcj_c gnd V=floor(v(t_amb,gnd)*100+0.5)/100
+Rq   vdd gnd 4.5k
+.ends SHT40
+
+* ======================================================================
+* ANALOG: 3-op-amp instrumentation amp (pins: IN+ IN- REF OUT V+ GND)
+*   G = 1 + 2*RF/RG; difference stage 4 x 10k, unity gain
+* ======================================================================
+.subckt INAMP_3OA inp inn ref out vdd gnd RF=49.9k RG=150 RD=10k VOS1=0 VOS2=0 VOS3=0
+XU1  inp n1m vdd gnd s1p OPA172 VOS={VOS1}
+XU2  inn n2m vdd gnd s1n OPA172 VOS={VOS2}
+RF1  s1p n1m {RF}
+RG   n1m n2m {RG}
+RF2  s1n n2m {RF}
+RD1  s1n dm {RD}
+RD2  dm out {RD}
+RD3  s1p dp {RD}
+RD4  dp ref {RD}
+XU3  dp dm vdd gnd out OPA172 VOS={VOS3}
+.ends INAMP_3OA
+
+* ANALOG: transimpedance amp for the photodiode (pins: IN OUT V+ GND)
+.subckt LIGHT_TIA in out vdd gnd RF=47k CF=10n VOS=0
+XU4  gnd in vdd gnd out OPA172 VOS={VOS}
+Rf   out in {RF}
+Cf   out in {CF}
+.ends LIGHT_TIA
+
+* ANALOG: references from the 3.3 V LDO, buffered by an LM358 (VCM 2.5 V, REF 0.25 V)
+.subckt REF_BUFFERS v33 vdd gnd vcm vref
+R1   v33 vcmd 10k
+R2   vcmd gnd 31.6k
+C1   vcmd gnd 1u
+XU5A vcmd vcm vdd gnd vcm LM358
+R3   v33 vrefd 12.1k
+R4   vrefd gnd 1k
+C2   vrefd gnd 1u
+XU5B vrefd vref vdd gnd vref LM358
+.ends REF_BUFFERS
+
+* ANALOG: TI INA180A2 current-sense amp, 50 V/V, 210 kHz (pins: IN+ IN- OUT V+ GND)
+.subckt INA180A2 inp inn out vs gnd GAIN=50
+Bamp oa gnd V=max(min(GAIN*v(inp,inn), v(vs,gnd)-0.03), 0.002)
+Rbw  oa ob 1k
+Cbw  ob gnd 758p
+Eo   out gnd ob gnd 1
+Rip  inp gnd 200k
+Rin  inn gnd 200k
+Rq   vs gnd 12.7k
+.ends INA180A2
+
+* ======================================================================
+* DIGITAL: TI ADS1115, single-ended, +/-4.096 V FSR (125 uV LSB). Codes are node
+* voltages (V = code). Input ESD diodes to VDD/GND; ~6 MOhm input impedance.
+* ======================================================================
+.subckt ADS1115 ain0 ain1 ain2 code0 code1 code2 vdd gnd LSB=125u
+D0p  ain0 vdd DESD
+D0n  gnd ain0 DESD
+D1p  ain1 vdd DESD
+D1n  gnd ain1 DESD
+D2p  ain2 vdd DESD
+D2n  gnd ain2 DESD
+R0   ain0 gnd 6Meg
+R1   ain1 gnd 6Meg
+R2   ain2 gnd 6Meg
+B0   code0 gnd V=floor(min(max(v(ain0,gnd), 0), 4.096-LSB)/LSB)
+B1   code1 gnd V=floor(min(max(v(ain1,gnd), 0), 4.096-LSB)/LSB)
+B2   code2 gnd V=floor(min(max(v(ain2,gnd), 0), 4.096-LSB)/LSB)
+Rq   vdd gnd 16.5k
+.ends ADS1115
+
+* DIGITAL: RP2040 running the fan curve. Reads ADC codes and the SHT40 temperature,
+* outputs two 25 kHz PWM lines (3.3 V), the 12 V buck enable, and an I2C SCL burst.
+*   fan 1 duty = 25 % below 30 C, linear to 100 % at 60 C
+*   fan 2 duty = 0 below 35 C, linear to 100 % at 60 C, times a light factor
+*                (0.4 in the dark at <=100 lux, 1.0 at >=500 lux)
+.subckt RP2040 code_t code_l code_i tcj_c tach1 tach2 pwm1 pwm2 en12 scl vdd gnd
++ G=666.33 VREF=0.2519 SEEB=41u LSB=125u RTIA=47k RESP=50n FPWM=25k
+Btc  t_c gnd V=v(tcj_c,gnd) + ((v(code_t,gnd)*LSB - VREF)/G)/SEEB
+Blux lux_m gnd V=max(v(code_l,gnd)*LSB/RTIA/RESP, 0)
+Bd1  d1 gnd V=0.25 + 0.75*min(max((v(t_c,gnd)-30)/30, 0), 1)
+Bd2  d2 gnd V=min(max((v(t_c,gnd)-35)/25, 0), 1)*(0.4 + 0.6*min(max((v(lux_m,gnd)-100)/400, 0), 1))
+Vrmp rmp gnd PULSE(0 1 0 {1/FPWM-10n} 10n 0 {1/FPWM})
+Bp1  p1 gnd V=v(d1,gnd) > v(rmp,gnd) ? v(vdd,gnd) : 0
+Bp2  p2 gnd V=v(d2,gnd) > v(rmp,gnd) ? v(vdd,gnd) : 0
+Rp1  p1 pwm1 50
+Rp2  p2 pwm2 50
+* tach inputs: 10k pull-ups to 3.3 V (open-collector fan tach)
+Rt1  tach1 vdd 10k
+Rt2  tach2 vdd 10k
+Ct1  tach1 gnd 100p
+Ct2  tach2 gnd 100p
+* power sequencing: enable the 12 V buck 2 ms after 3.3 V is good
+Ben  enr gnd V=(time > 2m && v(vdd,gnd) > 3.0) ? v(vdd,gnd) : 0
+Ren  enr en12 1k
+Cen  en12 gnd 1n
+* I2C SCL burst, 100 kHz, 3.0-4.0 ms (open drain)
+Vscl sclc gnd PULSE(0 1 3m 20n 20n 4.98u 10u 100)
+Sscl scl gnd sclc gnd SWOD
+Rq   vdd gnd 132
+.ends RP2040
+
+* DIGITAL: bidirectional I2C level shifter, one NMOS per line (gate at 1.8 V)
+.subckt I2C_LSHIFT sda_h scl_h sda_l scl_l vh vl gnd
+M1   sda_h vl sda_l sda_l DMG1012T
+M2   scl_h vl scl_l scl_l DMG1012T
+Rph1 sda_h vh 4.7k
+Rph2 scl_h vh 4.7k
+Rpl1 sda_l vl 4.7k
+Rpl2 scl_l vl 4.7k
+Cb1  sda_h gnd 50p
+Cb2  scl_h gnd 50p
+Cb3  sda_l gnd 30p
+Cb4  scl_l gnd 30p
+.ends I2C_LSHIFT
+
+* ======================================================================
+* DRIVERS: 3.3 V PWM -> 5 V gate driver (level shift) -> low-side MOSFET + flyback diode
+*   pins: PWM_IN FAN+ FAN- VDRV GND
+* ======================================================================
+.subckt FAN_LS_DRIVER pwm fanp fann vdrv gnd
+Bdrv gd gnd V=v(pwm,gnd) > 1.6 ? v(vdrv,gnd) : 0
+Rdrv gd g 4.7
+M1   fann g gnd AO3400
+Dfb  fann fanp SS14
+Rq   vdrv gnd 16.7k
+.ends FAN_LS_DRIVER
+
+* LOAD: brushless DC fan with tach. Rotor speed w is normalised (1 = rated rpm);
+* electrical: winding R + L + back-EMF; mechanical: tau*dw/dt = i/IR - w^2 (fan load).
+*   TAU is time-compressed (real fans: 0.3-1 s).
+.subckt FAN_BLDC fp fn tach VR=12 IR=0.25 RPM=3000 TAU=2m LW=2m
+.param RW={VR/(4*IR)}
+.param KE={VR-IR*RW}
+Lw   fp nw {LW}
+Rw   nw ne {RW}
+Bemf ne ni V=KE*v(w)
+Vim  ni fn DC 0
+Bmech 0 w I={1m/TAU*(max(i(Vim),0)/IR - v(w)*v(w))}
+Cw   w 0 1m
+Rw0  w 0 1G
+* tach: 2 pulses per revolution, open collector
+Bph  0 ph I={1n*v(w)*RPM/60*2}
+Cph  ph 0 1n
+Rph  ph 0 1T
+Btg  tg 0 V=sin(6.2832*v(ph)) > 0 ? 1 : 0
+Stach tach 0 tg 0 SWOD
+.ends FAN_BLDC
+
+* ======================================================================
+* Top level
+* ======================================================================
+* --- stimuli: supply, temperatures (V = degC), light (V = lux)
+* 24 V supply ramps up in 0.5 ms (power-on), so the operating point is the unpowered board
+VIN   vin_src 0 PWL(0 0 0.5m {VIN_NOM})
+VIIN  vin_src vin_s DC 0
+RSRC  vin_s vin24 50m
+CBULK vin24 cbx 100u
+RCBX  cbx 0 30m
+VTH   t_hot 0 PWL(0 25 8m 25 8.2m 45 24m 45 24.2m 65 32m 65)
+VTA   t_amb 0 DC {TCJ_C}
+VLUX  lux 0 PWL(0 800 16m 800 16.2m 50 32m 50)
+
+* --- POWER: two buck stages and two LDOs
+XB12  vin24 v12 0 en12 BUCK_STAGE RTOP=88.7k RBOT=10k VNOM=12
+XB5   vin24 v5 0 vin24 BUCK_STAGE RTOP=30.9k RBOT=10k VNOM=5
+* 12 V minimum load (5 mA) keeps the buck out of deep pulse skipping with fan 2 off
+RPL12 v12 0 2.4k
+XLDO3 v5 v3v3 0 TLV755 VOUT=3.3
+XLDO1 v3v3 v1v8 0 TLV755 VOUT=1.8
+* analog supply: 5 V through a 10 R / 47 uF filter
+RAF   v5 avdd 10
+CAF   avdd cafx 47u
+RCAF  cafx 0 0.2
+
+* --- SENSORS + ANALOG: thermocouple -> RC filter -> INA
+* TC- is biased at VCM (2.5 V)
+XTC   tc_p vcm t_hot t_amb TC_TYPE_K SEEBECK={SEEBECK}
+CPAR  fan2_n tc_p {C_PWM_TC}
+RTF1  tc_p tcf_p 1k
+RTF2  vcm tcf_n 1k
+CTF   tcf_p tcf_n 100n
+XREF  v3v3 avdd 0 vcm vref_ina REF_BUFFERS
+XINA  tcf_p tcf_n vref_ina temp_amp avdd 0 INAMP_3OA RF={RF_INA} RG={RG_INA} VOS1={VOS_U1} VOS2={VOS_U2} VOS3={VOS_U3}
+RAA1  temp_amp temp_out 1k
+CAA1  temp_out 0 100n
+
+* --- SENSORS + ANALOG: photodiode -> TIA
+XPD   pd_k 0 lux PHOTODIODE RESP={RESP_PD}
+XTIA  pd_k light_tia avdd 0 LIGHT_TIA RF={RF_TIA} CF=10n VOS={VOS_U4}
+RAA2  light_tia light_out 1k
+CAA2  light_out 0 100n
+
+* --- DRIVERS + LOADS: fan 1 (5 V) and fan 2 (12 V), high-side shunts, low-side switches
+RSH1  v5 fan1_s 0.1
+VIS1  fan1_s fan1_p DC 0
+XINA180 v5 fan1_s imon_raw v3v3 0 INA180A2
+RAA3  imon_raw imon 1k
+CAA3  imon 0 100n
+XDRV1 pwm1 fan1_p fan1_n v5 0 FAN_LS_DRIVER
+XFAN1 fan1_p fan1_n tach1 FAN_BLDC VR=5 IR=0.2 RPM=4000 TAU=2m LW=1m
+* local bulk caps at each fan feed absorb the 25 kHz PWM current pulses
+CFB1  v5 cfb1x 100u
+RCFB1 cfb1x 0 0.15
+CFB2  v12 cfb2x 220u
+RCFB2 cfb2x 0 0.12
+RSH2  v12 fan2_s 0.1
+VIS2  fan2_s fan2_p DC 0
+XDRV2 pwm2 fan2_p fan2_n v5 0 FAN_LS_DRIVER
+XFAN2 fan2_p fan2_n tach2 FAN_BLDC VR=12 IR=0.25 RPM=3000 TAU=2m LW=2m
+
+* --- DIGITAL: ADC, MCU, SHT40 on 1.8 V through the level shifter
+XADC  temp_out light_out imon code_t code_l code_i v3v3 0 ADS1115
+XMCU  code_t code_l code_i tcj_c tach1 tach2 pwm1 pwm2 en12 scl_h v3v3 0 RP2040
++ G={G_INA} VREF={VREF_INA} SEEB={SEEBECK} RTIA={RF_TIA} RESP={RESP_PD} FPWM={F_PWM}
+XLS   sda_h scl_h sda_l scl_l v3v3 v1v8 0 I2C_LSHIFT
+XSHT  sda_l scl_l v1v8 0 t_amb tcj_c SHT40
+
+* ======================================================================
+* Analyses
+* ======================================================================
+.options reltol=2e-3 abstol=1n vntol=10u chgtol=1e-14 itl4=40 method=gear
+.tran 100n 32m 0 100n
+
+* ----------------------------------------------------------------------
+* Delta-audit reference values (README.md, "Reference values")
+* ----------------------------------------------------------------------
+* Power rails, steady state in S2 (both fans running)
+.meas tran v12_avg   AVG v(v12)        FROM=14m TO=15m
+.meas tran v12_pp    PP  v(v12)        FROM=14m TO=15m
+.meas tran v5_avg    AVG v(v5)         FROM=14m TO=15m
+.meas tran v5_pp     PP  v(v5)         FROM=14m TO=15m
+.meas tran avdd_pp   PP  v(avdd)       FROM=14m TO=15m
+.meas tran v3v3_avg  AVG v(v3v3)       FROM=14m TO=15m
+.meas tran v1v8_avg  AVG v(v1v8)       FROM=14m TO=15m
+* Start-up: 5 V soft start, 12 V enabled by the MCU at 2 ms, peak currents vs eFuse
+.meas tran t_v5_good  WHEN v(v5)=4.75   RISE=1
+.meas tran t_v12_good WHEN v(v12)=11.4  RISE=1
+.meas tran iin_peak   MAX i(VIIN)        FROM=0 TO=32m
+.meas tran v12_max    MAX v(v12)         FROM=0 TO=32m
+.meas tran v5_max     MAX v(v5)          FROM=0 TO=32m
+.meas tran iin_avg_s4 AVG i(VIIN)        FROM=30m TO=32m
+.meas tran ifan2_peak MAX i(VIS2)       FROM=0 TO=32m
+* Thermocouple chain: INA output, ADC code, MCU temperature per segment
+.meas tran temp_s1   AVG v(temp_out)    FROM=6m  TO=8m
+.meas tran temp_s2   AVG v(temp_out)    FROM=14m TO=16m
+.meas tran temp_s4   AVG v(temp_out)    FROM=30m TO=32m
+.meas tran code_t_s1 AVG v(code_t)      FROM=6m  TO=8m
+.meas tran code_t_s2 AVG v(code_t)      FROM=14m TO=16m
+.meas tran code_t_s4 AVG v(code_t)      FROM=30m TO=32m
+.meas tran tc_s2     AVG v(xmcu.t_c)    FROM=14m TO=16m
+.meas tran tc_s4     AVG v(xmcu.t_c)    FROM=30m TO=32m
+* PWM coupling into the mV path (C_PWM_TC), seen at the INA output
+.meas tran temp_amp_pp_s1 PP v(temp_amp) FROM=6m  TO=8m
+.meas tran temp_amp_pp_s4 PP v(temp_amp) FROM=30m TO=32m
+.meas tran temp_out_pp_s4 PP v(temp_out) FROM=30m TO=32m
+* Light chain
+.meas tran light_s2  AVG v(light_out)   FROM=14m TO=16m
+.meas tran light_s3  AVG v(light_out)   FROM=22m TO=24m
+.meas tran code_l_s2 AVG v(code_l)      FROM=14m TO=16m
+.meas tran code_l_s3 AVG v(code_l)      FROM=22m TO=24m
+* PWM duty per segment (fraction of 3.3 V)
+.meas tran duty1_s1  AVG par('v(pwm1)/3.3') FROM=6m  TO=8m
+.meas tran duty1_s2  AVG par('v(pwm1)/3.3') FROM=14m TO=16m
+.meas tran duty1_s4  AVG par('v(pwm1)/3.3') FROM=30m TO=32m
+.meas tran duty2_s1  AVG par('v(pwm2)/3.3') FROM=6m  TO=8m
+.meas tran duty2_s2  AVG par('v(pwm2)/3.3') FROM=14m TO=16m
+.meas tran duty2_s3  AVG par('v(pwm2)/3.3') FROM=22m TO=24m
+.meas tran duty2_s4  AVG par('v(pwm2)/3.3') FROM=30m TO=32m
+* Fan currents (shunts) and fan-1 current monitor
+.meas tran ifan1_s2  AVG i(VIS1)        FROM=14m TO=16m
+.meas tran ifan1_s4  AVG i(VIS1)        FROM=30m TO=32m
+.meas tran ifan2_s2  AVG i(VIS2)        FROM=14m TO=16m
+.meas tran ifan2_s4  AVG i(VIS2)        FROM=30m TO=32m
+.meas tran imon_s4   AVG v(imon)        FROM=30m TO=32m
+.meas tran code_i_s4 AVG v(code_i)      FROM=30m TO=32m
+* Fan speed (normalised) and tach
+.meas tran w1_s4     AVG v(xfan1.w)     FROM=30m TO=32m
+.meas tran w2_s4     AVG v(xfan2.w)     FROM=30m TO=32m
+* fan 1 runs at a steady 62.5 % from 8 to 24 ms: one tach period (2 pulses per rev)
+.meas tran tach1_per TRIG v(tach1) VAL=1.65 TD=12m FALL=1 TARG v(tach1) VAL=1.65 TD=12m FALL=2
+* I2C through the level shifter (burst 3-4 ms)
+.meas tran scl_l_min MIN v(scl_l)       FROM=3m TO=4m
+.meas tran scl_l_max MAX v(scl_l)       FROM=3m TO=4m
+.meas tran sda_h_min MIN v(sda_h)       FROM=3m TO=4m
+.meas tran sda_h_max MAX v(sda_h)       FROM=3m TO=4m
+* Small-signal gain and bandwidth of the front end: dual_fan_frontend_ac.cir
+
+.end

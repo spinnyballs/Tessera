@@ -108,6 +108,7 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
     5. **Boundary replay & evaluation (#47):** evaluate upstream first; PWL replay of boundary waveforms through the AWG model, 2-port loads on outputs, `SIM-ONLY` badge past the tap budget; per-Sub-CCT Δ audit.
     6. **Recombine & live macro sheet (#48):** behavioral model per Sub-CCT, whole-design re-simulation with the models swapped in, live System Macro Sheet and a report.
   - **Goal / Exit Criteria:** A fixture design (2-stage analog + buck) imports from SPICE, simulates as-is, splits into Sub-CCTs that each route and pass ERC, and recombines within the Δ audit limits of the original deck, all in SIMULATED mode. The same project drives hardware in P2.4.
+  - **Reference design:** [`docs/designs/dual-fan-demo`](designs/dual-fan-demo/README.md), a full-capability demo (24 V → 12 V/5 V bucks, mV thermocouple INA, photodiode TIA, ADS1115 + RP2040 fan curve, 25 kHz PWM, 1.8 V I2C domain). Ships as a self-contained ngspice deck with Δ-audit reference values and as the 24-bay Studio preset `dual_fan_demo`.
 
 ---
 
