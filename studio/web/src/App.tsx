@@ -7,7 +7,15 @@ import { EventConsole } from './components/EventConsole'
 import { InstrumentRack } from './components/InstrumentRack'
 import { StudioHeader, type StudioView } from './components/shell/StudioHeader'
 import { TransportBar } from './components/shell/TransportBar'
-import { StagedView } from './components/shell/StagedView'
+import { MacroSheet } from './components/MacroSheet'
+import { DeltaAudit } from './components/DeltaAudit'
+import { EventTimeline } from './components/EventTimeline'
+import { FloatingWindow } from './components/shell/FloatingWindow'
+import { ImportWizard } from './components/shell/ImportWizard'
+import { useDeltaAudit } from './hooks/useDeltaAudit'
+import { PARTITIONS_EVENT } from './hooks/usePartitions'
+import { applyProject, buildProject, downloadText, parseProject, partitionsKey } from './lib/project'
+import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord } from './types/bench'
 
@@ -19,6 +27,11 @@ export default function App() {
   const [activeView, setActiveView] = useState<StudioView>('floorplan')
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
+
+  const [importOpen, setImportOpen] = useState(false)
+  const [reference, setReference] = useState<Waveform | null>(null)
+  const [auditFloating, setAuditFloating] = useState(false)
+  const audit = useDeltaAudit(useCallback((m: string) => setErrorBanner(m), []))
 
   const wsRef = useRef<WebSocket | null>(null)
 
@@ -141,6 +154,48 @@ export default function App() {
 
   useGlobalEstop(handleEstop)
 
+  const saveProject = () => {
+    if (!state) return
+    const key = state.active_preset ?? 'custom'
+    let partitions
+    try {
+      partitions = JSON.parse(window.localStorage.getItem(partitionsKey(key)) ?? 'null') ?? undefined
+    } catch {
+      partitions = undefined
+    }
+    const name = catalog?.presets.find((p) => p.id === state.active_preset)?.name ?? 'Untitled bench'
+    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'bench'
+    downloadText(`${slug}.tessera.json`, JSON.stringify(buildProject(state, name, partitions), null, 2))
+  }
+
+  const openProject = (file: File) =>
+    runAction('open project', async () => {
+      const project = parseProject(await file.text())
+      await applyProject(project, state)
+      if (project.partitions) {
+        window.localStorage.setItem(partitionsKey('custom'), JSON.stringify(project.partitions))
+        window.dispatchEvent(new Event(PARTITIONS_EVENT))
+      }
+      setState(await benchApi.getState())
+    })
+
+  const runAudit = () => {
+    if (!auditFloating) setActiveView('instruments')
+    void audit.run()
+  }
+
+  const auditPanel = (
+    <DeltaAudit
+      state={state as NonNullable<typeof state>}
+      result={audit.result}
+      running={audit.running}
+      onRun={() => void audit.run()}
+      reference={reference}
+      floating={auditFloating}
+      onToggleFloat={() => setAuditFloating((f) => !f)}
+    />
+  )
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
       <StudioHeader
@@ -169,6 +224,9 @@ export default function App() {
           })
         }
         busyAction={busyAction}
+        onOpenProject={openProject}
+        onSaveProject={saveProject}
+        onImport={() => setImportOpen(true)}
       />
 
       {errorBanner && (
@@ -199,9 +257,34 @@ export default function App() {
       ) : activeView === 'schematic' ? (
         <SchematicView state={state} />
       ) : activeView === 'instruments' ? (
-        <InstrumentRack state={state} onError={(m) => setErrorBanner(m)} />
+        <div className="flex-1 min-h-0 flex flex-col gap-2 p-2" data-testid="instrument-dock">
+          <div className="flex-1 min-h-0 flex gap-2">
+            {!auditFloating && <div className="w-[540px] shrink-0 overflow-y-auto">{auditPanel}</div>}
+            <div className="flex-1 min-w-0 flex flex-col rounded-md border border-panel-800 overflow-hidden">
+              <InstrumentRack state={state} onError={(m) => setErrorBanner(m)} />
+            </div>
+          </div>
+          <EventTimeline events={events} marks={audit.marks} />
+        </div>
       ) : (
-        <StagedView view={activeView} onOpenFloorplan={() => setActiveView('floorplan')} />
+        <MacroSheet state={state} onOpenSchematic={() => setActiveView('schematic')} />
+      )}
+
+      {state && auditFloating && <FloatingWindow title="Δ Audit">{auditPanel}</FloatingWindow>}
+
+      {importOpen && catalog && state && (
+        <ImportWizard
+          catalog={catalog}
+          state={state}
+          onClose={() => setImportOpen(false)}
+          onReference={setReference}
+          onPlaceTiles={(placements) =>
+            runAction('import tiles', async () => {
+              for (const p of placements) await benchApi.placeTile(p.bay, p.part)
+              setState(await benchApi.getState())
+            })
+          }
+        />
       )}
 
       <TransportBar
@@ -225,6 +308,8 @@ export default function App() {
             setState(res.state)
           })
         }
+        onRunAudit={runAudit}
+        auditRunning={audit.running}
       />
 
       <EventConsole events={events} onClearLocal={() => setEvents([])} />

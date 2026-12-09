@@ -1,6 +1,12 @@
 import { useCallback, useEffect, useState } from 'react'
+import { partitionsKey } from '../lib/project'
 
 export type ExecTarget = 'HW' | 'SIM'
+
+/** How a boundary net crosses between Sub-CCTs. Never real-time lockstep. */
+export type CouplingMode = 'AWG_REPLAY' | 'SCOPE_PWL' | 'TWO_PORT'
+
+export const PARTITIONS_EVENT = 'tessera:partitions'
 
 export interface PartitionState {
   /** bay id → Sub-CCT number. Unassigned bays belong to #1. */
@@ -8,6 +14,8 @@ export interface PartitionState {
   /** Sub-CCT number → where it runs. Rev-1 allows at most one HW board. */
   exec: Record<number, ExecTarget>
   count: number
+  /** boundary net → coupling mode chosen on the macro sheet */
+  coupling?: Record<string, CouplingMode>
 }
 
 const EMPTY: PartitionState = { assign: {}, exec: { 1: 'HW' }, count: 1 }
@@ -29,11 +37,15 @@ function load(key: string): PartitionState {
  * SystemProject model (stage 4 saves it into *.tessera.json).
  */
 export function usePartitions(projectKey: string) {
-  const storageKey = `tessera.subcct.v1:${projectKey}`
+  const storageKey = partitionsKey(projectKey)
   const [part, setPart] = useState<PartitionState>(() => load(storageKey))
 
   useEffect(() => {
     setPart(load(storageKey))
+    // A project open writes partitions straight to storage; pick them up.
+    const onExternal = () => setPart(load(storageKey))
+    window.addEventListener(PARTITIONS_EVENT, onExternal)
+    return () => window.removeEventListener(PARTITIONS_EVENT, onExternal)
   }, [storageKey])
 
   useEffect(() => {
@@ -69,7 +81,11 @@ export function usePartitions(projectKey: string) {
     })
   }, [])
 
+  const setCoupling = useCallback((net: string, mode: CouplingMode) => {
+    setPart((prev) => ({ ...prev, coupling: { ...(prev.coupling ?? {}), [net]: mode } }))
+  }, [])
+
   const reset = useCallback(() => setPart(EMPTY), [])
 
-  return { part, subcctOf, assign, addSubcct, setHardware, reset }
+  return { part, subcctOf, assign, addSubcct, setHardware, setCoupling, reset }
 }
