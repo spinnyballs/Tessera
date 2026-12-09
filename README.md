@@ -1,18 +1,26 @@
 # Tessera — Automated Rapid Electronic Development Station
 
-**Tessera** is a compact, **8-bay zoned programmable circuit matrix** with self-aligning magnetic spring-contact tiles, built-in instrument taps, hardware-enforced safety guardrails, and an AI-driven subcircuit characterization & adaptive hardware fuzzing loop.
+**Tessera** is a **zoned programmable circuit matrix** with self-aligning magnetic spring-contact tiles, built-in instrument taps, hardware-enforced safety guardrails, and an AI-driven subcircuit characterization & adaptive hardware fuzzing loop.
 
 Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relying on manual probing, Tessera characterizes designs **one functional subcircuit at a time** under real impedance loading and power-rail ripple, builds a calibrated behavioral digital twin, and actively fuzzes real silicon to catch failure modes SPICE macromodels miss.
+
+**Core workflow ([ADR-002](docs/ADR-002-design-import-subcct-pipeline.md), roadmap 0.10):** import a fully drawn schematic or SPICE design → simulate it as-is as the reference → auto-partition it into **Sub-CCTs** sized per zone under the board profile's caps → place and reroute each Sub-CCT → replay boundary signals and evaluate part by part → recombine into a verdict on the whole design.
+
+**Board size is a profile, never a constant.** The 8-bay `3D + 3A + 2P` **Rev-1** board is proof-of-concept hardware. The target board is **24 bays (`9D + 9A + 6P`)**, roughly two breadboards' worth, and the long-term goal is 2–4 breadboards' worth. Studio defaults to the 24-bay `tessera-24` profile; `rev1` stays selectable.
 
 ---
 
 ## Core Architecture
 
-- **8-Bay 3-Zone Baseboard (`3D + 3A + 2P`)**:
-  - **Digital Zone (`D0`–`D2`, 8 pins/bay):** Lattice `iCE40`/Gowin FPGA soft crossbar (`100 MHz` routing, inline glitch injection, 3-cycle hardware contention cutoff, built-in BRAM logic analyzer) + `SN74CB3Q` low-capacitance open-drain bus switches (`I2C`/`1-Wire`) + 3 bridge pins per bay.
+- **Rev-1 Proof Baseboard, 8 bays in 3 zones (`3D + 3A + 2P`)** — the module the 24-bay board is planned around:
+  - **Digital Zone (`D0`–`D2`, 8 pins/bay):** Lattice `iCE40HX4K-TQ144` FPGA soft crossbar (`48 MHz` system clock, `~61 MHz` post-route Fmax, inline glitch injection, 3-cycle hardware contention cutoff, built-in BRAM logic analyzer) + `SN74CB3Q` low-capacitance open-drain bus switches (`I2C`/`1-Wire`) + 3 bridge pins per bay.
   - **Analog Zone (`A0`–`A2`, 8 pins/bay):** Quiet `±12 V`…`±15 V` linear rails on dedicated bay pads + hybrid analog fabric: `±6 V` `CH446Q` crosspoints (`12 ABUS` + `4 BRIDGE` lines) and `2` `±15 V` `ADG1414` `HV_ABUS` express lanes for high-swing / low-`R_on` nets + onboard programmable R/C decade banks.
   - **Power Zone (`P0`–`P1`, 6 pins/bay):** `2 oz` copper pours + milliohm relays/MOSFETs (`5 A` capable) + Kelvin shunts to PSU/e-load + 2 bridged `CTRL_FB` pins.
-  - **Safety & Instrument Taps:** Dedicated fixed Power & GND pads per bay with per-bay `INA219` + eFuse load switches, SMA/BNC scope & AWG taps, deterministic pre-energize ERC (`39/39` rules verified), and independent `85 °C` thermal auto-cutoff.
+  - **Safety & Instrument Taps:** Dedicated fixed Power & GND pads per bay with per-bay `INA219` + eFuse load switches, SMA/BNC scope & AWG taps (`2` AWG + `4` scope per module), deterministic pre-energize ERC (`39/39` rules verified), and independent `85 °C` thermal auto-cutoff.
+- **24-Bay Target Board (`9D + 9A + 6P`, `tessera-24` profile)**:
+  - Same `3:3:2` zone mix as Rev-1. **Build method is undecided:** one board (about A4) or three Rev-1 modules on a backplane (about `180 × 400 mm` stacked).
+  - Its fabric and tap counts in `spec.py` are **placeholders** (Rev-1 module × 3 on one shared matrix) until the build is chosen.
+  - Taps (`2` AWG + `4` scope per module) will probably limit how a design is partitioned before the bay count does, so taps should grow with bays.
 - **Five-Piece Standardized Blank Tile Library (`1U = 18×18 mm`, `2U = 36×18 mm`)**:
   - `1U-Passive`, `1U-Small-IC`, `2U-Med-IC`, `1U-Power`, `2U-Proto` (plus `Qwiic`/`Pmod`/`mikroBUS` adapters), with chamfered magnetic self-alignment (`±0.3 mm`), polarity keying, AprilTag optical ID, and declarative JSON pinouts.
 - **Unified Control Stack (`BenchBackend` → `Tessera OS` + MCP Gateway)**:
@@ -22,12 +30,14 @@ Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relyin
 
 ## Project Roadmap & Status
 
-Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure live in [docs/ROADMAP.md](docs/ROADMAP.md). Key architecture decisions are recorded in [docs/ADR-001-architecture-baseline.md](docs/ADR-001-architecture-baseline.md).
+Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure live in [docs/ROADMAP.md](docs/ROADMAP.md). Key architecture decisions are recorded in [ADR-001](docs/ADR-001-architecture-baseline.md) (Rev-1 hardware + software stack, Rev-1.1 amendment from P0.7) and [ADR-002](docs/ADR-002-design-import-subcct-pipeline.md) (design import → Sub-CCT pipeline, board profiles).
+
+Pull requests are based directly on `main`, one per stage; PRs are not stacked.
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio v0 GUI | **Complete (0.1–0.6 Done)** |
-| **Phase 1** | Manual-Swap 8-Bay Zoned Baseboard & 5 Blank Tiles (Rev-1 HW) | Ready to Start |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.9 Done** · 0.10 design-import pipeline in progress (board profiles landed in PR #50; #43–#48) |
+| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & 5 Blank Tiles | Ready to Start (FPGA logic-cell decision #31 due before P1.3) |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
 
@@ -40,7 +50,9 @@ Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure liv
 - **Settled PSRR Ripple Replay:** Stage-1 buck settled past its `23 kHz` LC resonance (`352 µs`, `87.3 mVpp` steady ripple, `2.5 ns` PWL) quantifies `~24 dB` attenuation on unbuffered `50 Ω` AWG + Bias-T injection (requiring a low-Z buffer) and `~52 dB` ripple rejection (`~100 mV` IR drop at `10 mA`) with a `10 Ω / 10 µF` RC filter.
 - **2-Port Impedance Co-Sim:** Reduces inter-stage loading error from `~101%` (naive capture-and-replay) to `0.00%` in a single batched `.ac` run.
 - **Target-Agnostic Adaptive Fuzzer:** Pure curvature/gradient acquisition (zero target leakage, verified under shifted `0.85 A` knee) concentrates `62.5%` of zoom samples around the saturation knee (`0.37 mA` `I_crit` error vs `2.13 mA` uniform) under hard SOA clamps.
-- **Synthesizable FPGA Soft Crossbar (P1.3 Package Locked):** Verified via `yosys synth_ice40` (`3,297` `SB_LUT4`, `6 × SB_RAM40_4K` `1024×24` circular pre-trigger BRAM LA, `24 × SB_IO`, `56` exact user IOs, `0` combinational loops, `0` latches — locking Rev-1 Digital Zone to `iCE40HX4K-TQ144` or ≥64-IO Gowin) with 8/8 `iverilog` tests passing over 12.5 MHz SPI.
+- **Synthesizable FPGA Soft Crossbar (P1.3 Package Locked):** Verified via `yosys synth_ice40` (`3,297` `SB_LUT4`, `6 × SB_RAM40_4K` `1024×24` circular pre-trigger BRAM LA, `24 × SB_IO`, `56` exact user IOs, `0` combinational loops, `0` latches — locking Rev-1 Digital Zone to `iCE40HX4K-TQ144` or ≥64-IO Gowin) with 8/8 `iverilog` tests passing (SPI at 8 system clocks per `SCLK`).
+- **FPGA Place-and-Route Timing Gate (P0.7):** `nextpnr-ice40 --hx4k --package tq144` + `icetime` in CI: `0` unrouted nets, post-route Fmax `~61.5 MHz`, `+4.5 ns` slack at the locked **`48 MHz`** clock (`100 MHz` does not close; SPI ceiling `~6 MHz`, BRAM LA `48 MS/s`). **Open for P1.3 (#31):** the packed design uses `4,484` logic cells vs. the `3,520`-LC HX4K datasheet figure.
+- **Hybrid Analog Fabric (P0.7):** `CH446Q` matrix limited to `±6 V` (datasheet `13.2 V` span), plus `2` `±15 V` `ADG1414` `HV_ABUS` lanes; the router promotes `> ±6 V` / `HV_ANALOG` nets onto them and ERC blocks `> ±6 V` on the matrix.
 
 ---
 
@@ -51,7 +63,7 @@ Tessera/
 ├── docs/                        # Roadmap, Architecture Decision Records (ADRs), design specs
 ├── virtual-bench/               # Phase 0 Track A digital twin (ERC, router, ngspice, fuzzer, Verilog RTL)
 ├── virtual_bench_explorer.html  # Standalone interactive Track A simulation results viewer
-├── studio/                      # FastAPI BenchBackend daemon + React/TS Tessera Studio v0 / OS GUI
+├── studio/                      # FastAPI BenchBackend daemon + React/TS Tessera Studio (→ Tessera OS) GUI
 ├── fpga/                        # [Phase 1] Target FPGA project, constraints & bitstream build
 ├── hardware/                    # [Phase 1] KiCad baseboard, blank tile panel & mechanical CAD
 ├── firmware/                    # [Phase 1] RP2040 baseboard controller & self-diagnostics
@@ -63,9 +75,9 @@ Tessera/
 
 ---
 
-## Quick Start (Phase 0 — Digital Twin & Tessera Studio v0)
+## Quick Start (Phase 0 — Digital Twin & Tessera Studio)
 
-Requires Python `≥ 3.10`, `ngspice`, `iverilog` (Icarus Verilog), `yosys`, and Node.js `≥ 20` on `PATH`:
+Requires Python `≥ 3.10`, `ngspice`, `iverilog` (Icarus Verilog), `yosys`, and Node.js `≥ 20` on `PATH`. The FPGA place-and-route timing test also needs `nextpnr-ice40` and `icetime` (IceStorm) and is skipped without them. CI uses Ubuntu packages; on older distros whose `yosys` is too old, `pip install yowasp-yosys yowasp-nextpnr-ice40` works instead.
 
 ```bash
 # 1. Run Track A digital twin verification suite (Python + ngspice + iverilog + yosys)
@@ -73,11 +85,11 @@ cd virtual-bench
 pip install numpy scipy networkx pytest
 pytest -v
 
-# 2. Launch Tessera Studio v0 (BenchBackend FastAPI/WS daemon + React/TS GUI)
+# 2. Launch Tessera Studio (BenchBackend FastAPI/WS daemon + React/TS GUI)
 cd ..
 pip install -r studio/backend/requirements.txt
 cd studio/web && npm install && npm run build && cd ../..
 python -m uvicorn studio.backend.app:app --host 127.0.0.1 --port 8000
 ```
 
-Open **http://127.0.0.1:8000** for the live interactive **Tessera Studio v0** workbench (see [studio/README.md](studio/README.md) for dev mode and API details). To inspect static precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.
+Open **http://127.0.0.1:8000** for the live interactive **Tessera Studio** workbench (24-bay profile by default; set `TESSERA_BOARD_PROFILE=rev1` or switch on the floorplan for the 8-bay Rev-1 board; see [studio/README.md](studio/README.md) for dev mode and API details). To inspect static precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.

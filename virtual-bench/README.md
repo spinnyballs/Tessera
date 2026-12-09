@@ -1,6 +1,6 @@
 # Virtual Bench — Track A Digital Twin & Simulation Suite
 
-Pre-hardware simulation and verification suite for the **8-Bay Zoned Programmable Matrix** automated electronics development bench.
+Pre-hardware simulation and verification suite for the **Zoned Programmable Matrix** automated electronics development bench. Board size comes from a **board profile** (`build_board_spec()` in `spec.py`): `rev1` is the frozen 8-bay `3D + 3A + 2P` proof board behind all P0.1–P0.7 results, and `tessera-24` is the 24-bay `9D + 9A + 6P` target board (provisional fabric, Rev-1 × 3).
 
 ## Project Layout
 
@@ -10,12 +10,14 @@ virtual-bench/
 ├── README.md
 ├── rtl/
 │   ├── fpga_crossbar.v          # Synthesizable 56-IO 24-pin soft crossbar (SB_IO + RP2040 SPI + tile-side contention + 1024x24 BRAM LA)
-│   ├── tb_fpga_crossbar.v       # Self-checking Verilog testbench (8 tests over 12.5 MHz SPI + 100 Ohm contention fixture)
-│   └── synth_check.ys           # Yosys Lattice iCE40HX synthesis verification script (BRAM, SB_IO, 0 comb loops)
+│   ├── tb_fpga_crossbar.v       # Self-checking Verilog testbench (8 tests, SPI at 8 system clocks per SCLK + 100 Ohm contention fixture)
+│   ├── synth_check.ys           # Yosys Lattice iCE40HX synthesis verification script (BRAM, SB_IO, 0 comb loops)
+│   ├── fpga_crossbar_tq144.pcf  # 56-IO iCE40HX4K-TQ144 pin constraints (P0.7)
+│   └── pnr_timing_check.py      # yosys -> nextpnr-ice40 -> icetime gate at the 48 MHz Rev-1 clock (Fmax ~61 MHz); reports LC use vs. 3,520
 ├── virtual_bench/
 │   ├── __init__.py
-│   ├── spec.py                  # 8-bay zoned baseboard spec, datasheet switch parasitics, 1U/2U tile schema
-│   ├── erc.py                   # Deterministic Electrical Rule Checker (OVP, rail shorts, CH446Q current/voltage limits, contention)
+│   ├── spec.py                  # Board profiles (rev1 8-bay, tessera-24), datasheet switch parasitics (CH446Q ±6 V, ADG1414 ±15 V HV_ABUS), 1U/2U tile schema
+│   ├── erc.py                   # Deterministic Electrical Rule Checker (OVP, rail shorts, CH446Q ±6 V / ADG1414 ±15 V limits, contention)
 │   ├── router.py                # NetworkX graph auto-router + 25-circuit Monte Carlo bus-sizing benchmark
 │   ├── spice_backannotate.py    # Route-to-SPICE parasitic back-annotation exporter (RouteAllocation -> .subckt)
 │   ├── spice_sim.py             # Batch ngspice simulations (Op-Amp Rf parasitics, I2C CH446Q vs CB3Q, Stage1->Stage2 PSRR replay)
@@ -41,4 +43,7 @@ python3 scripts/run_all_experiments.py
 # Standalone Verilog RTL simulation
 iverilog -g2012 -o /tmp/sim_crossbar.vvp rtl/fpga_crossbar.v rtl/tb_fpga_crossbar.v
 vvp /tmp/sim_crossbar.vvp +TRACE_OUT=/tmp/fpga_trace.json
+
+# iCE40HX4K-TQ144 place-and-route + timing gate (needs nextpnr-ice40 + icetime)
+python3 rtl/pnr_timing_check.py
 ```

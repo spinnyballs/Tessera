@@ -3,6 +3,7 @@
 - **Status:** Accepted (Rev-1 Electrical Baseline Frozen in P0.5; amended to **Rev-1.1** in P0.7 — see [Amendment](#amendment-rev-11-p07-29))
 - **Date:** 2026-12-07 (Rev-1.1 amendment: 2026-12-09)
 - **Scope:** Phase 0 → Phase 3 architecture alignment
+- **Board size note (2026-12-09):** The 8-bay board below is the **Rev-1 proof hardware** (`rev1` board profile), not the final design. The target is a 24-bay `9D + 9A + 6P` board, and board size is a profile parameter. See [ADR-002 Decision 4](ADR-002-design-import-subcct-pipeline.md#4-board-size-is-a-parameter-board-profile).
 
 ---
 
@@ -94,6 +95,8 @@ Two key architectural questions needed to be resolved before transitioning from 
 - **Verified metrics (seed 1, P0.7):** `0` unrouted nets; post-route Fmax **`61.5 MHz`** (nextpnr) / critical path **`16.30 ns` (`61.35 MHz`)** (icetime, `10` logic levels); **`+4.53 ns`** slack at `48 MHz`; `56/56` SB_IO, `6` `SB_RAM40_4K`, `3` global buffers. Fmax across seeds 1–3: `59.0`–`61.5 MHz`.
 - **Clock decision:** The P0.4 RTL/testbench assumed a `100 MHz` system clock, which does **not** close timing (`61.5 MHz` Fmax). Rev-1 locks the FPGA system clock to **`48 MHz`** (RP2040 `clk_usb`/`GPOUT`, synchronous to the supervisor), giving `>20%` margin. The RTL is cycle-based, so behaviour is unchanged; the SPI slave ceiling scales to `~6 MHz` (`8` system clocks per `SCLK`) and the BRAM logic analyzer's maximum sample rate to `48 MS/s`.
 - **Open capacity risk for P1.3:** `SB_LUT4 = 3,297` (`93.7%` of the `3,520`-LC datasheet capacity), but after packing the design occupies **`4,484` logic cells** (LUT+DFF pairs; `1,358` DFFs do not all pack with LUTs). That is **`127%` of the iCE40HX4K datasheet's `3,520` LCs**; it only fits because `nextpnr --hx4k` exposes the full `7,680`-LC HX8K die that the HX4K is binned from. This is a known open-toolchain behaviour, not a vendor-supported configuration. Before P1.3 freezes the BOM, either (a) accept the open-toolchain dependency explicitly, (b) trim FF-only cells (per-pin glitch/blank/mismatch counters, shadow config registers) below `3,520` LCs, or (c) move to a larger part. The CI gate reports `lc_used` and `lc_pct_of_hx4k_datasheet` so this stays visible.
+
+- **Status (2026-12-09):** deferred by decision until P1.3 starts; tracked in issue #31 (options A/B/C). The P0.4 synthesis figures in Decision 1 (`3,297` `SB_LUT4`) are unchanged, but the clock is `48 MHz`, not `100 MHz`.
 
 ### A3. `BenchBackend` localhost hardening (ahead of P1.5 live rails)
 - `allow_origins=["*"]` + `allow_credentials=True` replaced by a strict local-Studio CORS allowlist (`http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:8000`, `http://localhost:8000`; no credentials, wildcard rejected).

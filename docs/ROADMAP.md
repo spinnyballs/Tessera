@@ -1,12 +1,21 @@
 # Tessera Project Roadmap & GitHub Projects Plan
 
-This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **22 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
+This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **23 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
 
 Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md).
 
 ADR-001 baseline:
-- **Hardware Baseline (Rev-1.1):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
+- **Hardware Baseline (Rev-1.1, proof hardware):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
 - **Software Baseline:** Unified Python `BenchBackend` (`FastAPI + WebSockets`) driving a `React/TypeScript` GUI (**Tessera Studio** in Phase 0 → **Tessera OS** in Phases 1–3) alongside the Phase 2 MCP server.
+
+ADR-002 board profiles (decided 2026-12-09):
+- **8 bays is proof-of-concept only.** The Rev-1 board (`rev1` profile) proves the contacts, fabric and safety chain, and stays the frozen spec behind the P0.1–P0.7 results.
+- **Target board: 24 bays, `9D + 9A + 6P`** (`tessera-24` profile, Studio default), roughly two breadboards' worth. The long-term goal is 2–4 breadboards' worth.
+- **Board size is a profile, never hard-coded.** Bays, pins, fabric, taps and rails come from `BoardSpec` (`spec.py` `build_board_spec()`), served by the backend and saved in each project.
+- **Open:** one 24-bay board (about A4) or three Rev-1 modules on a backplane (about `180 × 400 mm` stacked). Until that is chosen, the `tessera-24` matrix and tap counts are placeholders (Rev-1 × 3).
+- Taps (`2` AWG + `4` scope per module) probably limit partitioning before bay count does.
+
+Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 
 ---
 
@@ -33,7 +42,7 @@ ADR-001 baseline:
 ---
 
 ## Phase 0 — Digital Twin, Verification & Tessera Studio v0
-**Milestone Goal:** De-risk the 8-bay zoned electrical topology, switch parasitics, ERC guardrails, and FPGA crossbar in simulation, and launch the live interactive **Tessera Studio v0** GUI on top of a swappable `BenchBackend` that will grow into the final Control OS.
+**Milestone Goal:** De-risk the zoned electrical topology (on the 8-bay Rev-1 spec), switch parasitics, ERC guardrails, and FPGA crossbar in simulation, and launch the live interactive **Tessera Studio v0** GUI on top of a swappable `BenchBackend` that will grow into the final Control OS.
 
 ### Sub-Phases
 
@@ -57,7 +66,7 @@ ADR-001 baseline:
   - **Deliverables:** Frozen Rev-1 constants (`12 ABUS`, `3` digital bridge pins/bay, 4-layer bus trace `C`, 6-IC `CH446Q` bank mapping & off-state `C_oss`) in `virtual_bench/spec.py` and `docs/ADR-001-architecture-baseline.md`, aligned `RouteBranch`/`RouteAllocation` parasitics in `virtual_bench/router.py`, automated SPICE subcircuit exporter (`virtual_bench/spice_backannotate.py` + `VirtualBench.export_spice_netlist()`), P0.5 unit + live `ngspice` tests (`21/21` CI tests green), and regenerated `results/benchmark_results.json`.
   - **Goal / Exit Criteria:** Any routed netlist exports a back-annotated `ngspice` subcircuit automatically (symmetric π-branch star for passive fabrics, active `5 ns` delay buffer for `FPGA_CROSSBAR`); 8-bay Rev-1 spec frozen in code and ADR-001.
 
-- **0.6 — `BenchBackend` Daemon & Tessera Studio v0 GUI** *(Done — #10)*
+- **0.6 — `BenchBackend` Daemon & Tessera Studio v0 GUI** *(Done — #10; GUI superseded by the 0.8/0.9 redesign)*
   - **Deliverables:**
     - `virtual_bench/bench_api.py` lifecycle & OCP hardening (`remove_tile()`, `disconnect_net()`, `clear_rail()`, `clear_board()`, `get_state()`, per-bay OCP `current_limit_a`, simulated `INA219` telemetry).
     - `studio/backend/` (`FastAPI` + WebSocket daemon with pluggable `BenchBackend` ABC, Pydantic v2 schemas, `asyncio.Lock` + `asyncio.to_thread()` non-blocking `ngspice`/`iverilog`, `SimulatedBackend` wrapping `VirtualBench`, and pytest integration suite).
@@ -67,27 +76,33 @@ ADR-001 baseline:
       - Live **Event & Safety Console** streaming ERC blocks, SOA trips, E-STOP latches, and simulation logs over `/ws/events`.
   - **Goal / Exit Criteria:** Verified end-to-end live in browser (circuit build → 12V ERC fault block → fix → energize → live `ngspice`/`iverilog` captures → `E-STOP`) with zero precomputed JSON dependency and full CI coverage (`virtual-bench` + `studio-backend` + `studio-web`).
 
-- **0.7 — Hybrid Analog Matrix, FPGA PnR Timing Gate & Scope Alignment** *(#29)*
+- **0.7 — Hybrid Analog Matrix, FPGA PnR Timing Gate & Scope Alignment** *(Done — #29 / PR #30)*
   - **Deliverables:**
     - `CH446Q_PASS` limit `±12 V` → **`±6 V`** (`12 V` span, within the `13.2 V` recommended / `16 V` abs-max datasheet rating); Analog `VPOS`/`VNEG` pads rated `±15 V`.
     - `ADG1414_HV` switch model + **`2` `HV_ABUS` express lanes** (`4 × ADG1414`, `16` taps: `A0`–`A2` `P1/P6/P7`, `RC0`–`RC1`, `SCOPE_CH1`–`CH2`, `AWG1`); `AutoRouter` auto-promotes `> ±6 V` / `HV_ANALOG` nets onto them; `erc.py` `CROSSPOINT_OVERVOLTAGE` / `CROSSPOINT_VNEG_LIMIT` per net.
     - `rtl/fpga_crossbar_tq144.pcf` (`56` IOs) + `rtl/pnr_timing_check.py` (`yosys` → `nextpnr-ice40 --hx4k --package tq144` → `icetime`) in CI and pytest.
     - `studio/backend` localhost origin allowlist, `Host`-header check, cross-site request / WebSocket blocking, optional `TESSERA_API_TOKEN` session token.
     - ADR-001 Rev-1.1 amendment; regenerated `results/benchmark_results.json`.
-  - **Goal / Exit Criteria:** ERC rejects `> ±6 V` nets on `CH446Q_PASS` and passes `±12`–`±15 V` nets on `HV_ABUS`; `iCE40HX4K-TQ144` places and routes with `0` unrouted nets and positive slack (`61.5 MHz` Fmax, `+4.5 ns` slack at the `48 MHz` Rev-1 clock); ADR-001, this roadmap, `#13`, and `#19` agree. *(Open for P1.3: packed design uses `4,484` LCs vs. the `3,520`-LC HX4K datasheet figure — see ADR-001 A2.)*
+  - **Goal / Exit Criteria:** ERC rejects `> ±6 V` nets on `CH446Q_PASS` and passes `±12`–`±15 V` nets on `HV_ABUS`; `iCE40HX4K-TQ144` places and routes with `0` unrouted nets and positive slack (`61.5 MHz` Fmax, `+4.5 ns` slack at the `48 MHz` Rev-1 clock); ADR-001, this roadmap, `#13`, and `#19` agree. *(Deferred to P1.3, issue #31: packed design uses `4,484` LCs vs. the `3,520`-LC HX4K datasheet figure — see ADR-001 A2. Decide before Digital Zone schematic capture.)*
 
-- **0.9 — Tessera Studio Workflow Redesign** *(#33–#36; builds on the #32 front-panel look)*
+- **0.8 — Studio Front-Panel Look** *(Done — PR #32)*
+  - **Deliverables:** instrument-front-panel design system in `studio/web/src/index.css`: `panel-*` neutrals and a `signal-*` accent replacing the old slate/cyan palette, bezel / readout / softkey / lamp / baseboard / graticule classes, Barlow Semi Condensed + JetBrains Mono via `@fontsource`. Screenshots in `docs/screenshots/studio-p0.8/`.
+  - **Goal / Exit Criteria:** one consistent bench-instrument look that the 0.9 workflow redesign builds on.
+
+- **0.9 — Tessera Studio Workflow Redesign** *(Done — #33–#36, PRs #37–#41; builds on the 0.8 look)*
   - **Deliverables (staged, one PR each):**
-    1. **Shell & safety (#33):** safety header (E-STOP, 4-state status pill, backend mode, link), global capture-phase `Shift+Escape` E-STOP, locked `--color-safety-*` tokens that themes cannot override, `1 Macro` · `2 Schematic` · `3 Floorplan` document tabs, and the Place → Route → Check → Energize → Measure bring-up bar.
-    2. **8-Bay Floorplan (#34):** per-class routing overlay (`ABUS` ±6 V, `HV_ABUS` ±15 V, `BRIDGE`, `OD_BUS`, `FPGA_CROSSBAR`, `POWER_RELAY`) with R/C/L callouts, ERC markers on the offending net, rail/OCP inspector with the ABUS-over-±6 V warning and HV_ABUS fix.
+    1. **Shell & safety (#33):** safety header (E-STOP, 4-state status pill, backend mode, link), global capture-phase `Shift+Escape` E-STOP, locked `--color-safety-*` tokens that themes cannot override (E-STOP red, live green, warn amber, SOA magenta), zone colours with **analog = violet** (was amber) so a zone never reads as an ERC warning, `1 Macro` · `2 Schematic` · `3 Floorplan` document tabs, and the Place → Route → Check → Energize → Measure bring-up bar.
+    2. **Floorplan (#34):** (drawn from the board profile since PR #50) per-class routing overlay (`ABUS` ±6 V, `HV_ABUS` ±15 V, `BRIDGE`, `OD_BUS`, `FPGA_CROSSBAR`, `POWER_RELAY`) with R/C/L callouts, ERC markers on the offending net, rail/OCP inspector with the ABUS-over-±6 V warning and HV_ABUS fix.
     3. **Sub-CCT Schematic (#35):** pan/zoom schematic over the same project state, lasso partitioning into Sub-CCTs, live V/mA/H-L badges, hot-switch lockout while energized.
     4. **Macro sheet, instruments & imports (#36):** read-only System Macro Sheet with boundary-port coupling badges and the Rev-1 tap budget, float-or-dock instruments on a shared timeline, 3-curve Δ audit scorecard, `*.tessera.json` open/save and SPICE/KiCad/CSV import wizard.
   - **Goal / Exit Criteria:** Studio follows the bring-up workflow end to end in SIMULATED mode at 1366×768, safety colours stay fixed under any theme, and multi-board views stay read-only until the backend supports boundary coupling. *(Tauri packaging follows as a separate item.)*
+  - **Known limits (as shipped):** Sub-CCT assignments live in browser `localStorage` until the project is saved to `*.tessera.json`; the Δ audit **Live** column stays empty without a HYBRID/HARDWARE backend; the macro sheet is read-only; the import wizard only maps parts to catalog tiles (full import is 0.10). PR #42 fixed the `mixed_signal_buck` preset tile (`INA240_CSA` → `INA219_CSA`).
 
-- **0.10 — Design Import, Sub-CCT Partitioning & Per-Part Evaluation** *(#43–#48; decisions in [ADR-002](ADR-002-design-import-subcct-pipeline.md))*
+- **0.10 — Design Import, Sub-CCT Partitioning & Per-Part Evaluation** *(In progress — #43–#48; decisions in [ADR-002](ADR-002-design-import-subcct-pipeline.md), PR #49; board profiles done in PR #50)*
+  - **Core intent:** import a full schematic or SPICE design, auto-partition it into Sub-CCTs sized per zone under the board profile's caps, reroute, replay boundary signals, evaluate part by part, then recombine.
   - **Deliverables (staged, one PR each):**
     1. **Simulate imported decks as-is (#43):** sandboxed `POST /api/spice/run` runs an uploaded `.cir`/`.sp` deck with its own `.subckt`/`.model`/`.param` and `.op`/`.dc`/`.ac`/`.tran` analyses in ngspice; results plot in the instrument dock and become the Δ audit "ideal" curve.
-    2. **Design IR & pin maps (#44):** one hierarchical design model for SPICE and KiCad imports, stored in `*.tessera.json`; every ngspice element type parsed; per-tile symbol-pin → tile-pin maps so imported nets wire automatically; a **board profile** (bays per zone, pins, fabric, taps) served by the backend replaces every hard-coded 8-bay layout, with the 24-bay `9D + 9A + 6P` board as Studio's default and Rev-1 (8 bays) kept as the proof-hardware profile.
+    2. **Design IR & pin maps (#44):** *(board-profile part done in PR #50; design IR, parser and pin maps open)* one hierarchical design model for SPICE and KiCad imports, stored in `*.tessera.json`; every ngspice element type parsed; per-tile symbol-pin → tile-pin maps so imported nets wire automatically; a **board profile** (bays per zone, pins, fabric, taps) served by the backend replaces every hard-coded 8-bay layout, with the 24-bay `9D + 9A + 6P` board as Studio's default and Rev-1 (8 bays) kept as the proof-hardware profile.
     3. **Auto-partitioner (#45):** split a design into Sub-CCTs that each fit the board profile's bays per zone, pins per bay, zone voltage ceilings and boundary tap budget (Rev-1: `3D + 3A + 2P`, ≤ 2 AWG, ≤ 4 scope); fewest boundary nets, cuts at low-impedance driven nodes, never through a feedback loop; lasso stays the manual override.
     4. **Per-Sub-CCT place & reroute (#46):** place parts on tiles/bays, wire via pin maps, run `AutoRouter` + ERC + route-to-SPICE back-annotation per Sub-CCT.
     5. **Boundary replay & evaluation (#47):** evaluate upstream first; PWL replay of boundary waveforms through the AWG model, 2-port loads on outputs, `SIM-ONLY` badge past the tap budget; per-Sub-CCT Δ audit.
@@ -97,7 +112,9 @@ ADR-001 baseline:
 ---
 
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
-**Milestone Goal:** Fabricate, assemble, and bring up the physical manual-swap 8-bay station (zero robotics), proving low-resistance magnetic contacts, clean zoned signal integrity, hardware safety interlocks, and live telemetry inside Tessera OS.
+*Rev-1 is the 8-bay proof board. The 24-bay `9D + 9A + 6P` target board follows once Rev-1 is proven and the one-board vs. three-module build is chosen (ADR-002).*
+
+**Milestone Goal:** Fabricate, assemble, and bring up the physical manual-swap 8-bay proof station (zero robotics), proving low-resistance magnetic contacts, clean zoned signal integrity, hardware safety interlocks, and live telemetry inside Tessera OS.
 
 ### Sub-Phases
 
@@ -109,7 +126,7 @@ ADR-001 baseline:
   - **Deliverables:** KiCad designs & JLCPCB/PCBA panel for `1U-Passive` (`18×18 mm`), `1U-Small-IC` (`18×18 mm`), `2U-Med-IC` (`36×18 mm`), `1U-Power`, `2U-Proto`, plus `Qwiic`/`Pmod`/`mikroBUS` adapter tiles, AprilTag silkscreen fiducials, and optional `AT21CS01` 1-Wire ID EEPROM pads.
   - **Goal / Exit Criteria:** Panel fabricated and populated with canonical test parts (`RP2040`, `BME280`, `OPA172`, `PASSIVE_RC`, `TPS5430`, `SHUNT_100MOHM`); every tile registered via declarative JSON.
 
-- **1.3 — 8-Bay 4-Layer Zoned Baseboard Schematic & PCB**
+- **1.3 — 8-Bay 4-Layer Zoned Baseboard Schematic & PCB** *(first: decide the FPGA logic-cell overflow, #31)*
   - **Deliverables:** KiCad schematics, 4-layer PCB layout, BOM/CPL, and DFM review for:
     - `RP2040` supervisory MCU + USB-C control interface
     - Digital Zone (`D0`–`D2`): **`Lattice iCE40HX4K-TQ144`** FPGA (P0.7-verified `rtl/fpga_crossbar_tq144.pcf` pinout, `48 MHz` clock from RP2040) + `100 Ω` series protection + `SN74CB3Q` open-drain switches + 3 bridge pins/bay
@@ -157,11 +174,11 @@ ADR-001 baseline:
 ### Sub-Phases
 
 - **3.1 — Enclosed Cartesian XYZ Gantry & Picker Head**
-  - **Deliverables:** OpenPnP-style XYZ frame mounted over the 8-bay baseboard, magnetic/vacuum or parallel-jaw tile picker, axis travel + Z-force limit switches, interlocked safety enclosure, and EMI/ground-return separation from analog buses.
+  - **Deliverables:** OpenPnP-style XYZ frame mounted over the baseboard (travel sized for the chosen board profile, up to the 24-bay board), magnetic/vacuum or parallel-jaw tile picker, axis travel + Z-force limit switches, interlocked safety enclosure, and EMI/ground-return separation from analog buses.
   - **Goal / Exit Criteria:** Repeatability within `±0.2 mm` (inside `±0.3 mm` chamfered bezel capture) achieving `> 99%` seat reliability across 100 automated swaps.
 
 - **3.2 — Overhead & Toolhead Vision Pipeline**
-  - **Deliverables:** AprilTag/DataMatrix detection across all 8 bays and storage trays, startup fiducial homing to null mechanical drift, and live annotated camera feeds inside Tessera OS.
+  - **Deliverables:** AprilTag/DataMatrix detection across every bay of the active board profile and the storage trays, startup fiducial homing to null mechanical drift, and live annotated camera feeds inside Tessera OS.
   - **Goal / Exit Criteria:** Zero misidentified tiles; automatic bay/tray inventory reconciliation and coordinate recalibration on every startup.
 
 - **3.3 — Safe Swap Orchestrator & Tray Manager**
