@@ -1,5 +1,5 @@
 import type { ReactNode } from 'react'
-import { Activity, OctagonX, RotateCcw } from 'lucide-react'
+import { Activity, FileDown, FileUp, FolderOpen, OctagonX, RotateCcw } from 'lucide-react'
 import type { BackendMode, BoardStateSnapshot, PresetSummary } from '../../types/bench'
 import { isCircuitLocked, systemStatus, type SystemStatus } from '../../lib/safety'
 
@@ -16,6 +16,9 @@ interface StudioHeaderProps {
   onEstop: () => void
   onClearEstop: () => void
   busyAction: string | null
+  onOpenProject: (file: File) => void
+  onSaveProject: () => void
+  onImport: () => void
 }
 
 const PILL: Record<SystemStatus, { label: string; className: string }> = {
@@ -56,6 +59,9 @@ export function StudioHeader({
   onEstop,
   onClearEstop,
   busyAction,
+  onOpenProject,
+  onSaveProject,
+  onImport,
 }: StudioHeaderProps) {
   const status = systemStatus(state)
   const locked = isCircuitLocked(state)
@@ -143,9 +149,50 @@ export function StudioHeader({
 
         <div className="flex-1 min-w-4" />
 
-        <div className="hidden min-[1400px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]">
+        <div className="hidden min-[1600px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]">
           {activePreset ? activePreset.name : 'Untitled bench'}
         </div>
+
+        <label
+          title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
+          className={`softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 ${
+            locked || busyAction !== null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+          }`}
+        >
+          <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+          Open
+          <input
+            type="file"
+            accept=".json,.tessera.json"
+            className="sr-only"
+            data-testid="open-project"
+            disabled={locked || busyAction !== null}
+            onChange={(e) => {
+              const f = e.target.files?.[0]
+              if (f) onOpenProject(f)
+              e.target.value = ''
+            }}
+          />
+        </label>
+        <button
+          type="button"
+          onClick={onSaveProject}
+          disabled={!state}
+          data-testid="save-project"
+          className="softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 cursor-pointer disabled:opacity-40"
+        >
+          <FileDown className="h-3.5 w-3.5" aria-hidden />
+          Save
+        </button>
+        <button
+          type="button"
+          onClick={onImport}
+          data-testid="import-btn"
+          className="softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 cursor-pointer"
+        >
+          <FileUp className="h-3.5 w-3.5" aria-hidden />
+          Import…
+        </button>
 
         <select
           aria-label="Load a lab preset"

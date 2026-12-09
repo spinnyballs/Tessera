@@ -1,4 +1,4 @@
-import { Check, Lock, Power, PowerOff, Route, X } from 'lucide-react'
+import { Activity, Check, Lock, Power, PowerOff, Route, X } from 'lucide-react'
 import type { BoardStateSnapshot } from '../../types/bench'
 import { bringUpSteps, energizeBlockReason, isCircuitLocked, type StepState } from '../../lib/safety'
 
@@ -8,6 +8,8 @@ interface TransportBarProps {
   onRoute: () => void
   onEnergize: () => void
   onDeEnergize: () => void
+  onRunAudit: () => void
+  auditRunning: boolean
 }
 
 const STEP_STYLE: Record<StepState, string> = {
@@ -25,7 +27,7 @@ function StepIcon({ state }: { state: StepState }) {
 }
 
 /** Bottom transport: the bring-up sequence plus the controls that advance it. */
-export function TransportBar({ state, busyAction, onRoute, onEnergize, onDeEnergize }: TransportBarProps) {
+export function TransportBar({ state, busyAction, onRoute, onEnergize, onDeEnergize, onRunAudit, auditRunning }: TransportBarProps) {
   const steps = bringUpSteps(state)
   const live = state?.power_enabled ?? false
   const blockReason = energizeBlockReason(state)
@@ -64,6 +66,17 @@ export function TransportBar({ state, busyAction, onRoute, onEnergize, onDeEnerg
       >
         <Route className="h-3.5 w-3.5 text-signal-400" aria-hidden />
         Route all
+      </button>
+
+      <button
+        type="button"
+        onClick={onRunAudit}
+        disabled={auditRunning}
+        data-testid="transport-run-audit"
+        className="softkey h-8 px-3 rounded-md border border-panel-975 text-panel-100 text-[13px] font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+      >
+        <Activity className="h-3.5 w-3.5 text-signal-400" aria-hidden />
+        {auditRunning ? 'Running Δ audit…' : 'Run bench Δ audit'}
       </button>
 
       {live ? (

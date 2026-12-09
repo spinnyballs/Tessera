@@ -15,11 +15,13 @@ import {
   Zap,
 } from 'lucide-react'
 import { benchApi } from '../api/client'
+import { ABUS_LIMIT_V, FABRIC_ORDER, FABRIC_STYLES, fabricClass, type FabricClass } from '../lib/fabric'
 import type {
   BaySpecInfo,
   BoardStateSnapshot,
   CatalogResponse,
   EndpointTuple,
+  LogicalNetItem,
   RouteAllocation,
   SpiceExportResponse,
   TileDef,
@@ -63,13 +65,7 @@ const ZONE_STYLE: Record<
 }
 
 function fabricColor(resource: string): string {
-  if (resource.startsWith('FPGA')) return '#4fb3da'
-  if (resource.startsWith('OD_BUS')) return '#34d399'
-  if (resource.startsWith('BRIDGE')) return '#c084fc'
-  if (resource.startsWith('HV_ABUS')) return '#fb923c'
-  if (resource.startsWith('ABUS')) return '#f59e0b'
-  if (resource.startsWith('PWR_') || resource.startsWith('POWER')) return '#f43f5e'
-  return '#878b80'
+  return FABRIC_STYLES[fabricClass(resource)].color
 }
 
 function endpointKey(ep: EndpointTuple): string {
@@ -87,6 +83,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
   const [inspectorTab, setInspectorTab] = useState<'erc' | 'nets' | 'spice'>('erc')
   const [hoveredNet, setHoveredNet] = useState<string | null>(null)
   const [selectedNet, setSelectedNet] = useState<string | null>(null)
+  const [hiddenFabric, setHiddenFabric] = useState<Partial<Record<FabricClass, boolean>>>({})
 
   // Interactive pin-to-pin net builder state
   const [draftEndpoints, setDraftEndpoints] = useState<EndpointTuple[]>([])
@@ -252,6 +249,52 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
   const activeNetName = hoveredNet ?? selectedNet
   const activeAlloc = activeNetName ? allocByNet[activeNetName] : null
 
+  // Nets named by an ERC error: drawn in the locked warn colour with a flag on the wire.
+  const ercNetCodes = useMemo(() => {
+    const m: Record<string, string> = {}
+    for (const e of state.erc.errors) if (e.net_name && !m[e.net_name]) m[e.net_name] = e.code
+    return m
+  }, [state.erc.errors])
+
+  // Analog bays whose rails exceed the CH446Q limit while some of their nets ride ABUS.
+  // `over` marks nets whose declared swing itself exceeds the limit (what ERC blocks);
+  // the rest are safe only as long as they stay inside their declared envelope.
+  const abusOverrides = useMemo(() => {
+    const out: Record<string, { rails: number; nets: Array<{ name: string; over: boolean }> }> = {}
+    for (const bayId of ['A0', 'A1', 'A2']) {
+      const rails = state.bay_rails[bayId] ?? {}
+      const swing = Math.max(Math.abs(rails.VPOS ?? 0), Math.abs(rails.VNEG ?? 0))
+      if (swing <= ABUS_LIMIT_V) continue
+      const nets = (state.routing?.allocations ?? [])
+        .filter((a) => fabricClass(a.resource) === 'ABUS')
+        .map((a) => state.nets.find((n) => n.name === a.net_name))
+        .filter((n): n is LogicalNetItem => !!n && n.endpoints.some((ep) => ep[0] === bayId))
+        .map((n) => ({
+          name: n.name,
+          over: Math.max(Math.abs(n.max_voltage_v), Math.abs(n.min_voltage_v)) > ABUS_LIMIT_V || !!ercNetCodes[n.name],
+        }))
+      if (nets.length) out[bayId] = { rails: swing, nets }
+    }
+    return out
+  }, [state.bay_rails, state.routing, state.nets, ercNetCodes])
+
+  const moveNetToHv = (netName: string) => {
+    const net = state.nets.find((n) => n.name === netName)
+    if (!net || state.power_enabled) return
+    onAction(`move ${netName} to HV_ABUS`, async () => {
+      await benchApi.disconnectNet(net.name)
+      await benchApi.connectNet({
+        name: net.name,
+        endpoints: net.endpoints,
+        net_class: 'HV_ANALOG',
+        est_current_ma: net.est_current_ma,
+        max_voltage_v: net.max_voltage_v,
+        min_voltage_v: net.min_voltage_v,
+      })
+      await benchApi.routeAll()
+    })
+  }
+
   const digitalBays = ['D0', 'D1', 'D2']
   const analogBays = ['A0', 'A1', 'A2']
   const powerBays = ['P0', 'P1']
@@ -289,7 +332,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           tile ? 'bezel' : 'bg-panel-925/80 border-dashed'
         } ${
           hasErr
-            ? 'border-rose-500 border-solid ring-2 ring-rose-500/30'
+            ? 'border-safety-warn border-solid ring-2 ring-safety-warn/30'
             : isSelected
               ? 'border-signal-400 border-solid ring-1 ring-signal-400/40'
               : 'border-panel-800 hover:border-panel-600'
@@ -311,7 +354,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
-            {hasErr && <ShieldAlert className="h-3.5 w-3.5 text-rose-400" />}
+            {hasErr && <ShieldAlert className="h-3.5 w-3.5 text-safety-warn" />}
             {tile && !state.power_enabled && (
               <button
                 type="button"
@@ -594,32 +637,50 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 12 ABUS, 4 BRIDGE, 2 OD_BUS, 596 switches (6× CH446Q ±6 V), 2 HV_ABUS (4× ADG1414 ±15 V), iCE40HX4K
               </span>
             </div>
-            {activeAlloc ? (
-              <div className="px-2.5 py-1 rounded-md bg-panel-900/95 border border-signal-500/60 text-signal-200 flex items-center gap-2.5 shadow-lg">
+            {activeAlloc && (
+              <div
+                data-testid="net-callout"
+                className="px-2.5 py-1 rounded-md bg-panel-900/95 border border-signal-500/60 text-signal-200 flex items-center gap-2.5 shadow-lg"
+              >
                 <strong>{activeAlloc.net_name}</strong>
-                <span className="text-panel-400">{activeAlloc.resource}</span>
+                <span className="text-panel-400">
+                  {activeAlloc.resource} · {FABRIC_STYLES[fabricClass(activeAlloc.resource)].spec}
+                </span>
                 <span>R={activeAlloc.r_series_ohm.toFixed(1)}Ω</span>
                 <span>C={activeAlloc.c_total_pf.toFixed(1)}pF</span>
                 <span>L={activeAlloc.l_series_nh.toFixed(1)}nH</span>
                 {activeAlloc.t_pd_ns > 0 && <span>t_pd={activeAlloc.t_pd_ns.toFixed(1)}ns</span>}
               </div>
-            ) : (
-              <div className="flex items-center gap-3 text-[10.5px] text-panel-400" aria-label="Fabric legend">
-                {[
-                  ['FPGA', 'bg-signal-400'],
-                  ['OD_BUS', 'bg-emerald-400'],
-                  ['ABUS', 'bg-amber-400'],
-                  ['HV_ABUS', 'bg-orange-400'],
-                  ['BRIDGE', 'bg-purple-400'],
-                  ['POWER', 'bg-rose-400'],
-                ].map(([name, swatch]) => (
-                  <span key={name} className="inline-flex items-center gap-1.5">
-                    <span className={`h-[3px] w-3 rounded-full ${swatch}`} />
-                    {name}
-                  </span>
-                ))}
-              </div>
             )}
+          </div>
+
+          <div className="flex items-center gap-1.5 flex-wrap z-10" role="group" aria-label="Routing overlay layers">
+            <span className="text-[11px] font-semibold tracking-[0.1em] uppercase text-panel-400 mr-1">Routing overlay</span>
+            {FABRIC_ORDER.map((fc) => {
+              const st = FABRIC_STYLES[fc]
+              const on = !hiddenFabric[fc]
+              const used = (state.routing?.allocations ?? []).filter((a) => fabricClass(a.resource) === fc).length
+              return (
+                <button
+                  key={fc}
+                  type="button"
+                  aria-pressed={on}
+                  data-testid={`fabric-toggle-${fc}`}
+                  onClick={() => setHiddenFabric((prev) => ({ ...prev, [fc]: on }))}
+                  className={`h-7 pl-2 pr-2.5 rounded-full border flex items-center gap-1.5 font-mono text-[11px] cursor-pointer ${
+                    on ? 'bg-panel-900 border-panel-700 text-panel-100' : 'border-panel-850 text-panel-500'
+                  }`}
+                >
+                  <svg width="22" height="8" aria-hidden>
+                    <line x1="1" y1="4" x2="21" y2="4" stroke={st.color} strokeWidth={st.width} strokeDasharray={st.dash} />
+                    {st.core && <line x1="1" y1="4" x2="21" y2="4" stroke="#0c0d0b" strokeWidth="1.4" />}
+                  </svg>
+                  {st.label}
+                  <span className="text-panel-500">{st.spec}</span>
+                  {used > 0 && <span className="text-panel-300">{used}</span>}
+                </button>
+              )
+            })}
           </div>
 
           {/* Instrument Taps & RC Bank Strip */}
@@ -733,28 +794,44 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 .filter((p): p is { x: number; y: number } => Boolean(p))
               if (pts.length < 2) return null
 
-              const color = fabricColor(alloc.resource)
+              const fc = fabricClass(alloc.resource)
+              if (hiddenFabric[fc] && !ercNetCodes[alloc.net_name]) return null
+              const st = FABRIC_STYLES[fc]
+              const ercCode = ercNetCodes[alloc.net_name]
+              const color = ercCode ? '#f5a524' : st.color
               const isFocus = activeNetName === alloc.net_name
               const dimmed = activeNetName !== null && !isFocus
               const hubX = pts.reduce((a, p) => a + p.x, 0) / pts.length
               const hubY = pts.reduce((a, p) => a + p.y, 0) / pts.length + ((netIdx % 5) - 2) * 8
+              const w = st.width + (isFocus ? 1 : 0)
 
               return (
-                <g key={alloc.net_name} opacity={dimmed ? 0.16 : isFocus ? 1 : 0.72}>
+                <g key={alloc.net_name} opacity={dimmed ? 0.16 : isFocus || ercCode ? 1 : 0.8} data-fabric={fc}>
                   {pts.map((pt, i) => {
                     const mx = (pt.x + hubX) / 2
                     const d = `M ${pt.x.toFixed(1)} ${pt.y.toFixed(1)} C ${mx.toFixed(1)} ${pt.y.toFixed(1)}, ${mx.toFixed(1)} ${hubY.toFixed(1)}, ${hubX.toFixed(1)} ${hubY.toFixed(1)}`
                     return (
-                      <path
-                        key={i}
-                        d={d}
-                        fill="none"
-                        stroke={color}
-                        strokeWidth={isFocus ? 3 : 1.8}
-                        strokeDasharray={alloc.resource.startsWith('FPGA') ? '5 2' : undefined}
-                      />
+                      <g key={i}>
+                        {ercCode && <path d={d} fill="none" stroke="#f5a524" strokeOpacity="0.25" strokeWidth={w + 6} />}
+                        <path
+                          d={d}
+                          fill="none"
+                          stroke={color}
+                          strokeWidth={w}
+                          strokeDasharray={ercCode ? '7 4' : st.dash}
+                        />
+                        {st.core && !ercCode && <path d={d} fill="none" stroke="#0c0d0b" strokeWidth={1.4} />}
+                      </g>
                     )
                   })}
+                  {ercCode && (
+                    <g transform={`translate(${hubX + 8}, ${hubY + 14})`} data-testid={`erc-flag-${alloc.net_name}`}>
+                      <rect x={0} y={-10} width={ercCode.length * 6 + alloc.net_name.length * 6 + 30} height={18} rx={3} fill="#2b2110" stroke="#f5a524" />
+                      <text x={6} y={3} fill="#f5a524" fontSize="10" fontFamily="JetBrains Mono Variable, monospace">
+                        ⚠ {alloc.net_name} · {ercCode}
+                      </text>
+                    </g>
+                  )}
                   <circle cx={hubX} cy={hubY} r={isFocus ? 4.5 : 3} fill={color} stroke="#111210" strokeWidth="1" />
                   {isFocus && (
                     <g transform={`translate(${hubX + 6}, ${hubY - 10})`}>
@@ -839,14 +916,14 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                   className={`p-2.5 rounded-lg border flex items-center justify-between ${
                     state.erc.passed
                       ? 'bg-emerald-950/40 border-emerald-700/60 text-emerald-200'
-                      : 'bg-rose-950/50 border-rose-600/80 text-rose-200'
+                      : 'bg-safety-warn-bg border-safety-warn text-safety-warn'
                   }`}
                 >
                   <div className="flex items-center gap-2 text-[13px] font-semibold">
                     {state.erc.passed ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     ) : (
-                      <ShieldAlert className="h-4 w-4 text-rose-400" />
+                      <ShieldAlert className="h-4 w-4 text-safety-warn" />
                     )}
                     <span>
                       {state.erc.passed
@@ -863,16 +940,29 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       if (err.bay_id) setSelectedBay(err.bay_id)
                       if (err.net_name) setSelectedNet(err.net_name)
                     }}
-                    className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-rose-500/60 cursor-pointer space-y-1"
+                    className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-safety-warn/60 cursor-pointer space-y-1"
                   >
-                    <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-rose-500" />
+                    <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-safety-warn" />
                     <div className="flex items-center justify-between text-[10px] font-mono">
-                      <span className="font-bold text-rose-300">{err.code}</span>
+                      <span className="font-bold text-safety-warn">ERROR · {err.code}</span>
                       <span className="text-panel-400">
                         {err.bay_id ?? err.net_name ?? 'BOARD'}
                       </span>
                     </div>
                     <p className="text-[13px] text-panel-200 leading-snug">{err.message}</p>
+                    {err.code === 'CROSSPOINT_OVERVOLTAGE' && err.net_name && !state.power_enabled && (
+                      <button
+                        type="button"
+                        data-testid={`fix-hv-${err.net_name}`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          moveNetToHv(err.net_name as string)
+                        }}
+                        className="mt-1 h-7 px-2.5 rounded border border-safety-warn text-safety-warn text-[12px] font-semibold cursor-pointer hover:bg-safety-warn-bg"
+                      >
+                        Move {err.net_name} to HV_ABUS
+                      </button>
+                    )}
                   </div>
                 ))}
 
@@ -924,6 +1014,46 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       </button>
                     )}
                   </div>
+
+                  {abusOverrides[selectedBay] && (() => {
+                    const info = abusOverrides[selectedBay]
+                    const hard = info.nets.some((n) => n.over)
+                    return (
+                      <div
+                        data-testid="abus-rail-warning"
+                        data-severity={hard ? 'error' : 'note'}
+                        className={`rounded-md border p-2.5 space-y-2 ${
+                          hard ? 'border-safety-warn bg-safety-warn-bg' : 'border-panel-700 bg-panel-900'
+                        }`}
+                      >
+                        <div className={`text-[13px] font-semibold ${hard ? 'text-safety-warn' : 'text-panel-100'}`}>
+                          Rails at ±{info.rails.toFixed(1)} V with {info.nets.length === 1 ? 'a net' : 'nets'} on ABUS (±{ABUS_LIMIT_V} V)
+                        </div>
+                        <p className="text-[12.5px] text-panel-200 leading-snug">
+                          {hard
+                            ? 'At least one net can swing past the CH446Q limit, so Energize stays blocked until it moves to an ADG1414 HV_ABUS lane (±15 V, 9.5 Ω).'
+                            : 'These nets are declared within the CH446Q limit. If they can swing further, move them to an HV_ABUS lane.'}
+                        </p>
+                        <div className="flex flex-wrap gap-1.5">
+                          {info.nets.map((n) => (
+                            <button
+                              key={n.name}
+                              type="button"
+                              disabled={state.power_enabled}
+                              onClick={() => moveNetToHv(n.name)}
+                              className={`h-7 px-2.5 rounded border text-[12px] font-semibold cursor-pointer disabled:opacity-40 ${
+                                n.over
+                                  ? 'border-safety-warn text-safety-warn hover:bg-black/20'
+                                  : 'border-panel-600 text-panel-200 hover:bg-panel-800'
+                              }`}
+                            >
+                              Move {n.name} to HV_ABUS
+                            </button>
+                          ))}
+                        </div>
+                      </div>
+                    )
+                  })()}
 
                   {selBaySpec.allowed_rails.map((rname) => {
                     const key = `${selectedBay}:${rname}`
