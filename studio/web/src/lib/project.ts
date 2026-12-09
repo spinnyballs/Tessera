@@ -1,0 +1,82 @@
+import { benchApi } from '../api/client'
+import type { BoardStateSnapshot, EndpointTuple } from '../types/bench'
+import type { PartitionState } from '../hooks/usePartitions'
+
+/** On-disk project format (`*.tessera.json`). Bump `version` on breaking changes. */
+export interface TesseraProject {
+  format: 'tessera.project'
+  version: 1
+  saved_at: string
+  name: string
+  base_preset: string | null
+  tiles: Record<string, string>
+  rails: Record<string, Record<string, { v: number; ocp_a?: number }>>
+  nets: Array<{
+    name: string
+    endpoints: EndpointTuple[]
+    net_class: string
+    est_current_ma: number
+    max_voltage_v: number
+    min_voltage_v: number
+  }>
+  partitions?: PartitionState
+}
+
+export function buildProject(state: BoardStateSnapshot, name: string, partitions?: PartitionState): TesseraProject {
+  const rails: TesseraProject['rails'] = {}
+  for (const [bay, map] of Object.entries(state.bay_rails)) {
+    rails[bay] = {}
+    for (const [rail, v] of Object.entries(map)) {
+      const ocp = state.bay_ocp_limits[bay]?.[rail]
+      rails[bay][rail] = ocp !== undefined ? { v, ocp_a: ocp } : { v }
+    }
+  }
+  return {
+    format: 'tessera.project',
+    version: 1,
+    saved_at: new Date().toISOString(),
+    name,
+    base_preset: state.active_preset,
+    tiles: Object.fromEntries(Object.entries(state.seated_tiles).map(([bay, t]) => [bay, t.part_id])),
+    rails,
+    nets: state.nets.map((n) => ({ ...n })),
+    partitions,
+  }
+}
+
+export function parseProject(text: string): TesseraProject {
+  const data = JSON.parse(text) as Partial<TesseraProject>
+  if (data.format !== 'tessera.project') throw new Error('Not a Tessera project file (missing "format": "tessera.project").')
+  if (data.version !== 1) throw new Error(`Unsupported project version ${String(data.version)}; this Studio reads version 1.`)
+  if (!data.tiles || !data.nets || !data.rails) throw new Error('Project file is missing tiles, rails or nets.')
+  return data as TesseraProject
+}
+
+/**
+ * Rebuild the board from a project through the normal API, so every step
+ * passes the same backend checks as a manual build. Refused while energized.
+ */
+export async function applyProject(p: TesseraProject, state: BoardStateSnapshot | null): Promise<void> {
+  if (state?.power_enabled || state?.estop_latched) throw new Error('De-energize before opening a project.')
+  await benchApi.resetBoard()
+  for (const [bay, part] of Object.entries(p.tiles)) await benchApi.placeTile(bay, part)
+  for (const [bay, map] of Object.entries(p.rails)) {
+    for (const [rail, r] of Object.entries(map)) await benchApi.setRail(bay, rail, r.v, r.ocp_a)
+  }
+  for (const n of p.nets) await benchApi.connectNet(n)
+  if (p.nets.length) await benchApi.routeAll()
+}
+
+export function partitionsKey(projectKey: string) {
+  return `tessera.subcct.v1:${projectKey}`
+}
+
+export function downloadText(filename: string, text: string) {
+  const blob = new Blob([text], { type: 'application/json' })
+  const url = URL.createObjectURL(blob)
+  const a = document.createElement('a')
+  a.href = url
+  a.download = filename
+  a.click()
+  window.setTimeout(() => URL.revokeObjectURL(url), 1000)
+}
