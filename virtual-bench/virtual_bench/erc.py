@@ -19,6 +19,7 @@ from .spec import (
     ZONE_ALLOWED_RAILS,
     ZONE_VOLTAGE_LIMITS,
     normalize_rail_name,
+    resolve_active_supply as _resolve_active_supply,
 )
 
 if TYPE_CHECKING:
@@ -72,48 +73,6 @@ def _is_finite_number(val: object) -> bool:
     if isinstance(val, bool) or not isinstance(val, (int, float)):
         return False
     return math.isfinite(float(val))
-
-
-def _resolve_active_supply(
-    bay: BaySpec,
-    tile: TileDef,
-    norm_rails: Dict[str, float],
-) -> Tuple[bool, Optional[float], Optional[float]]:
-    """Return ``(is_powered, active_vdd, active_vss)`` for a seated tile.
-
-    Passive tiles (``v_supply_min <= 0``) do not require active power rails and
-    return ``(True, None, None)``. Active ICs derive ``active_vdd`` from their
-    configured positive bay supply rail and ``active_vss`` from ``VNEG`` (if
-    configured) or ground (``0.0 V``).
-    """
-    if tile.v_supply_min <= 0.0:
-        return True, None, None
-
-    # Prefer rails listed on tile.power_pads, falling back to zone positive supply rails
-    pad_pos_candidates = [r for r in tile.power_pads if r in POSITIVE_RAILS and r != "LOAD_BUS"]
-    zone_pos_candidates = [
-        r for r in ZONE_ALLOWED_RAILS[bay.zone] if r in POSITIVE_RAILS and r != "LOAD_BUS"
-    ]
-    ordered_pos = list(dict.fromkeys(pad_pos_candidates + zone_pos_candidates))
-
-    active_vdd: Optional[float] = None
-    for rname in ordered_pos:
-        if rname in norm_rails:
-            v = norm_rails[rname]
-            if active_vdd is None or v > active_vdd:
-                active_vdd = v
-
-    if "VNEG" in norm_rails:
-        active_vss: Optional[float] = norm_rails["VNEG"]
-    elif "GND" in norm_rails:
-        active_vss = norm_rails["GND"]
-    elif "PGND" in norm_rails:
-        active_vss = norm_rails["PGND"]
-    else:
-        active_vss = 0.0
-
-    is_powered = active_vdd is not None and active_vdd > _EPS
-    return is_powered, active_vdd, active_vss
 
 
 def _compute_kcl_current_ma(
@@ -278,36 +237,19 @@ def run_erc(board_state: BoardState) -> ERCReport:
                     dedup_key=norm_rail,
                 )
 
-            # Zone hardware voltage limits (applies to BOTH seated and empty bays!)
-            if bay.zone == "ANALOG":
-                if norm_rail == "VNEG" and voltage < zone_v_min - _EPS:
-                    add_error(
-                        "CROSSPOINT_VNEG_LIMIT",
-                        f"Bay '{bay_id}' VNEG={voltage:.2f}V exceeds CH446Q {zone_v_min:.1f}V limit.",
-                        bay_id=bay_id,
-                        dedup_key=norm_rail,
-                    )
-                elif voltage > zone_v_max + _EPS or voltage < zone_v_min - _EPS:
-                    add_error(
-                        "CROSSPOINT_HEADROOM",
-                        (
-                            f"Bay '{bay_id}' rail {norm_rail}={voltage:.2f}V exceeds "
-                            f"ANALOG CH446Q [{zone_v_min:.1f}V, {zone_v_max:.1f}V] headroom."
-                        ),
-                        bay_id=bay_id,
-                        dedup_key=norm_rail,
-                    )
-            else:
-                if voltage > zone_v_max + _EPS or voltage < zone_v_min - _EPS:
-                    add_error(
-                        "ZONE_VOLTAGE_LIMIT",
-                        (
-                            f"Bay '{bay_id}' ({bay.zone} zone) rail {norm_rail}={voltage:.2f}V "
-                            f"exceeds zone limit [{zone_v_min:.1f}V, {zone_v_max:.1f}V]."
-                        ),
-                        bay_id=bay_id,
-                        dedup_key=norm_rail,
-                    )
+            # Zone power-pad voltage limits (applies to BOTH seated and empty bays!).
+            # Analog VPOS/VNEG pads are rated to +/-15 V (ADR-001 Rev-1.1); the +/-6 V CH446Q
+            # signal limit is enforced per routed net in step 2h, not on the supply pads.
+            if voltage > zone_v_max + _EPS or voltage < zone_v_min - _EPS:
+                add_error(
+                    "ZONE_VOLTAGE_LIMIT",
+                    (
+                        f"Bay '{bay_id}' ({bay.zone} zone) rail {norm_rail}={voltage:.2f}V "
+                        f"exceeds zone limit [{zone_v_min:.1f}V, {zone_v_max:.1f}V]."
+                    ),
+                    bay_id=bay_id,
+                    dedup_key=norm_rail,
+                )
 
             # Tile-specific rail checks (when a tile is seated in this bay)
             if tile is not None:
@@ -765,15 +707,27 @@ def run_erc(board_state: BoardState) -> ERCReport:
                             )
                     if eff_max_v > sw_model.v_max + _EPS or eff_min_v < sw_model.v_min - _EPS:
                         if sw_name == "CH446Q_PASS":
-                            add_error(
-                                "CROSSPOINT_OVERVOLTAGE",
-                                (
-                                    f"Net '{net.name}' effective voltage [{eff_min_v:.2f}V, {eff_max_v:.2f}V] "
-                                    f"exceeds CH446Q [{sw_model.v_min:.1f}V, {sw_model.v_max:.1f}V] limit."
-                                ),
-                                net_name=net.name,
-                                dedup_key=sw_name,
-                            )
+                            hint = " Route over an ADG1414 HV_ABUS lane (net_class='HV_ANALOG')."
+                            if eff_max_v > sw_model.v_max + _EPS:
+                                add_error(
+                                    "CROSSPOINT_OVERVOLTAGE",
+                                    (
+                                        f"Net '{net.name}' effective voltage [{eff_min_v:.2f}V, {eff_max_v:.2f}V] "
+                                        f"exceeds CH446Q [{sw_model.v_min:.1f}V, {sw_model.v_max:.1f}V] limit.{hint}"
+                                    ),
+                                    net_name=net.name,
+                                    dedup_key=sw_name,
+                                )
+                            if eff_min_v < sw_model.v_min - _EPS:
+                                add_error(
+                                    "CROSSPOINT_VNEG_LIMIT",
+                                    (
+                                        f"Net '{net.name}' swings to {eff_min_v:.2f}V, below the CH446Q "
+                                        f"VEE={sw_model.v_min:.1f}V limit.{hint}"
+                                    ),
+                                    net_name=net.name,
+                                    dedup_key=sw_name,
+                                )
                         else:
                             add_error(
                                 "SWITCH_OVERVOLTAGE",

@@ -12,11 +12,16 @@ import type {
   SpiceExportResponse,
 } from '../types/bench'
 
+// Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
+const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
+
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
-  const res = await fetch(path, {
-    headers: { 'Content-Type': 'application/json', ...(init?.headers ?? {}) },
-    ...init,
-  })
+  const headers: Record<string, string> = {
+    'Content-Type': 'application/json',
+    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+  }
+  if (API_TOKEN) headers['X-Tessera-Token'] = API_TOKEN
+  const res = await fetch(path, { ...init, headers })
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     try {
@@ -147,5 +152,6 @@ export const benchApi = {
 
 export function getWebSocketUrl(): string {
   const proto = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-  return `${proto}//${window.location.host}/ws/events`
+  const query = API_TOKEN ? `?token=${encodeURIComponent(API_TOKEN)}` : ''
+  return `${proto}//${window.location.host}/ws/events${query}`
 }

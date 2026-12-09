@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import importlib.util
 import json
 import os
 import shutil
@@ -26,6 +27,21 @@ from virtual_bench.spice_sim import (
     sim_opamp_matrix_parasitics,
     sim_psrr_ripple_replay,
 )
+
+
+def run_fpga_pnr_timing_gate() -> dict:
+    """Run the P0.7 iCE40HX4K-TQ144 nextpnr + icetime gate (rtl/pnr_timing_check.py)."""
+    spec_obj = importlib.util.spec_from_file_location("pnr_timing_check", ROOT / "rtl" / "pnr_timing_check.py")
+    assert spec_obj is not None and spec_obj.loader is not None
+    gate = importlib.util.module_from_spec(spec_obj)
+    spec_obj.loader.exec_module(gate)
+    metrics = gate.run_flow()
+    failures = gate.check_metrics(metrics)
+    metrics["passed"] = not failures
+    metrics["failures"] = failures
+    if failures:
+        raise RuntimeError(f"FPGA PnR/timing gate failed: {failures}")
+    return metrics
 
 
 def run_yosys_ice40_synth() -> dict:
@@ -108,7 +124,7 @@ def build_preset_board_scenarios() -> dict:
     def eval_preset(preset_key: str, name: str, tiles: dict, rails: dict, nets: list) -> dict:
         router = AutoRouter(spec)
         t_objs = {bid: TILE_LIBRARY[pid] for bid, pid in tiles.items()}
-        rres = router.route(nets, t_objs)
+        rres = router.route(nets, t_objs, bay_rails=rails)
         erc = run_erc(
             BoardState(
                 spec=spec,
@@ -231,9 +247,9 @@ def build_preset_board_scenarios() -> dict:
             "fault_crosspoint_current",
             "ERC Safety Block: 800mA Power Load Routed via CH446Q",
             tiles={"A0": "OPA172_OPAMP", "A1": "PASSIVE_RC_PAIR"},
-            rails={"A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0}},
+            rails={"A0": {"VPOS": 5.0, "VNEG": -5.0, "GND": 0.0}},
             nets=[
-                LogicalNet("HEAVY_COIL", [("A0", 6), ("A1", 1)], est_current_ma=800.0, max_voltage_v=10.0),
+                LogicalNet("HEAVY_COIL", [("A0", 6), ("A1", 1)], est_current_ma=800.0, max_voltage_v=5.0),
             ],
         ),
         "fault_dig_contention": eval_preset(
@@ -301,6 +317,7 @@ def main() -> None:
 
     print("[7/7] Running Verilog FPGA crossbar + contention cutoff + BRAM LA + agent demo...")
     rtl_res = run_verilog_crossbar()
+    rtl_res["nextpnr_ice40_pnr_timing"] = run_fpga_pnr_timing_gate()
     agent_demo = run_agent_session_demo()
 
     out_dir = ROOT / "results"

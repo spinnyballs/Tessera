@@ -85,7 +85,7 @@ module tb_fpga_crossbar;
         .fault_irq(fault_irq)
     );
 
-    // 100 MHz system clock (10 ns period)
+    // 10 ns simulation tick (RTL is cycle-based; the Rev-1 board clock is 48 MHz per the P0.7 nextpnr/icetime gate)
     always #5 clk = ~clk;
 
     integer cycle = 0;

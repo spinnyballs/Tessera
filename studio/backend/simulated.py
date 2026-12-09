@@ -95,7 +95,7 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "opamp_feedback_lab": {
         "name": "Op-Amp 10× Feedback Lab (Analog Zone)",
-        "description": "Clean OPA172 + PASSIVE_RC_PAIR + AWG1 + SCOPE_CH1 routed on CH446Q ABUS for live Bode/step parasitic study.",
+        "description": "Clean OPA172 + PASSIVE_RC_PAIR + AWG1 + SCOPE_CH1: ±6V summing/input nodes on CH446Q ABUS, ±10V output node auto-routed over an ADG1414 HV_ABUS lane.",
         "has_intentional_fault": False,
         "tiles": {
             "A0": "OPA172_OPAMP",
@@ -400,6 +400,7 @@ class SimulatedBackend(BenchBackend):
                 "has_od_bus": bool(bay.od_pins),
                 "has_fpga": bool(bay.fpga_pins),
                 "has_analog_matrix": bool(bay.analog_pins),
+                "hv_abus_pins": list(bay.hv_abus_pins),
                 "has_power_relays": bool(bay.power_relay_pins),
                 "ina219_addr": bay.ina219_addr,
                 "allowed_rails": list(ZONE_ALLOWED_RAILS[bay.zone]),
@@ -426,6 +427,9 @@ class SimulatedBackend(BenchBackend):
             ],
             "total_crosspoint_switches": spec.total_crosspoint_switches(),
             "ch446q_ic_count": spec.ch446q_ic_count(),
+            "num_hv_abus": spec.num_hv_abus,
+            "hv_abus_taps": spec.hv_abus_taps(),
+            "adg1414_ic_count": spec.adg1414_ic_count(),
         }
         return CatalogResponse(
             backend_mode=self.backend_mode,

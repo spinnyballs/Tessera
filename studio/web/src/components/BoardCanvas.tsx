@@ -60,6 +60,7 @@ function fabricColor(resource: string): string {
   if (resource.startsWith('FPGA')) return '#22d3ee'
   if (resource.startsWith('OD_BUS')) return '#34d399'
   if (resource.startsWith('BRIDGE')) return '#c084fc'
+  if (resource.startsWith('HV_ABUS')) return '#fb923c'
   if (resource.startsWith('ABUS')) return '#f59e0b'
   if (resource.startsWith('PWR_') || resource.startsWith('POWER')) return '#f43f5e'
   return '#94a3b8'
@@ -576,7 +577,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             <div className="flex items-center gap-2 text-slate-300">
               <span className="font-bold text-slate-100">REV-1 8-BAY ZONED BASEBOARD</span>
               <span className="text-slate-500">
-                12 ABUS · 4 BRIDGE · 2 OD_BUS · 596 Switches (6× CH446Q) · iCE40HX4K
+                12 ABUS · 4 BRIDGE · 2 OD_BUS · 596 Switches (6× CH446Q ±6V) · 2 HV_ABUS (4× ADG1414 ±15V) · iCE40HX4K
               </span>
             </div>
             {activeAlloc ? (
@@ -593,6 +594,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 <span className="text-cyan-400">● FPGA</span>
                 <span className="text-emerald-400">● OD_BUS</span>
                 <span className="text-amber-400">● ABUS</span>
+                <span className="text-orange-400">● HV_ABUS</span>
                 <span className="text-purple-400">● BRIDGE</span>
                 <span className="text-rose-400">● POWER</span>
               </div>
@@ -673,7 +675,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             {/* Analog Zone */}
             <div>
               <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400 mb-1.5">
-                <span>Analog Zone (A0–A2 · ±12V Linear Rails · 6× CH446Q Crosspoint Matrix · 12 ABUS + 4 BRIDGE)</span>
+                <span>Analog Zone (A0–A2 · ±15V Rail Pads · 6× CH446Q ±6V Matrix · 12 ABUS + 4 BRIDGE · 2 ±15V HV_ABUS)</span>
               </div>
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {analogBays.map(renderBayCard)}

@@ -10,6 +10,7 @@ from fastapi.middleware.cors import CORSMiddleware
 from fastapi.staticfiles import StaticFiles
 
 from .base import BenchBackend
+from .security import LocalOriginGuard, SecurityConfig, cors_kwargs, describe
 from .schemas import (
     BoardStateSnapshot,
     CatalogResponse,
@@ -38,21 +39,26 @@ def create_app(
     backend: Optional[BenchBackend] = None,
     *,
     serve_static: bool = True,
+    security: Optional[SecurityConfig] = None,
 ) -> FastAPI:
-    """Create the Tessera Studio FastAPI application backed by any ``BenchBackend`` implementation."""
+    """Create the Tessera Studio FastAPI application backed by any ``BenchBackend`` implementation.
+
+    ``security`` defaults to :meth:`SecurityConfig.from_env` (local Studio origins only,
+    localhost ``Host`` headers only, optional ``TESSERA_API_TOKEN`` session token).
+    """
     app = FastAPI(
         title="Tessera Studio / BenchBackend API",
-        version="0.6.0",
+        version="0.7.0",
         description="Pluggable Control OS daemon for Tessera 8-Bay Electronic Development Station",
     )
 
-    app.add_middleware(
-        CORSMiddleware,
-        allow_origins=["*"],
-        allow_credentials=True,
-        allow_methods=["*"],
-        allow_headers=["*"],
-    )
+    sec = security or SecurityConfig.from_env()
+    # Strict local-Studio CORS grants (no wildcard, no credentials) ...
+    app.add_middleware(CORSMiddleware, **cors_kwargs(sec))
+    # ... wrapped by the Host / Origin / Fetch-Metadata / token guard (outermost, so it
+    # also covers simple cross-site POSTs and WebSocket upgrades that CORS never blocks).
+    app.add_middleware(LocalOriginGuard, config=sec)
+    app.state.security = sec
 
     hub = WebSocketHub()
     active_backend: BenchBackend = backend or SimulatedBackend(load_default_preset=False)
@@ -71,6 +77,7 @@ def create_app(
             "status": "ok",
             "backend_mode": active_backend.backend_mode,
             "ws_clients": hub.client_count,
+            "security": describe(sec),
         }
 
     @app.get("/api/catalog", response_model=CatalogResponse)

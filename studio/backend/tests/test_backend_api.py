@@ -5,19 +5,30 @@ from __future__ import annotations
 import sys
 from pathlib import Path
 
+import pytest
 from fastapi.testclient import TestClient
+from starlette.websockets import WebSocketDisconnect
 
 REPO_ROOT = Path(__file__).resolve().parents[3]
 if str(REPO_ROOT) not in sys.path:
     sys.path.insert(0, str(REPO_ROOT))
 
 from studio.backend.app import create_app
+from studio.backend.security import SecurityConfig
 from studio.backend.simulated import SimulatedBackend
 
+LOCAL_BASE = "http://127.0.0.1:8000"
+STUDIO_ORIGIN = "http://127.0.0.1:5173"
+LOCAL_WS = "ws://127.0.0.1:8000"
 
-def _make_client() -> TestClient:
-    app = create_app(SimulatedBackend(load_default_preset=False), serve_static=False)
-    return TestClient(app)
+
+def _make_client(security: SecurityConfig | None = None) -> TestClient:
+    app = create_app(
+        SimulatedBackend(load_default_preset=False),
+        serve_static=False,
+        security=security or SecurityConfig.from_env(allowed_origins=None, allowed_hosts=None, api_token=""),
+    )
+    return TestClient(app, base_url=LOCAL_BASE)
 
 
 def test_health_and_catalog_contract():
@@ -34,6 +45,11 @@ def test_health_and_catalog_contract():
     assert data["board_spec"]["num_analog_buses"] == 12
     assert data["board_spec"]["total_crosspoint_switches"] == 596
     assert data["board_spec"]["ch446q_ic_count"] == 6
+    assert data["board_spec"]["num_hv_abus"] == 2
+    assert data["board_spec"]["adg1414_ic_count"] == 4
+    assert len(data["board_spec"]["hv_abus_taps"]) == 16
+    assert data["zone_voltage_limits"]["ANALOG"] == [-15.0, 15.0]
+    assert "HV_ANALOG" in data["net_classes"]
     assert len(data["tiles"]) == 13
     assert any(p["id"] == "erc_fault_demo" for p in data["presets"])
 
@@ -115,7 +131,7 @@ def test_full_circuit_build_erc_block_fix_energize_and_interlocks():
 def test_ocp_limit_validation_and_websocket_streaming():
     client = _make_client()
 
-    with client.websocket_connect("/ws/events") as ws:
+    with client.websocket_connect(f"{LOCAL_WS}/ws/events") as ws:
         first = ws.receive_json()
         assert first["type"] == "state_snapshot"
         assert first["payload"]["backend_mode"] == "SIMULATED"
@@ -194,3 +210,80 @@ def test_live_ngspice_and_iverilog_instruments():
     severities = {e["severity"] for e in ev}
     assert "SOA_TRIP" in severities
     assert "SIM" in severities
+
+
+# ---------------------------------------------------------------------------
+# Phase 0.7 (#29): localhost origin / Host / session-token hardening
+# ---------------------------------------------------------------------------
+
+
+def test_p07_cors_allowlist_no_wildcard_no_credentials():
+    client = _make_client()
+
+    ok = client.get("/api/health", headers={"Origin": STUDIO_ORIGIN})
+    assert ok.status_code == 200
+    assert ok.headers.get("access-control-allow-origin") == STUDIO_ORIGIN
+    assert "access-control-allow-credentials" not in ok.headers
+    assert ok.json()["security"]["token_required"] is False
+
+    evil_read = client.get("/api/state", headers={"Origin": "https://evil.example"})
+    # Reads are not CSRF-able, but the browser gets no CORS grant to see the response
+    assert "access-control-allow-origin" not in evil_read.headers
+
+    pre = client.options(
+        "/api/energize",
+        headers={"Origin": "https://evil.example", "Access-Control-Request-Method": "POST"},
+    )
+    assert pre.status_code == 400
+    assert "access-control-allow-origin" not in pre.headers
+
+    with pytest.raises(ValueError):
+        SecurityConfig.from_env(allowed_origins=["*"], api_token="")
+
+
+def test_p07_cross_site_state_changes_and_dns_rebinding_blocked():
+    client = _make_client()
+
+    # Simple cross-site POST (no preflight) must never reach the bench
+    for path in ("/api/energize", "/api/reset", "/api/presets/erc_fault_demo"):
+        r = client.post(path, headers={"Origin": "https://evil.example"})
+        assert r.status_code == 403, path
+    r = client.post("/api/energize", headers={"Sec-Fetch-Site": "cross-site"})
+    assert r.status_code == 403
+    r = client.delete("/api/tiles/D0", headers={"Origin": "null"})
+    assert r.status_code == 403
+    assert client.get("/api/state").json()["power_enabled"] is False
+
+    # Same-origin Studio & non-browser (no Origin) clients still work
+    assert client.post("/api/reset", headers={"Origin": STUDIO_ORIGIN}).status_code == 200
+    assert client.post("/api/reset").status_code == 200
+
+    # DNS rebinding: attacker hostname resolving to 127.0.0.1
+    rebind = client.get("/api/state", headers={"Host": "attacker.example:8000"})
+    assert rebind.status_code == 403
+    assert client.get("/api/health", headers={"Host": "localhost:8000"}).status_code == 200
+    assert client.get("/api/health", headers={"Host": "[::1]:8000"}).status_code == 200
+
+    # Cross-site WebSocket hijacking is refused at the handshake
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"{LOCAL_WS}/ws/events", headers={"Origin": "https://evil.example"}) as ws:
+            ws.receive_json()
+    with client.websocket_connect(f"{LOCAL_WS}/ws/events", headers={"Origin": STUDIO_ORIGIN}) as ws:
+        assert ws.receive_json()["type"] == "state_snapshot"
+
+
+def test_p07_optional_session_token():
+    client = _make_client(SecurityConfig.from_env(allowed_origins=None, allowed_hosts=None, api_token="s3cret-token"))
+
+    assert client.get("/api/health").status_code == 200  # liveness probe stays open
+    assert client.get("/api/health").json()["security"]["token_required"] is True
+    assert client.get("/api/state").status_code == 403
+    assert client.post("/api/energize").status_code == 403
+    assert client.get("/api/state", headers={"X-Tessera-Token": "wrong"}).status_code == 403
+    assert client.get("/api/state", headers={"X-Tessera-Token": "s3cret-token"}).status_code == 200
+
+    with pytest.raises(WebSocketDisconnect):
+        with client.websocket_connect(f"{LOCAL_WS}/ws/events") as ws:
+            ws.receive_json()
+    with client.websocket_connect(f"{LOCAL_WS}/ws/events?token=s3cret-token") as ws:
+        assert ws.receive_json()["type"] == "state_snapshot"

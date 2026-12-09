@@ -441,7 +441,7 @@ module fpga_crossbar_spi #(
     input  wire                  clk,
     input  wire                  rst_n,
 
-    // SPI Mode 0 slave pins (oversampled via 2-FF CDC into clk; up to ~15 MHz @ 100 MHz clk)
+    // SPI Mode 0 slave pins (oversampled via 2-FF CDC into clk; SCLK <= clk/8: ~6 MHz at the 48 MHz Rev-1 clock, P0.7 PnR gate)
     input  wire                  spi_sclk,
     input  wire                  spi_mosi,
     output reg                   spi_miso,

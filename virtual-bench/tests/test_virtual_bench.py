@@ -121,7 +121,8 @@ def test_p01_dedicated_power_pads_and_power_contact():
 
     assert TILE_LIBRARY["OPA172_OPAMP"].supports_negative_rail is True
     assert TILE_LIBRARY["LM358_DUAL_OPAMP"].supports_negative_rail is False
-    assert TILE_LIBRARY["OPA172_OPAMP"].v_supply_max == 24.0
+    assert TILE_LIBRARY["OPA172_OPAMP"].v_supply_max == 36.0
+    assert ZONE_VOLTAGE_LIMITS["ANALOG"] == (-15.0, 15.0)
 
     # POWER_CONTACT (5A / 40V) exists and is used on Power Zone relay pins
     assert "POWER_CONTACT" in SWITCH_MODELS
@@ -345,14 +346,14 @@ def test_erc_bay_rail_and_zone_validation():
     assert any(e.code == "WRONG_ZONE_POWER" for e in r_zones.errors)
     assert any(w.code == "SUBOPTIMAL_ZONE" for w in r_zones.warnings)
 
-    # Empty bay rail checks: DIGITAL 3.6V ceiling, ANALOG ±12V, POWER ±40V, UNKNOWN_RAIL, INVALID_ZONE_RAIL, NONZERO_GND
+    # Empty bay rail checks: DIGITAL 3.6V ceiling, ANALOG ±15V pads, POWER ±40V, UNKNOWN_RAIL, INVALID_ZONE_RAIL, NONZERO_GND
     r_empty = run_erc(
         BoardState(
             spec=spec,
             seated_tiles={},
             bay_rails={
                 "D2": {"VDD_DIG": 5.0, "VNEG": -5.0, "MYSTERY": 1.0, "GND": 0.5},
-                "A2": {"VPOS": 15.0, "VNEG": -15.0},
+                "A2": {"VPOS": 16.0, "VNEG": -16.0},
                 "P1": {"VIN_PWR": 45.0},
             },
         )
@@ -363,9 +364,13 @@ def test_erc_bay_rail_and_zone_validation():
         "INVALID_ZONE_RAIL",
         "UNKNOWN_RAIL",
         "NONZERO_GND",
-        "CROSSPOINT_HEADROOM",
-        "CROSSPOINT_VNEG_LIMIT",
     }.issubset(codes)
+    a2_errs = [e for e in r_empty.errors if e.bay_id == "A2"]
+    assert len(a2_errs) == 2 and all(e.code == "ZONE_VOLTAGE_LIMIT" for e in a2_errs)
+
+    # Rev-1.1: ±12 V..±15 V dual-supply Analog pads are legal on an empty bay
+    r_ana_pads = run_erc(BoardState(spec=spec, seated_tiles={}, bay_rails={"A2": {"VPOS": 15.0, "VNEG": -15.0}}))
+    assert r_ana_pads.passed
 
     # Seated 5.5V-rated ADS1115 in DIGITAL bay still blocked at 5.0V by 3.6V Digital zone ceiling
     r_dig_ceil = run_erc(
@@ -655,7 +660,8 @@ def test_erc_switches_unrouted_multimode_and_bus_collision():
     nets_sw = [
         LogicalNet("FPGA_OVER_I", [("D0", 3), ("D0", 5)], est_current_ma=30.0, max_voltage_v=3.3),
         LogicalNet("CB3Q_OVER_V", [("D0", 1), ("D1", 1)], est_current_ma=70.0, max_voltage_v=5.5, min_voltage_v=-0.5),
-        LogicalNet("CH446Q_OVER_V", [("A0", 6), ("A1", 1)], max_voltage_v=15.0, min_voltage_v=-15.0),
+        # Forced onto the CH446Q matrix (explicit ANALOG_SIGNAL) with a +/-8 V swing > +/-6 V CH446Q limit
+        LogicalNet("CH446Q_OVER_V", [("A0", 6), ("A1", 1)], net_class="ANALOG_SIGNAL", max_voltage_v=8.0, min_voltage_v=-8.0),
         LogicalNet("PWR_OVER_IV", [("P0", 2), ("P1", 1)], est_current_ma=6000.0, max_voltage_v=45.0),
     ]
     routes_sw = router.route(nets_sw, tiles_sw)
@@ -674,6 +680,7 @@ def test_erc_switches_unrouted_multimode_and_bus_collision():
     assert ("CB3Q_OVER_V", "SWITCH_OVERCURRENT") in sw_errors
     assert ("CB3Q_OVER_V", "SWITCH_OVERVOLTAGE") in sw_errors
     assert ("CH446Q_OVER_V", "CROSSPOINT_OVERVOLTAGE") in sw_errors
+    assert ("CH446Q_OVER_V", "CROSSPOINT_VNEG_LIMIT") in sw_errors
     assert ("PWR_OVER_IV", "SWITCH_OVERCURRENT") in sw_errors
     assert ("PWR_OVER_IV", "SWITCH_OVERVOLTAGE") in sw_errors
 
@@ -1056,6 +1063,51 @@ def test_p04_yosys_ice40_synthesis():
     assert 0 < cells.get("SB_LUT4", 0) <= 3520
 
 
+def _load_pnr_gate():
+    spec_obj = importlib.util.spec_from_file_location("pnr_timing_check", ROOT / "rtl" / "pnr_timing_check.py")
+    assert spec_obj is not None and spec_obj.loader is not None
+    mod = importlib.util.module_from_spec(spec_obj)
+    spec_obj.loader.exec_module(mod)
+    return mod
+
+
+def test_p07_nextpnr_ice40_pnr_timing_gate():
+    """iCE40HX4K-TQ144 place-and-route + icetime STA with the 56-IO .pcf (Phase 0.7, #29).
+
+    CI runs ``rtl/pnr_timing_check.py --json-out`` first and exports TESSERA_PNR_METRICS so this
+    test re-checks the same routed result instead of running nextpnr twice.
+    """
+    gate = _load_pnr_gate()
+
+    # .pcf covers exactly the 56 top-level IOs, each on a unique package pin
+    pcf_lines = [ln.split() for ln in (ROOT / "rtl" / "fpga_crossbar_tq144.pcf").read_text().splitlines() if ln.startswith("set_io ")]
+    names = [ln[1] for ln in pcf_lines]
+    pins = [ln[2] for ln in pcf_lines]
+    assert len(names) == 56 and len(set(names)) == 56 and len(set(pins)) == 56
+    assert sum(1 for n in names if n.startswith("bay_drive[")) == 24
+    assert sum(1 for n in names if n.startswith("tile_sense[")) == 24
+    assert {"clk", "rst_n", "spi_sclk", "spi_mosi", "spi_miso", "spi_cs_n", "safe_tristate_n", "fault_irq"} <= set(names)
+
+    metrics_path = os.environ.get("TESSERA_PNR_METRICS")
+    if metrics_path and Path(metrics_path).is_file():
+        metrics = json.loads(Path(metrics_path).read_text())
+    else:
+        try:
+            metrics = gate.run_flow()
+        except RuntimeError as exc:
+            if "Missing FPGA toolchain" in str(exc) and not os.environ.get("CI"):
+                pytest.skip(str(exc))
+            raise
+
+    assert gate.check_metrics(metrics) == [], metrics
+    assert metrics["device"] == "iCE40HX4K-TQ144"
+    assert metrics["target_mhz"] >= gate.DEFAULT_TARGET_MHZ
+    assert metrics["nextpnr"]["unrouted_nets"] == 0
+    assert metrics["slack_ns"] > 0.0
+    assert metrics["nextpnr"]["utilisation"]["SB_IO"]["used"] == 56
+    assert metrics["nextpnr"]["utilisation"]["ICESTORM_RAM"]["used"] == 6
+
+
 # ---------------------------------------------------------------------------
 # Phase 0.5 (#9): Rev-1 Spec Freeze & Route-to-SPICE Parasitic Back-Annotation
 # ---------------------------------------------------------------------------
@@ -1406,3 +1458,131 @@ def test_p06_virtual_bench_lifecycle_and_ocp():
     assert "D1" not in bench.bay_rails
     assert bench.clear_board()["cleared"] is True
     assert not bench.seated_tiles and not bench.nets and not bench.bay_rails
+
+
+# ---------------------------------------------------------------------------
+# Phase 0.7 (#29): Hybrid ±6 V CH446Q + ±15 V ADG1414 HV_ABUS analog fabric
+# ---------------------------------------------------------------------------
+
+def test_p07_ch446q_limit_and_adg1414_hv_abus_spec():
+    ch = SWITCH_MODELS["CH446Q_PASS"]
+    assert (ch.v_min, ch.v_max) == (-6.0, 6.0)
+    assert ch.v_max - ch.v_min <= 13.2  # CH446Q recommended VDD-VEE span
+
+    hv = SWITCH_MODELS["ADG1414_HV"]
+    assert (hv.v_min, hv.v_max) == (-15.0, 15.0)
+    assert hv.r_on == pytest.approx(9.5)
+    assert hv.c_oss == pytest.approx(8e-12)
+    assert hv.c_gnd == pytest.approx(32e-12)
+
+    spec = build_default_board_spec()
+    assert spec.hv_abus_lanes == ["HV_ABUS0", "HV_ABUS1"]
+    taps = spec.hv_abus_taps()
+    assert len(taps) == 16
+    assert {"RC0.T1", "RC0.T2", "RC1.T1", "RC1.T2", "SCOPE_CH1", "SCOPE_CH2", "AWG1"} <= set(taps)
+    assert {"A0.P6", "A1.P1", "A2.P7"} <= set(taps)
+    assert not any(t.startswith("D") or t.startswith("P") for t in taps)
+    assert spec.adg1414_switch_count() == 32
+    assert spec.adg1414_ic_count() == 4
+    # CH446Q fabric itself is unchanged by the HV lanes
+    assert spec.total_crosspoint_switches() == 596 and spec.ch446q_ic_count() == 6
+
+    # HV lane shunt: 6 pF trace + 13 open ADG1414 taps * 8 pF
+    assert spec.bus_shunt_capacitance_pf("HV_ABUS0", ["A0.P6", "A1.P1", "SCOPE_CH1"]) == pytest.approx(110.0)
+    # HV-tapped bay pin carries 2 open ADG1414 sources (16 pF) unless routed over a lane
+    assert spec.pin_off_fabric_capacitance_pf("A0", 6, ["POGO_CONTACT", "CH446Q_PASS"]) == pytest.approx(16.0)
+    assert spec.pin_off_fabric_capacitance_pf("A0", 6, ["POGO_CONTACT", "ADG1414_HV"]) == pytest.approx(20.0)
+    assert spec.pin_off_fabric_capacitance_pf("A0", 2, ["POGO_CONTACT", "CH446Q_PASS"]) == pytest.approx(0.0)
+
+    no_hv = build_default_board_spec(num_hv_abus=0)
+    assert no_hv.hv_abus_taps() == [] and no_hv.adg1414_ic_count() == 0
+
+
+def test_p07_router_promotes_high_swing_nets_to_hv_abus_and_erc_gates():
+    spec = build_default_board_spec()
+    router = AutoRouter(spec)
+    tiles = {"A0": TILE_LIBRARY["OPA172_OPAMP"], "A1": TILE_LIBRARY["PASSIVE_RC_PAIR"]}
+    rails = {"A0": {"VPOS": 12.0, "VNEG": -12.0, "GND": 0.0}}
+    nets = [
+        LogicalNet("AMP_IN", [("AWG1", "OUT"), ("A0", 3)], max_voltage_v=3.3),
+        LogicalNet("AMP_OUT", [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], max_voltage_v=10.0, min_voltage_v=-10.0),
+        LogicalNet("AMP_SUM", [("A0", 2), ("A1", 2), ("A1", 3)], max_voltage_v=5.0, min_voltage_v=-5.0),
+    ]
+    res = router.route(nets, tiles, bay_rails=rails)
+    assert res.success, res.failed_nets
+    by_name = {a.net_name: a for a in res.allocations}
+    assert by_name["AMP_OUT"].resolved_class == "HV_ANALOG"
+    assert by_name["AMP_OUT"].resource == "HV_ABUS0"
+    assert "ADG1414_HV" in by_name["AMP_OUT"].switches_used
+    assert "CH446Q_PASS" not in by_name["AMP_OUT"].switches_used
+    assert by_name["AMP_OUT"].c_bus_shunt_pf == pytest.approx(110.0)
+    # ≤ ±6 V nets stay on the CH446Q matrix
+    assert by_name["AMP_SUM"].resource.startswith("ABUS")
+    assert by_name["AMP_IN"].resource.startswith("ABUS")
+
+    report = run_erc(BoardState(spec=spec, seated_tiles=tiles, bay_rails=rails, nets=nets, routes=res.allocations))
+    assert report.passed, report.summary()
+
+    # Rail-driven promotion: OPA172 output on a ±12 V bay swings to the rails even when the caller
+    # under-declares the net as ±3 V
+    under = [LogicalNet("UNDER_DECLARED", [("A0", 6), ("A1", 1)], max_voltage_v=3.0, min_voltage_v=-3.0)]
+    r_rail = router.route(under, tiles, bay_rails=rails)
+    assert r_rail.allocations[0].resource == "HV_ABUS0"
+    r_norail = router.route(under, tiles)
+    assert r_norail.allocations[0].resource == "ABUS0"
+    erc_bad = run_erc(BoardState(spec=spec, seated_tiles=tiles, bay_rails=rails, nets=under, routes=r_norail.allocations))
+    codes = {e.code for e in erc_bad.errors}
+    assert {"CROSSPOINT_OVERVOLTAGE", "CROSSPOINT_VNEG_LIMIT"} <= codes
+
+    # Explicit HV_ANALOG low-R_on request on a ≤ ±6 V net
+    low_r = router.route([LogicalNet("LOW_R", [("RC0", "T1"), ("A2", 1)], net_class="HV_ANALOG", max_voltage_v=1.0)], {})
+    assert low_r.success and low_r.allocations[0].resource == "HV_ABUS0"
+    assert low_r.allocations[0].r_series_ohm < 25.0  # vs. 130 Ohm over two CH446Q hops
+
+    # Endpoint without an HV tap never silently falls back onto the ±6 V CH446Q matrix
+    untapped = router.route([LogicalNet("NO_TAP", [("A0", 6), ("A1", 4)], max_voltage_v=10.0, min_voltage_v=-10.0)], tiles)
+    assert not untapped.success
+    assert "HV_ABUS" in untapped.failed_nets[0][1] and "A1.P4" in untapped.failed_nets[0][1]
+
+    # Only 2 HV lanes: a third high-swing net is reported as HV_ABUS exhaustion
+    three = [
+        LogicalNet(f"HV_{i}", [("A0", p), ("A1", p)], max_voltage_v=12.0, min_voltage_v=-12.0)
+        for i, p in enumerate((1, 6, 7))
+    ]
+    r3 = router.route(three, {"A0": TILE_LIBRARY["PASSIVE_RC_PAIR"], "A1": TILE_LIBRARY["PASSIVE_RC_PAIR"]})
+    assert len(r3.allocations) == 2
+    assert any("HV_ABUS exhaustion" in reason for _, reason in r3.failed_nets)
+
+    # ±15 V pads, beyond ADG1414 rating -> SWITCH_OVERVOLTAGE; beyond 67 mA -> SWITCH_OVERCURRENT
+    hot = [LogicalNet("HOT", [("A0", 6), ("A1", 1)], est_current_ma=120.0, max_voltage_v=16.0, min_voltage_v=-16.0)]
+    r_hot = router.route(hot, tiles, bay_rails=rails)
+    assert r_hot.allocations[0].resource == "HV_ABUS0"
+    erc_hot = run_erc(BoardState(spec=spec, seated_tiles=tiles, bay_rails=rails, nets=hot, routes=r_hot.allocations))
+    hot_codes = {e.code for e in erc_hot.errors}
+    assert {"SWITCH_OVERVOLTAGE", "SWITCH_OVERCURRENT"} <= hot_codes
+
+
+def test_p07_virtual_bench_hv_lane_and_spice_backannotation():
+    bench = VirtualBench()
+    bench.place_tile("A0", "OPA172_OPAMP")
+    bench.place_tile("A1", "PASSIVE_RC_PAIR")
+    bench.set_rail("A0", "VPOS", 15.0)
+    bench.set_rail("A0", "VNEG", -15.0)
+    bench.set_rail("A0", "GND", 0.0)
+    bench.connect_net(LogicalNet("AMP_OUT", [("A0", 6), ("A1", 1), ("SCOPE_CH1", "IN")], max_voltage_v=14.0, min_voltage_v=-14.0))
+    bench.connect_net(LogicalNet("AMP_SUM", [("A0", 2), ("A1", 2)], max_voltage_v=1.0, min_voltage_v=-1.0))
+
+    res = bench.energize()
+    assert res["energized"], res
+    alloc = {a.net_name: a for a in bench.last_routing.allocations}
+    assert alloc["AMP_OUT"].resource == "HV_ABUS0"
+
+    bench.de_energize()
+    # Changing rails invalidates cached routing so lane choice is re-evaluated
+    bench.set_rail("A0", "VPOS", 5.0)
+    assert bench.last_routing is None
+
+    exp = bench.export_spice_netlist()
+    hv_exp = next(e for e in exp.net_exports if e.net_name == "AMP_OUT")
+    assert hv_exp.resource == "HV_ABUS0"
+    assert "ADG1414_HV" in hv_exp.spice_text or "HV_ABUS0" in hv_exp.spice_text

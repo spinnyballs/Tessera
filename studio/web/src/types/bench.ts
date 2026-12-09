@@ -44,6 +44,7 @@ export interface BaySpecInfo {
   has_od_bus: boolean
   has_fpga: boolean
   has_analog_matrix: boolean
+  hv_abus_pins: number[]
   has_power_relays: boolean
   ina219_addr: number | null
   allowed_rails: string[]
@@ -72,6 +73,9 @@ export interface CatalogResponse {
     instruments: string[]
     total_crosspoint_switches: number
     ch446q_ic_count: number
+    num_hv_abus: number
+    hv_abus_taps: string[]
+    adg1414_ic_count: number
   }
   zone_allowed_rails: Record<ZoneType, string[]>
   zone_voltage_limits: Record<ZoneType, [number, number]>

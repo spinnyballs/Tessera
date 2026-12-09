@@ -38,6 +38,19 @@ python -m uvicorn studio.backend.app:app --host 127.0.0.1 --port 8000 --reload
 cd studio/web && npm run dev
 ```
 
+### Daemon Security (P0.7)
+The daemon only accepts browser requests from the local Studio origins
+(`http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:8000`, `http://localhost:8000`)
+and only answers `Host: 127.0.0.1` / `localhost` / `[::1]`. Cross-site state-changing requests,
+cross-site WebSocket upgrades, and DNS-rebinding hosts get `403`. Non-browser clients
+(curl, scripts, the future MCP gateway) without an `Origin` header are unaffected.
+
+| Variable | Effect |
+| :--- | :--- |
+| `TESSERA_ALLOWED_ORIGINS` | Comma-separated origin allowlist (replaces the defaults; `*` is rejected). |
+| `TESSERA_ALLOWED_HOSTS` | Comma-separated `Host` allowlist, e.g. add a kiosk LAN hostname. |
+| `TESSERA_API_TOKEN` | Require `X-Tessera-Token: <token>` on every `/api` call (and `?token=` on `/ws/events`); `/api/health` stays open. Build the GUI with the same value in `VITE_TESSERA_API_TOKEN`. |
+
 ### 4. Run Backend Tests
 ```bash
 pytest -v studio/backend/tests/test_backend_api.py
