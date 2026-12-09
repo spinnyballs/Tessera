@@ -1,8 +1,10 @@
 # Tessera Project Roadmap & GitHub Projects Plan
 
-This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **20 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
+This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **22 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
 
-Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
+Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md).
+
+ADR-001 baseline:
 - **Hardware Baseline (Rev-1.1):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
 - **Software Baseline:** Unified Python `BenchBackend` (`FastAPI + WebSockets`) driving a `React/TypeScript` GUI (**Tessera Studio** in Phase 0 → **Tessera OS** in Phases 1–3) alongside the Phase 2 MCP server.
 
@@ -82,6 +84,16 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
     4. **Macro sheet, instruments & imports (#36):** read-only System Macro Sheet with boundary-port coupling badges and the Rev-1 tap budget, float-or-dock instruments on a shared timeline, 3-curve Δ audit scorecard, `*.tessera.json` open/save and SPICE/KiCad/CSV import wizard.
   - **Goal / Exit Criteria:** Studio follows the bring-up workflow end to end in SIMULATED mode at 1366×768, safety colours stay fixed under any theme, and multi-board views stay read-only until the backend supports boundary coupling. *(Tauri packaging follows as a separate item.)*
 
+- **0.10 — Design Import, Sub-CCT Partitioning & Per-Part Evaluation** *(#43–#48; decisions in [ADR-002](ADR-002-design-import-subcct-pipeline.md))*
+  - **Deliverables (staged, one PR each):**
+    1. **Simulate imported decks as-is (#43):** sandboxed `POST /api/spice/run` runs an uploaded `.cir`/`.sp` deck with its own `.subckt`/`.model`/`.param` and `.op`/`.dc`/`.ac`/`.tran` analyses in ngspice; results plot in the instrument dock and become the Δ audit "ideal" curve.
+    2. **Design IR & pin maps (#44):** one hierarchical design model for SPICE and KiCad imports, stored in `*.tessera.json`; every ngspice element type parsed; per-tile symbol-pin → tile-pin maps so imported nets wire automatically.
+    3. **Auto-partitioner (#45):** split a design into Sub-CCTs that each fit `3D + 3A + 2P`, pins per bay, zone voltage ceilings and the boundary tap budget (≤ 2 AWG, ≤ 4 scope); fewest boundary nets, cuts at low-impedance driven nodes, never through a feedback loop; lasso stays the manual override.
+    4. **Per-Sub-CCT place & reroute (#46):** place parts on tiles/bays, wire via pin maps, run `AutoRouter` + ERC + route-to-SPICE back-annotation per Sub-CCT.
+    5. **Boundary replay & evaluation (#47):** evaluate upstream first; PWL replay of boundary waveforms through the AWG model, 2-port loads on outputs, `SIM-ONLY` badge past the tap budget; per-Sub-CCT Δ audit.
+    6. **Recombine & live macro sheet (#48):** behavioral model per Sub-CCT, whole-design re-simulation with the models swapped in, live System Macro Sheet and a report.
+  - **Goal / Exit Criteria:** A fixture design (2-stage analog + buck) imports from SPICE, simulates as-is, splits into Sub-CCTs that each route and pass ERC, and recombines within the Δ audit limits of the original deck, all in SIMULATED mode. The same project drives hardware in P2.4.
+
 ---
 
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
@@ -135,7 +147,7 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
 
 - **2.4 — Live Subcircuit Characterization & Adaptive Silicon Fuzzing**
   - **Deliverables:** Automated 2-port impedance loading sweeps, Stage-1 buck ripple capture → Stage-2 AWG+bias-T PSRR injection, SPICE parasitic back-annotation diffing, and closed-loop adaptive fuzzing on a 2-stage analog + buck converter DUT.
-  - **Goal / Exit Criteria:** System autonomously identifies real silicon failure corners (inductor saturation knee, op-amp overdrive/phase reversal, PSRR feedthrough, or MLCC/LDO anomalies) and exports a calibrated behavioral digital twin.
+  - **Goal / Exit Criteria:** System autonomously identifies real silicon failure corners (inductor saturation knee, op-amp overdrive/phase reversal, PSRR feedthrough, or MLCC/LDO anomalies) and exports a calibrated behavioral digital twin. Runs on imported designs through the 0.10 pipeline (ADR-002), with hardware in place of simulation.
 
 ---
 
