@@ -4,7 +4,10 @@ import { benchApi, getWebSocketUrl } from './api/client'
 import { BoardCanvas } from './components/BoardCanvas'
 import { EventConsole } from './components/EventConsole'
 import { InstrumentRack } from './components/InstrumentRack'
-import { SafetyBar } from './components/SafetyBar'
+import { StudioHeader, type StudioView } from './components/shell/StudioHeader'
+import { TransportBar } from './components/shell/TransportBar'
+import { StagedView } from './components/shell/StagedView'
+import { useGlobalEstop } from './hooks/useGlobalEstop'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord } from './types/bench'
 
 export default function App() {
@@ -12,7 +15,7 @@ export default function App() {
   const [state, setState] = useState<BoardStateSnapshot | null>(null)
   const [events, setEvents] = useState<EventRecord[]>([])
   const [wsConnected, setWsConnected] = useState(false)
-  const [activeView, setActiveView] = useState<'board' | 'instruments'>('board')
+  const [activeView, setActiveView] = useState<StudioView>('floorplan')
   const [busyAction, setBusyAction] = useState<string | null>(null)
   const [errorBanner, setErrorBanner] = useState<string | null>(null)
 
@@ -135,35 +138,19 @@ export default function App() {
     })
   }, [runAction])
 
+  useGlobalEstop(handleEstop)
+
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#090d16] text-slate-100">
-      <SafetyBar
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
+      <StudioHeader
         state={state}
         presets={catalog?.presets ?? []}
         wsConnected={wsConnected}
-        activeView={activeView}
+        view={activeView}
         onSelectView={setActiveView}
         onLoadPreset={(presetId) =>
           runAction('preset', async () => {
             const res = await benchApi.loadPreset(presetId)
-            setState(res.state)
-          })
-        }
-        onRoute={() =>
-          runAction('route', async () => {
-            const res = await benchApi.routeAll()
-            setState(res.state)
-          })
-        }
-        onEnergize={() =>
-          runAction('energize', async () => {
-            const res = await benchApi.energize()
-            setState(res.state)
-          })
-        }
-        onDeEnergize={() =>
-          runAction('de-energize', async () => {
-            const res = await benchApi.deEnergize()
             setState(res.state)
           })
         }
@@ -186,7 +173,7 @@ export default function App() {
       {errorBanner && (
         <div
           data-testid="error-banner"
-          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-xs text-rose-100 flex items-center justify-between gap-2"
+          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-[13px] text-rose-100 flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
@@ -203,14 +190,39 @@ export default function App() {
       )}
 
       {!catalog || !state ? (
-        <div className="flex-1 flex items-center justify-center text-sm font-mono text-slate-400">
+        <div className="flex-1 flex items-center justify-center text-sm font-mono text-panel-400">
           Connecting to Tessera BenchBackend daemon...
         </div>
-      ) : activeView === 'board' ? (
+      ) : activeView === 'floorplan' ? (
         <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
-      ) : (
+      ) : activeView === 'instruments' ? (
         <InstrumentRack state={state} onError={(m) => setErrorBanner(m)} />
+      ) : (
+        <StagedView view={activeView} onOpenFloorplan={() => setActiveView('floorplan')} />
       )}
+
+      <TransportBar
+        state={state}
+        busyAction={busyAction}
+        onRoute={() =>
+          runAction('route', async () => {
+            const res = await benchApi.routeAll()
+            setState(res.state)
+          })
+        }
+        onEnergize={() =>
+          runAction('energize', async () => {
+            const res = await benchApi.energize()
+            setState(res.state)
+          })
+        }
+        onDeEnergize={() =>
+          runAction('de-energize', async () => {
+            const res = await benchApi.deEnergize()
+            setState(res.state)
+          })
+        }
+      />
 
       <EventConsole events={events} onClearLocal={() => setEvents([])} />
     </div>
