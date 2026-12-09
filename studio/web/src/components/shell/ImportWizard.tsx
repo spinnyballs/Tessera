@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useState } from 'react'
 import { FileUp, X } from 'lucide-react'
 import type { BoardStateSnapshot, CatalogResponse } from '../../types/bench'
+import { zoneBays } from '../../lib/board'
 import {
   detectImportKind,
   isRcBankCandidate,
@@ -38,7 +39,6 @@ interface ImportWizardProps {
 
 type Row = { ref: string; value: string; tile: string | null; rc: boolean; instr: boolean; bay: string | null }
 
-const ZONE_BAYS = { DIGITAL: ['D0', 'D1', 'D2'], ANALOG: ['A0', 'A1', 'A2'], POWER: ['P0', 'P1'] } as const
 
 /**
  * Import wizard: SPICE (.cir/.subckt) and KiCad (.net) netlists map parts onto
@@ -71,7 +71,7 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
       let bay: string | null = null
       if (tile) {
         const zone = catalog.tiles.find((t) => t.part_id === tile)?.preferred_zone ?? 'ANALOG'
-        bay = ZONE_BAYS[zone].find((b) => !taken.has(b)) ?? null
+        bay = zoneBays(catalog, zone).find((b) => !taken.has(b)) ?? null
         if (bay) taken.add(bay)
       }
       // Independent V / I sources become instrument taps (AWG, supply), not tiles.

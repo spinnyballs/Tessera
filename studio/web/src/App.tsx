@@ -57,6 +57,22 @@ export default function App() {
     }
   }, [])
 
+  // The board profile can change at runtime (24-bay default, Rev-1 proof board): refetch the catalog.
+  const profileId = state?.board_profile
+  useEffect(() => {
+    if (!profileId || !catalog || catalog.board_spec.profile_id === profileId) return
+    let cancelled = false
+    benchApi
+      .getCatalog()
+      .then((cat) => {
+        if (!cancelled) setCatalog(cat)
+      })
+      .catch((err) => setErrorBanner(`Unable to reload the board catalog (${err instanceof Error ? err.message : String(err)}).`))
+    return () => {
+      cancelled = true
+    }
+  }, [profileId, catalog])
+
   // Live WebSocket stream with auto-reconnect
   useEffect(() => {
     let active = true
@@ -255,7 +271,7 @@ export default function App() {
       ) : activeView === 'floorplan' ? (
         <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
       ) : activeView === 'schematic' ? (
-        <SchematicView state={state} />
+        <SchematicView catalog={catalog} state={state} />
       ) : activeView === 'instruments' ? (
         <div className="flex-1 min-h-0 flex flex-col gap-2 p-2" data-testid="instrument-dock">
           <div className="flex-1 min-h-0 flex gap-2">
@@ -267,7 +283,7 @@ export default function App() {
           <EventTimeline events={events} marks={audit.marks} />
         </div>
       ) : (
-        <MacroSheet state={state} onOpenSchematic={() => setActiveView('schematic')} />
+        <MacroSheet catalog={catalog} state={state} onOpenSchematic={() => setActiveView('schematic')} />
       )}
 
       {state && auditFloating && <FloatingWindow title="Δ Audit">{auditPanel}</FloatingWindow>}

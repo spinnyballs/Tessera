@@ -706,10 +706,37 @@ class BaySpec:
     y_mm: float = 0.0
     ina219_addr: Optional[int] = None
     span_2u_partner: Optional[str] = None
+    module: int = 0
 
 
-def _build_default_bays(bridge_pins_per_digital_bay: int = 3) -> Dict[str, BaySpec]:
-    """Construct the Rev-1 8-bay (3D + 3A + 2P) layout with dedicated fixed power pads."""
+#: Rev-1 module layout: bay offsets (mm) inside one 3D + 3A + 2P module, INA219
+#: address, and the 2U span partner (index within the zone, or None).
+_MODULE_DIG_LAYOUT: Tuple[Tuple[float, float, int, Optional[int]], ...] = (
+    (15.0, 20.0, 0x40, 1),
+    (40.0, 20.0, 0x41, 0),
+    (65.0, 20.0, 0x42, None),
+)
+_MODULE_ANA_LAYOUT: Tuple[Tuple[float, float, int, Optional[int]], ...] = (
+    (15.0, 55.0, 0x44, 1),
+    (40.0, 55.0, 0x45, 0),
+    (65.0, 55.0, 0x46, None),
+)
+_MODULE_PWR_LAYOUT: Tuple[Tuple[float, float, int, Optional[int]], ...] = (
+    (15.0, 90.0, 0x48, 1),
+    (50.0, 90.0, 0x49, 0),
+)
+#: Horizontal pitch between module origins in the bay coordinate frame (mm).
+#: Placeholder until the 24-bay physical build (one board vs. modules) is chosen.
+MODULE_PITCH_MM: float = 100.0
+
+
+def _build_bays(num_modules: int = 1, bridge_pins_per_digital_bay: int = 3) -> Dict[str, BaySpec]:
+    """Construct ``num_modules`` copies of the Rev-1 ``3D + 3A + 2P`` bay group.
+
+    Bays are numbered per zone across modules (``D0``-``D2`` in module 0, ``D3``-``D5``
+    in module 1, ...), so Rev-1 bay IDs and presets stay valid on larger profiles.
+    INA219 addresses repeat per module (one I2C segment per module).
+    """
     bays: Dict[str, BaySpec] = {}
     bridge_pins_per_digital_bay = max(0, min(4, bridge_pins_per_digital_bay))
     digital_bridge = (
@@ -718,69 +745,70 @@ def _build_default_bays(bridge_pins_per_digital_bay: int = 3) -> Dict[str, BaySp
         else []
     )
 
-    dig_layout = [
-        ("D0", 15.0, 20.0, 0x40, "D1"),
-        ("D1", 40.0, 20.0, 0x41, "D0"),
-        ("D2", 65.0, 20.0, 0x42, None),
-    ]
-    for bid, x_mm, y_mm, addr, partner in dig_layout:
-        bays[bid] = BaySpec(
-            bay_id=bid,
-            zone="DIGITAL",
-            num_pins=8,
-            power_pads=["VDD_DIG", "GND"],
-            fpga_pins=list(range(1, 9)),
-            od_pins=[1, 2],
-            bridge_pins=list(digital_bridge),
-            rail_clamp_pins=[],
-            x_mm=x_mm,
-            y_mm=y_mm,
-            ina219_addr=addr,
-            span_2u_partner=partner,
-        )
+    def _ids(prefix: str, layout: Sequence, m: int, i: int, partner: Optional[int]) -> Tuple[str, Optional[str]]:
+        base = m * len(layout)
+        return f"{prefix}{base + i}", (f"{prefix}{base + partner}" if partner is not None else None)
 
-    ana_layout = [
-        ("A0", 15.0, 55.0, 0x44, "A1"),
-        ("A1", 40.0, 55.0, 0x45, "A0"),
-        ("A2", 65.0, 55.0, 0x46, None),
-    ]
-    for bid, x_mm, y_mm, addr, partner in ana_layout:
-        bays[bid] = BaySpec(
-            bay_id=bid,
-            zone="ANALOG",
-            num_pins=8,
-            power_pads=["VPOS", "VNEG", "GND"],
-            analog_pins=list(range(1, 9)),
-            bridge_pins=list(range(1, 9)),
-            rail_clamp_pins=[],
-            hv_abus_pins=list(REV1_HV_ABUS_BAY_PINS),
-            x_mm=x_mm,
-            y_mm=y_mm,
-            ina219_addr=addr,
-            span_2u_partner=partner,
-        )
-
-    pwr_layout = [
-        ("P0", 15.0, 90.0, 0x48, "P1"),
-        ("P1", 50.0, 90.0, 0x49, "P0"),
-    ]
-    for bid, x_mm, y_mm, addr, partner in pwr_layout:
-        bays[bid] = BaySpec(
-            bay_id=bid,
-            zone="POWER",
-            num_pins=6,
-            power_pads=["VIN_PWR", "PGND"],
-            power_relay_pins=[1, 2, 3, 4],
-            power_ctrl_pins=[5, 6],
-            bridge_pins=[5, 6],
-            rail_clamp_pins=[],
-            x_mm=x_mm,
-            y_mm=y_mm,
-            ina219_addr=addr,
-            span_2u_partner=partner,
-        )
+    for m in range(max(1, int(num_modules))):
+        dx = m * MODULE_PITCH_MM
+        for i, (x_mm, y_mm, addr, partner) in enumerate(_MODULE_DIG_LAYOUT):
+            bid, pid = _ids("D", _MODULE_DIG_LAYOUT, m, i, partner)
+            bays[bid] = BaySpec(
+                bay_id=bid,
+                zone="DIGITAL",
+                num_pins=8,
+                power_pads=["VDD_DIG", "GND"],
+                fpga_pins=list(range(1, 9)),
+                od_pins=[1, 2],
+                bridge_pins=list(digital_bridge),
+                rail_clamp_pins=[],
+                x_mm=x_mm + dx,
+                y_mm=y_mm,
+                ina219_addr=addr,
+                span_2u_partner=pid,
+                module=m,
+            )
+        for i, (x_mm, y_mm, addr, partner) in enumerate(_MODULE_ANA_LAYOUT):
+            bid, pid = _ids("A", _MODULE_ANA_LAYOUT, m, i, partner)
+            bays[bid] = BaySpec(
+                bay_id=bid,
+                zone="ANALOG",
+                num_pins=8,
+                power_pads=["VPOS", "VNEG", "GND"],
+                analog_pins=list(range(1, 9)),
+                bridge_pins=list(range(1, 9)),
+                rail_clamp_pins=[],
+                hv_abus_pins=list(REV1_HV_ABUS_BAY_PINS),
+                x_mm=x_mm + dx,
+                y_mm=y_mm,
+                ina219_addr=addr,
+                span_2u_partner=pid,
+                module=m,
+            )
+        for i, (x_mm, y_mm, addr, partner) in enumerate(_MODULE_PWR_LAYOUT):
+            bid, pid = _ids("P", _MODULE_PWR_LAYOUT, m, i, partner)
+            bays[bid] = BaySpec(
+                bay_id=bid,
+                zone="POWER",
+                num_pins=6,
+                power_pads=["VIN_PWR", "PGND"],
+                power_relay_pins=[1, 2, 3, 4],
+                power_ctrl_pins=[5, 6],
+                bridge_pins=[5, 6],
+                rail_clamp_pins=[],
+                x_mm=x_mm + dx,
+                y_mm=y_mm,
+                ina219_addr=addr,
+                span_2u_partner=pid,
+                module=m,
+            )
 
     return bays
+
+
+def _build_default_bays(bridge_pins_per_digital_bay: int = 3) -> Dict[str, BaySpec]:
+    """Construct the Rev-1 8-bay (3D + 3A + 2P) layout with dedicated fixed power pads."""
+    return _build_bays(1, bridge_pins_per_digital_bay)
 
 
 def _default_rc_block_values() -> Dict[str, dict]:
@@ -844,6 +872,8 @@ class BoardSpec:
     bays: Dict[str, BaySpec] = field(default_factory=dict)
     rc_blocks: List[str] = field(default_factory=lambda: ["RC0", "RC1"])
     rc_block_values: Dict[str, dict] = field(default_factory=_default_rc_block_values)
+    profile_id: str = "rev1"
+    num_modules: int = 1
     scope_channels: List[str] = field(
         default_factory=lambda: ["SCOPE_CH1", "SCOPE_CH2", "SCOPE_CH3", "SCOPE_CH4"]
     )
@@ -872,6 +902,15 @@ class BoardSpec:
         self.bridge_pins_per_digital_bay = max(0, min(4, int(self.bridge_pins_per_digital_bay)))
         if not self.bays:
             self.bays = _build_default_bays(self.bridge_pins_per_digital_bay)
+        for i, rc in enumerate(self.rc_blocks):
+            if rc not in self.rc_block_values:
+                template = _default_rc_block_values()[f"RC{i % 2}"]
+                self.rc_block_values[rc] = dict(template)
+
+    def zone_bays(self, zone: ZoneType) -> List[str]:
+        """Bay IDs of one zone, in numeric order (``D0``, ``D1``, ... ``D8``)."""
+        ids = [b.bay_id for b in self.bays.values() if b.zone == zone]
+        return sorted(ids, key=lambda b: int(b[1:]) if b[1:].isdigit() else 0)
 
     @property
     def analog_buses(self) -> List[str]:
@@ -1134,3 +1173,56 @@ def build_default_board_spec(
         bays=_build_default_bays(bridge_pins_per_digital_bay),
         num_hv_abus=max(0, int(num_hv_abus)),
     )
+
+
+# ---------------------------------------------------------------------------
+# Board profiles
+# ---------------------------------------------------------------------------
+
+#: Rev-1 proof hardware: one 3D + 3A + 2P module (ADR-001, frozen for P0.1-P0.7 results).
+PROFILE_REV1: str = "rev1"
+#: Target board: 24 bays, 9D + 9A + 6P (ADR-002). Studio default.
+PROFILE_TESSERA24: str = "tessera-24"
+DEFAULT_STUDIO_PROFILE: str = PROFILE_TESSERA24
+
+BOARD_PROFILES: Dict[str, str] = {
+    PROFILE_REV1: "Rev-1 8-bay proof board (3D + 3A + 2P)",
+    PROFILE_TESSERA24: "Tessera 24-bay board (9D + 9A + 6P)",
+}
+
+
+def build_tessera24_board_spec(
+    bridge_pins_per_digital_bay: int = REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
+) -> BoardSpec:
+    """Create the 24-bay ``9D + 9A + 6P`` target board.
+
+    PROVISIONAL fabric (ADR-002): the physical build (one board vs. three modules on a
+    backplane) is not chosen yet, so the fabric, taps and RC banks are the Rev-1 module's
+    counts scaled by 3 on one shared matrix. Update here once the build is decided.
+    """
+    n = 3
+    return BoardSpec(
+        name="Tessera 24-Bay Zoned Matrix (provisional fabric)",
+        num_analog_buses=REV1_ANALOG_BUS_COUNT * n,
+        num_od_buses=REV1_OD_BUS_COUNT * n,
+        num_bridge_lines=REV1_BRIDGE_LINE_COUNT * n,
+        bridge_pins_per_digital_bay=bridge_pins_per_digital_bay,
+        bays=_build_bays(n, bridge_pins_per_digital_bay),
+        rc_blocks=[f"RC{i}" for i in range(2 * n)],
+        scope_channels=[f"SCOPE_CH{i}" for i in range(1, 4 * n + 1)],
+        awg_channels=[f"AWG{i}" for i in range(1, 2 * n + 1)],
+        num_hv_abus=REV1_HV_ABUS_COUNT * n,
+        hv_abus_instruments=[f"SCOPE_CH{4 * m + c}" for m in range(n) for c in (1, 2)]
+        + [f"AWG{2 * m + 1}" for m in range(n)],
+        profile_id=PROFILE_TESSERA24,
+        num_modules=n,
+    )
+
+
+def build_board_spec(profile: str = PROFILE_REV1) -> BoardSpec:
+    """Build a board spec by profile ID (``rev1`` or ``tessera-24``)."""
+    if profile == PROFILE_REV1:
+        return build_default_board_spec()
+    if profile == PROFILE_TESSERA24:
+        return build_tessera24_board_spec()
+    raise ValueError(f"Unknown board profile '{profile}'. Available: {list(BOARD_PROFILES)}")

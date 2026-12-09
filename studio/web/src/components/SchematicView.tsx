@@ -1,23 +1,25 @@
 import { useMemo, useRef, useState } from 'react'
 import type { PointerEvent as ReactPointerEvent, ReactNode, WheelEvent as ReactWheelEvent } from 'react'
 import { Hand, Lasso, Lock, Maximize2, MousePointer2, Plus } from 'lucide-react'
-import type { BoardStateSnapshot, ZoneType } from '../types/bench'
+import type { BoardStateSnapshot, CatalogResponse, ZoneType } from '../types/bench'
+import { zoneBudget } from '../lib/board'
 import { layoutSchematic, type SchPart } from '../lib/schematicLayout'
 import { usePartitions } from '../hooks/usePartitions'
 import { isCircuitLocked } from '../lib/safety'
 import { FABRIC_STYLES, fabricClass } from '../lib/fabric'
 
 interface SchematicViewProps {
+  catalog: CatalogResponse
   state: BoardStateSnapshot
 }
 
 type Tool = 'select' | 'pan' | 'lasso'
 
 const ZONE_COLOR: Record<ZoneType, string> = { DIGITAL: '#4fb3da', ANALOG: '#b49cff', POWER: '#f0839a' }
-const ZONE_BUDGET: Record<ZoneType, number> = { DIGITAL: 3, ANALOG: 3, POWER: 2 }
 const FRAME_PAD = 18
 
-export function SchematicView({ state }: SchematicViewProps) {
+export function SchematicView({ catalog, state }: SchematicViewProps) {
+  const ZONE_BUDGET = useMemo(() => zoneBudget(catalog), [catalog])
   const layout = useMemo(() => layoutSchematic(state), [state])
   const locked = isCircuitLocked(state)
   const { part, subcctOf, assign, addSubcct, setHardware } = usePartitions(state.active_preset ?? 'custom')
@@ -243,7 +245,7 @@ export function SchematicView({ state }: SchematicViewProps) {
           </svg>
           {layout.parts.length === 0 && (
             <div className="absolute inset-0 flex items-center justify-center text-[14px] text-panel-400">
-              No tiles placed yet. Place tiles on the 8-Bay Floorplan or load a lab preset.
+              No tiles placed yet. Place tiles on the Floorplan or load a lab preset.
             </div>
           )}
           <div className="absolute right-2 bottom-2 font-mono text-[11px] text-panel-400 bg-panel-950/80 rounded px-2 py-1">
@@ -276,7 +278,7 @@ export function SchematicView({ state }: SchematicViewProps) {
                     type="button"
                     disabled={locked || hw}
                     onClick={() => setHardware(k)}
-                    title={hw ? 'Runs on the physical board' : 'Move the hardware board here (Rev-1 has one)'}
+                    title={hw ? 'Runs on the physical board' : 'Move the hardware board here (one physical board)'}
                     className={`font-mono text-[10.5px] rounded px-1.5 py-0.5 border cursor-pointer disabled:cursor-default ${
                       hw ? 'border-signal-600 text-signal-200' : 'border-panel-600 text-panel-300 hover:text-panel-50'
                     }`}
