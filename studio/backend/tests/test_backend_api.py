@@ -287,3 +287,22 @@ def test_p07_optional_session_token():
             ws.receive_json()
     with client.websocket_connect(f"{LOCAL_WS}/ws/events?token=s3cret-token") as ws:
         assert ws.receive_json()["type"] == "state_snapshot"
+
+
+def test_every_preset_loads_with_known_tiles():
+    """Every catalog preset must reference real tiles and load cleanly (regression: INA240_CSA)."""
+    client = _make_client()
+    cat = client.get("/api/catalog").json()
+    tile_ids = {t["part_id"] if isinstance(t, dict) else t for t in cat["tiles"]}
+    for preset in cat["presets"]:
+        r = client.post(f"/api/presets/{preset['id']}")
+        assert r.status_code == 200, (preset["id"], r.text)
+        seated = r.json()["state"]["seated_tiles"]
+        assert seated, preset["id"]
+        for bay, tile in seated.items():
+            assert tile["part_id"] in tile_ids, (preset["id"], bay, tile["part_id"])
+
+    r = client.post("/api/presets/mixed_signal_buck")
+    state = r.json()["state"]
+    assert state["seated_tiles"]["A1"]["part_id"] == "INA219_CSA"
+    assert state["erc"]["passed"] is True

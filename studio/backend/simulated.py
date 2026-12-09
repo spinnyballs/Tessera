@@ -132,13 +132,13 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "mixed_signal_buck": {
         "name": "Full 3-Zone Mixed-Signal + 5V Buck Stage",
-        "description": "Exercises all 3 zones simultaneously: RP2040 + BME280 (Digital), OPA172 + INA240 (Analog), TPS5430 Buck + 100mΩ Shunt + ELOAD (Power).",
+        "description": "Exercises all 3 zones simultaneously: RP2040 + BME280 (Digital), OPA172 + INA180-topology CSA tile INA219_CSA (Analog), TPS5430 Buck + 100mΩ Shunt + ELOAD (Power).",
         "has_intentional_fault": False,
         "tiles": {
             "D0": "RP2040_XIAO",
             "D1": "BME280_I2C",
             "A0": "OPA172_OPAMP",
-            "A1": "INA240_CSA",
+            "A1": "INA219_CSA",
             "P0": "TPS5430_BUCK",
             "P1": "SHUNT_100MOHM",
         },
@@ -154,9 +154,9 @@ PRESETS: Dict[str, Dict[str, Any]] = {
             {"name": "I2C_SCL", "endpoints": [("D0", 2), ("D1", 2)], "est_current_ma": 3.0, "max_voltage_v": 3.3},
             {"name": "BUCK_VOUT_SHUNT", "endpoints": [("P0", 2), ("P1", 1)], "est_current_ma": 1500.0, "max_voltage_v": 5.5},
             {"name": "SHUNT_TO_ELOAD", "endpoints": [("P1", 2), ("ELOAD", "IN")], "est_current_ma": 1500.0, "max_voltage_v": 5.5},
-            {"name": "CSA_SENSE_P", "endpoints": [("P1", 5), ("A1", 1)], "max_voltage_v": 5.5},
-            {"name": "CSA_SENSE_N", "endpoints": [("P1", 6), ("A1", 2)], "max_voltage_v": 5.5},
-            {"name": "CSA_OUT_SCOPE", "endpoints": [("A1", 3), ("SCOPE_CH1", "IN")], "max_voltage_v": 5.0},
+            {"name": "CSA_SENSE_P", "endpoints": [("P1", 5), ("A1", 3)], "max_voltage_v": 5.5},
+            {"name": "CSA_SENSE_N", "endpoints": [("P1", 6), ("A1", 4)], "max_voltage_v": 5.5},
+            {"name": "CSA_OUT_SCOPE", "endpoints": [("A1", 1), ("SCOPE_CH1", "IN")], "max_voltage_v": 5.0},
         ],
     },
 }
