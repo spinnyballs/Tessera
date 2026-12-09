@@ -74,6 +74,14 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
     - ADR-001 Rev-1.1 amendment; regenerated `results/benchmark_results.json`.
   - **Goal / Exit Criteria:** ERC rejects `> ±6 V` nets on `CH446Q_PASS` and passes `±12`–`±15 V` nets on `HV_ABUS`; `iCE40HX4K-TQ144` places and routes with `0` unrouted nets and positive slack (`61.5 MHz` Fmax, `+4.5 ns` slack at the `48 MHz` Rev-1 clock); ADR-001, this roadmap, `#13`, and `#19` agree. *(Open for P1.3: packed design uses `4,484` LCs vs. the `3,520`-LC HX4K datasheet figure — see ADR-001 A2.)*
 
+- **0.9 — Tessera Studio Workflow Redesign** *(#33–#36; builds on the #32 front-panel look)*
+  - **Deliverables (staged, one PR each):**
+    1. **Shell & safety (#33):** safety header (E-STOP, 4-state status pill, backend mode, link), global capture-phase `Shift+Escape` E-STOP, locked `--color-safety-*` tokens that themes cannot override, `1 Macro` · `2 Schematic` · `3 Floorplan` document tabs, and the Place → Route → Check → Energize → Measure bring-up bar.
+    2. **8-Bay Floorplan (#34):** per-class routing overlay (`ABUS` ±6 V, `HV_ABUS` ±15 V, `BRIDGE`, `OD_BUS`, `FPGA_CROSSBAR`, `POWER_RELAY`) with R/C/L callouts, ERC markers on the offending net, rail/OCP inspector with the ABUS-over-±6 V warning and HV_ABUS fix.
+    3. **Sub-CCT Schematic (#35):** pan/zoom schematic over the same project state, lasso partitioning into Sub-CCTs, live V/mA/H-L badges, hot-switch lockout while energized.
+    4. **Macro sheet, instruments & imports (#36):** read-only System Macro Sheet with boundary-port coupling badges and the Rev-1 tap budget, float-or-dock instruments on a shared timeline, 3-curve Δ audit scorecard, `*.tessera.json` open/save and SPICE/KiCad/CSV import wizard.
+  - **Goal / Exit Criteria:** Studio follows the bring-up workflow end to end in SIMULATED mode at 1366×768, safety colours stay fixed under any theme, and multi-board views stay read-only until the backend supports boundary coupling. *(Tauri packaging follows as a separate item.)*
+
 ---
 
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)

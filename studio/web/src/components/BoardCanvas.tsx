@@ -45,20 +45,20 @@ const ZONE_STYLE: Record<
     accent: '#4fb3da',
   },
   ANALOG: {
-    stripe: 'bg-amber-400',
-    label: 'text-amber-300',
-    border: 'border-amber-500/40',
-    header: 'text-amber-300',
-    pill: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
-    accent: '#f59e0b',
+    stripe: 'bg-zone-analog',
+    label: 'text-zone-analog',
+    border: 'border-zone-analog/40',
+    header: 'text-zone-analog',
+    pill: 'bg-zone-analog/15 text-zone-analog border-zone-analog/40',
+    accent: '#b49cff',
   },
   POWER: {
-    stripe: 'bg-rose-500',
-    label: 'text-rose-300',
-    border: 'border-rose-500/40',
-    header: 'text-rose-300',
-    pill: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
-    accent: '#f43f5e',
+    stripe: 'bg-zone-power',
+    label: 'text-zone-power',
+    border: 'border-zone-power/40',
+    header: 'text-zone-power',
+    pill: 'bg-zone-power/15 text-zone-power border-zone-power/40',
+    accent: '#f0839a',
   },
 }
 
@@ -699,7 +699,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             {/* Analog Zone */}
             <div>
               <ZoneHeading
-                tone="bg-amber-400"
+                tone="bg-zone-analog"
                 label="Analog"
                 bays="A0–A2"
                 detail="±15 V rail pads, 6× CH446Q ±6 V matrix, 12 ABUS + 4 BRIDGE, 2 HV_ABUS ±15 V"
@@ -712,7 +712,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             {/* Power Zone */}
             <div>
               <ZoneHeading
-                tone="bg-rose-500"
+                tone="bg-zone-power"
                 label="Power"
                 bays="P0–P1"
                 detail="±40 V / 5 A heavy contacts and power relays, P5–P6 bridged CTRL_FB"

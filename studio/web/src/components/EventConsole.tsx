@@ -11,10 +11,10 @@ interface EventConsoleProps {
 // reads like an instrument log rather than a wall of pills.
 const SEVERITY_TONE: Record<EventSeverity, { tick: string; tag: string }> = {
   INFO: { tick: 'bg-panel-600', tag: 'text-panel-400' },
-  WARN: { tick: 'bg-amber-400', tag: 'text-amber-300' },
-  ERC_BLOCK: { tick: 'bg-rose-500', tag: 'text-rose-300' },
-  SOA_TRIP: { tick: 'bg-fuchsia-500', tag: 'text-fuchsia-300' },
-  ESTOP: { tick: 'bg-red-500', tag: 'text-red-300 font-bold' },
+  WARN: { tick: 'bg-safety-warn', tag: 'text-safety-warn' },
+  ERC_BLOCK: { tick: 'bg-safety-warn', tag: 'text-safety-warn font-semibold' },
+  SOA_TRIP: { tick: 'bg-safety-soa', tag: 'text-safety-soa' },
+  ESTOP: { tick: 'bg-safety-estop', tag: 'text-safety-estop-hi font-bold' },
   SIM: { tick: 'bg-signal-400', tag: 'text-signal-300' },
   ERROR: { tick: 'bg-red-500', tag: 'text-red-300' },
 }
