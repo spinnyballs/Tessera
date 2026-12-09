@@ -1,7 +1,9 @@
 """Virtual Bench Track A Digital Twin & Simulation Suite."""
 
 from .spec import (
+    ADG1414_SIGNAL_LIMIT_V,
     ALL_CANONICAL_RAILS,
+    CH446Q_SIGNAL_LIMIT_V,
     BaySpec,
     BoardSpec,
     GROUND_RAILS,
@@ -14,6 +16,8 @@ from .spec import (
     REV1_BRIDGE_LINE_COUNT,
     REV1_BRIDGE_TRACE_C_PF,
     REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
+    REV1_HV_ABUS_BAY_PINS,
+    REV1_HV_ABUS_COUNT,
     REV1_OD_BUS_COUNT,
     REV1_OD_BUS_TRACE_C_PF,
     REV1_POWER_BUS_TRACE_C_PF,
@@ -26,6 +30,7 @@ from .spec import (
     build_default_board_spec,
     export_tile_library_json,
     normalize_rail_name,
+    resolve_active_supply,
 )
 from .erc import ERCError, ERCReport, run_erc
 from .router import (
@@ -37,6 +42,7 @@ from .router import (
     RoutingResult,
     VALID_NET_CLASSES,
     benchmark_bus_sizing,
+    estimate_net_swing,
     parse_endpoint,
 )
 from .bench_api import VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A
@@ -50,7 +56,9 @@ from .spice_backannotate import (
 )
 
 __all__ = [
+    "ADG1414_SIGNAL_LIMIT_V",
     "ALL_CANONICAL_RAILS",
+    "CH446Q_SIGNAL_LIMIT_V",
     "BaySpec",
     "BoardSpec",
     "GROUND_RAILS",
@@ -63,6 +71,8 @@ __all__ = [
     "REV1_BRIDGE_LINE_COUNT",
     "REV1_BRIDGE_TRACE_C_PF",
     "REV1_DIGITAL_BRIDGE_PINS_PER_BAY",
+    "REV1_HV_ABUS_BAY_PINS",
+    "REV1_HV_ABUS_COUNT",
     "REV1_OD_BUS_COUNT",
     "REV1_OD_BUS_TRACE_C_PF",
     "REV1_POWER_BUS_TRACE_C_PF",
@@ -75,6 +85,7 @@ __all__ = [
     "build_default_board_spec",
     "export_tile_library_json",
     "normalize_rail_name",
+    "resolve_active_supply",
     "ERCError",
     "ERCReport",
     "run_erc",
@@ -86,6 +97,7 @@ __all__ = [
     "RoutingResult",
     "VALID_NET_CLASSES",
     "benchmark_bus_sizing",
+    "estimate_net_swing",
     "parse_endpoint",
     "SpiceBoardExport",
     "SpiceSubcktExport",

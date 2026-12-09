@@ -36,9 +36,12 @@ ZONE_ALLOWED_RAILS: Dict[ZoneType, Tuple[str, ...]] = {
     "POWER": ("VIN_PWR", "VOUT_PWR", "PGND", "LOAD_BUS"),
 }
 
+# Bay power-pad (supply rail) limits per zone. Analog bay VPOS/VNEG pads are rated for
+# dual-supply op-amps up to +/-15 V (ADR-001 Rev-1.1). This is a *rail* limit: signal swing
+# through the CH446Q crosspoint matrix is separately limited to CH446Q_SIGNAL_LIMIT_V.
 ZONE_VOLTAGE_LIMITS: Dict[ZoneType, Tuple[float, float]] = {
     "DIGITAL": (-0.3, 3.6),
-    "ANALOG": (-12.0, 12.0),
+    "ANALOG": (-15.0, 15.0),
     "POWER": (-40.0, 40.0),
 }
 
@@ -77,6 +80,48 @@ def normalize_rail_name(rail: str, zone: Optional[ZoneType] = None) -> str:
             return "VIN_PWR"
         return "VPOS"
     return RAIL_ALIASES.get(key, key)
+
+
+def resolve_active_supply(
+    bay: BaySpec,
+    tile: TileDef,
+    norm_rails: Dict[str, float],
+) -> Tuple[bool, Optional[float], Optional[float]]:
+    """Return ``(is_powered, active_vdd, active_vss)`` for a seated tile.
+
+    Passive tiles (``v_supply_min <= 0``) do not require active power rails and
+    return ``(True, None, None)``. Active ICs derive ``active_vdd`` from their
+    configured positive bay supply rail and ``active_vss`` from ``VNEG`` (if
+    configured) or ground (``0.0 V``).
+    """
+    if tile.v_supply_min <= 0.0:
+        return True, None, None
+
+    # Prefer rails listed on tile.power_pads, falling back to zone positive supply rails
+    pad_pos_candidates = [r for r in tile.power_pads if r in POSITIVE_RAILS and r != "LOAD_BUS"]
+    zone_pos_candidates = [
+        r for r in ZONE_ALLOWED_RAILS[bay.zone] if r in POSITIVE_RAILS and r != "LOAD_BUS"
+    ]
+    ordered_pos = list(dict.fromkeys(pad_pos_candidates + zone_pos_candidates))
+
+    active_vdd: Optional[float] = None
+    for rname in ordered_pos:
+        if rname in norm_rails:
+            v = norm_rails[rname]
+            if active_vdd is None or v > active_vdd:
+                active_vdd = v
+
+    if "VNEG" in norm_rails:
+        active_vss: Optional[float] = norm_rails["VNEG"]
+    elif "GND" in norm_rails:
+        active_vss = norm_rails["GND"]
+    elif "PGND" in norm_rails:
+        active_vss = norm_rails["PGND"]
+    else:
+        active_vss = 0.0
+
+    is_powered = active_vdd is not None and active_vdd > 1e-6
+    return is_powered, active_vdd, active_vss
 
 
 # ---------------------------------------------------------------------------
@@ -141,12 +186,30 @@ SWITCH_MODELS: Dict[str, SwitchModel] = {
         r_on=65.0,
         c_gnd=22e-12,
         i_max=0.025,
-        v_min=-12.0,
-        v_max=12.0,
+        v_min=-6.0,
+        v_max=6.0,
         t_pd_ns=0.0,
         l_nh=3.0,
         c_oss=12e-12,
-        description="WCH CH446Q 8x16 analog crosspoint switch pass element (one switch hop)",
+        description=(
+            "WCH CH446Q 8x16 analog crosspoint switch pass element (one switch hop); "
+            "VDD/VEE = +/-6 V (12 V span, within 13.2 V recommended / 16 V abs-max)"
+        ),
+    ),
+    "ADG1414_HV": SwitchModel(
+        name="ADG1414_HV",
+        r_on=9.5,
+        c_gnd=32e-12,
+        i_max=0.067,
+        v_min=-15.0,
+        v_max=15.0,
+        t_pd_ns=0.0,
+        l_nh=2.0,
+        c_oss=8e-12,
+        description=(
+            "ADI ADG1414 SPI daisy-chained octal SPST (+/-15 V supplies) on HV_ABUS express lanes: "
+            "9.5 Ohm typ R_on, 8 pF C_off, 32 pF C_on, 67 mA/channel (all 8 on, TSSOP, 25 C)"
+        ),
     ),
     "CB3Q_FET_BUS": SwitchModel(
         name="CB3Q_FET_BUS",
@@ -455,21 +518,21 @@ def _make_tile_library() -> Dict[str, TileDef]:
             part_name="TI OPA172 36V 10MHz Op-Amp",
             preferred_zone="ANALOG",
             v_supply_min=4.5,
-            v_supply_max=24.0,  # Dual-supply span VPOS - VNEG <= 24V (clamped to +/-12V on CH446Q matrix)
+            v_supply_max=36.0,  # OPA172 4.5-36 V supply span; Analog bay pads cap it at +/-15 V (30 V)
             apriltag_id=201,
             power_pads=("VPOS", "VNEG", "GND"),
             est_supply_ma=5.0,
             footprint_u=1,
             description="Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads",
             pins={
-                1: PinDef(1, "NC1", "NC", max_v=12.0, min_v=-12.0, est_current_ma=0.0),
-                2: PinDef(2, "IN_NEG", "ANALOG_IN", max_v=12.0, min_v=-12.0, est_current_ma=0.1),
-                3: PinDef(3, "IN_POS", "ANALOG_IN", max_v=12.0, min_v=-12.0, est_current_ma=0.1),
-                4: PinDef(4, "NC2", "NC", max_v=12.0, min_v=-12.0, est_current_ma=0.0),
-                5: PinDef(5, "NC3", "NC", max_v=12.0, min_v=-12.0, est_current_ma=0.0),
-                6: PinDef(6, "OUT", "ANALOG_OUT", max_v=12.0, min_v=-12.0, est_current_ma=10.0),
-                7: PinDef(7, "NC4", "NC", max_v=12.0, min_v=-12.0, est_current_ma=0.0),
-                8: PinDef(8, "NC5", "NC", max_v=12.0, min_v=-12.0, est_current_ma=0.0),
+                1: PinDef(1, "NC1", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0),
+                2: PinDef(2, "IN_NEG", "ANALOG_IN", max_v=15.0, min_v=-15.0, est_current_ma=0.1),
+                3: PinDef(3, "IN_POS", "ANALOG_IN", max_v=15.0, min_v=-15.0, est_current_ma=0.1),
+                4: PinDef(4, "NC2", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0),
+                5: PinDef(5, "NC3", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0),
+                6: PinDef(6, "OUT", "ANALOG_OUT", max_v=15.0, min_v=-15.0, est_current_ma=10.0),
+                7: PinDef(7, "NC4", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0),
+                8: PinDef(8, "NC5", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0),
             },
         ),
         "LM358_DUAL_OPAMP": TileDef(
@@ -527,21 +590,21 @@ def _make_tile_library() -> Dict[str, TileDef]:
             part_name="Dual Discrete R/C Network Tile",
             preferred_zone="ANALOG",
             v_supply_min=0.0,
-            v_supply_max=12.0,
+            v_supply_max=15.0,
             apriltag_id=204,
             power_pads=(),
             est_supply_ma=0.0,
             footprint_u=1,
-            description="2 independent resistors + 2 capacitors on 1U-Passive breakout (matrix +/-12V rated)",
+            description="2 independent resistors + 2 capacitors on 1U-Passive breakout (+/-15 V rated for HV_ABUS lanes)",
             pins={
-                1: PinDef(1, "R1_A", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                2: PinDef(2, "R1_B", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                3: PinDef(3, "R2_A", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                4: PinDef(4, "R2_B", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                5: PinDef(5, "C1_A", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                6: PinDef(6, "C1_B", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                7: PinDef(7, "C2_A", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
-                8: PinDef(8, "C2_B", "ANALOG_IO", max_v=12.0, min_v=-12.0, est_current_ma=5.0),
+                1: PinDef(1, "R1_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                2: PinDef(2, "R1_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                3: PinDef(3, "R2_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                4: PinDef(4, "R2_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                5: PinDef(5, "C1_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                6: PinDef(6, "C1_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                7: PinDef(7, "C2_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
+                8: PinDef(8, "C2_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
             },
         ),
         # ---------------------- POWER ZONE TILES ----------------------
@@ -638,6 +701,7 @@ class BaySpec:
     power_relay_pins: List[int] = field(default_factory=list)
     power_ctrl_pins: List[int] = field(default_factory=list)
     rail_clamp_pins: List[int] = field(default_factory=list)
+    hv_abus_pins: List[int] = field(default_factory=list)
     x_mm: float = 0.0
     y_mm: float = 0.0
     ina219_addr: Optional[int] = None
@@ -689,6 +753,7 @@ def _build_default_bays(bridge_pins_per_digital_bay: int = 3) -> Dict[str, BaySp
             analog_pins=list(range(1, 9)),
             bridge_pins=list(range(1, 9)),
             rail_clamp_pins=[],
+            hv_abus_pins=list(REV1_HV_ABUS_BAY_PINS),
             x_mm=x_mm,
             y_mm=y_mm,
             ina219_addr=addr,
@@ -741,6 +806,12 @@ def _default_rc_block_values() -> Dict[str, dict]:
 # Frozen Rev-1 8-Bay Electrical Baseline Constants (ADR-001)
 # ---------------------------------------------------------------------------
 
+# CH446Q signal limit: VDD=+6 V / VEE=-6 V is a datasheet-recommended supply pair
+# (VDD-VEE <= 13.2 V recommended, 16 V abs max), so any routed signal beyond +/-6 V
+# must use the ADG1414 HV_ABUS lanes instead.
+CH446Q_SIGNAL_LIMIT_V: float = 6.0
+ADG1414_SIGNAL_LIMIT_V: float = 15.0
+
 REV1_ANALOG_BUS_COUNT: int = 12
 REV1_OD_BUS_COUNT: int = 2
 REV1_BRIDGE_LINE_COUNT: int = 4
@@ -749,6 +820,16 @@ REV1_ABUS_TRACE_C_PF: float = 8.0
 REV1_BRIDGE_TRACE_C_PF: float = 10.0
 REV1_OD_BUS_TRACE_C_PF: float = 5.0
 REV1_POWER_BUS_TRACE_C_PF: float = 12.0
+
+# Sparse +/-15 V ADG1414 HV_ABUS express lanes (ADR-001 Rev-1.1). Each tapped endpoint has
+# one ADG1414 SPST per lane: 16 taps x 2 lanes = 32 switches = 4 x ADG1414 (8 SPST each).
+REV1_HV_ABUS_COUNT: int = 2
+# Output-capable primary analog bay pins (OPA172 OUT=P6, LM358 OUT_A/OUT_B=P1/P7,
+# INA180 OUT=P1, RC pair R1_A=P1) -- the nodes that actually swing past +/-6 V.
+REV1_HV_ABUS_BAY_PINS: Tuple[int, ...] = (1, 6, 7)
+REV1_HV_ABUS_INSTRUMENTS: Tuple[str, ...] = ("SCOPE_CH1", "SCOPE_CH2", "AWG1")
+REV1_HV_ABUS_TRACE_C_PF: float = 6.0
+ADG1414_SWITCHES_PER_IC: int = 8
 
 
 @dataclass
@@ -783,6 +864,9 @@ class BoardSpec:
     bridge_trace_c_pf: float = REV1_BRIDGE_TRACE_C_PF
     od_bus_trace_c_pf: float = REV1_OD_BUS_TRACE_C_PF
     power_bus_trace_c_pf: float = REV1_POWER_BUS_TRACE_C_PF
+    num_hv_abus: int = REV1_HV_ABUS_COUNT
+    hv_abus_instruments: List[str] = field(default_factory=lambda: list(REV1_HV_ABUS_INSTRUMENTS))
+    hv_abus_trace_c_pf: float = REV1_HV_ABUS_TRACE_C_PF
 
     def __post_init__(self) -> None:
         self.bridge_pins_per_digital_bay = max(0, min(4, int(self.bridge_pins_per_digital_bay)))
@@ -800,6 +884,38 @@ class BoardSpec:
     @property
     def bridge_lines(self) -> List[str]:
         return [f"BRIDGE{i}" for i in range(self.num_bridge_lines)]
+
+    @property
+    def hv_abus_lanes(self) -> List[str]:
+        return [f"HV_ABUS{i}" for i in range(self.num_hv_abus)]
+
+    def hv_abus_taps(self) -> List[str]:
+        """Graph node IDs with an ADG1414 SPST onto every ``HV_ABUS`` lane.
+
+        Rev-1.1: A0-A2 output-capable primary pins (P1/P6/P7), RC0-RC1 terminals,
+        SCOPE_CH1-CH2, and AWG1 (16 taps).
+        """
+        if self.num_hv_abus <= 0:
+            return []
+        taps: List[str] = []
+        for bay in self.bays.values():
+            for p in bay.hv_abus_pins:
+                taps.append(f"{bay.bay_id}.P{p}")
+        for rc in self.rc_blocks:
+            taps.append(f"{rc}.T1")
+            taps.append(f"{rc}.T2")
+        for inst in self.hv_abus_instruments:
+            if inst in self.scope_channels or inst in self.awg_channels or inst == "DMM_SMU":
+                taps.append(inst)
+        return taps
+
+    def adg1414_switch_count(self) -> int:
+        """Total ADG1414 SPST switches (one per HV tap per HV_ABUS lane)."""
+        return len(self.hv_abus_taps()) * self.num_hv_abus
+
+    def adg1414_ic_count(self) -> int:
+        """ADG1414 octal SPST IC count (SPI daisy-chained)."""
+        return math.ceil(self.adg1414_switch_count() / ADG1414_SWITCHES_PER_IC)
 
     def total_crosspoint_switches(self) -> int:
         """Compute exact CH446Q switch crosspoints required for this configuration.
@@ -920,6 +1036,7 @@ class BoardSpec:
         """Compute static shared-bus shunt capacitance in pF (PCB trace + inactive C_oss).
 
         - ``ABUS*`` / ``BRIDGE*``: PCB trace cap + inactive CH446Q IC bus pins * ``CH446Q_PASS.c_oss``
+        - ``HV_ABUS*``: PCB trace cap + open ADG1414 taps * ``ADG1414_HV.c_oss``
         - ``OD_BUS*``: PCB trace cap + open SN74CB3Q bus ports * ``CB3Q_FET_BUS.c_oss``
         - ``PWR_*``: copper pour cap + open POWER_RELAY ports * ``POWER_RELAY.c_oss``
         - ``FPGA_CROSSBAR`` / ``RAIL_*``: 0.0 pF (active buffered or direct rail)
@@ -939,6 +1056,13 @@ class BoardSpec:
             n_inactive = max(0, len(banks) - len(active_banks))
             c_oss_pf = SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12
             return round(self.bridge_trace_c_pf + n_inactive * c_oss_pf, 3)
+
+        if bus_name.startswith("HV_ABUS"):
+            # Every tap hangs one ADG1414 drain on the lane; open switches add C_D(off).
+            n_total = total_bus_ports if total_bus_ports > 0 else len(self.hv_abus_taps())
+            n_inactive = max(0, n_total - len(active_endpoints))
+            c_oss_pf = SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
+            return round(self.hv_abus_trace_c_pf + n_inactive * c_oss_pf, 3)
 
         if bus_name.startswith("OD_BUS"):
             n_total = total_bus_ports if total_bus_ports > 0 else sum(len(b.od_pins) for b in self.bays.values())
@@ -985,6 +1109,11 @@ class BoardSpec:
             for sw in attached_fabrics
             if sw not in active_set
         )
+        # HV_ABUS taps: one ADG1414 source per lane stays on the pin; all are open unless
+        # this branch itself routes over an HV lane (then the other lane's switch is open).
+        if pin_num in bay.hv_abus_pins and self.num_hv_abus > 0:
+            n_open = self.num_hv_abus - (1 if "ADG1414_HV" in active_set else 0)
+            c_off_pf += n_open * SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
         return round(c_off_pf, 3)
 
 
@@ -993,6 +1122,7 @@ def build_default_board_spec(
     num_od_buses: int = REV1_OD_BUS_COUNT,
     num_bridge_lines: int = REV1_BRIDGE_LINE_COUNT,
     bridge_pins_per_digital_bay: int = REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
+    num_hv_abus: int = REV1_HV_ABUS_COUNT,
 ) -> BoardSpec:
     """Create the parameterized Rev-1 8-bay zoned baseboard specification."""
     bridge_pins_per_digital_bay = max(0, min(4, bridge_pins_per_digital_bay))
@@ -1002,4 +1132,5 @@ def build_default_board_spec(
         num_bridge_lines=num_bridge_lines,
         bridge_pins_per_digital_bay=bridge_pins_per_digital_bay,
         bays=_build_default_bays(bridge_pins_per_digital_bay),
+        num_hv_abus=max(0, int(num_hv_abus)),
     )

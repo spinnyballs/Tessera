@@ -12,12 +12,14 @@ import networkx as nx
 from .spec import (
     ALL_CANONICAL_RAILS,
     BoardSpec,
+    GROUND_RAILS,
     SWITCH_MODELS,
     TILE_LIBRARY,
     TileDef,
     ZONE_ALLOWED_RAILS,
     build_default_board_spec,
     normalize_rail_name,
+    resolve_active_supply,
 )
 
 
@@ -28,6 +30,7 @@ NetClass = Literal[
     "OPEN_DRAIN",
     "DIGITAL_PUSH_PULL",
     "ANALOG_SIGNAL",
+    "HV_ANALOG",
     "MIXED_BRIDGE",
 ]
 
@@ -39,9 +42,56 @@ VALID_NET_CLASSES: FrozenSet[str] = frozenset(
         "OPEN_DRAIN",
         "DIGITAL_PUSH_PULL",
         "ANALOG_SIGNAL",
+        "HV_ANALOG",
         "MIXED_BRIDGE",
     }
 )
+
+_DRIVER_ROLES: FrozenSet[str] = frozenset({"DIG_OUT", "ANALOG_OUT", "OPEN_DRAIN", "PWR_POS"})
+
+
+def estimate_net_swing(
+    net: "LogicalNet",
+    parsed_eps: Sequence["ParsedEndpoint"],
+    spec: BoardSpec,
+    seated_tiles: Dict[str, TileDef],
+    bay_rails: Optional[Dict[str, Dict[str, float]]] = None,
+) -> Tuple[float, float]:
+    """Estimate the worst-case ``(v_min, v_max)`` a net can see once energized.
+
+    Starts from the caller's ``min_voltage_v``/``max_voltage_v`` bounds and widens them by
+    (a) any non-ground rail endpoint's configured voltage and (b) the supply rails of
+    powered active tiles whose pins can drive the net. Mirrors ERC step 2d so the router
+    sends nets ERC would reject on ``CH446Q_PASS`` (+/-6 V) to ``HV_ABUS`` lanes instead.
+    """
+    v_lo = min(float(net.min_voltage_v), float(net.max_voltage_v))
+    v_hi = max(float(net.min_voltage_v), float(net.max_voltage_v))
+    rails_by_bay = bay_rails or {}
+    for pe in parsed_eps:
+        if pe.kind == "RAIL" and pe.rail_name and pe.rail_name not in GROUND_RAILS:
+            for rails in rails_by_bay.values():
+                if pe.rail_name in rails:
+                    v_lo = min(v_lo, rails[pe.rail_name])
+                    v_hi = max(v_hi, rails[pe.rail_name])
+            continue
+        if pe.kind != "BAY_PIN" or pe.bay_id is None or pe.pin_num is None:
+            continue
+        tile = seated_tiles.get(pe.bay_id)
+        if tile is None or pe.bay_id not in rails_by_bay:
+            continue
+        pdef = tile.pins.get(pe.pin_num)
+        if pdef is None:
+            continue
+        is_powered, vdd, vss = resolve_active_supply(spec.bays[pe.bay_id], tile, rails_by_bay[pe.bay_id])
+        if not is_powered or vdd is None:
+            continue
+        vss_val = vss if vss is not None else 0.0
+        if pdef.role in _DRIVER_ROLES or (pdef.role == "PWR_HIGH_I" and tile.v_supply_min > 0.0):
+            v_lo = min(v_lo, vss_val)
+            v_hi = max(v_hi, vdd)
+        elif pdef.role == "PWR_NEG":
+            v_lo = min(v_lo, vss_val)
+    return v_lo, v_hi
 
 Endpoint = Tuple[str, Union[int, str]]
 EndpointKind = Literal["BAY_PIN", "RC_BANK", "INST", "RAIL", "UNKNOWN"]
@@ -313,14 +363,19 @@ class AutoRouter:
         self._ch446q_c_oss_pf: float = SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12
         self._cb3q_c_oss_pf: float = SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12
         self._pwr_relay_c_oss_pf: float = SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
+        self._adg1414_c_oss_pf: float = SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
+        self._hv_abus_lanes: Tuple[str, ...] = tuple(spec.hv_abus_lanes)
         self._hub_total_switched_ports: Dict[str, int] = {
             node: sum(1 for nbr in self.base_graph.neighbors(node) if self.base_graph.edges[node, nbr].get("switches"))
             for node in self.base_graph.nodes
-            if self.base_graph.nodes[node].get("kind") in {"ABUS", "BRIDGE", "OD_BUS", "PWR_BUS"}
+            if self.base_graph.nodes[node].get("kind") in {"ABUS", "BRIDGE", "OD_BUS", "PWR_BUS", "HV_ABUS"}
         }
         self._pin_off_fabric_cache: Dict[Tuple[str, int, Tuple[str, ...]], float] = {}
 
     def _cached_bus_shunt_pf(self, hub: str, switched_eps: Sequence[str]) -> float:
+        if hub.startswith("HV_ABUS"):
+            n_total = self._hub_total_switched_ports.get(hub, 0)
+            return round(self.spec.hv_abus_trace_c_pf + max(0, n_total - len(switched_eps)) * self._adg1414_c_oss_pf, 3)
         if hub.startswith("ABUS"):
             banks = self._ch446q_full_banks
             active = {self._ch446q_port_to_bank[ep] for ep in switched_eps if ep in self._ch446q_port_to_bank} & banks
@@ -364,6 +419,8 @@ class AutoRouter:
             g.add_node(line, kind="BRIDGE")
         for pbus in POWER_BUSES:
             g.add_node(pbus, kind="PWR_BUS")
+        for hv in spec.hv_abus_lanes:
+            g.add_node(hv, kind="HV_ABUS")
 
         # Power-Zone rail ties into dedicated Power Zone relay buses
         # Bay pins connect through POWER_CONTACT + POWER_RELAY onto these buses.
@@ -421,6 +478,13 @@ class AutoRouter:
                 for line in spec.bridge_lines:
                     g.add_edge(node, line, **_edge_attrs("CH446Q_PASS"))
 
+        # Sparse +/-15 V ADG1414 HV_ABUS express lanes (one SPST per tap per lane).
+        # Bay pin taps are wired below with the pogo contact in series.
+        for tap in spec.hv_abus_taps():
+            if tap in g and g.nodes[tap].get("kind") in {"INST", "RC_BANK"}:
+                for hv in spec.hv_abus_lanes:
+                    g.add_edge(tap, hv, **_edge_attrs("ADG1414_HV"))
+
         # Bays and pins
         for bay_id, bay in spec.bays.items():
             allowed_zone_rails = ZONE_ALLOWED_RAILS.get(bay.zone, ())
@@ -469,6 +533,14 @@ class AutoRouter:
                             pin_node,
                             line,
                             **_edge_attrs("POGO_CONTACT", "CH446Q_PASS"),
+                        )
+
+                if p in bay.hv_abus_pins:
+                    for hv in spec.hv_abus_lanes:
+                        g.add_edge(
+                            pin_node,
+                            hv,
+                            **_edge_attrs("POGO_CONTACT", "ADG1414_HV"),
                         )
 
                 if p in bay.power_relay_pins:
@@ -582,10 +654,26 @@ class AutoRouter:
         net: LogicalNet,
         parsed_eps: Sequence[ParsedEndpoint],
         seated_tiles: Dict[str, TileDef],
+        bay_rails: Optional[Dict[str, Dict[str, float]]] = None,
     ) -> str:
         if net.net_class != "AUTO":
             return net.net_class
 
+        nclass = self._classify_auto(net, parsed_eps, seated_tiles)
+        if nclass == "ANALOG_SIGNAL" and self._hv_abus_lanes:
+            # > +/-6 V swing cannot ride the CH446Q matrix: promote to the ADG1414 HV_ABUS lanes
+            v_lo, v_hi = estimate_net_swing(net, parsed_eps, self.spec, seated_tiles, bay_rails)
+            ch = SWITCH_MODELS["CH446Q_PASS"]
+            if v_hi > ch.v_max + 1e-6 or v_lo < ch.v_min - 1e-6:
+                return "HV_ANALOG"
+        return nclass
+
+    def _classify_auto(
+        self,
+        net: LogicalNet,
+        parsed_eps: Sequence[ParsedEndpoint],
+        seated_tiles: Dict[str, TileDef],
+    ) -> str:
         zones: Set[str] = set()
         non_scope_zones: Set[str] = set()
         roles: Set[str] = set()
@@ -681,6 +769,7 @@ class AutoRouter:
         self,
         nets: Sequence[LogicalNet],
         seated_tiles: Dict[str, TileDef],
+        bay_rails: Optional[Dict[str, Dict[str, float]]] = None,
     ) -> Tuple[List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]], List[Tuple[str, str]]]:
         """Validate, parse, classify, and priority-sort nets upfront."""
         valid_work: List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]] = []
@@ -692,7 +781,8 @@ class AutoRouter:
             "OPEN_DRAIN": 3,
             "MIXED_BRIDGE": 4,
             "DIGITAL_PUSH_PULL": 5,
-            "ANALOG_SIGNAL": 6,
+            "HV_ANALOG": 6,
+            "ANALOG_SIGNAL": 7,
         }
 
         for net in nets:
@@ -715,7 +805,7 @@ class AutoRouter:
                 )
                 continue
 
-            nclass = self._classify_net(net, parsed, seated_tiles)
+            nclass = self._classify_net(net, parsed, seated_tiles, bay_rails)
             prio = base_priority.get(nclass, 9)
             # Route ELOAD and dedicated Power-rail nets before generic bay-to-bay POWER_HIGH_I nets
             if nclass == "POWER_HIGH_I" and (
@@ -732,6 +822,7 @@ class AutoRouter:
         nets: Sequence[LogicalNet],
         seated_tiles: Optional[Dict[str, TileDef]] = None,
         *,
+        bay_rails: Optional[Dict[str, Dict[str, float]]] = None,
         collect_allocations: bool = True,
         _prepared_work: Optional[
             Tuple[List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]], List[Tuple[str, str]]]
@@ -748,7 +839,7 @@ class AutoRouter:
             valid_work, base_failed = _prepared_work
             failed: List[Tuple[str, str]] = list(base_failed)
         else:
-            valid_work, failed = self._prepare_work(nets, seated_tiles)
+            valid_work, failed = self._prepare_work(nets, seated_tiles, bay_rails)
 
         fpga_net_idx = 0
 
@@ -950,6 +1041,43 @@ class AutoRouter:
                         break
                 if chosen is None:
                     failed.append((net.name, "No free BRIDGE line reaching all endpoints (check digital bridge pins)"))
+                    continue
+                used_buses.add(chosen)
+                used_exclusive_nodes.update(excl_nodes)
+                if collect_allocations:
+                    allocations.append(
+                        self._build_allocation(
+                            net_name=net.name,
+                            resolved_class=nclass,
+                            resource=chosen,
+                            buses_allocated=[chosen],
+                            hub=chosen,
+                            ep_nodes=ep_nodes,
+                        )
+                    )
+                continue
+
+            if nclass == "HV_ANALOG":
+                # Explicit or auto-promoted high-swing / low-R_on nets: ADG1414 HV_ABUS lanes only
+                # (never silently fall back onto the +/-6 V CH446Q matrix).
+                not_tapped = [en for en in ep_nodes if not any(en in adj[hv] for hv in self._hv_abus_lanes)]
+                if not self._hv_abus_lanes or not_tapped:
+                    failed.append(
+                        (
+                            net.name,
+                            f"HV_ANALOG net needs an ADG1414 HV_ABUS lane but endpoints {not_tapped or ep_nodes} "
+                            f"have no HV tap (taps: A0-A2 P{'/P'.join(str(p) for p in sorted({p for b in self.spec.bays.values() for p in b.hv_abus_pins}))}, "
+                            "RC0-RC1, SCOPE_CH1-CH2, AWG1)",
+                        )
+                    )
+                    continue
+                chosen = None
+                for b in self._hv_abus_lanes:
+                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
+                        chosen = b
+                        break
+                if chosen is None:
+                    failed.append((net.name, "HV_ABUS exhaustion (both ADG1414 HV_ABUS lanes occupied)"))
                     continue
                 used_buses.add(chosen)
                 used_exclusive_nodes.update(excl_nodes)

@@ -1,0 +1,69 @@
+# Tessera Rev-1 Digital Zone FPGA soft crossbar: iCE40HX4K-TQ144 pin constraints (Phase 0.7)
+#
+# 56 user IOs = 2 clk/rst + 24 bay_drive + 24 tile_sense + 6 RP2040 SPI/safety.
+# Verified by nextpnr-ice40 --hx4k --package tq144 + icetime in CI (rtl/pnr_timing_check.py).
+# clk sits on a dedicated GBIN pad (129); GBIN pads 20/21/49/52 are left free for P1.3 layout.
+#
+# Bank 3 (left edge) -- 24x bay_drive pads (FPGA side of the 100 Ohm series resistors)
+set_io bay_drive[0] 1
+set_io bay_drive[1] 2
+set_io bay_drive[2] 3
+set_io bay_drive[3] 4
+set_io bay_drive[4] 7
+set_io bay_drive[5] 8
+set_io bay_drive[6] 9
+set_io bay_drive[7] 10
+set_io bay_drive[8] 11
+set_io bay_drive[9] 12
+set_io bay_drive[10] 15
+set_io bay_drive[11] 16
+set_io bay_drive[12] 17
+set_io bay_drive[13] 18
+set_io bay_drive[14] 19
+set_io bay_drive[15] 22
+set_io bay_drive[16] 23
+set_io bay_drive[17] 24
+set_io bay_drive[18] 25
+set_io bay_drive[19] 26
+set_io bay_drive[20] 28
+set_io bay_drive[21] 29
+set_io bay_drive[22] 31
+set_io bay_drive[23] 32
+
+# Banks 3/2 (left/bottom edge) -- 24x tile_sense inputs (tile side of the 100 Ohm resistors)
+set_io tile_sense[0] 33
+set_io tile_sense[1] 34
+set_io tile_sense[2] 37
+set_io tile_sense[3] 38
+set_io tile_sense[4] 39
+set_io tile_sense[5] 41
+set_io tile_sense[6] 42
+set_io tile_sense[7] 43
+set_io tile_sense[8] 44
+set_io tile_sense[9] 45
+set_io tile_sense[10] 47
+set_io tile_sense[11] 48
+set_io tile_sense[12] 55
+set_io tile_sense[13] 56
+set_io tile_sense[14] 60
+set_io tile_sense[15] 61
+set_io tile_sense[16] 62
+set_io tile_sense[17] 63
+set_io tile_sense[18] 64
+set_io tile_sense[19] 67
+set_io tile_sense[20] 68
+set_io tile_sense[21] 70
+set_io tile_sense[22] 71
+set_io tile_sense[23] 73
+
+# Bank 0/1 (top/right edge) -- RP2040 SPI slave + hardware safety interface
+set_io spi_sclk 112
+set_io spi_mosi 113
+set_io spi_miso 114
+set_io spi_cs_n 115
+set_io safe_tristate_n 116
+set_io fault_irq 117
+
+# Clock (GBIN) and reset
+set_io clk 129
+set_io rst_n 128

@@ -17,10 +17,10 @@ jobs:
       - name: Checkout repository
         uses: actions/checkout@v4
 
-      - name: Install ngspice, Icarus Verilog, and Yosys
+      - name: Install ngspice, Icarus Verilog, Yosys, nextpnr-ice40, and IceStorm
         run: |
           sudo apt-get update
-          sudo apt-get install -y ngspice iverilog yosys
+          sudo apt-get install -y ngspice iverilog yosys nextpnr-ice40 fpga-icestorm
 
       - name: Set up Python 3.11
         uses: actions/setup-python@v5
@@ -33,7 +33,21 @@ jobs:
       - name: Verify Yosys Lattice iCE40 synthesis (rtl/fpga_crossbar.v)
         run: yosys -s rtl/synth_check.ys
 
-      - name: Run full pytest suite (Python + ngspice + iverilog + yosys)
+      - name: iCE40HX4K-TQ144 place-and-route + icetime timing gate (nextpnr-ice40)
+        run: |
+          nextpnr-ice40 --version
+          python rtl/pnr_timing_check.py --json-out "$RUNNER_TEMP/pnr_metrics.json"
+          echo "TESSERA_PNR_METRICS=$RUNNER_TEMP/pnr_metrics.json" >> "$GITHUB_ENV"
+
+      - name: Upload FPGA PnR / timing metrics
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: fpga-pnr-metrics
+          path: ${{ runner.temp }}/pnr_metrics.json
+          if-no-files-found: ignore
+
+      - name: Run full pytest suite (Python + ngspice + iverilog + yosys + nextpnr)
         run: pytest -v
 
   studio-backend-tests:

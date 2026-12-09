@@ -124,6 +124,8 @@ class VirtualBench:
                     )
 
         self.bay_rails.setdefault(bay_id, {})[canonical_rail] = v_val
+        # Rail voltages steer CH446Q vs. HV_ABUS lane selection: invalidate cached routes
+        self.last_routing = None
         if canonical_rail not in GROUND_RAILS:
             self.bay_ocp_limits.setdefault(bay_id, {})[canonical_rail] = round(ocp_a, 4)
         return {
@@ -138,6 +140,7 @@ class VirtualBench:
         self._require_de_energized("clear_rail")
         if bay_id not in self.spec.bays:
             raise ValueError(f"Unknown bay '{bay_id}'.")
+        self.last_routing = None
         if rail_name is None:
             cleared = list(self.bay_rails.pop(bay_id, {}).keys())
             self.bay_ocp_limits.pop(bay_id, None)
@@ -190,7 +193,7 @@ class VirtualBench:
 
     def route_all(self) -> RoutingResult:
         self._require_de_energized("route_all")
-        self.last_routing = self.router.route(self.nets, self.seated_tiles)
+        self.last_routing = self.router.route(self.nets, self.seated_tiles, bay_rails=self.bay_rails)
         return self.last_routing
 
     def run_erc(self) -> ERCReport:

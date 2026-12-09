@@ -1,9 +1,9 @@
 # Tessera Project Roadmap & GitHub Projects Plan
 
-This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **19 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
+This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **20 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
 
 Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
-- **Hardware Baseline:** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS`, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`).
+- **Hardware Baseline (Rev-1.1):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
 - **Software Baseline:** Unified Python `BenchBackend` (`FastAPI + WebSockets`) driving a `React/TypeScript` GUI (**Tessera Studio** in Phase 0 → **Tessera OS** in Phases 1–3) alongside the Phase 2 MCP server.
 
 ---
@@ -65,6 +65,15 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
       - Live **Event & Safety Console** streaming ERC blocks, SOA trips, E-STOP latches, and simulation logs over `/ws/events`.
   - **Goal / Exit Criteria:** Verified end-to-end live in browser (circuit build → 12V ERC fault block → fix → energize → live `ngspice`/`iverilog` captures → `E-STOP`) with zero precomputed JSON dependency and full CI coverage (`virtual-bench` + `studio-backend` + `studio-web`).
 
+- **0.7 — Hybrid Analog Matrix, FPGA PnR Timing Gate & Scope Alignment** *(#29)*
+  - **Deliverables:**
+    - `CH446Q_PASS` limit `±12 V` → **`±6 V`** (`12 V` span, within the `13.2 V` recommended / `16 V` abs-max datasheet rating); Analog `VPOS`/`VNEG` pads rated `±15 V`.
+    - `ADG1414_HV` switch model + **`2` `HV_ABUS` express lanes** (`4 × ADG1414`, `16` taps: `A0`–`A2` `P1/P6/P7`, `RC0`–`RC1`, `SCOPE_CH1`–`CH2`, `AWG1`); `AutoRouter` auto-promotes `> ±6 V` / `HV_ANALOG` nets onto them; `erc.py` `CROSSPOINT_OVERVOLTAGE` / `CROSSPOINT_VNEG_LIMIT` per net.
+    - `rtl/fpga_crossbar_tq144.pcf` (`56` IOs) + `rtl/pnr_timing_check.py` (`yosys` → `nextpnr-ice40 --hx4k --package tq144` → `icetime`) in CI and pytest.
+    - `studio/backend` localhost origin allowlist, `Host`-header check, cross-site request / WebSocket blocking, optional `TESSERA_API_TOKEN` session token.
+    - ADR-001 Rev-1.1 amendment; regenerated `results/benchmark_results.json`.
+  - **Goal / Exit Criteria:** ERC rejects `> ±6 V` nets on `CH446Q_PASS` and passes `±12`–`±15 V` nets on `HV_ABUS`; `iCE40HX4K-TQ144` places and routes with `0` unrouted nets and positive slack (`61.5 MHz` Fmax, `+4.5 ns` slack at the `48 MHz` Rev-1 clock); ADR-001, this roadmap, `#13`, and `#19` agree. *(Open for P1.3: packed design uses `4,484` LCs vs. the `3,520`-LC HX4K datasheet figure — see ADR-001 A2.)*
+
 ---
 
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
@@ -83,14 +92,14 @@ Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md):
 - **1.3 — 8-Bay 4-Layer Zoned Baseboard Schematic & PCB**
   - **Deliverables:** KiCad schematics, 4-layer PCB layout, BOM/CPL, and DFM review for:
     - `RP2040` supervisory MCU + USB-C control interface
-    - Digital Zone (`D0`–`D2`): Lattice `iCE40`/Gowin FPGA + `100 Ω` series protection + `SN74CB3Q` open-drain switches + 3 bridge lines/bay
-    - Analog Zone (`A0`–`A2`): quiet `±12 V` linear rails + `CH446Q`/`ADG2128` crosspoints (`12 ABUS` + `4 BRIDGE`) + onboard R/C decade banks
+    - Digital Zone (`D0`–`D2`): **`Lattice iCE40HX4K-TQ144`** FPGA (P0.7-verified `rtl/fpga_crossbar_tq144.pcf` pinout, `48 MHz` clock from RP2040) + `100 Ω` series protection + `SN74CB3Q` open-drain switches + 3 bridge pins/bay
+    - Analog Zone (`A0`–`A2`): quiet `±12 V`…`±15 V` linear rails on dedicated `VPOS`/`VNEG`/`GND` bay pads + hybrid analog fabric: `6 × CH446Q` at `±6 V` (`12 ABUS` + `4 BRIDGE`) and `4 × ADG1414` at `±15 V` (`2 HV_ABUS` lanes tapping `A0`–`A2` `P1/P6/P7`, `RC0`–`RC1`, `SCOPE_CH1`–`CH2`, `AWG1`) + onboard R/C decade banks
     - Power Zone (`P0`–`P1`): `2 oz` copper pours + power relays/MOSFETs + Kelvin shunts
-    - Protection & Taps: per-bay `INA219` + `TPS229xx` eFuse, per-pin `50 mΩ` MOSFET rail clamps, 4× SMA/BNC scope taps, AWG & DMM/SMU tap bus, partitioned digital/analog/power ground returns.
+    - Protection & Taps: per-bay `INA219` + `TPS229xx` eFuse on dedicated bay power pads (no per-pin rail clamps in Rev-1, per ADR-001), 4× SMA/BNC scope taps, AWG & DMM/SMU tap bus, partitioned digital/analog/power ground returns.
   - **Goal / Exit Criteria:** Zero DRC/ERC errors, JLCPCB/PCBA DFM verified, Rev-1 boards fabricated and assembled.
 
 - **1.4 — Baseboard Firmware, FPGA Bitstream & Self-Diagnostics**
-  - **Deliverables:** Synthesized `fpga_crossbar.v` bitstream with pin constraints; `RP2040` firmware controlling SPI crosspoints, relays, eFuses, FPGA config, pre-power tile voltage-rating lock, and automated 4-wire/shunt contact-resistance self-test; serial/USB RPC protocol.
+  - **Deliverables:** Synthesized `fpga_crossbar.v` bitstream built from the P0.7 `fpga_crossbar_tq144.pcf` constraints; `RP2040` firmware controlling SPI crosspoints, relays, eFuses, FPGA config, pre-power tile voltage-rating lock, and automated 4-wire/shunt contact-resistance self-test; serial/USB RPC protocol.
   - **Goal / Exit Criteria:** Firmware blocks mismatched rails before energize, completes full bay continuity/contact-resistance sweep in `< 2 s`, and trips eFuse/FPGA contention cutoff cleanly under induced faults.
 
 - **1.5 — Hardware Bring-Up, Sim-to-Real Calibration & OS Telemetry**

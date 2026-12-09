@@ -10,7 +10,7 @@ Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relyin
 
 - **8-Bay 3-Zone Baseboard (`3D + 3A + 2P`)**:
   - **Digital Zone (`D0`–`D2`, 8 pins/bay):** Lattice `iCE40`/Gowin FPGA soft crossbar (`100 MHz` routing, inline glitch injection, 3-cycle hardware contention cutoff, built-in BRAM logic analyzer) + `SN74CB3Q` low-capacitance open-drain bus switches (`I2C`/`1-Wire`) + 3 bridge pins per bay.
-  - **Analog Zone (`A0`–`A2`, 8 pins/bay):** Quiet `±12 V` linear rails + `CH446Q`/`ADG2128` crosspoint fabric (`12 ABUS` + `4 BRIDGE` lines) + onboard programmable R/C decade banks.
+  - **Analog Zone (`A0`–`A2`, 8 pins/bay):** Quiet `±12 V`…`±15 V` linear rails on dedicated bay pads + hybrid analog fabric: `±6 V` `CH446Q` crosspoints (`12 ABUS` + `4 BRIDGE` lines) and `2` `±15 V` `ADG1414` `HV_ABUS` express lanes for high-swing / low-`R_on` nets + onboard programmable R/C decade banks.
   - **Power Zone (`P0`–`P1`, 6 pins/bay):** `2 oz` copper pours + milliohm relays/MOSFETs (`5 A` capable) + Kelvin shunts to PSU/e-load + 2 bridged `CTRL_FB` pins.
   - **Safety & Instrument Taps:** Dedicated fixed Power & GND pads per bay with per-bay `INA219` + eFuse load switches, SMA/BNC scope & AWG taps, deterministic pre-energize ERC (`39/39` rules verified), and independent `85 °C` thermal auto-cutoff.
 - **Five-Piece Standardized Blank Tile Library (`1U = 18×18 mm`, `2U = 36×18 mm`)**:
