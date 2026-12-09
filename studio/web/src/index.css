@@ -1,15 +1,157 @@
 @import "tailwindcss";
+@import "@fontsource/barlow-semi-condensed/400.css";
+@import "@fontsource/barlow-semi-condensed/500.css";
+@import "@fontsource/barlow-semi-condensed/600.css";
+@import "@fontsource/barlow-semi-condensed/700.css";
+@import "@fontsource-variable/jetbrains-mono";
+
+/*
+ * Tessera Studio design tokens.
+ *
+ * The look is a bench instrument front panel: neutral graphite panels,
+ * recessed readout wells, DIN-style condensed legends and monospace numerics.
+ * Colour carries meaning only: zones (digital = signal, analog = amber,
+ * power = rose), safety state (emerald live, amber blocked, red E-STOP).
+ */
+@theme {
+  --font-sans: "Barlow Semi Condensed", ui-sans-serif, system-ui, sans-serif;
+  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Graphite panel neutrals (replaces slate) */
+  --color-panel-50: #f2f3ef;
+  --color-panel-100: #e3e5df;
+  --color-panel-200: #c8cbc2;
+  --color-panel-300: #a7aba0;
+  --color-panel-400: #878b80;
+  --color-panel-500: #696d63;
+  --color-panel-600: #50544b;
+  --color-panel-700: #3b3e38;
+  --color-panel-800: #2a2d28;
+  --color-panel-850: #222420;
+  --color-panel-875: #1d1f1c;
+  --color-panel-900: #191b18;
+  --color-panel-925: #151714;
+  --color-panel-950: #111210;
+  --color-panel-975: #0c0d0b;
+
+  /* Signal accent: selection, focus, digital zone (replaces cyan) */
+  --color-signal-50: #eef8fc;
+  --color-signal-100: #d6eff8;
+  --color-signal-200: #b0e0f1;
+  --color-signal-300: #7fcbe7;
+  --color-signal-400: #4fb3da;
+  --color-signal-500: #2e98c4;
+  --color-signal-600: #2179a3;
+  --color-signal-700: #1f6284;
+  --color-signal-800: #1f516b;
+  --color-signal-900: #1d4459;
+  --color-signal-950: #122b3a;
+
+  /* Readout well (LCD) */
+  --color-well: #0a0c0a;
+}
 
 @layer base {
   * {
     scrollbar-width: thin;
-    scrollbar-color: #334155 #0b101b;
+    scrollbar-color: var(--color-panel-700) var(--color-panel-950);
+  }
+  html {
+    color-scheme: dark;
   }
   body {
-    font-family: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    font-family: var(--font-sans);
+    font-size: 14px;
     overflow: hidden;
+    font-feature-settings: "tnum" 1;
   }
-  code, pre, .font-mono {
-    font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", monospace;
+  code,
+  pre,
+  .font-mono {
+    font-family: var(--font-mono);
+    font-feature-settings: "zero" 1;
+  }
+  button:focus-visible,
+  select:focus-visible,
+  input:focus-visible,
+  [role="button"]:focus-visible {
+    outline: 2px solid var(--color-signal-400);
+    outline-offset: 1px;
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *,
+    *::before,
+    *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+    }
+  }
+}
+
+@layer components {
+  /* Raised panel face: faint top highlight like a brushed bezel edge. */
+  .bezel {
+    background-color: var(--color-panel-900);
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.04),
+      0 1px 0 rgb(0 0 0 / 0.5);
+  }
+
+  /* Recessed readout well, as on a bench DMM or PSU display. */
+  .readout {
+    background-color: var(--color-well);
+    box-shadow:
+      inset 0 1px 3px rgb(0 0 0 / 0.8),
+      inset 0 0 0 1px rgb(0 0 0 / 0.6),
+      0 1px 0 rgb(255 255 255 / 0.05);
+  }
+
+  /* Soft-key: hardware-style push button with a lit state. */
+  .softkey {
+    background-image: linear-gradient(to bottom, var(--color-panel-800), var(--color-panel-850));
+    box-shadow:
+      inset 0 1px 0 rgb(255 255 255 / 0.06),
+      0 1px 2px rgb(0 0 0 / 0.6);
+  }
+  .softkey:active:not(:disabled) {
+    background-image: none;
+    background-color: var(--color-panel-900);
+    box-shadow: inset 0 1px 2px rgb(0 0 0 / 0.7);
+  }
+
+  /* Baseboard surface: a faint 2.54 mm-pitch style grid behind the bays. */
+  .baseboard {
+    background-color: var(--color-panel-925);
+    background-image:
+      radial-gradient(circle at center, var(--color-panel-800) 1px, transparent 1.4px);
+    background-size: 16px 16px;
+    background-position: 8px 8px;
+  }
+
+  /* Light pipe: small status lamp. */
+  .lamp {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 9999px;
+    background-color: currentColor;
+    box-shadow: 0 0 6px currentColor;
+  }
+  .lamp-off {
+    background-color: var(--color-panel-700);
+    box-shadow: inset 0 1px 1px rgb(0 0 0 / 0.6);
+  }
+}
+
+@layer components {
+  /* Oscilloscope graticule for empty instrument screens: 10 x 8 divisions. */
+  .graticule {
+    background-image:
+      linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px),
+      linear-gradient(to right, transparent calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
+      linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% + 0.5px), transparent calc(50% + 0.5px));
+    background-size: 10% 12.5%, 10% 12.5%, 100% 100%, 100% 100%;
   }
 }

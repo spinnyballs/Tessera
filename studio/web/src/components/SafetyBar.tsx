@@ -1,17 +1,13 @@
 import { useEffect } from 'react'
+import type React from 'react'
 import {
   Activity,
-  AlertOctagon,
-  Cpu,
+  CircuitBoard,
   OctagonX,
   Power,
   PowerOff,
   RotateCcw,
   Route,
-  ShieldAlert,
-  ShieldCheck,
-  Wifi,
-  WifiOff,
 } from 'lucide-react'
 import type { BoardStateSnapshot, PresetSummary } from '../types/bench'
 
@@ -63,108 +59,115 @@ export function SafetyBar({
   const ercErrors = state?.erc.errors.length ?? 0
   const ercWarnings = state?.erc.warnings.length ?? 0
 
-  let statusLabel = 'DE-ENERGIZED (SAFE)'
-  let statusClass = 'bg-slate-800/90 text-slate-200 border-slate-700'
+  let statusLabel = 'DE-ENERGIZED'
+  let statusDetail = 'Safe to rewire'
+  let statusTone = 'text-panel-200'
+  let lampTone = 'lamp-off'
   if (estopLatched) {
     statusLabel = 'E-STOP LATCHED'
-    statusClass = 'bg-red-950/90 text-red-200 border-red-500 animate-pulse'
+    statusDetail = 'Rails killed'
+    statusTone = 'text-red-400'
+    lampTone = 'text-red-500 animate-pulse'
   } else if (energized) {
-    statusLabel = 'ENERGIZED — RAILS LIVE'
-    statusClass = 'bg-emerald-950/90 text-emerald-300 border-emerald-500 shadow-[0_0_12px_rgba(16,185,129,0.35)]'
+    statusLabel = 'RAILS LIVE'
+    statusDetail = 'Board energized'
+    statusTone = 'text-emerald-300'
+    lampTone = 'text-emerald-400'
   } else if (ercErrors > 0) {
-    statusLabel = `ERC BLOCKED (${ercErrors} ERR)`
-    statusClass = 'bg-amber-950/90 text-amber-300 border-amber-500/80'
+    statusLabel = `ERC BLOCKED ${String(ercErrors).padStart(2, '0')}`
+    statusDetail = ercErrors === 1 ? '1 blocking error' : `${ercErrors} blocking errors`
+    statusTone = 'text-amber-300'
+    lampTone = 'text-amber-400'
+  } else if (ercWarnings > 0) {
+    statusDetail = ercWarnings === 1 ? '1 warning' : `${ercWarnings} warnings`
   }
 
+  const viewButton = (view: 'board' | 'instruments', label: string, icon: React.ReactNode) => (
+    <button
+      type="button"
+      onClick={() => onSelectView(view)}
+      aria-pressed={activeView === view}
+      className={`relative h-7 px-3 rounded-[5px] text-[13px] font-medium whitespace-nowrap flex items-center gap-1.5 cursor-pointer transition-colors ${
+        activeView === view
+          ? 'softkey text-panel-50'
+          : 'text-panel-400 hover:text-panel-100'
+      }`}
+    >
+      {icon}
+      {label}
+      {activeView === view && (
+        <span className="absolute left-2.5 right-2.5 -bottom-[3px] h-[2px] rounded-full bg-signal-400 shadow-[0_0_6px_var(--color-signal-400)]" />
+      )}
+    </button>
+  )
+
   return (
-    <header className="min-h-14 py-1.5 shrink-0 border-b border-slate-800 bg-[#0d1322] px-3 flex items-center justify-between gap-2 select-none z-30">
-      {/* Left: Brand, Mode & View Switcher */}
-      <div className="flex items-center gap-2.5 min-w-0">
-        <div className="flex items-center gap-2 shrink-0">
-          <div className="h-8 w-8 rounded-lg bg-gradient-to-br from-cyan-500 to-blue-600 flex items-center justify-center shadow-md shadow-cyan-900/40 shrink-0">
-            <Cpu className="h-4 w-4 text-white" />
-          </div>
-          <div className="leading-tight hidden xl:block whitespace-nowrap">
-            <div className="text-sm font-bold tracking-tight text-slate-100">
-              TESSERA <span className="text-cyan-400 font-semibold">STUDIO v0</span>
+    <header className="bezel h-14 shrink-0 border-b border-panel-975 px-3 flex items-center justify-between gap-3 select-none z-30">
+      {/* Left: brand, link state, view switcher, safety readout */}
+      <div className="flex items-center gap-3 min-w-0">
+        <div className="flex items-center gap-2.5 shrink-0 pr-1">
+          <TesseraMark />
+          <div className="leading-none hidden xl:block whitespace-nowrap">
+            <div className="text-[17px] font-semibold tracking-[0.01em] text-panel-50">
+              Tessera Studio
             </div>
-            <div className="text-[10px] font-mono text-slate-400 flex items-center gap-1.5">
-              <span>{state?.backend_mode ?? 'SIMULATED'} BACKEND</span>
-              <span className="inline-flex items-center gap-1">
-                {wsConnected ? (
-                  <Wifi className="h-3 w-3 text-emerald-400" />
-                ) : (
-                  <WifiOff className="h-3 w-3 text-rose-400" />
-                )}
+            <div className="mt-1 text-[11px] text-panel-400 flex items-center gap-1.5">
+              <span
+                className={`lamp ${wsConnected ? 'text-emerald-400' : 'text-rose-500'}`}
+                aria-hidden
+              />
+              <span>
+                {(state?.backend_mode ?? 'SIMULATED') === 'SIMULATED' ? 'Simulated bench' : 'Hardware bench'}
+                {wsConnected ? '' : ', link lost'}
               </span>
             </div>
           </div>
         </div>
 
-        {/* Workspace Navigation Tabs */}
-        <nav className="flex items-center bg-slate-900/90 border border-slate-800 rounded-lg p-0.5 shrink-0">
-          <button
-            type="button"
-            onClick={() => onSelectView('board')}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors cursor-pointer ${
-              activeView === 'board'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            8-Bay Board Canvas
-          </button>
-          <button
-            type="button"
-            onClick={() => onSelectView('instruments')}
-            className={`px-2.5 py-1 rounded-md text-xs font-medium whitespace-nowrap transition-colors flex items-center gap-1.5 cursor-pointer ${
-              activeView === 'instruments'
-                ? 'bg-cyan-500/20 text-cyan-300 border border-cyan-500/40'
-                : 'text-slate-400 hover:text-slate-200'
-            }`}
-          >
-            <Activity className="h-3.5 w-3.5" />
-            Virtual Instrument Rack
-            {state?.sim_busy && (
-              <span className="h-2 w-2 rounded-full bg-cyan-400 animate-ping" />
-            )}
-          </button>
+        <nav
+          aria-label="Workspace"
+          className="readout flex items-center gap-0.5 rounded-md p-[3px] shrink-0"
+        >
+          {viewButton('board', 'Board', <CircuitBoard className="h-3.5 w-3.5" />)}
+          {viewButton(
+            'instruments',
+            'Instruments',
+            <>
+              <Activity className="h-3.5 w-3.5" />
+              {state?.sim_busy && <span className="lamp text-signal-400 animate-pulse" />}
+            </>,
+          )}
         </nav>
 
-        {/* System Status Pill */}
         <div
           data-testid="system-status-pill"
-          className={`px-2.5 py-1 rounded-md border text-[11px] font-mono font-semibold flex items-center gap-1.5 whitespace-nowrap ${statusClass}`}
+          role="status"
+          title={statusDetail}
+          className="readout h-9 rounded-md pl-2.5 pr-3 flex items-center gap-2.5 whitespace-nowrap"
         >
-          {estopLatched ? (
-            <AlertOctagon className="h-3.5 w-3.5" />
-          ) : energized ? (
-            <ShieldCheck className="h-3.5 w-3.5" />
-          ) : ercErrors > 0 ? (
-            <ShieldAlert className="h-3.5 w-3.5" />
-          ) : (
-            <ShieldCheck className="h-3.5 w-3.5 text-slate-400" />
-          )}
-          <span>{statusLabel}</span>
-          {!energized && ercErrors === 0 && ercWarnings > 0 && (
-            <span className="text-amber-300">({ercWarnings}W)</span>
-          )}
+          <span className={`lamp ${lampTone}`} aria-hidden />
+          <div className="leading-none">
+            <div className={`font-mono text-[12px] font-semibold tracking-[0.06em] ${statusTone}`}>
+              {statusLabel}
+            </div>
+            <div className="mt-[3px] text-[10.5px] text-panel-500 hidden lg:block">{statusDetail}</div>
+          </div>
         </div>
       </div>
 
-      {/* Right: Presets, Route, Energize/De-Energize, Reset & E-STOP */}
+      {/* Right: scenario, route, power, reset, E-STOP */}
       <div className="flex items-center gap-2">
         <select
-          aria-label="Load Preset"
+          aria-label="Load preset scenario"
           data-testid="preset-select"
           value={state?.active_preset ?? ''}
           disabled={energized || busyAction !== null}
           onChange={(e) => {
             if (e.target.value) onLoadPreset(e.target.value)
           }}
-          className="bg-slate-900 border border-slate-700 text-slate-200 text-xs rounded-md px-2 py-1.5 max-w-[210px] focus:outline-none focus:border-cyan-500 disabled:opacity-50"
+          className="softkey h-8 border border-panel-975 text-panel-100 text-[13px] rounded-md pl-2 pr-1 max-w-[280px] focus:outline-none disabled:opacity-50 cursor-pointer"
         >
-          <option value="">Load Preset Scenario...</option>
+          <option value="">Load a scenario…</option>
           {presets.map((p) => (
             <option key={p.id} value={p.id}>
               {p.has_intentional_fault ? '⚠ ' : ''}
@@ -177,19 +180,32 @@ export function SafetyBar({
           type="button"
           onClick={onRoute}
           disabled={energized || busyAction !== null}
-          title="Run AutoRouter across all nets"
-          className="px-2.5 py-1.5 rounded-md border border-slate-700 bg-slate-800/80 hover:bg-slate-700/80 text-slate-200 text-xs font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+          title="Run the AutoRouter across all nets"
+          className="softkey h-8 px-3 rounded-md border border-panel-975 text-panel-100 text-[13px] font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
         >
-          <Route className="h-3.5 w-3.5 text-cyan-400" />
+          <Route className="h-3.5 w-3.5 text-signal-400" />
           <span className="hidden lg:inline">Route</span>
         </button>
+
+        <button
+          type="button"
+          onClick={onReset}
+          disabled={busyAction !== null}
+          title="Clear the board"
+          aria-label="Clear the board"
+          className="softkey h-8 w-8 rounded-md border border-panel-975 text-panel-300 hover:text-panel-50 flex items-center justify-center disabled:opacity-40 cursor-pointer"
+        >
+          <RotateCcw className="h-3.5 w-3.5" />
+        </button>
+
+        <div className="w-px h-7 bg-panel-975 shadow-[1px_0_0_rgb(255_255_255/0.05)] mx-1" aria-hidden />
 
         {estopLatched ? (
           <button
             type="button"
             data-testid="clear-estop-btn"
             onClick={onClearEstop}
-            className="px-3 py-1.5 rounded-md bg-amber-500 hover:bg-amber-400 text-slate-950 text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
+            className="h-8 px-3 rounded-md bg-amber-500 hover:bg-amber-400 text-panel-975 text-[13px] font-semibold whitespace-nowrap flex items-center gap-1.5 cursor-pointer shadow-[inset_0_1px_0_rgb(255_255_255/0.3)]"
           >
             <RotateCcw className="h-3.5 w-3.5" />
             Clear E-STOP
@@ -200,10 +216,11 @@ export function SafetyBar({
             data-testid="de-energize-btn"
             onClick={onDeEnergize}
             disabled={busyAction !== null}
-            className="px-3 py-1.5 rounded-md bg-amber-600 hover:bg-amber-500 text-white text-xs font-bold whitespace-nowrap flex items-center gap-1.5 cursor-pointer"
+            className="softkey h-8 pl-2.5 pr-3 rounded-md border border-emerald-500/60 text-emerald-200 text-[13px] font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer disabled:opacity-40"
           >
+            <span className="lamp text-emerald-400" aria-hidden />
             <PowerOff className="h-3.5 w-3.5" />
-            DE-ENERGIZE
+            De-energize
           </button>
         ) : (
           <button
@@ -211,34 +228,44 @@ export function SafetyBar({
             data-testid="energize-btn"
             onClick={onEnergize}
             disabled={busyAction !== null}
-            className="px-3 py-1.5 rounded-md bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-bold whitespace-nowrap flex items-center gap-1.5 shadow-sm shadow-emerald-900/50 cursor-pointer"
+            title={ercErrors > 0 ? 'ERC errors will block energizing' : 'Apply rail voltages to seated tiles'}
+            className="softkey h-8 pl-2.5 pr-3 rounded-md border border-panel-975 text-panel-50 text-[13px] font-semibold whitespace-nowrap flex items-center gap-2 cursor-pointer disabled:opacity-40"
           >
-            <Power className="h-3.5 w-3.5" />
-            ENERGIZE
+            <span className="lamp lamp-off" aria-hidden />
+            <Power className="h-3.5 w-3.5 text-emerald-400" />
+            Energize
           </button>
         )}
 
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={busyAction !== null}
-          title="Clear board"
-          className="p-1.5 rounded-md border border-slate-700 bg-slate-800/70 hover:bg-slate-700 text-slate-300 cursor-pointer"
-        >
-          <RotateCcw className="h-3.5 w-3.5" />
-        </button>
-
+        {/* E-STOP: red mushroom head on a yellow collar, as on the bench. */}
         <button
           type="button"
           data-testid="estop-btn"
           onClick={onEstop}
-          title="Emergency Rail Kill (Shift+Esc)"
-          className="px-3 py-1.5 rounded-md bg-red-600 hover:bg-red-500 active:scale-95 text-white text-xs font-black tracking-wider whitespace-nowrap flex items-center gap-1.5 border border-red-400 shadow-lg shadow-red-950/70 cursor-pointer"
+          title="Emergency rail kill (Shift+Esc)"
+          className="group ml-1 h-10 pl-1 pr-3 rounded-full bg-yellow-400 flex items-center gap-2 cursor-pointer shadow-[inset_0_-2px_0_rgb(0_0_0/0.25),0_1px_3px_rgb(0_0_0/0.6)] focus-visible:outline-offset-2"
         >
-          <OctagonX className="h-4 w-4" />
-          E-STOP
+          <span className="h-8 w-8 rounded-full bg-[radial-gradient(circle_at_35%_30%,#ff6b5e,#d4231a_55%,#8f120c)] shadow-[0_2px_3px_rgb(0_0_0/0.45)] flex items-center justify-center group-active:scale-95 transition-transform">
+            <OctagonX className="h-4 w-4 text-white/90" />
+          </span>
+          <span className="text-[13px] font-bold tracking-[0.04em] text-panel-975 whitespace-nowrap">
+            E-STOP
+          </span>
         </button>
       </div>
     </header>
+  )
+}
+
+/** Logo: four seated tiles, one per zone colour, on a baseboard. */
+function TesseraMark() {
+  return (
+    <svg viewBox="0 0 32 32" className="h-8 w-8 shrink-0" aria-hidden>
+      <rect x="0.5" y="0.5" width="31" height="31" rx="6" fill="#0a0c0a" stroke="#2a2d28" />
+      <rect x="6" y="6" width="9" height="9" rx="1.5" fill="#4fb3da" />
+      <rect x="17" y="6" width="9" height="9" rx="1.5" fill="#f59e0b" />
+      <rect x="6" y="17" width="9" height="9" rx="1.5" fill="#f43f5e" />
+      <rect x="17" y="17" width="9" height="9" rx="1.5" fill="#3b3e38" />
+    </svg>
   )
 }

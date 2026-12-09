@@ -136,7 +136,7 @@ export default function App() {
   }, [runAction])
 
   return (
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-[#090d16] text-slate-100">
+    <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
       <SafetyBar
         state={state}
         presets={catalog?.presets ?? []}
@@ -186,7 +186,7 @@ export default function App() {
       {errorBanner && (
         <div
           data-testid="error-banner"
-          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-xs text-rose-100 flex items-center justify-between gap-2"
+          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-[13px] text-rose-100 flex items-center justify-between gap-2"
         >
           <div className="flex items-center gap-2">
             <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
@@ -203,7 +203,7 @@ export default function App() {
       )}
 
       {!catalog || !state ? (
-        <div className="flex-1 flex items-center justify-center text-sm font-mono text-slate-400">
+        <div className="flex-1 flex items-center justify-center text-sm font-mono text-panel-400">
           Connecting to Tessera BenchBackend daemon...
         </div>
       ) : activeView === 'board' ? (

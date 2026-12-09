@@ -34,36 +34,42 @@ interface BoardCanvasProps {
 
 const ZONE_STYLE: Record<
   ZoneType,
-  { border: string; header: string; pill: string; accent: string }
+  { border: string; header: string; pill: string; accent: string; stripe: string; label: string }
 > = {
   DIGITAL: {
-    border: 'border-cyan-500/40',
-    header: 'bg-cyan-950/50 text-cyan-300',
-    pill: 'bg-cyan-500/15 text-cyan-300 border-cyan-500/40',
-    accent: '#22d3ee',
+    stripe: 'bg-signal-400',
+    label: 'text-signal-300',
+    border: 'border-signal-500/40',
+    header: 'text-signal-300',
+    pill: 'bg-signal-500/15 text-signal-300 border-signal-500/40',
+    accent: '#4fb3da',
   },
   ANALOG: {
+    stripe: 'bg-amber-400',
+    label: 'text-amber-300',
     border: 'border-amber-500/40',
-    header: 'bg-amber-950/50 text-amber-300',
+    header: 'text-amber-300',
     pill: 'bg-amber-500/15 text-amber-300 border-amber-500/40',
     accent: '#f59e0b',
   },
   POWER: {
+    stripe: 'bg-rose-500',
+    label: 'text-rose-300',
     border: 'border-rose-500/40',
-    header: 'bg-rose-950/50 text-rose-300',
+    header: 'text-rose-300',
     pill: 'bg-rose-500/15 text-rose-300 border-rose-500/40',
     accent: '#f43f5e',
   },
 }
 
 function fabricColor(resource: string): string {
-  if (resource.startsWith('FPGA')) return '#22d3ee'
+  if (resource.startsWith('FPGA')) return '#4fb3da'
   if (resource.startsWith('OD_BUS')) return '#34d399'
   if (resource.startsWith('BRIDGE')) return '#c084fc'
   if (resource.startsWith('HV_ABUS')) return '#fb923c'
   if (resource.startsWith('ABUS')) return '#f59e0b'
   if (resource.startsWith('PWR_') || resource.startsWith('POWER')) return '#f43f5e'
-  return '#94a3b8'
+  return '#878b80'
 }
 
 function endpointKey(ep: EndpointTuple): string {
@@ -279,22 +285,29 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             setSelectedBay(bayId)
           }
         }}
-        className={`relative rounded-xl border bg-[#0e1526]/95 transition-all flex flex-col justify-between p-2.5 cursor-pointer ${
+        className={`relative rounded-md border transition-colors flex flex-col justify-between px-2.5 pt-3 pb-2 cursor-pointer ${
+          tile ? 'bezel' : 'bg-panel-925/80 border-dashed'
+        } ${
           hasErr
-            ? 'border-rose-500 ring-2 ring-rose-500/40 shadow-lg shadow-rose-950/50'
+            ? 'border-rose-500 border-solid ring-2 ring-rose-500/30'
             : isSelected
-              ? 'border-cyan-400 ring-1 ring-cyan-400/50'
-              : `${zStyle.border} hover:border-slate-500`
+              ? 'border-signal-400 border-solid ring-1 ring-signal-400/40'
+              : 'border-panel-800 hover:border-panel-600'
         }`}
       >
+        {/* Zone keying stripe, like the coloured edge on a seated tile */}
+        <span
+          aria-hidden
+          className={`absolute left-2.5 right-2.5 top-0 h-[3px] rounded-b-sm ${zStyle.stripe} ${tile ? '' : 'opacity-30'}`}
+        />
         {/* Bay Header */}
         <div className="flex items-center justify-between gap-1 mb-1.5">
           <div className="flex items-center gap-1.5 min-w-0">
-            <span className={`px-1.5 py-0.5 rounded text-[11px] font-mono font-bold ${zStyle.header}`}>
+            <span className={`text-[12px] font-mono font-bold ${zStyle.header}`}>
               {bayId}
             </span>
-            <span className="text-[11px] font-semibold text-slate-200 truncate">
-              {tile ? tile.part_id : 'Empty Bay'}
+            <span className={`text-[14px] font-semibold truncate ${tile ? 'text-panel-50' : 'text-panel-500 font-medium'}`}>
+              {tile ? tile.part_id : 'Empty'}
             </span>
           </div>
           <div className="flex items-center gap-1 shrink-0">
@@ -309,7 +322,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     await benchApi.removeTile(bayId)
                   })
                 }}
-                className="p-0.5 rounded text-slate-500 hover:text-rose-400 hover:bg-slate-800 cursor-pointer"
+                className="p-0.5 rounded text-panel-500 hover:text-rose-400 hover:bg-panel-800 cursor-pointer"
               >
                 <X className="h-3 w-3" />
               </button>
@@ -320,7 +333,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
         {/* Dedicated Rail Badges + Live Telemetry */}
         <div className="flex flex-wrap gap-1 mb-2 min-h-[20px]">
           {Object.keys(rails).length === 0 ? (
-            <span className="text-[10px] font-mono text-slate-500">Rails OFF</span>
+            <span className="text-[11px] text-panel-500">No rails set</span>
           ) : (
             Object.entries(rails).map(([rname, v]) => {
               const rTelem = telem?.rails?.[rname]
@@ -333,15 +346,15 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               return (
                 <span
                   key={rname}
-                  className={`px-1.5 py-0.5 rounded border text-[10px] font-mono ${
+                  className={`readout px-1.5 py-0.5 rounded-sm text-[10.5px] font-mono tabular-nums ${
                     isOver
-                      ? 'bg-rose-950/90 border-rose-500 text-rose-200 font-bold'
+                      ? 'text-rose-300 font-bold ring-1 ring-rose-500/70'
                       : state.power_enabled
-                        ? 'bg-emerald-950/70 border-emerald-600/60 text-emerald-200'
-                        : 'bg-slate-900 border-slate-700 text-slate-300'
+                        ? 'text-emerald-300'
+                        : 'text-panel-300'
                   }`}
                 >
-                  {rname}:{v.toFixed(1)}V
+                  <span className="text-panel-500">{rname}</span> {v.toFixed(2)} V
                   {state.power_enabled && rTelem && rTelem.current_ma > 0
                     ? ` · ${rTelem.current_ma.toFixed(0)}mA`
                     : ''}
@@ -376,13 +389,13 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     ? `${bayId}.P${pnum} ${pinDef.name} (${pinDef.role}, max ${pinDef.max_v}V)`
                     : `${bayId}.P${pnum}`
                 }
-                className={`px-1.5 py-0.5 rounded border text-left text-[10px] font-mono flex items-center justify-between gap-1 transition-colors cursor-pointer ${
+                className={`px-1.5 py-[3px] rounded-sm border text-left text-[10px] font-mono flex items-center justify-between gap-1 transition-colors cursor-pointer ${
                   inDraft
-                    ? 'bg-cyan-500/30 border-cyan-400 text-cyan-100'
-                    : 'bg-slate-900/90 border-slate-800 hover:border-cyan-500/60 text-slate-300'
+                    ? 'bg-signal-500/25 border-signal-400 text-signal-50'
+                    : `bg-panel-950 border-panel-850 hover:border-signal-500/60 ${pinDef ? 'text-panel-200' : 'text-panel-600'}`
                 }`}
               >
-                <span className="text-slate-500 shrink-0">P{pnum}</span>
+                <span className="text-panel-600 shrink-0">{pnum}</span>
                 <span className="truncate">{pinDef ? pinDef.name : '—'}</span>
                 {isOd && <span className="text-[8px] text-emerald-400">OD</span>}
                 {isBridge && <span className="text-[8px] text-purple-400">BR</span>}
@@ -392,10 +405,10 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
         </div>
 
         {/* Tile Footer Meta */}
-        <div className="mt-1.5 pt-1 border-t border-slate-800/70 flex items-center justify-between text-[9px] font-mono text-slate-500">
-          <span>{tile ? `${tile.tile_type} · Vmax ${tile.v_supply_max}V` : 'Drop or click tile'}</span>
+        <div className="mt-2 flex items-center justify-between text-[11px] text-panel-500">
+          <span>{tile ? `${tile.tile_type}, max ${tile.v_supply_max} V` : 'Drop a tile here'}</span>
           {bay.ina219_addr !== null && (
-            <span>INA 0x{bay.ina219_addr.toString(16).toUpperCase()}</span>
+            <span className="font-mono text-[10px]">INA 0x{bay.ina219_addr.toString(16).toUpperCase()}</span>
           )}
         </div>
       </div>
@@ -408,30 +421,30 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
   return (
     <div className="flex-1 min-h-0 flex overflow-hidden">
       {/* LEFT: Tile Library Palette */}
-      <aside className="w-60 shrink-0 border-r border-slate-800 bg-[#0b101d] flex flex-col">
-        <div className="p-2.5 border-b border-slate-800">
-          <div className="text-xs font-semibold text-slate-200 flex items-center gap-1.5 mb-2">
-            <Cpu className="h-3.5 w-3.5 text-cyan-400" />
-            1U / 2U Tile Library ({catalog.tiles.length})
+      <aside className="w-60 shrink-0 border-r border-panel-975 bg-panel-900 flex flex-col">
+        <div className="p-2.5 border-b border-panel-800">
+          <div className="text-[13px] font-semibold text-panel-200 flex items-center gap-1.5 mb-2">
+            <Cpu className="h-3.5 w-3.5 text-signal-400" />
+            Tile library
+            <span className="ml-auto font-mono text-[11px] font-normal text-panel-500">{catalog.tiles.length}</span>
           </div>
-          <div className="grid grid-cols-4 gap-1">
+          <div className="readout rounded-md p-[3px] grid grid-cols-4 gap-0.5" role="group" aria-label="Filter tiles by zone">
             {(['ALL', 'DIGITAL', 'ANALOG', 'POWER'] as const).map((z) => (
               <button
                 key={z}
                 type="button"
                 onClick={() => setZoneFilter(z)}
-                className={`py-1 rounded text-[10px] font-mono border cursor-pointer ${
-                  zoneFilter === z
-                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-500/50'
-                    : 'bg-slate-900 text-slate-400 border-slate-800 hover:text-slate-200'
+                aria-pressed={zoneFilter === z}
+                className={`h-6 rounded-[4px] text-[12px] cursor-pointer ${
+                  zoneFilter === z ? 'softkey text-panel-50' : 'text-panel-400 hover:text-panel-100'
                 }`}
               >
-                {z === 'ALL' ? 'ALL' : z.slice(0, 3)}
+                {z === 'ALL' ? 'All' : z.charAt(0) + z.slice(1, 3).toLowerCase()}
               </button>
             ))}
           </div>
           {pickedTile && (
-            <div className="mt-2 px-2 py-1 rounded bg-cyan-950/70 border border-cyan-500/50 text-[10px] text-cyan-200 flex items-center justify-between">
+            <div className="mt-2 px-2 py-1 rounded bg-signal-950/70 border border-signal-500/50 text-[11px] text-signal-200 flex items-center justify-between">
               <span>Click a bay to place {pickedTile}</span>
               <button type="button" onClick={() => setPickedTile(null)} className="cursor-pointer">
                 <X className="h-3 w-3" />
@@ -454,28 +467,29 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     setPickedTile((prev) => (prev === tile.part_id ? null : tile.part_id))
                   }
                 }}
-                className={`p-2 rounded-lg border bg-[#0f172a]/90 transition-colors cursor-grab active:cursor-grabbing ${
+                className={`relative pl-3 pr-2 py-2 rounded-md border bg-panel-875 transition-colors cursor-grab active:cursor-grabbing ${
                   active
-                    ? 'border-cyan-400 ring-1 ring-cyan-400/50'
-                    : 'border-slate-800 hover:border-slate-600'
+                    ? 'border-signal-400 ring-1 ring-signal-400/50'
+                    : 'border-panel-800 hover:border-panel-600'
                 } ${state.power_enabled ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
+                <span aria-hidden className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm ${zStyle.stripe}`} />
                 <div className="flex items-center justify-between gap-1">
                   <div className="flex items-center gap-1 min-w-0">
-                    <GripVertical className="h-3 w-3 text-slate-500 shrink-0" />
-                    <span className="text-[11px] font-mono font-bold text-slate-100 truncate">
+                    <GripVertical className="h-3 w-3 text-panel-600 shrink-0" />
+                    <span className="text-[11px] font-mono font-bold text-panel-100 truncate">
                       {tile.part_id}
                     </span>
                   </div>
-                  <span className={`px-1 py-0 rounded border text-[9px] font-mono ${zStyle.pill}`}>
-                    {tile.preferred_zone.slice(0, 3)}
+                  <span className={`text-[11px] ${zStyle.label}`}>
+                    {tile.preferred_zone.charAt(0) + tile.preferred_zone.slice(1).toLowerCase()}
                   </span>
                 </div>
-                <div className="text-[10px] text-slate-400 truncate mt-0.5">{tile.part_name}</div>
-                <div className="text-[9px] font-mono text-slate-500 mt-1 flex items-center justify-between">
+                <div className="text-[11px] text-panel-400 truncate mt-0.5">{tile.part_name}</div>
+                <div className="text-[10px] font-mono text-panel-500 mt-1 flex items-center justify-between">
                   <span>{tile.tile_type}</span>
                   <span>
-                    {tile.v_supply_max > 0 ? `≤${tile.v_supply_max}V` : 'Passive'} · #{tile.apriltag_id}
+                    {tile.v_supply_max > 0 ? `≤${tile.v_supply_max} V` : 'Passive'}  #{tile.apriltag_id}
                   </span>
                 </div>
               </div>
@@ -485,15 +499,15 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
       </aside>
 
       {/* CENTER: Interactive 8-Bay Rev-1 PCB Board + Live SVG Net/Parasitic Overlay */}
-      <main className="flex-1 min-w-0 overflow-y-auto p-3 bg-[#090d16] flex flex-col gap-2.5">
+      <main className="flex-1 min-w-0 overflow-y-auto p-3 bg-panel-950 flex flex-col gap-2.5">
         {/* Draft Wire Builder Bar */}
-        <div className="rounded-lg border border-slate-800 bg-[#0d1424] px-3 py-2 flex items-center justify-between gap-2 flex-wrap">
-          <div className="flex items-center gap-2 flex-wrap text-xs">
-            <Cable className="h-3.5 w-3.5 text-cyan-400 shrink-0" />
-            <span className="font-semibold text-slate-200">Net Builder:</span>
+        <div className="bezel rounded-md border border-panel-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap min-h-11">
+          <div className="flex items-center gap-2 flex-wrap text-[13px]">
+            <Cable className="h-3.5 w-3.5 text-signal-400 shrink-0" />
+            <span className="font-semibold text-panel-100">New net</span>
             {draftEndpoints.length === 0 ? (
-              <span className="text-slate-400 text-[11px]">
-                Click any 2+ pins, RC terminals, or instrument taps to wire a net
+              <span className="text-panel-400 text-[12px]">
+                Click two or more pins, RC terminals or instrument taps to wire them together.
               </span>
             ) : (
               draftEndpoints.map((ep) => {
@@ -501,7 +515,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 return (
                   <span
                     key={k}
-                    className="px-1.5 py-0.5 rounded bg-cyan-500/20 border border-cyan-500/50 text-cyan-200 font-mono text-[10px]"
+                    className="px-1.5 py-0.5 rounded bg-signal-500/20 border border-signal-500/50 text-signal-200 font-mono text-[10px]"
                   >
                     {k}
                   </span>
@@ -517,12 +531,12 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 value={draftNetName}
                 onChange={(e) => setDraftNetName(e.target.value)}
                 placeholder="Net Name"
-                className="w-28 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-[11px] font-mono text-slate-100"
+                className="w-28 bg-panel-900 border border-panel-700 rounded px-2 py-1 text-[11px] font-mono text-panel-100"
               />
               <select
                 value={draftNetClass}
                 onChange={(e) => setDraftNetClass(e.target.value)}
-                className="bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] font-mono text-slate-200"
+                className="bg-panel-900 border border-panel-700 rounded px-1.5 py-1 text-[11px] font-mono text-panel-200"
               >
                 {catalog.net_classes.map((c) => (
                   <option key={c} value={c}>
@@ -536,22 +550,22 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 value={draftMaxV}
                 onChange={(e) => setDraftMaxV(Number(e.target.value))}
                 title="Max Voltage (V)"
-                className="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] font-mono text-slate-200"
+                className="w-16 bg-panel-900 border border-panel-700 rounded px-1.5 py-1 text-[11px] font-mono text-panel-200"
               />
-              <span className="text-[10px] text-slate-400">V</span>
+              <span className="text-[11px] text-panel-400">V</span>
               <input
                 type="number"
                 step="1"
                 value={draftCurrentMa}
                 onChange={(e) => setDraftCurrentMa(Number(e.target.value))}
                 title="Est Current (mA)"
-                className="w-16 bg-slate-900 border border-slate-700 rounded px-1.5 py-1 text-[11px] font-mono text-slate-200"
+                className="w-16 bg-panel-900 border border-panel-700 rounded px-1.5 py-1 text-[11px] font-mono text-panel-200"
               />
-              <span className="text-[10px] text-slate-400">mA</span>
+              <span className="text-[11px] text-panel-400">mA</span>
               <button
                 type="button"
                 onClick={commitDraftNet}
-                className="px-2.5 py-1 rounded bg-cyan-600 hover:bg-cyan-500 text-white text-[11px] font-semibold flex items-center gap-1 cursor-pointer"
+                className="px-2.5 py-1 rounded bg-signal-600 hover:bg-signal-500 text-white text-[12px] font-semibold flex items-center gap-1 cursor-pointer"
               >
                 <Plus className="h-3 w-3" />
                 Connect
@@ -559,7 +573,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               <button
                 type="button"
                 onClick={() => setDraftEndpoints([])}
-                className="px-2 py-1 rounded bg-slate-800 hover:bg-slate-700 text-slate-300 text-[11px] cursor-pointer"
+                className="px-2 py-1 rounded bg-panel-800 hover:bg-panel-700 text-panel-300 text-[12px] cursor-pointer"
               >
                 Cancel
               </button>
@@ -570,41 +584,48 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
         {/* Interactive Board Surface with SVG Overlay */}
         <div
           ref={boardRef}
-          className="relative rounded-2xl border border-slate-800 bg-[radial-gradient(#1e293b_1px,transparent_1px)] [background-size:18px_18px] bg-[#0a101e] p-3.5 flex flex-col gap-3"
+          className="baseboard relative rounded-lg border border-panel-800 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.4)] p-4 flex flex-col gap-4"
         >
           {/* Floating Parasitic Overlay Banner */}
           <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono z-10">
-            <div className="flex items-center gap-2 text-slate-300">
-              <span className="font-bold text-slate-100">REV-1 8-BAY ZONED BASEBOARD</span>
-              <span className="text-slate-500">
-                12 ABUS · 4 BRIDGE · 2 OD_BUS · 596 Switches (6× CH446Q ±6V) · 2 HV_ABUS (4× ADG1414 ±15V) · iCE40HX4K
+            <div className="flex items-center gap-2 text-panel-300">
+              <span className="font-sans text-[15px] font-semibold text-panel-50 whitespace-nowrap">Rev-1 baseboard</span>
+              <span className="text-panel-500 text-[10.5px]">
+                12 ABUS, 4 BRIDGE, 2 OD_BUS, 596 switches (6× CH446Q ±6 V), 2 HV_ABUS (4× ADG1414 ±15 V), iCE40HX4K
               </span>
             </div>
             {activeAlloc ? (
-              <div className="px-2.5 py-1 rounded-md bg-slate-900/95 border border-cyan-500/60 text-cyan-200 flex items-center gap-2.5 shadow-lg">
+              <div className="px-2.5 py-1 rounded-md bg-panel-900/95 border border-signal-500/60 text-signal-200 flex items-center gap-2.5 shadow-lg">
                 <strong>{activeAlloc.net_name}</strong>
-                <span className="text-slate-400">{activeAlloc.resource}</span>
+                <span className="text-panel-400">{activeAlloc.resource}</span>
                 <span>R={activeAlloc.r_series_ohm.toFixed(1)}Ω</span>
                 <span>C={activeAlloc.c_total_pf.toFixed(1)}pF</span>
                 <span>L={activeAlloc.l_series_nh.toFixed(1)}nH</span>
                 {activeAlloc.t_pd_ns > 0 && <span>t_pd={activeAlloc.t_pd_ns.toFixed(1)}ns</span>}
               </div>
             ) : (
-              <div className="flex items-center gap-2 text-[10px]">
-                <span className="text-cyan-400">● FPGA</span>
-                <span className="text-emerald-400">● OD_BUS</span>
-                <span className="text-amber-400">● ABUS</span>
-                <span className="text-orange-400">● HV_ABUS</span>
-                <span className="text-purple-400">● BRIDGE</span>
-                <span className="text-rose-400">● POWER</span>
+              <div className="flex items-center gap-3 text-[10.5px] text-panel-400" aria-label="Fabric legend">
+                {[
+                  ['FPGA', 'bg-signal-400'],
+                  ['OD_BUS', 'bg-emerald-400'],
+                  ['ABUS', 'bg-amber-400'],
+                  ['HV_ABUS', 'bg-orange-400'],
+                  ['BRIDGE', 'bg-purple-400'],
+                  ['POWER', 'bg-rose-400'],
+                ].map(([name, swatch]) => (
+                  <span key={name} className="inline-flex items-center gap-1.5">
+                    <span className={`h-[3px] w-3 rounded-full ${swatch}`} />
+                    {name}
+                  </span>
+                ))}
               </div>
             )}
           </div>
 
           {/* Instrument Taps & RC Bank Strip */}
           <div className="grid grid-cols-1 xl:grid-cols-2 gap-2 z-10">
-            <div className="rounded-lg border border-slate-800/90 bg-[#0d1424]/90 px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap">
-              <span className="text-[10px] font-mono text-slate-400 mr-1">INSTRUMENT TAPS:</span>
+            <div className="bezel rounded-md border border-panel-800 px-2.5 py-1.5 flex items-center gap-1.5 flex-wrap">
+              <span className="text-[12px] text-panel-400 mr-1">Instrument taps</span>
               {catalog.board_spec.instruments.map((inst) => {
                 const port = inst.startsWith('AWG') ? 'OUT' : 'IN'
                 const ep: EndpointTuple = [inst, port]
@@ -619,8 +640,8 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     onClick={() => toggleDraftEndpoint(ep)}
                     className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                       inDraft
-                        ? 'bg-cyan-500/30 border-cyan-400 text-cyan-100'
-                        : 'bg-slate-900 border-slate-700 hover:border-cyan-400 text-slate-300'
+                        ? 'bg-signal-500/30 border-signal-400 text-signal-100'
+                        : 'bg-panel-950 border-panel-800 hover:border-signal-400 text-panel-200'
                     }`}
                   >
                     {inst}
@@ -629,11 +650,11 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               })}
             </div>
 
-            <div className="rounded-lg border border-slate-800/90 bg-[#0d1424]/90 px-2.5 py-1.5 flex items-center gap-2 flex-wrap">
-              <span className="text-[10px] font-mono text-slate-400">ONBOARD RC DECADE BANKS:</span>
+            <div className="bezel rounded-md border border-panel-800 px-2.5 py-1.5 flex items-center gap-2 flex-wrap">
+              <span className="text-[12px] text-panel-400">RC decade banks</span>
               {catalog.board_spec.rc_blocks.map((rc) => (
                 <div key={rc} className="inline-flex items-center gap-1">
-                  <span className="text-[10px] font-mono text-amber-300">{rc}:</span>
+                  <span className="text-[10px] font-mono text-amber-300">{rc}</span>
                   {(['T1', 'T2'] as const).map((t) => {
                     const ep: EndpointTuple = [rc, t]
                     const k = endpointKey(ep)
@@ -648,7 +669,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                         className={`px-1.5 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                           inDraft
                             ? 'bg-amber-500/30 border-amber-400 text-amber-100'
-                            : 'bg-slate-900 border-slate-700 hover:border-amber-400 text-slate-300'
+                            : 'bg-panel-950 border-panel-800 hover:border-amber-400 text-panel-200'
                         }`}
                       >
                         {t}
@@ -661,12 +682,15 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           </div>
 
           {/* Zone Rows */}
-          <div className="space-y-3 z-10">
+          <div className="space-y-4 z-10">
             {/* Digital Zone */}
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-cyan-400 mb-1.5 flex items-center justify-between">
-                <span>Digital Zone (D0–D2 · −0.3V..+3.6V · FPGA Soft Crossbar + SN74CB3Q OD_BUS + P6–P8 Bridge)</span>
-              </div>
+              <ZoneHeading
+                tone="bg-signal-400"
+                label="Digital"
+                bays="D0–D2"
+                detail="−0.3 to +3.6 V, FPGA soft crossbar, SN74CB3Q OD_BUS, P6–P8 bridge"
+              />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {digitalBays.map(renderBayCard)}
               </div>
@@ -674,9 +698,12 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
 
             {/* Analog Zone */}
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-amber-400 mb-1.5">
-                <span>Analog Zone (A0–A2 · ±15V Rail Pads · 6× CH446Q ±6V Matrix · 12 ABUS + 4 BRIDGE · 2 ±15V HV_ABUS)</span>
-              </div>
+              <ZoneHeading
+                tone="bg-amber-400"
+                label="Analog"
+                bays="A0–A2"
+                detail="±15 V rail pads, 6× CH446Q ±6 V matrix, 12 ABUS + 4 BRIDGE, 2 HV_ABUS ±15 V"
+              />
               <div className="grid grid-cols-1 md:grid-cols-3 gap-3">
                 {analogBays.map(renderBayCard)}
               </div>
@@ -684,9 +711,12 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
 
             {/* Power Zone */}
             <div>
-              <div className="text-[10px] font-mono uppercase tracking-wider text-rose-400 mb-1.5">
-                <span>Power Zone (P0–P1 · ±40V / 5A Heavy Contacts & Power Relays · P5–P6 Bridged CTRL_FB)</span>
-              </div>
+              <ZoneHeading
+                tone="bg-rose-500"
+                label="Power"
+                bays="P0–P1"
+                detail="±40 V / 5 A heavy contacts and power relays, P5–P6 bridged CTRL_FB"
+              />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">
                 {powerBays.map(renderBayCard)}
               </div>
@@ -725,7 +755,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       />
                     )
                   })}
-                  <circle cx={hubX} cy={hubY} r={isFocus ? 4.5 : 3} fill={color} stroke="#090d16" strokeWidth="1" />
+                  <circle cx={hubX} cy={hubY} r={isFocus ? 4.5 : 3} fill={color} stroke="#111210" strokeWidth="1" />
                   {isFocus && (
                     <g transform={`translate(${hubX + 6}, ${hubY - 10})`}>
                       <rect
@@ -734,12 +764,12 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                         width={175}
                         height={20}
                         rx={4}
-                        fill="#090d16"
+                        fill="#111210"
                         fillOpacity="0.92"
                         stroke={color}
                         strokeWidth="1"
                       />
-                      <text x={6} y={3} fill="#f8fafc" fontSize="9.5" fontFamily="monospace">
+                      <text x={6} y={3} fill="#f2f3ef" fontSize="9.5" fontFamily="monospace">
                         {alloc.net_name}: {alloc.r_series_ohm.toFixed(0)}Ω · {alloc.c_total_pf.toFixed(1)}pF
                       </text>
                     </g>
@@ -752,21 +782,22 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
       </main>
 
       {/* RIGHT: Inspector (ERC + Bay Rails | Nets & Parasitics | SPICE .subckt) */}
-      <aside className="w-80 xl:w-96 shrink-0 border-l border-slate-800 bg-[#0b101d] flex flex-col">
-        <div className="p-2 border-b border-slate-800 grid grid-cols-3 gap-1">
+      <aside className="w-80 xl:w-96 shrink-0 border-l border-panel-975 bg-panel-900 flex flex-col">
+        <div className="p-2 border-b border-panel-800">
+         <div className="readout rounded-md p-[3px] grid grid-cols-3 gap-0.5">
           <button
             type="button"
             onClick={() => setInspectorTab('erc')}
-            className={`py-1.5 rounded text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer ${
+            className={`h-7 rounded-[4px] text-[13px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
               inspectorTab === 'erc'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'softkey text-panel-50'
+                : 'text-panel-400 hover:text-panel-100'
             }`}
           >
             <Sliders className="h-3.5 w-3.5" />
             ERC & Rails
             {state.erc.errors.length > 0 && (
-              <span className="px-1 rounded-full bg-rose-600 text-white text-[9px] font-mono">
+              <span className="px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-mono leading-4">
                 {state.erc.errors.length}
               </span>
             )}
@@ -774,10 +805,10 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           <button
             type="button"
             onClick={() => setInspectorTab('nets')}
-            className={`py-1.5 rounded text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer ${
+            className={`h-7 rounded-[4px] text-[13px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
               inspectorTab === 'nets'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'softkey text-panel-50'
+                : 'text-panel-400 hover:text-panel-100'
             }`}
           >
             <Cable className="h-3.5 w-3.5" />
@@ -786,15 +817,16 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           <button
             type="button"
             onClick={() => setInspectorTab('spice')}
-            className={`py-1.5 rounded text-[11px] font-medium flex items-center justify-center gap-1 cursor-pointer ${
+            className={`h-7 rounded-[4px] text-[13px] font-medium flex items-center justify-center gap-1.5 cursor-pointer ${
               inspectorTab === 'spice'
-                ? 'bg-cyan-500/20 text-cyan-200 border border-cyan-500/40'
-                : 'text-slate-400 hover:text-slate-200'
+                ? 'softkey text-panel-50'
+                : 'text-panel-400 hover:text-panel-100'
             }`}
           >
             <Code2 className="h-3.5 w-3.5" />
             SPICE
           </button>
+         </div>
         </div>
 
         <div className="flex-1 overflow-y-auto p-3 space-y-3">
@@ -810,7 +842,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       : 'bg-rose-950/50 border-rose-600/80 text-rose-200'
                   }`}
                 >
-                  <div className="flex items-center gap-2 text-xs font-semibold">
+                  <div className="flex items-center gap-2 text-[13px] font-semibold">
                     {state.erc.passed ? (
                       <CheckCircle2 className="h-4 w-4 text-emerald-400" />
                     ) : (
@@ -818,8 +850,8 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     )}
                     <span>
                       {state.erc.passed
-                        ? 'ERC PASSED — Safe to Energize'
-                        : `ERC FAILED — ${state.erc.errors.length} Blocking Error(s)`}
+                        ? 'ERC passed, safe to energize'
+                        : `ERC failed: ${state.erc.errors.length} blocking ${state.erc.errors.length === 1 ? 'error' : 'errors'}`}
                     </span>
                   </div>
                 </div>
@@ -831,15 +863,16 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       if (err.bay_id) setSelectedBay(err.bay_id)
                       if (err.net_name) setSelectedNet(err.net_name)
                     }}
-                    className="p-2 rounded-lg border border-rose-500/50 bg-rose-950/30 hover:bg-rose-950/50 cursor-pointer space-y-1"
+                    className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-rose-500/60 cursor-pointer space-y-1"
                   >
+                    <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-rose-500" />
                     <div className="flex items-center justify-between text-[10px] font-mono">
                       <span className="font-bold text-rose-300">{err.code}</span>
-                      <span className="text-rose-400">
+                      <span className="text-panel-400">
                         {err.bay_id ?? err.net_name ?? 'BOARD'}
                       </span>
                     </div>
-                    <p className="text-[11px] text-rose-100/90 leading-snug">{err.message}</p>
+                    <p className="text-[13px] text-panel-200 leading-snug">{err.message}</p>
                   </div>
                 ))}
 
@@ -849,28 +882,29 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     onClick={() => {
                       if (w.bay_id) setSelectedBay(w.bay_id)
                     }}
-                    className="p-2 rounded-lg border border-amber-500/40 bg-amber-950/25 cursor-pointer space-y-0.5"
+                    className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-amber-500/60 cursor-pointer space-y-0.5"
                   >
+                    <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-amber-400" />
                     <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-300">
                       <AlertTriangle className="h-3 w-3" />
                       <span className="font-bold">{w.code}</span>
                       {w.bay_id && <span className="ml-auto">{w.bay_id}</span>}
                     </div>
-                    <p className="text-[11px] text-amber-100/80 leading-snug">{w.message}</p>
+                    <p className="text-[13px] text-panel-200 leading-snug">{w.message}</p>
                   </div>
                 ))}
               </div>
 
               {/* Selected Bay Per-Rail & OCP Controls */}
               {selBaySpec && (
-                <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3 space-y-2.5">
+                <div className="bezel rounded-md border border-panel-800 p-3 space-y-2.5">
                   <div className="flex items-center justify-between">
                     <div>
-                      <div className="text-xs font-bold text-slate-100 flex items-center gap-1.5">
+                      <div className="text-[13px] font-bold text-panel-100 flex items-center gap-1.5">
                         <Zap className="h-3.5 w-3.5 text-amber-400" />
-                        Bay {selectedBay} Rail & OCP Controls
+                        Bay {selectedBay} rails and current limits
                       </div>
-                      <div className="text-[10px] font-mono text-slate-400">
+                      <div className="text-[10px] font-mono text-panel-400">
                         {selTile
                           ? `${selTile.part_id} (V_sup: ${selTile.v_supply_min}–${selTile.v_supply_max}V)`
                           : `${selBaySpec.zone} Zone (empty)`}
@@ -884,7 +918,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                             await benchApi.clearRail(selectedBay)
                           })
                         }
-                        className="text-[10px] text-slate-400 hover:text-rose-300 cursor-pointer"
+                        className="text-[11px] text-panel-400 hover:text-rose-300 cursor-pointer"
                       >
                         Clear All
                       </button>
@@ -907,15 +941,15 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                         key={rname}
                         className={`p-2 rounded-lg border space-y-1.5 ${
                           isConfigured
-                            ? 'border-slate-700 bg-slate-900/80'
-                            : 'border-slate-800/70 bg-slate-950/40'
+                            ? 'border-panel-700 bg-panel-900/80'
+                            : 'border-panel-800/70 bg-panel-950/40'
                         }`}
                       >
                         <div className="flex items-center justify-between text-[11px] font-mono">
-                          <span className="font-bold text-slate-200">{rname}</span>
+                          <span className="font-bold text-panel-200">{rname}</span>
                           <div className="flex items-center gap-1.5">
                             {isConfigured && (
-                              <span className="text-[10px] text-emerald-400">
+                              <span className="text-[11px] text-emerald-400">
                                 SET {(state.bay_rails[selectedBay][rname]).toFixed(2)}V
                               </span>
                             )}
@@ -927,7 +961,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                                     await benchApi.clearRail(selectedBay, rname)
                                   })
                                 }
-                                className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                                className="text-panel-500 hover:text-rose-400 cursor-pointer"
                               >
                                 <X className="h-3 w-3" />
                               </button>
@@ -950,7 +984,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                                   [key]: { ...draft, v: Number(e.target.value) },
                                 }))
                               }
-                              className="flex-1 accent-cyan-400"
+                              className="flex-1 accent-signal-400"
                             />
                           )}
                           <input
@@ -965,14 +999,14 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                                 [key]: { ...draft, v: Number(e.target.value) },
                               }))
                             }
-                            className="w-20 bg-slate-950 border border-slate-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-slate-100"
+                            className="w-20 bg-panel-950 border border-panel-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-panel-100"
                           />
-                          <span className="text-[10px] text-slate-400">V</span>
+                          <span className="text-[11px] text-panel-400">V</span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
                           {!isGnd ? (
-                            <label className="flex items-center gap-1 text-[10px] font-mono text-slate-400">
+                            <label className="flex items-center gap-1 text-[10px] font-mono text-panel-400">
                               OCP:
                               <input
                                 type="number"
@@ -987,12 +1021,12 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                                     [key]: { ...draft, ocp: Number(e.target.value) },
                                   }))
                                 }
-                                className="w-16 bg-slate-950 border border-slate-700 rounded px-1 py-0.5 text-[10px] text-slate-200"
+                                className="w-16 bg-panel-950 border border-panel-700 rounded px-1 py-0.5 text-[11px] text-panel-200"
                               />
                               A
                             </label>
                           ) : (
-                            <span className="text-[10px] font-mono text-slate-500">0.00V Reference</span>
+                            <span className="text-[10px] font-mono text-panel-500">0.00V Reference</span>
                           )}
 
                           <button
@@ -1009,14 +1043,14 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                                 )
                               })
                             }
-                            className="px-2 py-0.5 rounded bg-cyan-600/80 hover:bg-cyan-500 text-white text-[10px] font-semibold disabled:opacity-40 cursor-pointer"
+                            className="px-2 py-0.5 rounded bg-signal-600/80 hover:bg-signal-500 text-white text-[11px] font-semibold disabled:opacity-40 cursor-pointer"
                           >
                             Apply
                           </button>
                         </div>
 
                         {state.power_enabled && liveTelem && (
-                          <div className="pt-1 border-t border-slate-800 text-[10px] font-mono text-emerald-300 flex justify-between">
+                          <div className="pt-1 border-t border-panel-800 text-[10px] font-mono text-emerald-300 flex justify-between">
                             <span>LIVE: {liveTelem.measured_v.toFixed(2)} V</span>
                             <span>{liveTelem.current_ma.toFixed(1)} mA</span>
                             <span>{liveTelem.power_mw.toFixed(1)} mW</span>
@@ -1042,13 +1076,13 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
               )}
 
               {state.nets.length === 0 ? (
-                <div className="text-xs text-slate-500 text-center py-8">
+                <div className="text-[13px] text-panel-500 text-center py-8">
                   No nets wired yet. Click pins on the board or load a preset.
                 </div>
               ) : (
                 state.nets.map((n) => {
                   const alloc = allocByNet[n.name]
-                  const color = alloc ? fabricColor(alloc.resource) : '#64748b'
+                  const color = alloc ? fabricColor(alloc.resource) : '#696d63'
                   const isSel = selectedNet === n.name
                   return (
                     <div
@@ -1058,8 +1092,8 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       onClick={() => setSelectedNet((prev) => (prev === n.name ? null : n.name))}
                       className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1 ${
                         isSel
-                          ? 'border-cyan-400 bg-slate-900'
-                          : 'border-slate-800 bg-[#0e1526] hover:border-slate-600'
+                          ? 'border-signal-400 bg-panel-900'
+                          : 'border-panel-800 bg-panel-875 hover:border-panel-600'
                       }`}
                     >
                       <div className="flex items-center justify-between gap-2">
@@ -1068,7 +1102,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                             className="h-2.5 w-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: color }}
                           />
-                          <span className="text-xs font-mono font-bold text-slate-100 truncate">
+                          <span className="text-xs font-mono font-bold text-panel-100 truncate">
                             {n.name}
                           </span>
                         </div>
@@ -1081,19 +1115,19 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                                 await benchApi.disconnectNet(n.name)
                               })
                             }}
-                            className="text-slate-500 hover:text-rose-400 cursor-pointer"
+                            className="text-panel-500 hover:text-rose-400 cursor-pointer"
                           >
                             <Trash2 className="h-3.5 w-3.5" />
                           </button>
                         )}
                       </div>
 
-                      <div className="text-[10px] font-mono text-slate-400">
+                      <div className="text-[10px] font-mono text-panel-400">
                         {n.endpoints.map(endpointKey).join(' ↔ ')}
                       </div>
 
                       {alloc ? (
-                        <div className="grid grid-cols-2 gap-1 pt-1 text-[10px] font-mono text-slate-300">
+                        <div className="grid grid-cols-2 gap-1 pt-1 text-[10px] font-mono text-panel-300">
                           <span>Fabric: {alloc.resource}</span>
                           <span>R_ser: {alloc.r_series_ohm.toFixed(1)} Ω</span>
                           <span>C_tot: {alloc.c_total_pf.toFixed(1)} pF</span>
@@ -1114,7 +1148,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           {inspectorTab === 'spice' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-xs font-semibold text-slate-200">
+                <span className="text-[13px] font-semibold text-panel-200">
                   Live P0.5 Back-Annotated SPICE
                 </span>
                 <button
@@ -1126,18 +1160,18 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                     setCopiedSpice(true)
                     setTimeout(() => setCopiedSpice(false), 1500)
                   }}
-                  className="px-2 py-1 rounded border border-slate-700 bg-slate-800 text-[10px] font-mono text-slate-200 flex items-center gap-1 cursor-pointer"
+                  className="px-2 py-1 rounded border border-panel-700 bg-panel-800 text-[10px] font-mono text-panel-200 flex items-center gap-1 cursor-pointer"
                 >
                   <Copy className="h-3 w-3" />
                   {copiedSpice ? 'Copied!' : 'Copy .subckt'}
                 </button>
               </div>
               {spiceLoading ? (
-                <div className="text-xs font-mono text-slate-400 py-6 text-center">
+                <div className="text-xs font-mono text-panel-400 py-6 text-center">
                   Generating live back-annotated SPICE netlist...
                 </div>
               ) : (
-                <pre className="p-2.5 rounded-lg border border-slate-800 bg-[#070b14] text-[10px] font-mono text-cyan-200/90 overflow-x-auto max-h-[520px] whitespace-pre leading-relaxed">
+                <pre className="p-2.5 rounded-lg border border-panel-800 bg-panel-975 text-[10px] font-mono text-signal-200/90 overflow-x-auto max-h-[520px] whitespace-pre leading-relaxed">
                   {spiceExport?.spice_text ?? '* No routed nets yet.'}
                 </pre>
               )}
@@ -1145,6 +1179,18 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           )}
         </div>
       </aside>
+    </div>
+  )
+}
+
+/** Silkscreen-style zone label: keyed colour bar, zone name, bay range, then the electrical envelope. */
+function ZoneHeading({ tone, label, bays, detail }: { tone: string; label: string; bays: string; detail: string }) {
+  return (
+    <div className="mb-2 flex items-baseline gap-2.5 min-w-0">
+      <span aria-hidden className={`self-center h-3.5 w-1 rounded-sm ${tone}`} />
+      <span className="text-[14px] font-semibold text-panel-50">{label} zone</span>
+      <span className="font-mono text-[11px] text-panel-400">{bays}</span>
+      <span className="text-[12px] text-panel-500 truncate">{detail}</span>
     </div>
   )
 }

@@ -119,12 +119,12 @@ export function LinePlot({
     hoverIdx !== null && primary && hoverIdx < primary.xs.length ? primary.xs[hoverIdx] : null
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-[#0b101d] p-2.5 flex flex-col gap-1.5">
+    <div className="bezel rounded-md border border-panel-800 p-2.5 flex flex-col gap-1.5">
       <div className="flex items-center justify-between gap-2 flex-wrap">
-        <span className="text-xs font-semibold text-slate-200">{title}</span>
+        <span className="text-[13px] font-semibold text-panel-200">{title}</span>
         <div className="flex items-center gap-3 flex-wrap">
           {series.map((s) => (
-            <span key={s.id} className="inline-flex items-center gap-1.5 text-[10px] font-mono text-slate-300">
+            <span key={s.id} className="inline-flex items-center gap-1.5 text-[10px] font-mono text-panel-300">
               <span
                 className="inline-block h-2 w-2 rounded-full"
                 style={{ backgroundColor: s.color }}
@@ -137,7 +137,7 @@ export function LinePlot({
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto select-none"
+        className="readout rounded w-full h-auto select-none"
         onMouseLeave={() => setHoverIdx(null)}
         onMouseMove={(e) => {
           if (!primary || primary.xs.length === 0) return
@@ -160,12 +160,12 @@ export function LinePlot({
           const py = mapY(yt)
           return (
             <g key={`yt-${idx}`}>
-              <line x1={pad.l} x2={W - pad.r} y1={py} y2={py} stroke="#1e293b" strokeWidth="1" />
+              <line x1={pad.l} x2={W - pad.r} y1={py} y2={py} stroke="#2a2d28" strokeWidth="1" />
               <text
                 x={pad.l - 6}
                 y={py + 3}
                 textAnchor="end"
-                fill="#64748b"
+                fill="#696d63"
                 fontSize="9"
                 fontFamily="monospace"
               >
@@ -178,12 +178,12 @@ export function LinePlot({
           const px = mapX(xt)
           return (
             <g key={`xt-${idx}`}>
-              <line x1={px} x2={px} y1={pad.t} y2={H - pad.b} stroke="#1e293b" strokeWidth="1" />
+              <line x1={px} x2={px} y1={pad.t} y2={H - pad.b} stroke="#2a2d28" strokeWidth="1" />
               <text
                 x={px}
                 y={H - pad.b + 13}
                 textAnchor="middle"
-                fill="#64748b"
+                fill="#696d63"
                 fontSize="9"
                 fontFamily="monospace"
               >
@@ -200,14 +200,14 @@ export function LinePlot({
           width={pw}
           height={ph}
           fill="none"
-          stroke="#334155"
+          stroke="#3b3e38"
           strokeWidth="1"
         />
         <text
           x={pad.l + pw / 2}
           y={H - 4}
           textAnchor="middle"
-          fill="#94a3b8"
+          fill="#878b80"
           fontSize="10"
           fontFamily="monospace"
         >
@@ -217,7 +217,7 @@ export function LinePlot({
           x={12}
           y={pad.t + ph / 2}
           textAnchor="middle"
-          fill="#94a3b8"
+          fill="#878b80"
           fontSize="9"
           fontFamily="monospace"
           transform={`rotate(-90 12 ${pad.t + ph / 2})`}
@@ -266,7 +266,7 @@ export function LinePlot({
                     cy={mapY(s.ys[idx])}
                     r={s.dotRadius ?? 3.2}
                     fill={s.color}
-                    stroke="#090d16"
+                    stroke="#111210"
                     strokeWidth="0.8"
                   />
                 ))}
@@ -295,7 +295,7 @@ export function LinePlot({
             x2={mapX(hoverXVal)}
             y1={pad.t}
             y2={H - pad.b}
-            stroke="#94a3b8"
+            stroke="#878b80"
             strokeWidth="1"
             strokeDasharray="2 2"
           />
@@ -303,11 +303,11 @@ export function LinePlot({
       </svg>
 
       {/* Cursor Readout */}
-      <div className="h-4 flex items-center justify-between text-[10px] font-mono text-slate-400">
+      <div className="h-4 flex items-center justify-between text-[10px] font-mono text-panel-400">
         {hoverIdx !== null && hoverXVal !== null ? (
           <>
             <span>
-              X = <strong className="text-slate-200">{fmtTick(hoverXVal, logX)}</strong>
+              X = <strong className="text-panel-200">{fmtTick(hoverXVal, logX)}</strong>
             </span>
             <div className="flex items-center gap-3 overflow-hidden">
               {series
@@ -332,7 +332,7 @@ interface DigitalTimingPlotProps {
 }
 
 const LA_CHANNELS: Array<{ key: keyof LogicAnalyzerSample; label: string; color: string }> = [
-  { key: 'sck_in', label: 'D0.P1 SCK_IN', color: '#22d3ee' },
+  { key: 'sck_in', label: 'D0.P1 SCK_IN', color: '#4fb3da' },
   { key: 'mosi_in', label: 'D0.P2 MOSI_IN', color: '#38bdf8' },
   { key: 'cs_in', label: 'D0.P3 CS_N_IN', color: '#818cf8' },
   { key: 'sck_out', label: 'D0.P5 SCK_OUT', color: '#34d399' },
@@ -370,12 +370,12 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
   const activeSample = visible[clampedCursor]
 
   return (
-    <div className="rounded-lg border border-slate-800 bg-[#0b101d] p-3 flex flex-col gap-2">
-      <div className="flex items-center justify-between gap-3 flex-wrap text-xs">
-        <div className="font-semibold text-slate-200">
+    <div className="bezel rounded-md border border-panel-800 p-3 flex flex-col gap-2">
+      <div className="flex items-center justify-between gap-3 flex-wrap text-[13px]">
+        <div className="font-semibold text-panel-200">
           FPGA Soft Crossbar + 1024×24 BRAM Logic Analyzer Timing ({samples.length} cycles @ 100 MHz)
         </div>
-        <div className="flex items-center gap-3 font-mono text-[11px] text-slate-300">
+        <div className="flex items-center gap-3 font-mono text-[11px] text-panel-300">
           <label className="flex items-center gap-1.5">
             Zoom:
             <select
@@ -385,7 +385,7 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
                 setWindowPct(v)
                 setStartPct((s) => Math.min(s, 100 - v))
               }}
-              className="bg-slate-900 border border-slate-700 rounded px-1.5 py-0.5 text-[11px]"
+              className="bg-panel-900 border border-panel-700 rounded px-1.5 py-0.5 text-[12px]"
             >
               <option value={100}>1× (All)</option>
               <option value={50}>2×</option>
@@ -401,12 +401,12 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
                 max={100 - windowPct}
                 value={startPct}
                 onChange={(e) => setStartPct(Number(e.target.value))}
-                className="w-24 accent-cyan-400"
+                className="w-24 accent-signal-400"
               />
             </label>
           )}
           {activeSample && (
-            <span className="text-cyan-300">
+            <span className="text-signal-300">
               Cycle #{activeSample.cycle} ({activeSample.cycle * 10} ns)
             </span>
           )}
@@ -415,7 +415,7 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
 
       <svg
         viewBox={`0 0 ${W} ${H}`}
-        className="w-full h-auto select-none"
+        className="readout rounded w-full h-auto select-none"
         onMouseMove={(e) => {
           if (visible.length <= 1) return
           const rect = e.currentTarget.getBoundingClientRect()
@@ -453,12 +453,12 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
                 y={yTop}
                 width={W}
                 height={rowH}
-                fill={row % 2 === 0 ? '#0d1424' : '#0a0f1c'}
+                fill={row % 2 === 0 ? '#191b18' : '#131412'}
               />
               <text
                 x={8}
                 y={yTop + rowH / 2 + 3}
-                fill={curVal ? ch.color : '#94a3b8'}
+                fill={curVal ? ch.color : '#878b80'}
                 fontSize="10"
                 fontFamily="monospace"
                 fontWeight={curVal ? 'bold' : 'normal'}
@@ -469,7 +469,7 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
                 x={padL - 8}
                 y={yTop + rowH / 2 + 3}
                 textAnchor="end"
-                fill={curVal ? ch.color : '#475569'}
+                fill={curVal ? ch.color : '#50544b'}
                 fontSize="10"
                 fontFamily="monospace"
               >
@@ -487,7 +487,7 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
             x2={padL + (clampedCursor + 0.5) * (pw / visible.length)}
             y1={padT}
             y2={H - 18}
-            stroke="#f8fafc"
+            stroke="#f2f3ef"
             strokeWidth="1"
             strokeDasharray="3 2"
           />

@@ -88,10 +88,10 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
   const isBusy = loading !== null || state.sim_busy
 
   return (
-    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-[#090d16]">
+    <div className="flex-1 min-h-0 flex flex-col overflow-hidden bg-panel-950">
       {/* Instrument Sub-Navigation */}
-      <div className="shrink-0 border-b border-slate-800 bg-[#0d1322] px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
-        <div className="flex items-center gap-1.5 flex-wrap">
+      <div className="bezel shrink-0 border-b border-panel-975 px-4 py-2 flex items-center justify-between gap-2 flex-wrap">
+        <div className="readout rounded-md p-[3px] flex items-center gap-0.5 flex-wrap" role="tablist" aria-label="Instruments">
           {tabs.map((t) => {
             const Icon = t.icon
             const active = tab === t.id
@@ -100,16 +100,16 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                 key={t.id}
                 type="button"
                 data-testid={`inst-tab-${t.id}`}
+                role="tab"
+                aria-selected={active}
                 onClick={() => setTab(t.id)}
-                className={`px-3 py-1.5 rounded-lg text-xs font-medium flex items-center gap-1.5 border transition-colors cursor-pointer ${
-                  active
-                    ? 'bg-cyan-500/20 text-cyan-200 border-cyan-500/50'
-                    : 'bg-slate-900/70 text-slate-400 border-slate-800 hover:text-slate-200'
+                className={`h-8 px-3 rounded-[4px] text-[13px] font-medium flex items-center gap-1.5 transition-colors cursor-pointer ${
+                  active ? 'softkey text-panel-50' : 'text-panel-400 hover:text-panel-100'
                 }`}
               >
-                <Icon className="h-3.5 w-3.5" />
+                <Icon className={`h-3.5 w-3.5 ${active ? 'text-signal-400' : ''}`} />
                 <span>{t.label}</span>
-                <span className="text-[9px] font-mono px-1 rounded bg-slate-950/80 text-slate-400">
+                <span className="text-[10px] font-mono text-panel-500">
                   {t.engine}
                 </span>
               </button>
@@ -117,9 +117,9 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
           })}
         </div>
 
-        <div className="text-[11px] font-mono text-slate-400 flex items-center gap-2">
-          <span className="h-2 w-2 rounded-full bg-emerald-400" />
-          <span>100% Live Execution · Zero Precomputed JSON</span>
+        <div className="text-[12px] text-panel-400 flex items-center gap-2" title="Every capture runs the simulator live; nothing is replayed from cached results">
+          <span className="lamp text-emerald-400" aria-hidden />
+          <span>Live simulation, no cached results</span>
         </div>
       </div>
 
@@ -128,12 +128,12 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
         {/* 1. OP-AMP LAB */}
         {tab === 'opamp' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div className="bezel rounded-md border border-panel-800 p-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-bold text-slate-100">
+                <h2 className="text-[16px] font-semibold text-panel-50">
                   10× Non-Inverting Op-Amp Matrix Parasitics Lab (Back-Annotated P0.5 CH446Q)
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-[13px] text-panel-400 mt-0.5">
                   Batched ngspice AC Bode + Transient Step comparing Ideal PCB vs. 6-IC CH446Q routed feedback (2kΩ–100kΩ).
                 </p>
               </div>
@@ -150,7 +150,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                     setOpampCaseIdx(1)
                   })
                 }
-                className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {loading === 'opamp' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -172,19 +172,19 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       onClick={() => setOpampCaseIdx(idx)}
                       className={`p-2.5 rounded-lg border text-left transition-all cursor-pointer ${
                         opampCaseIdx === idx
-                          ? 'border-cyan-400 bg-slate-900 ring-1 ring-cyan-400/40'
-                          : 'border-slate-800 bg-[#0e1526] hover:border-slate-600'
+                          ? 'border-signal-400 bg-panel-900 ring-1 ring-signal-400/40'
+                          : 'border-panel-800 bg-panel-875 hover:border-panel-600'
                       }`}
                     >
                       <div className="flex items-center justify-between text-xs font-mono">
-                        <strong className="text-slate-100">Rf = {c.rf_ohm / 1000} kΩ</strong>
+                        <strong className="text-panel-100">Rf = {c.rf_ohm / 1000} kΩ</strong>
                         {c.safe_for_matrix ? (
                           <CheckCircle2 className="h-3.5 w-3.5 text-emerald-400" />
                         ) : (
                           <XCircle className="h-3.5 w-3.5 text-rose-400" />
                         )}
                       </div>
-                      <div className="text-[10px] font-mono text-slate-400 mt-1 space-y-0.5">
+                      <div className="text-[10px] font-mono text-panel-400 mt-1 space-y-0.5">
                         <div>DC Err: {c.dc_gain_error_db.toFixed(2)} dB</div>
                         <div>Peak: {c.matrix.peaking_db.toFixed(2)} dB</div>
                         <div>
@@ -225,7 +225,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       title={`Transient 0.1V → 1.0V Step Response (Rf = ${opampData.cases[opampCaseIdx].rf_ohm / 1000} kΩ)`}
                       xLabel="Time (ns)"
                       yLabel="V_out (V)"
-                      refLines={[{ y: 1.0, label: 'Target 1.0V', color: '#64748b' }]}
+                      refLines={[{ y: 1.0, label: 'Target 1.0V', color: '#696d63' }]}
                       series={[
                         {
                           id: 'ideal',
@@ -247,7 +247,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                   </div>
                 )}
 
-                <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/20 text-xs text-amber-200 flex items-start justify-between gap-4">
+                <div className="p-3 rounded-lg border border-amber-500/40 bg-amber-950/20 text-[13px] text-amber-200 flex items-start justify-between gap-4">
                   <span>
                     <strong>Engineering Rule:</strong> {opampData.engineering_rule}
                   </span>
@@ -257,7 +257,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                 </div>
               </>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-800 py-14 text-center text-xs text-slate-500">
+              <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
                 Click <strong>Run Live ngspice Capture</strong> to execute the live back-annotated Op-Amp sweep.
               </div>
             )}
@@ -267,35 +267,35 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
         {/* 2. I2C BUS EYE */}
         {tab === 'i2c' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div className="bezel rounded-md border border-panel-800 p-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-bold text-slate-100">
+                <h2 className="text-[16px] font-semibold text-panel-50">
                   I²C Open-Drain Bus Integrity (SN74CB3Q OD_BUS0 vs. CH446Q ABUS0)
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-[13px] text-panel-400 mt-0.5">
                   NXP UM10204 30%–70% rise time + MCU & 3mA/FM+ sensor ACK V_OL verification.
                 </p>
               </div>
               <div className="flex items-center gap-2 flex-wrap">
-                <label className="text-xs font-mono text-slate-300 flex items-center gap-1">
+                <label className="text-xs font-mono text-panel-300 flex items-center gap-1">
                   R_pu:
                   <input
                     type="number"
                     value={i2cPullup}
                     step={100}
                     onChange={(e) => setI2cPullup(Number(e.target.value))}
-                    className="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs"
+                    className="w-20 bg-panel-900 border border-panel-700 rounded px-2 py-1 text-[13px]"
                   />
                   Ω
                 </label>
-                <label className="text-xs font-mono text-slate-300 flex items-center gap-1">
+                <label className="text-xs font-mono text-panel-300 flex items-center gap-1">
                   Speed:
                   <input
                     type="number"
                     value={i2cFreqKhz}
                     step={100}
                     onChange={(e) => setI2cFreqKhz(Number(e.target.value))}
-                    className="w-20 bg-slate-900 border border-slate-700 rounded px-2 py-1 text-xs"
+                    className="w-20 bg-panel-900 border border-panel-700 rounded px-2 py-1 text-[13px]"
                   />
                   kHz
                 </label>
@@ -313,7 +313,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       setI2cData(res)
                     })
                   }
-                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {loading === 'i2c' ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -335,14 +335,14 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       onClick={() => setI2cScenarioIdx(idx)}
                       className={`px-3 py-1.5 rounded-lg border text-xs font-mono cursor-pointer ${
                         i2cScenarioIdx === idx
-                          ? 'border-cyan-400 bg-cyan-500/15 text-cyan-200'
-                          : 'border-slate-800 bg-slate-900 text-slate-400'
+                          ? 'border-signal-400 bg-signal-500/15 text-signal-200'
+                          : 'border-panel-800 bg-panel-900 text-panel-400'
                       }`}
                     >
                       {sc.mode} (R_pu={sc.pullup_ohm}Ω)
                     </button>
                   ))}
-                  <span className="ml-auto text-[11px] font-mono text-slate-400">
+                  <span className="ml-auto text-[11px] font-mono text-panel-400">
                     Completed in {i2cData.elapsed_ms} ms
                   </span>
                 </div>
@@ -357,14 +357,14 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                           return (
                             <div
                               key={kind}
-                              className={`p-3 rounded-xl border ${
+                              className={`p-3 rounded-md border ${
                                 d.passes_i2c_spec
                                   ? 'border-emerald-600/60 bg-emerald-950/20'
                                   : 'border-rose-600/60 bg-rose-950/20'
                               }`}
                             >
                               <div className="flex items-center justify-between text-xs font-mono mb-1.5">
-                                <strong className="text-slate-100">
+                                <strong className="text-panel-100">
                                   {kind === 'CB3Q' ? 'SN74CB3Q (OD_BUS0)' : 'CH446Q (ABUS0)'}
                                 </strong>
                                 <span
@@ -377,7 +377,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                                   {d.passes_i2c_spec ? 'PASS NXP SPEC' : 'FAIL SPEC'}
                                 </span>
                               </div>
-                              <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-slate-300">
+                              <div className="grid grid-cols-2 gap-1 text-[11px] font-mono text-panel-300">
                                 <span>t_rise (30–70%): {d.t_rise_30_70_ns} ns (≤{sc.tr_limit_ns})</span>
                                 <span>Bus C_tot: {d.total_bus_c_pf} pF</span>
                                 <span>MCU V_OL: {d.v_ol_mcu_v} V</span>
@@ -394,7 +394,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                         yLabel="Voltage (V)"
                         refLines={[
                           { y: 0.4, label: 'V_OL Max 0.40V', color: '#f43f5e' },
-                          { y: 2.31, label: '70% V_IH (2.31V)', color: '#64748b' },
+                          { y: 2.31, label: '70% V_IH (2.31V)', color: '#696d63' },
                         ]}
                         series={[
                           {
@@ -418,7 +418,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                 })()}
               </>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-800 py-14 text-center text-xs text-slate-500">
+              <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
                 Click <strong>Capture I²C Waveforms</strong> to compare routed SN74CB3Q vs. CH446Q live in ngspice.
               </div>
             )}
@@ -428,12 +428,12 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
         {/* 3. PSRR RIPPLE REPLAY */}
         {tab === 'psrr' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div className="bezel rounded-md border border-panel-800 p-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-bold text-slate-100">
+                <h2 className="text-[16px] font-semibold text-panel-50">
                   Stage-1 Buck Ripple Capture → Stage-2 PSRR Injection & RC Rail Filter
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-[13px] text-panel-400 mt-0.5">
                   352 µs settled buck → 2.5 ns PWL replay across Naive DC, 50Ω AWG+Bias-T, Low-Z Buffered, and 10Ω/10µF RC Filter.
                 </p>
               </div>
@@ -449,7 +449,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                     setPsrrData(res)
                   })
                 }
-                className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {loading === 'psrr' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -463,37 +463,37 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
             {psrrData ? (
               <>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Stage-1 Settled Ripple</div>
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Stage-1 Settled Ripple</div>
                     <div className="text-base font-bold text-amber-300">
                       {psrrData.stage1_ripple_vpp_mv} mVpp
                     </div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-[11px] text-panel-500">
                       Drift: {psrrData.stage1_startup_drift_mv} mV ({psrrData.pwl_dt_ns} ns PWL)
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">50Ω AWG+Bias-T Loss</div>
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">50Ω AWG+Bias-T Loss</div>
                     <div className="text-base font-bold text-rose-300">
                       −{psrrData.awg_biast_attenuation_db} dB
                     </div>
-                    <div className="text-[10px] text-slate-500">Low-Z power buffer required</div>
+                    <div className="text-[11px] text-panel-500">Low-Z power buffer required</div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Buffered → RC Filtered</div>
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Buffered → RC Filtered</div>
                     <div className="text-base font-bold text-emerald-300">
                       −{psrrData.attenuation_db} dB
                     </div>
-                    <div className="text-[10px] text-slate-500">
+                    <div className="text-[11px] text-panel-500">
                       {psrrData.injected_raw_output_noise_mvpp} → {psrrData.filtered_output_noise_mvpp} mVpp
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">RC Filter IR Drop @ {psrrData.stage2_load_ma}mA</div>
-                    <div className="text-base font-bold text-cyan-300">
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">RC Filter IR Drop @ {psrrData.stage2_load_ma}mA</div>
+                    <div className="text-base font-bold text-signal-300">
                       {psrrData.rc_filter_dc_drop_mv} mV
                     </div>
-                    <div className="text-[10px] text-slate-500">Runtime: {psrrData.elapsed_ms} ms</div>
+                    <div className="text-[11px] text-panel-500">Runtime: {psrrData.elapsed_ms} ms</div>
                   </div>
                 </div>
 
@@ -549,7 +549,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       {
                         id: 'naive_out',
                         label: 'Naive Ideal DC',
-                        color: '#94a3b8',
+                        color: '#878b80',
                         xs: psrrData.waveforms.time_us,
                         ys: psrrData.waveforms.naive_amp_out_v,
                         dashed: true,
@@ -559,7 +559,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                 </div>
               </>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-800 py-14 text-center text-xs text-slate-500">
+              <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
                 Click <strong>Run Live PSRR Replay</strong> to execute Stage-1 + Stage-2 batched ngspice transient analysis.
               </div>
             )}
@@ -569,12 +569,12 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
         {/* 4. 2-PORT IMPEDANCE CO-SIM */}
         {tab === 'cosim' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div className="bezel rounded-md border border-panel-800 p-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-bold text-slate-100">
+                <h2 className="text-[16px] font-semibold text-panel-50">
                   2-Port Impedance-Corrected Subcircuit Co-Simulation
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
+                <p className="text-[13px] text-panel-400 mt-0.5">
                   Extracts Thévenin Z_out(jω) + Stage-B Z_in(jω) in a single batched ngspice AC pass to eliminate loading errors.
                 </p>
               </div>
@@ -590,7 +590,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                     setCosimData(res)
                   })
                 }
-                className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {loading === 'cosim' ? (
                   <Loader2 className="h-4 w-4 animate-spin" />
@@ -605,20 +605,20 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
               <>
                 <div className="grid grid-cols-1 md:grid-cols-3 gap-3 font-mono text-xs">
                   <div className="p-3 rounded-lg border border-rose-500/40 bg-rose-950/20">
-                    <div className="text-slate-400 text-[10px]">Naive Capture & Replay Max Error</div>
+                    <div className="text-panel-400 text-[11px]">Naive Capture & Replay Max Error</div>
                     <div className="text-lg font-bold text-rose-300">
                       {cosimData.naive_max_complex_error_pct.toFixed(2)}%
                     </div>
                   </div>
                   <div className="p-3 rounded-lg border border-emerald-500/50 bg-emerald-950/20">
-                    <div className="text-slate-400 text-[10px]">2-Port Co-Sim Max Complex Error</div>
+                    <div className="text-panel-400 text-[11px]">2-Port Co-Sim Max Complex Error</div>
                     <div className="text-lg font-bold text-emerald-300">
                       {cosimData.cosim_max_complex_error_pct.toFixed(4)}%
                     </div>
                   </div>
-                  <div className="p-3 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Single-Spawn ngspice Runtime</div>
-                    <div className="text-lg font-bold text-cyan-300">{cosimData.elapsed_ms} ms</div>
+                  <div className="p-3 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Single-Spawn ngspice Runtime</div>
+                    <div className="text-lg font-bold text-signal-300">{cosimData.elapsed_ms} ms</div>
                   </div>
                 </div>
 
@@ -632,7 +632,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       {
                         id: 'true',
                         label: 'True Simultaneous 2-Stage',
-                        color: '#f8fafc',
+                        color: '#f2f3ef',
                         xs: cosimData.freq_hz,
                         ys: cosimData.true_mag_db,
                       },
@@ -647,7 +647,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       {
                         id: 'cosim',
                         label: '2-Port Impedance-Corrected',
-                        color: '#22d3ee',
+                        color: '#4fb3da',
                         xs: cosimData.freq_hz,
                         ys: cosimData.cosim_mag_db,
                         dashed: true,
@@ -663,7 +663,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       {
                         id: 'true',
                         label: 'True 2-Stage',
-                        color: '#f8fafc',
+                        color: '#f2f3ef',
                         xs: cosimData.freq_hz,
                         ys: cosimData.true_phase_deg,
                       },
@@ -678,7 +678,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       {
                         id: 'cosim',
                         label: '2-Port Co-Sim',
-                        color: '#22d3ee',
+                        color: '#4fb3da',
                         xs: cosimData.freq_hz,
                         ys: cosimData.cosim_phase_deg,
                         dashed: true,
@@ -688,7 +688,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                 </div>
               </>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-800 py-14 text-center text-xs text-slate-500">
+              <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
                 Click <strong>Run Live 2-Port Co-Sim</strong> to compare Naive Replay vs. 2-Port Impedance De-Embedding.
               </div>
             )}
@@ -698,13 +698,13 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
         {/* 5. ADAPTIVE HARDWARE FUZZER */}
         {tab === 'fuzzer' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3.5 space-y-3">
+            <div className="rounded-md border border-panel-800 bg-panel-875 p-3.5 space-y-3">
               <div className="flex items-center justify-between gap-3 flex-wrap">
                 <div>
-                  <h2 className="text-sm font-bold text-slate-100">
+                  <h2 className="text-[16px] font-semibold text-panel-50">
                     Target-Agnostic Adaptive Hardware Fuzzer (with Hard SOA Guard)
                   </h2>
-                  <p className="text-xs text-slate-400 mt-0.5">
+                  <p className="text-[13px] text-panel-400 mt-0.5">
                     Zero hardcoded knee priors — actively zooms onto inductor saturation & op-amp phase-reversal corners.
                   </p>
                 </div>
@@ -727,7 +727,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                         setFuzzData(res)
                       })
                     }
-                    className="px-3 py-2 rounded-lg border border-fuchsia-500/60 bg-fuchsia-950/60 hover:bg-fuchsia-900/70 text-fuchsia-200 text-xs font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
+                    className="px-3 py-2 rounded-lg border border-fuchsia-500/60 bg-fuchsia-950/60 hover:bg-fuchsia-900/70 text-fuchsia-200 text-[13px] font-bold flex items-center gap-1.5 disabled:opacity-50 cursor-pointer"
                   >
                     <ShieldAlert className="h-3.5 w-3.5" />
                     Test SOA Trip
@@ -750,7 +750,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                         setFuzzData(res)
                       })
                     }
-                    className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                    className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {loading === 'fuzzer' ? (
                       <Loader2 className="h-4 w-4 animate-spin" />
@@ -771,14 +771,14 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                   { label: 'SOA Max (A)', val: fuzzSoa, set: setFuzzSoa, step: 0.1 },
                   { label: 'DUT Knee (A)', val: fuzzKnee, set: setFuzzKnee, step: 0.05 },
                 ].map((f) => (
-                  <label key={f.label} className="flex flex-col gap-0.5 text-slate-400">
+                  <label key={f.label} className="flex flex-col gap-0.5 text-panel-400">
                     <span>{f.label}</span>
                     <input
                       type="number"
                       step={f.step}
                       value={f.val}
                       onChange={(e) => f.set(Number(e.target.value))}
-                      className="bg-slate-900 border border-slate-700 rounded px-2 py-1 text-slate-100"
+                      className="bg-panel-900 border border-panel-700 rounded px-2 py-1 text-panel-100"
                     />
                   </label>
                 ))}
@@ -788,14 +788,14 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
             {fuzzData && fuzzData.soa_tripped && (
               <div
                 data-testid="soa-trip-banner"
-                className="p-4 rounded-xl border border-fuchsia-500 bg-fuchsia-950/40 text-fuchsia-100 flex items-center gap-3"
+                className="p-4 rounded-md border border-fuchsia-500 bg-fuchsia-950/40 text-fuchsia-100 flex items-center gap-3"
               >
                 <AlertOctagon className="h-6 w-6 text-fuchsia-400 shrink-0" />
                 <div>
                   <div className="text-xs font-bold font-mono uppercase">
                     Hardware SOA Guard Tripped & Blocked Probe
                   </div>
-                  <div className="text-xs text-fuchsia-200/90 mt-0.5">{fuzzData.reason}</div>
+                  <div className="text-[13px] text-fuchsia-200/90 mt-0.5">{fuzzData.reason}</div>
                 </div>
               </div>
             )}
@@ -803,26 +803,26 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
             {fuzzData && !fuzzData.soa_tripped && fuzzData.adaptive_samples && (
               <>
                 <div className="grid grid-cols-2 lg:grid-cols-4 gap-2.5 text-xs font-mono">
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Detected Saturation Knee</div>
-                    <div className="text-base font-bold text-cyan-300">
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Detected Saturation Knee</div>
+                    <div className="text-base font-bold text-signal-300">
                       {fuzzData.detected_knee_a?.toFixed(3)} A
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">5% Droop I_crit</div>
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">5% Droop I_crit</div>
                     <div className="text-base font-bold text-amber-300">
                       {fuzzData.adaptive_icrit_a?.toFixed(3)} A
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Total Evaluations</div>
-                    <div className="text-base font-bold text-slate-100">
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Total Evaluations</div>
+                    <div className="text-base font-bold text-panel-100">
                       {fuzzData.eval_count} pts ({fuzzData.elapsed_ms} ms)
                     </div>
                   </div>
                   <div className="p-2.5 rounded-lg border border-emerald-600/50 bg-emerald-950/20">
-                    <div className="text-slate-400 text-[10px]">Hard SOA Clamp Verified</div>
+                    <div className="text-panel-400 text-[11px]">Hard SOA Clamp Verified</div>
                     <div className="text-base font-bold text-emerald-300">
                       {fuzzData.soa_clamp_verified ? `PASS (≤${fuzzData.soa_max_a}A)` : 'UNVERIFIED'}
                     </div>
@@ -834,7 +834,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                     title="Buck Load Regulation: Ideal vs. Nonlinear Silicon (Coarse + Adaptive Zoom)"
                     xLabel="Load Current I_load (A)"
                     yLabel="Output Voltage V_out (V)"
-                    refLines={[{ y: 4.75, label: '5% Droop (4.75V)', color: '#94a3b8' }]}
+                    refLines={[{ y: 4.75, label: '5% Droop (4.75V)', color: '#878b80' }]}
                     series={[
                       {
                         id: 'ideal',
@@ -899,22 +899,22 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
         {/* 6. FPGA LOGIC ANALYZER (iverilog) */}
         {tab === 'la' && (
           <div className="space-y-4">
-            <div className="rounded-xl border border-slate-800 bg-[#0e1526] p-3.5 flex items-center justify-between gap-3 flex-wrap">
+            <div className="bezel rounded-md border border-panel-800 p-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
-                <h2 className="text-sm font-bold text-slate-100">
+                <h2 className="text-[16px] font-semibold text-panel-50">
                   24-Pin FPGA Soft Crossbar & 1024×24 BRAM Logic Analyzer (Live Icarus Verilog)
                 </h2>
-                <p className="text-xs text-slate-400 mt-0.5">
-                  Compiles and simulates <code className="text-cyan-300">rtl/fpga_crossbar.v</code> live via iverilog/vvp: SPI 1:3 fanout, glitch injector, contention cutoff, and BRAM trigger capture.
+                <p className="text-[13px] text-panel-400 mt-0.5">
+                  Compiles and simulates <code className="text-signal-300">rtl/fpga_crossbar.v</code> live via iverilog/vvp: SPI 1:3 fanout, glitch injector, contention cutoff, and BRAM trigger capture.
                 </p>
               </div>
               <div className="flex items-center gap-3">
-                <label className="text-xs text-slate-300 flex items-center gap-1.5 cursor-pointer">
+                <label className="text-[13px] text-panel-300 flex items-center gap-1.5 cursor-pointer">
                   <input
                     type="checkbox"
                     checked={laIncludeYosys}
                     onChange={(e) => setLaIncludeYosys(e.target.checked)}
-                    className="accent-cyan-400"
+                    className="accent-signal-400"
                   />
                   Include Yosys iCE40 synth stats
                 </label>
@@ -928,7 +928,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
                       setLaData(res)
                     })
                   }
-                  className="px-4 py-2 rounded-lg bg-cyan-600 hover:bg-cyan-500 text-white text-xs font-bold flex items-center gap-2 disabled:opacity-50 cursor-pointer"
+                  className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {loading === 'la' ? (
                     <Loader2 className="h-4 w-4 animate-spin" />
@@ -944,37 +944,37 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
               <>
                 <div className="grid grid-cols-2 lg:grid-cols-5 gap-2 text-xs font-mono">
                   <div className="p-2.5 rounded-lg border border-emerald-600/50 bg-emerald-950/20">
-                    <div className="text-slate-400 text-[10px]">RTL Verification</div>
+                    <div className="text-panel-400 text-[11px]">RTL Verification</div>
                     <div className="text-sm font-bold text-emerald-300">
                       {Number(laData.summary.errors ?? 0) === 0 ? '8/8 TESTS PASS' : 'ERRORS'}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">SPI RX / BRAM LA Byte</div>
-                    <div className="text-sm font-bold text-cyan-300">
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">SPI RX / BRAM LA Byte</div>
+                    <div className="text-sm font-bold text-signal-300">
                       {String(laData.summary.spi_rx_hex ?? '—')} / {String(laData.summary.la_rx_hex ?? '—')}
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Exact User IOs</div>
-                    <div className="text-sm font-bold text-slate-100">
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Exact User IOs</div>
+                    <div className="text-sm font-bold text-panel-100">
                       {String(laData.summary.total_ios ?? 56)} IOs (iCE40HX4K)
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Active Board FPGA Nets</div>
-                    <div className="text-sm font-bold text-cyan-200">
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Active Board FPGA Nets</div>
+                    <div className="text-sm font-bold text-signal-200">
                       {laData.active_fpga_nets.length} net(s)
                     </div>
                   </div>
-                  <div className="p-2.5 rounded-lg border border-slate-800 bg-[#0e1526]">
-                    <div className="text-slate-400 text-[10px]">Live Compile + Sim</div>
-                    <div className="text-sm font-bold text-slate-100">{laData.elapsed_ms} ms</div>
+                  <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
+                    <div className="text-panel-400 text-[11px]">Live Compile + Sim</div>
+                    <div className="text-sm font-bold text-panel-100">{laData.elapsed_ms} ms</div>
                   </div>
                 </div>
 
                 {laData.yosys_ice40_synth && (
-                  <div className="p-2.5 rounded-lg border border-cyan-500/40 bg-cyan-950/20 text-xs font-mono text-cyan-200 flex items-center gap-4 flex-wrap">
+                  <div className="p-2.5 rounded-lg border border-signal-500/40 bg-signal-950/20 text-xs font-mono text-signal-200 flex items-center gap-4 flex-wrap">
                     <strong>Yosys {laData.yosys_ice40_synth.target_fpga}:</strong>
                     <span>SB_LUT4={laData.yosys_ice40_synth.sb_lut4}</span>
                     <span>SB_DFF={laData.yosys_ice40_synth.sb_dff_total}</span>
@@ -985,14 +985,14 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
 
                 <DigitalTimingPlot samples={laData.trace} />
 
-                <div className="rounded-lg border border-slate-800 bg-[#070b14] p-3 font-mono text-[11px] text-emerald-300/90 space-y-0.5 max-h-40 overflow-y-auto">
+                <div className="rounded-lg border border-panel-800 bg-panel-975 p-3 font-mono text-[11px] text-emerald-300/90 space-y-0.5 max-h-40 overflow-y-auto">
                   {laData.stdout_lines.map((ln, idx) => (
                     <div key={idx}>{ln}</div>
                   ))}
                 </div>
               </>
             ) : (
-              <div className="rounded-xl border border-dashed border-slate-800 py-14 text-center text-xs text-slate-500">
+              <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
                 Click <strong>Run Live iverilog Capture</strong> to compile and simulate <code>rtl/fpga_crossbar.v</code> on demand.
               </div>
             )}
