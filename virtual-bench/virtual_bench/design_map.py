@@ -716,9 +716,9 @@ def _directions(p: MappedPart) -> List[str]:
             continue
         if p.cls in ("BLANK", "OFFBOARD", "SIM_ONLY") and p.kind == "X":
             low = pin.lower()
-            if re.search(r"^(out|o|vout|y|q)|out$|^code|^tach|^pwm\d*$", low):
+            if re.search(r"^(out|o|vout|y|q)|out$|^code|^tach", low):
                 out.append("out")
-            elif re.search(r"^(in|inp|inn|vin|a|en|ena|ctrl|pwm_?in)|in$|^t_|^lux|_in$", low):
+            elif re.search(r"^(in|inp|inn|vin|a|en|ena|ctrl|pwm)|in$|^t_|^lux|_in$", low):
                 out.append("in")
             elif re.search(r"vdd|vcc|gnd|vss|vee|vs$|vh$|vl$|vdrv", low):
                 out.append("supply")

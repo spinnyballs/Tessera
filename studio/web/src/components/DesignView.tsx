@@ -4,6 +4,7 @@ import type { BoardStateSnapshot, CatalogResponse } from '../types/bench'
 import { PART_CLASSES, PART_CLASS_INFO, type DesignView as Design, type MappedPart, type PartClass } from '../types/design'
 import { downloadText } from '../lib/project'
 import { profileLabel } from '../lib/board'
+import { PartitionPanel } from './PartitionPanel'
 
 interface DesignViewProps {
   catalog: CatalogResponse
@@ -15,6 +16,8 @@ interface DesignViewProps {
   onSettings: (s: { overrides?: Record<string, string>; rail_voltages?: Record<string, number> }) => void
   onClear: () => void
   onDownloadDeck: () => Promise<{ name: string; deck: string }>
+  /** Auto-partition (no argument) or re-check a manual Sub-CCT assignment. */
+  onPartition: (assign?: Record<string, number>) => void
   /** Stage 3+ panels (partition, Sub-CCTs, evaluation) render here. */
   children?: React.ReactNode
 }
@@ -45,7 +48,7 @@ function fmtValue(p: MappedPart): string {
  * can be overridden, rail levels can be set, and the whole design (or, from stage 3 on, one
  * Sub-CCT) is placed and wired on the board through the tile pin maps.
  */
-export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, children }: DesignViewProps) {
+export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, onPartition, children }: DesignViewProps) {
   const [filter, setFilter] = useState<PartClass | 'ALL' | 'BENCH'>('BENCH')
   const locked = state.power_enabled || state.estop_latched
 
@@ -77,6 +80,12 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
   const rails = design.map.nets.filter((n) => n.kind === 'rail' || n.kind === 'power')
   const issues = design.report.filter((r) => r.severity !== 'info')
   const pl = design.placement
+  const part = design.partition
+  const subcctCount = part ? Math.max(0, ...part.subccts.map((s) => s.index)) : 0
+  const setSubcct = (ref: string, k: number) => {
+    if (!part) return
+    onPartition({ ...part.assign, [ref]: k })
+  }
 
   const setOverride = (ref: string, cls: string) => {
     const next = { ...design.overrides }
@@ -156,6 +165,7 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
                 <th className="font-medium py-1">VALUE / MODEL</th>
                 <th className="font-medium py-1">CLASS</th>
                 <th className="font-medium py-1">TILE · PINS</th>
+                {part && <th className="font-medium py-1">SUB-CCT</th>}
                 <th className="font-medium py-1 pr-3">WHERE</th>
               </tr>
             </thead>
@@ -209,6 +219,27 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
                       )}
                       {p.reason && !p.tile && <span className="block text-[10.5px] text-panel-500">{p.reason.replace(/^link:[^:]+:/, '')}</span>}
                     </td>
+                    {part && (
+                      <td className="py-1">
+                        {part.assign[p.ref] !== undefined && ['TILE', 'PASSIVE', 'BLANK'].includes(p.cls) ? (
+                          <select
+                            aria-label={`Sub-CCT of ${p.ref}`}
+                            value={part.assign[p.ref]}
+                            disabled={busy}
+                            onChange={(e) => setSubcct(p.ref, Number(e.target.value))}
+                            className="bg-transparent cursor-pointer focus:outline-none text-signal-200"
+                          >
+                            {Array.from({ length: subcctCount + 1 }, (_, i) => i + 1).map((k) => (
+                              <option key={k} value={k} className="bg-panel-900">
+                                {k <= subcctCount ? `S${k}` : `new S${k}`}
+                              </option>
+                            ))}
+                          </select>
+                        ) : (
+                          <span className="text-panel-500">{part.assign[p.ref] !== undefined ? `S${part.assign[p.ref]}` : ''}</span>
+                        )}
+                      </td>
+                    )}
                     <td className={`py-1 pr-3 ${where === 'did not fit' ? 'text-safety-warn' : 'text-panel-300'}`}>{where}</td>
                   </tr>
                 )
@@ -219,6 +250,13 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
       </section>
 
       <aside className="w-[420px] shrink-0 flex flex-col gap-2 overflow-y-auto">
+        <PartitionPanel
+          partition={part}
+          profileLabel={profileLabel(catalog)}
+          busy={busy}
+          locked={false}
+          onAuto={() => onPartition()}
+        />
         {children}
 
         <section className="rounded-md border border-panel-800 p-3 space-y-2">

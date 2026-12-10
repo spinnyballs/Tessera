@@ -55,6 +55,7 @@ from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
     DesignImportRequest,
     DesignPlaceRequest,
+    DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
     BackendMode,
@@ -779,6 +780,7 @@ class SimulatedBackend(BenchBackend):
             self._active_design = None
             if self._design is not None:
                 self._design.placement = None
+                self._design.partition = None
             await self._log_and_broadcast_event(
                 "INFO",
                 "board",
@@ -1156,6 +1158,21 @@ class SimulatedBackend(BenchBackend):
         result["state"] = snap.model_dump()
         result["design"] = await asyncio.to_thread(ws.view)
         return result
+
+    async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:
+        ws = self._require_design()
+        spec = self._bench.spec
+        part = await asyncio.to_thread(ws.split, spec, req.assign, verify=req.verify)
+        s = part.summary()
+        await self._log_and_broadcast_event(
+            "INFO" if part.feasible else "WARN",
+            "design",
+            f"{'Checked' if req.assign else 'Partitioned'} '{ws.name}' on {spec.profile_id}: {s['subccts']} Sub-CCT(s), "
+            f"{s['boundary_nets']} boundary net(s), {s['sim_only_ports']} SIM-ONLY port(s)"
+            + ("" if part.feasible else " - does not fit, see the partition report") + ".",
+            {"design": ws.name, "partition": s},
+        )
+        return {"design": await asyncio.to_thread(ws.view)}
 
     async def design_deck(self) -> Dict[str, Any]:
         ws = self._require_design()

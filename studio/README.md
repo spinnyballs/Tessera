@@ -19,7 +19,7 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 - Sub-CCT assignments are stored in the browser (`localStorage`) until the project is saved to `*.tessera.json`.
 - The Δ audit **Live** column stays empty in SIMULATED mode; it needs a HYBRID or HARDWARE backend.
 - The macro sheet is read-only until the backend supports boundary coupling (0.10 stage 6, #48).
-- Imported designs are placed as one piece: parts that do not fit the board profile are listed as unplaced. Automatic splitting into Sub-CCTs, boundary replay and recombination are 0.10 stages 3–6 (#45–#48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
+- Imported designs can be split into Sub-CCTs (stage 3), but a Sub-CCT cannot yet be loaded onto the board on its own, and boundary replay and recombination are still to come (0.10 stages 4–6, #46–#48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
 - The `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3) until the one-board vs. three-module build is chosen.
 
 ## Quick Start
@@ -88,6 +88,9 @@ Sandbox: `.control`/`.endc`, `shell`/`system` lines and `*ng_script` files are r
 `virtual_bench/design_map.py` then flattens the design down to parts Tessera can build and sorts every part into a class: `TILE` (matched to a catalog tile through `pin_maps.py`), `PASSIVE` (RC bank or passive pair), `ABSORBED` (already on a tile, e.g. the TPS5430 catch diode and FB divider), `PARASITIC` (ESR/DCR, stray pF), `SOURCE`/`OFFBOARD` (bench instruments: supply, AWG, DMM/SMU, e-load), `SUPPLY` (rail conditioning the bench rails replace), `SIM_ONLY` (test fixtures and behavioural stimuli) and `BLANK` (needs a custom tile). Nets are merged across ESR/DCR resistors and 0 V ammeters, rails get voltages from their names or sources, and each tile pin gets a function from the tile's pin map (symbol pin names first, then SPICE pin order, then the MCU GPIO pool). Class overrides and rail voltages: `POST /api/design/settings`.
 
 `POST /api/design/place` (`refs` optional, `apply` default true; blocked while energized) runs `virtual_bench/placer.py` on the active board profile: tiles into bays (2U spans, LM358 channel packing), MCU signals that leave the digital zone onto bridge pins, passives into RC banks (1 % decade match) or passive pairs, Kelvin sense split on shunts, instrument taps within the profile's budget, rails per bay; then it routes and runs ERC. `GET /api/design` returns the view, `GET /api/design/deck` the IR deck, `GET`/`PUT /api/design/workspace` the workspace that `*.tessera.json` stores (design IR, overrides, rails, placement; projects also store the board profile now). In Studio: **Import** → **Place & wire on the board**, or the **Design** tab.
+
+### Sub-CCT Partitioning (0.10 stage 3, #45)
+`POST /api/design/partition` (`assign` optional: part ref → Sub-CCT number; `verify` default true) splits the imported design into Sub-CCTs that each fit the active board profile, or re-checks a manual assignment. The response's `design.partition` lists each Sub-CCT (parts, bays per zone, boundary ports with direction, tap and `sim_only`, upstream Sub-CCTs, routing and ERC), the cut nets, the feedback loops (never cut) and the issues (which constraint, which parts). In Studio: **Design** tab → **Split into Sub-CCTs**; the parts table gets a Sub-CCT column for manual moves. The partition is saved with the project and cleared when part classes, rails or the board profile change.
 
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins

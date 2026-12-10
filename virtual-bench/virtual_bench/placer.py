@@ -141,6 +141,7 @@ def place_parts(
         [by_ref[r] for r in refs if r in by_ref] if refs is not None else list(parts)
     )
     sel_refs = {p.ref for p in selected}
+    boundary_nets = {b.net for b in boundary}
     pl = Placement(profile=spec.profile_id, parts=sorted(sel_refs))
     bays = _Bays(spec)
 
@@ -188,9 +189,11 @@ def place_parts(
 
         def leaves_digital(i: int) -> bool:
             net = dmap.nets[dmap.node_net[p.nodes[i]]]
+            if net.name in boundary_nets:
+                return True  # a boundary port lands on an instrument tap outside the digital zone
             for r, j in net.pins:
                 q = by_ref[r]
-                if q is p:
+                if q is p or (r not in sel_refs and q.cls in ("TILE", "PASSIVE", "BLANK", "ABSORBED")):
                     continue
                 if q.cls == "TILE" and q.zone == "DIGITAL":
                     continue
@@ -199,7 +202,13 @@ def place_parts(
                 return True
             return False
 
-        need = sorted(idx, key=lambda i: (not leaves_digital(i), i))
+        def to_tile(i: int) -> bool:
+            """The signal lands on an analog/power tile here, which only bridge pins reach."""
+            net = dmap.nets[dmap.node_net[p.nodes[i]]]
+            return any(r in sel_refs and r != p.ref and by_ref[r].cls in ("TILE", "PASSIVE")
+                       and by_ref[r].zone != "DIGITAL" for r, _ in net.pins)
+
+        need = sorted(idx, key=lambda i: (not to_tile(i), not leaves_digital(i), i))
         fns_by_pref = sorted(pool_fns, key=lambda f: (int(f.target[1]) not in bridge, f.pool))  # type: ignore[arg-type]
         funcs = list(p.assignment.functions)
         chosen: Dict[int, str] = {}
@@ -527,7 +536,16 @@ def _vmax(dmap: DesignMap, net: ENet, pl: Placement) -> float:
     ctrl = []
     for r, i in net.pins:
         site = pl.sites.get(r)
-        if site and site.get("type") == "tile":
+        if site is None:
+            # a part outside this placement (the far side of a boundary port): its own supply sets the level
+            q = next((p for p in dmap.parts if p.ref == r), None)
+            if q is not None and q.cls in ("TILE", "BLANK") and q.zone != "POWER":
+                sup = [abs(dmap.nets[dmap.node_net[q.nodes[j]]].voltage or 0.0) for j, d in enumerate(q.directions)
+                       if d == "supply" and dmap.nets[dmap.node_net[q.nodes[j]]].kind in ("rail", "power")]
+                if sup:
+                    hi = max(hi, max(sup))
+            continue
+        if site.get("type") == "tile":
             pid = site["part_id"]
             if TILE_LIBRARY[pid].preferred_zone == "POWER":
                 ep, _ = _pin_endpoint(dmap, pl, next(p for p in dmap.parts if p.ref == r), i)
