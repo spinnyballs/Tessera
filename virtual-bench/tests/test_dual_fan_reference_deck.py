@@ -19,7 +19,17 @@ DESIGN_DIR = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fa
 MAIN_DECK = DESIGN_DIR / "dual_fan_demo.cir"
 AC_DECK = DESIGN_DIR / "dual_fan_frontend_ac.cir"
 
-needs_ngspice = pytest.mark.skipif(shutil.which("ngspice") is None, reason="ngspice not on PATH")
+def _ngspice_exe() -> str | None:
+    """Same order as virtual_bench.spice_sim: NGSPICE_BIN, then ngspice_con (Windows console
+    build, since the GUI ngspice.exe writes nothing to stdout), then ngspice."""
+    env_bin = os.environ.get("NGSPICE_BIN")
+    if env_bin:
+        return env_bin if os.path.isfile(env_bin) else shutil.which(env_bin)
+    names = ("ngspice_con", "ngspice") if os.name == "nt" else ("ngspice",)
+    return next((exe for exe in map(shutil.which, names) if exe), None)
+
+
+needs_ngspice = pytest.mark.skipif(_ngspice_exe() is None, reason="ngspice not on PATH")
 
 
 def _subckts(text: str) -> Dict[str, str]:
@@ -31,7 +41,7 @@ def _subckts(text: str) -> Dict[str, str]:
 
 def _run_ngspice(deck: Path, tmp_path: Path, timeout_s: int) -> Dict[str, float]:
     proc = subprocess.run(
-        ["ngspice", "-b", str(deck)],
+        [_ngspice_exe(), "-b", str(deck)],
         cwd=tmp_path,
         capture_output=True,
         text=True,
