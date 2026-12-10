@@ -1,0 +1,40 @@
+== op-amp model: one-pole macro
+as drawn                           gain   +0.000 %  overshoot   +0.00 %  settled pp    0.0000 mV
+single adapter (pogo)              gain   +0.000 %  overshoot   +0.00 %  settled pp    0.0000 mV
+matrix                             gain  -45.858 %  overshoot   +0.08 %  settled pp    0.5567 mV
+2 layers, typical                  gain   -0.065 %  overshoot   +0.00 %  settled pp    0.0000 mV
+3 layers, typical                  gain   -0.066 %  overshoot   +0.00 %  settled pp    0.0000 mV
+4 layers, typical                  gain   -0.085 %  overshoot   +0.00 %  settled pp    0.0000 mV
+5 layers, typical                  gain   -0.085 %  overshoot   +0.00 %  settled pp    0.0000 mV
+8 layers, typical                  gain   -0.124 %  overshoot   +0.00 %  settled pp    0.0000 mV
+2 layers, pessimistic              gain   -0.262 %  overshoot   +0.00 %  settled pp    0.0000 mV
+3 layers, pessimistic              gain   -0.263 %  overshoot   +0.00 %  settled pp    0.0000 mV
+4 layers, pessimistic              gain   -0.328 %  overshoot   +0.00 %  settled pp    0.0000 mV
+5 layers, pessimistic              gain   -0.326 %  overshoot   +0.00 %  settled pp    0.0000 mV
+8 layers, pessimistic              gain   -0.457 %  overshoot   +0.00 %  settled pp    0.0000 mV
+2 layers, extreme                  gain   -1.283 %  overshoot   +0.00 %  settled pp    0.0000 mV
+3 layers, extreme                  gain   -1.292 %  overshoot   +0.00 %  settled pp    0.0000 mV
+4 layers, extreme                  gain   -1.920 %  overshoot   +0.00 %  settled pp    0.0000 mV
+5 layers, extreme                  gain   -1.911 %  overshoot   +0.00 %  settled pp    0.0000 mV
+8 layers, extreme                  gain   -3.163 %  overshoot   +0.00 %  settled pp    0.0000 mV
+== op-amp model: two-pole (15 MHz 2nd pole)
+as drawn                           gain   +0.000 %  overshoot   +0.00 %  settled pp    0.0000 mV
+single adapter (pogo)              gain   +0.000 %  overshoot   +0.00 %  settled pp    0.0000 mV
+matrix                             gain  -91.898 %  overshoot +3300.20 %  settled pp 3452.3540 mV
+2 layers, typical                  gain   -0.065 %  overshoot   +0.00 %  settled pp    0.0000 mV
+3 layers, typical                  gain   -0.066 %  overshoot   +0.00 %  settled pp    0.0000 mV
+4 layers, typical                  gain   -0.085 %  overshoot   +0.00 %  settled pp    0.0000 mV
+5 layers, typical                  gain   -0.085 %  overshoot   +0.00 %  settled pp    0.0000 mV
+8 layers, typical                  gain   -0.124 %  overshoot   +0.00 %  settled pp    0.0000 mV
+2 layers, pessimistic              gain   -0.262 %  overshoot   +0.00 %  settled pp    0.0000 mV
+3 layers, pessimistic              gain   -0.263 %  overshoot   +0.00 %  settled pp    0.0000 mV
+4 layers, pessimistic              gain   -0.328 %  overshoot   +0.00 %  settled pp    0.0000 mV
+5 layers, pessimistic              gain   -0.326 %  overshoot   +0.00 %  settled pp    0.0000 mV
+8 layers, pessimistic              gain   -0.457 %  overshoot   +0.00 %  settled pp    0.0000 mV
+2 layers, extreme                  gain   -1.283 %  overshoot   +0.00 %  settled pp    0.0000 mV
+3 layers, extreme                  gain   -1.292 %  overshoot   +0.00 %  settled pp    0.0000 mV
+4 layers, extreme                  gain   -1.920 %  overshoot   +0.00 %  settled pp    0.0000 mV
+5 layers, extreme                  gain   -1.911 %  overshoot   +0.00 %  settled pp    0.0000 mV
+8 layers, extreme                  gain   -3.164 %  overshoot  +12.60 %  settled pp    0.0508 mV
+
+[exited with code 0]
