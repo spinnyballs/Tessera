@@ -506,7 +506,7 @@ def decimate_minmax(x: np.ndarray, y: np.ndarray, max_points: int) -> Tuple[np.n
     n = len(x)
     if n <= max_points:
         return x, y
-    bins = max(1, max_points // 2)
+    bins = max(1, (max_points - 2) // 2)  # two per bin, plus both ends
     edges = np.linspace(0, n, bins + 1).astype(int)
     xs: List[float] = []
     ys: List[float] = []
@@ -516,7 +516,12 @@ def decimate_minmax(x: np.ndarray, y: np.ndarray, max_points: int) -> Tuple[np.n
         seg = y[a:b]
         i0 = a + int(np.argmin(seg))
         i1 = a + int(np.argmax(seg))
-        for i in sorted({i0, i1}):
+        keep = {i0, i1}
+        if a == 0:
+            keep.add(0)  # always keep both ends so the plot spans the whole run
+        if b == n:
+            keep.add(n - 1)
+        for i in sorted(keep):
             xs.append(float(x[i]))
             ys.append(float(y[i]))
     return np.asarray(xs), np.asarray(ys)
