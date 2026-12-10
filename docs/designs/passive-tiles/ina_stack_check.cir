@@ -1,0 +1,86 @@
+* ADR-003 check: dual-fan INA as a universal quad op-amp tile + stacked loop adapter
+* Every op-amp pin that touches the loop crosses ONE stacking contact (tile -> adapter);
+* all seven resistors sit on the adapter. Only the output leaves through the bay pin and matrix.
+* Contact model per pin: C each side, series R + L.
+* Scenarios (edit .param; results in README.md):
+*   as drawn      : RS=1u  LS=1p  CS=1f
+*   pogo stack    : RS=30m LS=2.5n CS=1.5p   (POGO_CONTACT in spec.py)
+*   poor stack    : RS=100m LS=10n CS=5p     (worn spring contact, long pins)
+*   very poor     : RS=1   LS=30n CS=15p     (deliberately pessimistic)
+.param RS=30m LS=2.5n CS=1.5p
+* output net through the matrix (bay pin -> ABUS -> scope); set RO=1m CHO=1f CPO=1f for as drawn
+.param RO=65 CHO=110p CPO=12p
+
+.subckt OPAMP_MACRO inp inn vcc vee out GBW=10Meg SR=10Meg VOS=0 DOH=0.02 DOL=0.02 PSRR=1u
++ IQ=1.6m RO=60
+.param GM=1m
+.param CC={GM/(6.2832*GBW)}
+.param VLIM={SR*CC/GM}
+Bin  vdi 0 V=max(min(v(inp,inn)+VOS+PSRR*(v(vcc,vee)-5), VLIM), -VLIM)
+Gm   0 n1 vdi 0 {GM}
+Cc   n1 0 {CC}
+Rn   n1 0 1G
+Ehi  hi 0 vcc 0 1
+Elo  lo 0 vee 0 1
+Dhi  n1 hi DCLAMP
+Dlo  lo n1 DCLAMP
+Bout oi 0 V=max(min(v(n1), v(vcc)-DOH), v(vee)+DOL)
+Ro   oi out {RO}
+Rq   vcc vee {5/IQ}
+.ends OPAMP_MACRO
+
+* TI OPA172: 36 V, 10 MHz, 10 V/us, rail-to-rail output (pins: in+ in- V+ V- out)
+.subckt OPA172 inp inn vcc vee out VOS=0
+X1 inp inn vcc vee out OPAMP_MACRO GBW=10Meg SR=10Meg VOS={VOS} DOH=0.02 DOL=0.02 IQ=1.6m
+.ends OPA172
+.model DCLAMP D(IS=1e-14 N=0.05)
+
+.subckt STACK t a
+Ct t 0 {CS}
+R t m {RS}
+L m a {LS}
+Ca a 0 {CS}
+.ends STACK
+
+.subckt NET3 a b c R=65 CH=110p CP=12p
+Ca a 0 {CP}
+Ra a h {R}
+Ch h 0 {CH}
+Rb h b {R}
+Cb b 0 {CP}
+Rc h c {R}
+Cc c 0 {CP}
+.ends NET3
+
+VDD vdd 0 5
+VCM vcm 0 1.65
+VIN inp vcm PULSE(0 1m 20u 1u 1u 1 1)
+* op-amp pins on the IC tile (t_*), adapter nodes (a_*)
+XU1 inp t_n1m vdd 0 t_s1p OPA172
+XU2 vcm t_n2m vdd 0 t_s1n OPA172
+XU3 t_dp t_dm vdd 0 t_out OPA172
+XK1 t_n1m a_n1m STACK
+XK2 t_s1p a_s1p STACK
+XK3 t_n2m a_n2m STACK
+XK4 t_s1n a_s1n STACK
+XK5 t_dp a_dp STACK
+XK6 t_dm a_dm STACK
+XK7 t_out a_out STACK
+* adapter: all loop resistors
+RF1 a_s1p a_n1m 49.9k
+RG  a_n1m a_n2m 150
+RF2 a_s1n a_n2m 49.9k
+RD1 a_s1n a_dm 10k
+RD2 a_dm a_out 10k
+RD3 a_s1p a_dp 10k
+RD4 a_dp a_ref 10k
+* REF arrives from vcm through one stack contact
+XK8 vcm a_ref STACK
+* output: adapter -> bay pin -> matrix -> scope
+Xout a_out o2 scope NET3 R={RO} CH={CHO} CP={CPO}
+Rscope scope 0 1Meg
+.tran 5n 300u
+.meas tran out_avg AVG v(a_out) FROM=150u TO=300u
+.meas tran out_pp  PP  v(a_out) FROM=250u TO=300u
+.meas tran out_max MAX v(a_out) FROM=19u TO=60u
+.end
