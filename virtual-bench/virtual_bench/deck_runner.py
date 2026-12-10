@@ -1,0 +1,833 @@
+"""Run an imported SPICE deck as it is, in a sandboxed batch ngspice (ADR-002 stage 1, issue #43).
+
+The deck's own analyses (``.op``/``.dc``/``.ac``/``.tran``) and ``.meas`` lines are kept. The
+runner only adds output plumbing (see ``prepare_deck``): a ``.save`` list, so a large design does
+not keep every internal node, ``.options interp`` for transients, and a fixed control block that
+writes each analysis to a raw file.
+
+Sandbox (ADR-002 decision 2):
+- batch mode only; ``.control``/``.endc``, ``shell``/``system`` lines and ``*ng_script`` decks are
+  rejected,
+- ``.include``/``.lib`` and ``file=`` parameters may only name files uploaded with the deck,
+- wall-clock timeout, output-size cap (waveform file + log) and memory cap,
+- callers serialize runs (the Studio backend holds its simulation lock).
+"""
+
+from __future__ import annotations
+
+import gc
+import math
+import os
+import re
+import subprocess
+import sys
+import tempfile
+import time
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+
+import numpy as np
+
+from .spice_sim import _ensure_ngspice
+
+# ---------------------------------------------------------------------------
+# Limits (overridable per call; env defaults so a slow laptop can raise them)
+# ---------------------------------------------------------------------------
+
+
+def _env_float(name: str, default: float) -> float:
+    try:
+        return float(os.environ.get(name, default))
+    except ValueError:
+        return default
+
+
+DEFAULT_TIMEOUT_S = _env_float("TESSERA_SPICE_TIMEOUT_S", 600.0)
+MAX_TIMEOUT_S = 1800.0
+DEFAULT_MAX_OUTPUT_MB = _env_float("TESSERA_SPICE_MAX_OUTPUT_MB", 512.0)
+DEFAULT_MAX_MEMORY_MB = _env_float("TESSERA_SPICE_MAX_MEMORY_MB", 2048.0)
+MAX_FILES = 16
+MAX_FILE_BYTES = 2 * 1024 * 1024
+MAX_BUNDLE_BYTES = 8 * 1024 * 1024
+DEFAULT_MAX_POINTS = 2000
+MAX_POINTS = 20000
+MAX_SIGNALS = 64
+DEFAULT_SIGNAL_LIMIT = 12
+
+_SAFE_NAME = re.compile(r"^[A-Za-z0-9][A-Za-z0-9._-]{0,127}$")
+_RESERVED_NAMES = {"spinit", ".spiceinit", "spice.rc", "tessera_run.cir", "tessera_run.log"}
+
+UNITS = {"voltage": "V", "current": "A", "time": "s", "frequency": "Hz", "notype": "", "impedance": "Ohm"}
+
+
+class DeckRejected(ValueError):
+    """The deck breaks a sandbox rule or cannot be simulated with what was uploaded."""
+
+
+class DeckRunError(RuntimeError):
+    """ngspice failed, timed out or hit a resource cap."""
+
+
+@dataclass
+class DeckLine:
+    file: str
+    line_no: int
+    text: str  # continuation lines joined, comments stripped, original case
+
+
+@dataclass
+class DeckInfo:
+    analyses: List[str] = field(default_factory=list)  # 'op', 'dc', 'ac', 'tran', ...
+    subckts_defined: Set[str] = field(default_factory=set)
+    models_defined: Set[str] = field(default_factory=set)
+    top_nodes: List[str] = field(default_factory=list)
+    meas_vectors: List[str] = field(default_factory=list)
+    par_count: int = 0  # par('...') expressions; ngspice turns each into node pa_NN
+    has_save: bool = False
+    tran_args: Optional[List[str]] = None
+
+
+# ---------------------------------------------------------------------------
+# Parsing helpers
+# ---------------------------------------------------------------------------
+
+
+def logical_lines(text: str, file: str) -> List[DeckLine]:
+    """Join ``+`` continuations and drop comments. The first line of a SPICE deck is its title."""
+    out: List[DeckLine] = []
+    for i, raw in enumerate(text.splitlines(), start=1):
+        line = raw.rstrip()
+        stripped = line.lstrip()
+        if stripped.startswith("+") and out:
+            out[-1].text += " " + _strip_inline_comment(stripped[1:]).strip()
+            continue
+        if not stripped or stripped.startswith("*"):
+            continue
+        out.append(DeckLine(file, i, _strip_inline_comment(stripped).strip()))
+    return [ln for ln in out if ln.text]
+
+
+def _strip_inline_comment(s: str) -> str:
+    # ngspice inline comments: ';' anywhere, '$ ' (dollar followed by space), '//'.
+    s = s.split(";", 1)[0]
+    s = re.split(r"\$\s|//", s, maxsplit=1)[0]
+    return s
+
+
+def _include_target(tokens: List[str]) -> Optional[str]:
+    if len(tokens) < 2:
+        return None
+    return tokens[1].strip("\"'")
+
+
+def _check_bundle_path(target: str, bundle: Set[str], where: str) -> None:
+    clean = target.replace("\\", "/")
+    if clean.startswith("/") or re.match(r"^[A-Za-z]:", clean) or clean.startswith("~"):
+        raise DeckRejected(f"{where}: '{target}' is an absolute path. Upload the file with the deck instead.")
+    if ".." in clean.split("/"):
+        raise DeckRejected(f"{where}: '{target}' points outside the uploaded files.")
+    if clean not in bundle:
+        raise DeckRejected(
+            f"{where}: '{target}' was not uploaded with the deck. Add it to the upload (uploaded: "
+            f"{', '.join(sorted(bundle)) or 'none'})."
+        )
+
+
+_FORBIDDEN_DOT = (".control", ".endc")
+_FORBIDDEN_CMDS = ("shell", "system", "exec", "!")
+_FILE_PARAM = re.compile(r"\b(?:input_)?file\s*=\s*[\"']?([^\"'\s)]+)", re.I)
+
+
+def validate_bundle(main_name: str, files: Dict[str, str]) -> None:
+    """Apply the sandbox rules to the deck and every uploaded include file."""
+    if main_name not in files:
+        raise DeckRejected(f"Main deck '{main_name}' is not in the upload.")
+    if len(files) > MAX_FILES:
+        raise DeckRejected(f"Too many files ({len(files)}); at most {MAX_FILES} per run.")
+    total = 0
+    for name, text in files.items():
+        segs = name.split("/")
+        if (
+            len(segs) > 3
+            or not all(_SAFE_NAME.match(seg) for seg in segs)
+            or name.lower() in _RESERVED_NAMES
+            or name.lower().startswith("tessera_")
+        ):
+            raise DeckRejected(
+                f"File name '{name}' is not allowed (letters, digits, '.', '_', '-'; up to two folder levels; "
+                "no '..' or dot files)."
+            )
+        size = len(text.encode("utf-8"))
+        if size > MAX_FILE_BYTES:
+            raise DeckRejected(f"'{name}' is {size / 1e6:.1f} MB; the limit is {MAX_FILE_BYTES / 1e6:.0f} MB per file.")
+        total += size
+        if "\x00" in text:
+            raise DeckRejected(f"'{name}' is not a text file.")
+    if total > MAX_BUNDLE_BYTES:
+        raise DeckRejected(f"Upload is {total / 1e6:.1f} MB; the limit is {MAX_BUNDLE_BYTES / 1e6:.0f} MB.")
+
+    bundle = set(files)
+    for name, text in files.items():
+        first = text.lstrip().splitlines()[0].strip().lower() if text.strip() else ""
+        if first.startswith("*ng_script"):
+            raise DeckRejected(f"{name}: '*ng_script' control scripts are not allowed; upload a circuit deck.")
+        for raw_no, raw in enumerate(text.splitlines(), start=1):
+            low = raw.strip().lower()
+            if not low:
+                continue
+            # A commented-out .control is harmless, but `.control` must never appear as a command.
+            word = low.split()[0]
+            if word in _FORBIDDEN_DOT or low.startswith(_FORBIDDEN_DOT):
+                raise DeckRejected(
+                    f"{name} line {raw_no}: '.control' blocks are not allowed. Tessera runs decks in batch mode; "
+                    "put results in .meas lines instead."
+                )
+            if word in _FORBIDDEN_CMDS or low.startswith("!"):
+                raise DeckRejected(f"{name} line {raw_no}: '{word}' commands are not allowed.")
+        for ln in logical_lines(text, name):
+            tok = ln.text.split()
+            head = tok[0].lower()
+            where = f"{name} line {ln.line_no}"
+            if head in (".include", ".inc"):
+                target = _include_target(tok)
+                if not target:
+                    raise DeckRejected(f"{where}: .include needs a file name.")
+                _check_bundle_path(target, bundle, where)
+            elif head == ".lib" and len(tok) >= 3:
+                _check_bundle_path(tok[1].strip("\"'"), bundle, where)
+            elif head == ".lib" and len(tok) == 2 and name == main_name:
+                # `.lib file` without a section is an include in ngspice; in a library file it starts a section.
+                _check_bundle_path(tok[1].strip("\"'"), bundle, where)
+            for m in _FILE_PARAM.finditer(ln.text):
+                _check_bundle_path(m.group(1), bundle, where)
+
+
+_NODE_COUNT = {"r": 2, "c": 2, "l": 2, "v": 2, "i": 2, "d": 2, "e": 4, "g": 4, "f": 2, "h": 2,
+               "b": 2, "s": 4, "w": 2, "j": 3, "z": 3, "m": 4, "q": 3, "t": 4, "o": 4, "u": 3, "k": 0, "a": 0}
+
+
+def _element_nodes(tok: List[str]) -> List[str]:
+    kind = tok[0][0].lower()
+    if kind == "x":
+        rest = [t for t in tok[1:] if "=" not in t]
+        return rest[:-1]
+    n = _NODE_COUNT.get(kind, 0)
+    return [t for t in tok[1 : 1 + n] if "=" not in t and "(" not in t]
+
+
+_VEC = re.compile(r"\b(v|i|vm|vdb|vp|vr|vi|vph|im|idb|ip|ir|ii)\(\s*([^),\s]+)\s*(?:,\s*([^)\s]+)\s*)?\)", re.I)
+
+
+def _vectors_in(expr: str) -> List[str]:
+    out: List[str] = []
+    for m in _VEC.finditer(expr):
+        fn = m.group(1).lower()
+        base = "i" if fn.startswith("i") else "v"
+        out.append(f"{base}({m.group(2).lower()})")
+        if m.group(3) and base == "v":
+            out.append(f"v({m.group(3).lower()})")
+    return out
+
+
+def analyse_deck(main_name: str, files: Dict[str, str]) -> DeckInfo:
+    """Read the deck structure: analyses, definitions, top-level nodes and .meas vectors."""
+    info = DeckInfo()
+    top_nodes: List[str] = []
+    seen_nodes: Set[str] = set()
+    for name, text in files.items():
+        depth = 0
+        lines = logical_lines(text, name)
+        if name == main_name and lines and lines[0].line_no == 1:
+            lines = lines[1:]  # title line
+        for ln in lines:
+            tok = ln.text.split()
+            head = tok[0].lower()
+            if head == ".subckt" and len(tok) > 1:
+                info.subckts_defined.add(tok[1].lower())
+                depth += 1
+                continue
+            if head == ".ends":
+                depth = max(0, depth - 1)
+                continue
+            if head == ".model" and len(tok) > 1:
+                info.models_defined.add(tok[1].lower())
+                continue
+            if name != main_name or depth:
+                continue
+            if head.startswith(".") and "par(" in ln.text.lower():
+                info.par_count += ln.text.lower().count("par(")
+            if head in (".op", ".dc", ".ac", ".tran", ".noise", ".tf", ".disto", ".pz", ".sens"):
+                info.analyses.append(head[1:])
+                if head == ".tran":
+                    info.tran_args = tok[1:]
+            elif head in (".meas", ".measure"):
+                for v in _vectors_in(ln.text):
+                    if v not in info.meas_vectors:
+                        info.meas_vectors.append(v)
+            elif head in (".save", ".probe"):
+                info.has_save = True
+            elif not head.startswith("."):
+                for n in _element_nodes(tok):
+                    nl = n.lower()
+                    if nl not in ("0", "gnd") and nl not in seen_nodes:
+                        seen_nodes.add(nl)
+                        top_nodes.append(nl)
+    info.top_nodes = top_nodes
+    return info
+
+
+def check_definitions(main_name: str, files: Dict[str, str], info: DeckInfo) -> None:
+    """Report subcircuits and diode models the deck uses but never defines."""
+    missing: Dict[str, str] = {}
+    for name, text in files.items():
+        for ln in logical_lines(text, name)[(1 if name == main_name else 0):]:
+            tok = ln.text.split()
+            kind = tok[0][0].lower()
+            if kind == "x":
+                rest = [t for t in tok[1:] if "=" not in t]
+                if rest:
+                    sub = rest[-1].lower()
+                    if sub not in info.subckts_defined:
+                        missing.setdefault(f"subcircuit '{rest[-1]}'", f"{tok[0]} ({name} line {ln.line_no})")
+            elif kind == "d" and len(tok) >= 4:
+                model = tok[3].lower()
+                if "=" not in model and model not in info.models_defined:
+                    missing.setdefault(f"diode model '{tok[3]}'", f"{tok[0]} ({name} line {ln.line_no})")
+    if missing:
+        items = "; ".join(f"{what}, used by {who}" for what, who in sorted(missing.items()))
+        raise DeckRejected(
+            f"The deck needs definitions it does not include: {items}. Upload the vendor model or "
+            ".lib file with the deck (Tessera has no built-in vendor model library)."
+        )
+
+
+# ---------------------------------------------------------------------------
+# Deck preparation
+# ---------------------------------------------------------------------------
+
+
+def _normalize_signal(sig: str) -> str:
+    s = sig.strip().lower()
+    if not s:
+        raise DeckRejected("Empty signal name.")
+    if not re.fullmatch(r"[a-z0-9_.#:\[\]+-]+|[vi]\([a-z0-9_.#:\[\]+-]+\)", s):
+        raise DeckRejected(f"Signal '{sig}' is not a node name or v(...)/i(...) vector.")
+    return s if "(" in s else f"v({s})"
+
+
+def choose_signals(info: DeckInfo, requested: Optional[Sequence[str]]) -> List[str]:
+    if requested:
+        if len(requested) > MAX_SIGNALS:
+            raise DeckRejected(f"At most {MAX_SIGNALS} signals per run.")
+        return list(dict.fromkeys(_normalize_signal(s) for s in requested))
+    # Default: what the designer measures, then the remaining top-level nodes, capped.
+    picks = [v for v in info.meas_vectors if v.startswith("v(") and "." not in v]
+    for n in info.top_nodes:
+        v = f"v({n})"
+        if v not in picks:
+            picks.append(v)
+    return picks[:DEFAULT_SIGNAL_LIMIT]
+
+
+_PLOT_KINDS = ("op", "dc", "ac", "tran", "noise", "tf", "pz", "sens", "disto")
+
+
+def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp: bool) -> str:
+    """Append Tessera's output plumbing right before the final ``.end``.
+
+    ``.save`` keeps only the plotted signals and what the ``.meas`` lines read (including the
+    ``pa_NN`` nodes ngspice makes for ``par('...')``), and a fixed, server-written control block runs
+    the deck's own analyses and writes each plot to a binary raw file. ngspice refuses ``.meas`` in
+    batch mode with ``-r``, so the raw files are written from this block instead. The block never
+    contains text taken from the upload: signal names are validated by ``_normalize_signal``.
+
+    ``interp`` (off by default) adds ``.options interp``: smaller output on the TSTEP grid, but
+    ``.meas`` then runs on interpolated data and can miss short peaks.
+    """
+    extra: List[str] = ["* --- added by Tessera (stage-1 runner): output plumbing only ---"]
+    meas_saves = [] if info.has_save else [*info.meas_vectors, *(f"v(pa_{i:02d})" for i in range(info.par_count))]
+    saves = list(dict.fromkeys([*signals, *meas_saves]))
+    for i in range(0, len(saves), 16):
+        extra.append(".save " + " ".join(saves[i : i + 16]))
+    if interp and "tran" in info.analyses:
+        extra.append(".options interp")
+    extra += [".control", "set filetype=binary", "run"]
+    for kind in dict.fromkeys(info.analyses):
+        if kind in _PLOT_KINDS:
+            vecs = " ".join(signals) if kind in ("tran", "ac", "dc") and signals else ""
+            extra += [f"setplot {kind}1", f"write tessera_{kind}.raw {vecs}".rstrip()]
+    extra += ["quit", ".endc"]
+    block = "\n".join(extra) + "\n"
+    m = list(re.finditer(r"^[ \t]*\.end[ \t]*$", main_text, re.M | re.I))
+    if m:
+        pos = m[-1].start()
+        return main_text[:pos] + block + main_text[pos:]
+    return main_text.rstrip("\n") + "\n" + block + ".end\n"
+
+
+# ---------------------------------------------------------------------------
+# Raw file + log parsing
+# ---------------------------------------------------------------------------
+
+
+@dataclass
+class RawPlot:
+    plotname: str
+    complex: bool
+    names: List[str]
+    types: List[str]
+    data: np.ndarray  # (points, vars), float or complex
+
+
+def read_rawfile(path: str) -> List[RawPlot]:
+    """Parse an ngspice raw file (binary via memory map, or ascii) with one or more plots."""
+    plots: List[RawPlot] = []
+    file_size = os.path.getsize(path)
+    with open(path, "rb") as fh:
+        while fh.tell() < file_size:
+            header: Dict[str, str] = {}
+            names: List[str] = []
+            types: List[str] = []
+            n_vars = 0
+            in_vars = False
+            line = ""
+            while True:
+                raw = fh.readline()
+                if not raw:
+                    return plots
+                line = raw.decode("latin-1").rstrip("\r\n")
+                if in_vars and line[:1] in ("\t", " ") and len(names) < n_vars:
+                    parts = line.split()
+                    names.append(parts[1].lower())
+                    types.append(parts[2].lower() if len(parts) > 2 else "notype")
+                    continue
+                in_vars = False
+                if line.startswith(("Binary:", "Values:")):
+                    break
+                if ":" in line:
+                    k, v = line.split(":", 1)
+                    header[k.strip().lower()] = v.strip()
+                    if k.strip().lower() == "variables":
+                        in_vars = True
+                        n_vars = int(header.get("no. variables", "0"))
+            is_complex = "complex" in header.get("flags", "").lower()
+            n_points = int(header.get("no. points", "0") or 0)
+            if line.startswith("Binary:"):
+                width = n_vars * (16 if is_complex else 8)
+                offset = fh.tell()
+                if n_points <= 0:
+                    n_points = (file_size - offset) // width
+                cols = n_vars * (2 if is_complex else 1)
+                arr = np.memmap(path, dtype="<f8", mode="r", offset=offset, shape=(n_points, cols))
+                data = arr[:, 0::2] + 1j * arr[:, 1::2] if is_complex else arr
+                fh.seek(offset + n_points * width)
+            else:
+                toks = fh.read().decode("latin-1").split()
+                vals: List[List[complex]] = []
+                ti = 0
+                for _ in range(n_points):
+                    ti += 1  # point index
+                    row: List[complex] = []
+                    for _v in range(n_vars):
+                        t = toks[ti]
+                        ti += 1
+                        if is_complex:
+                            re_s, im_s = t.split(",")
+                            row.append(complex(float(re_s), float(im_s)))
+                        else:
+                            row.append(float(t))
+                    vals.append(row)
+                data = np.asarray(vals)
+            plots.append(RawPlot(header.get("plotname", ""), is_complex, names, types, data))
+    return plots
+
+
+_MEAS_OK = re.compile(r"^\s*([A-Za-z_][\w]*)\s*=\s*([-+]?(?:\d+\.?\d*|\.\d+)(?:[eE][-+]?\d+)?)", re.M)
+_MEAS_FAIL = re.compile(r"^\s*(?:Error:\s*)?measure\s+(?:\S+\s+)?['\"]?([A-Za-z_]\w*)['\"]?\s+failed", re.M | re.I)
+
+
+def parse_measurements(log: str, meas_names: Iterable[str]) -> Dict[str, Optional[float]]:
+    wanted = {m.lower() for m in meas_names}
+    out: Dict[str, Optional[float]] = {}
+    for m in _MEAS_OK.finditer(log):
+        key = m.group(1).lower()
+        if key in wanted and key not in out:
+            out[key] = float(m.group(2))
+    for name in wanted:
+        out.setdefault(name, None)
+    return {k: out[k] for k in sorted(out)}
+
+
+def _meas_names(main_text: str) -> List[str]:
+    names = []
+    for ln in logical_lines(main_text, "main")[1:]:
+        tok = ln.text.split()
+        if tok[0].lower() in (".meas", ".measure") and len(tok) >= 3:
+            names.append(tok[2])
+    return names
+
+
+_MISSING_PATTERNS = [
+    (re.compile(r"unknown subckt:?\s*(.+)", re.I), "subcircuit"),
+    (re.compile(r"could not find a valid modelname", re.I), "model"),
+    (re.compile(r"unable to find definition of model\s*(\S+)", re.I), "model"),
+    (re.compile(r"model\s+(\S+)\s+not found", re.I), "model"),
+    (re.compile(r"no such vector\s*(\S+)", re.I), "vector"),
+]
+
+
+def explain_failure(log: str) -> Optional[str]:
+    low = log.lower()
+    if "timestep too small" in low or "singular matrix" in low or "operating point could not be" in low:
+        return (
+            "The circuit did not converge in ngspice (operating point or timestep failure). Check for voltage-source "
+            "loops, floating nodes or missing ground; the same deck fails in plain ngspice."
+        )
+    for pat, kind in _MISSING_PATTERNS:
+        m = pat.search(log)
+        if m:
+            what = m.group(1).strip() if m.groups() else ""
+            if kind == "vector":
+                return f"A .meas or .save line names a vector the circuit does not have: {what}."
+            return (
+                f"ngspice could not find a {kind} definition{(': ' + what) if what else ''}. "
+                "Upload the vendor model or .lib file with the deck."
+            )
+    return None
+
+
+# ---------------------------------------------------------------------------
+# Decimation
+# ---------------------------------------------------------------------------
+
+
+def decimate_minmax(x: np.ndarray, y: np.ndarray, max_points: int) -> Tuple[np.ndarray, np.ndarray]:
+    """Keep each bin's min and max (in time order) so switching ripple stays visible."""
+    n = len(x)
+    if n <= max_points:
+        return x, y
+    bins = max(1, max_points // 2)
+    edges = np.linspace(0, n, bins + 1).astype(int)
+    xs: List[float] = []
+    ys: List[float] = []
+    for a, b in zip(edges[:-1], edges[1:]):
+        if b <= a:
+            continue
+        seg = y[a:b]
+        i0 = a + int(np.argmin(seg))
+        i1 = a + int(np.argmax(seg))
+        for i in sorted({i0, i1}):
+            xs.append(float(x[i]))
+            ys.append(float(y[i]))
+    return np.asarray(xs), np.asarray(ys)
+
+
+def decimate_stride(x: np.ndarray, y: np.ndarray, max_points: int) -> Tuple[np.ndarray, np.ndarray]:
+    n = len(x)
+    if n <= max_points:
+        return x, y
+    idx = np.unique(np.linspace(0, n - 1, max_points).astype(int))
+    return x[idx], y[idx]
+
+
+def _finite(a: np.ndarray) -> List[Optional[float]]:
+    return [float(v) if math.isfinite(v) else None for v in a]
+
+
+ANALYSIS_KIND = {
+    "transient analysis": "tran",
+    "ac analysis": "ac",
+    "dc transfer characteristic": "dc",
+    "operating point": "op",
+    "noise spectral density curves": "noise",
+    "transfer function": "tf",
+}
+
+
+def plots_to_json(plots: List[RawPlot], signals: Sequence[str], max_points: int) -> List[Dict[str, object]]:
+    wanted = set(signals)
+    result: List[Dict[str, object]] = []
+    for p in plots:
+        kind = ANALYSIS_KIND.get(p.plotname.lower(), p.plotname.lower())
+        entry: Dict[str, object] = {"analysis": kind, "plot": p.plotname, "points_total": int(p.data.shape[0])}
+        if kind == "op" or p.data.shape[0] == 1:
+            entry["values"] = {
+                nm: {"value": float(np.real(p.data[0, i])), "unit": UNITS.get(tp, "")}
+                for i, (nm, tp) in enumerate(zip(p.names, p.types))
+            }
+            entry["vectors"] = []
+            result.append(entry)
+            continue
+        scale = np.real(p.data[:, 0])
+        entry["scale"] = {"name": p.names[0], "unit": UNITS.get(p.types[0], "")}
+        vecs = []
+        for i in range(1, len(p.names)):
+            nm = _raw_name_to_vector(p.names[i])
+            if wanted and nm not in wanted:
+                continue
+            col = p.data[:, i]
+            unit = UNITS.get(p.types[i], "")
+            if p.complex:
+                mag = np.abs(col)
+                xs, mag_d = decimate_stride(scale, mag, max_points)
+                _, ph = decimate_stride(scale, np.degrees(np.angle(col)), max_points)
+                vecs.append({
+                    "name": nm, "unit": unit, "x": _finite(xs), "y": _finite(mag_d),
+                    "phase_deg": _finite(ph), "y_kind": "magnitude",
+                })
+            else:
+                dec = decimate_minmax if kind == "tran" else decimate_stride
+                xs, ys = dec(scale, np.real(col), max_points)
+                vecs.append({"name": nm, "unit": unit, "x": _finite(xs), "y": _finite(ys), "y_kind": "real"})
+        entry["vectors"] = vecs
+        result.append(entry)
+    return result
+
+
+def _raw_name_to_vector(raw: str) -> str:
+    s = raw.lower()
+    if s.startswith(("v(", "i(")):
+        return s
+    if s.endswith("#branch"):
+        return f"i({s[: -len('#branch')]})"
+    return f"v({s})"
+
+
+# ---------------------------------------------------------------------------
+# Process supervision
+# ---------------------------------------------------------------------------
+
+
+def _posix_limits(max_memory_bytes: int):  # pragma: no cover - runs in the child
+    def _apply() -> None:
+        import resource
+
+        try:
+            resource.setrlimit(resource.RLIMIT_AS, (max_memory_bytes, max_memory_bytes))
+        except (ValueError, OSError):
+            pass
+        try:
+            resource.setrlimit(resource.RLIMIT_CORE, (0, 0))
+        except (ValueError, OSError):
+            pass
+
+    return _apply
+
+
+def _windows_working_set(proc: subprocess.Popen) -> Optional[int]:  # pragma: no cover - Windows only
+    try:
+        import ctypes
+        from ctypes import wintypes
+
+        class PMC(ctypes.Structure):
+            _fields_ = [
+                ("cb", wintypes.DWORD),
+                ("PageFaultCount", wintypes.DWORD),
+                ("PeakWorkingSetSize", ctypes.c_size_t),
+                ("WorkingSetSize", ctypes.c_size_t),
+                ("QuotaPeakPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaPeakNonPagedPoolUsage", ctypes.c_size_t),
+                ("QuotaNonPagedPoolUsage", ctypes.c_size_t),
+                ("PagefileUsage", ctypes.c_size_t),
+                ("PeakPagefileUsage", ctypes.c_size_t),
+            ]
+
+        pmc = PMC()
+        pmc.cb = ctypes.sizeof(PMC)
+        handle = int(proc._handle)  # type: ignore[attr-defined]
+        if ctypes.windll.psapi.GetProcessMemoryInfo(handle, ctypes.byref(pmc), pmc.cb):
+            return int(max(pmc.PagefileUsage, pmc.WorkingSetSize))
+    except Exception:
+        return None
+    return None
+
+
+def _ngspice_version(exe: str) -> str:
+    try:
+        flags = getattr(subprocess, "CREATE_NO_WINDOW", 0) if os.name == "nt" else 0
+        out = subprocess.run([exe, "-v"], capture_output=True, text=True, timeout=10, creationflags=flags)
+        m = re.search(r"ngspice-?\s*(\d+[\w.]*)", out.stdout + out.stderr)
+        return m.group(1) if m else ""
+    except Exception:
+        return ""
+
+
+def run_deck(
+    main_name: str,
+    files: Dict[str, str],
+    *,
+    signals: Optional[Sequence[str]] = None,
+    max_points: int = DEFAULT_MAX_POINTS,
+    timeout_s: Optional[float] = None,
+    max_output_mb: Optional[float] = None,
+    max_memory_mb: Optional[float] = None,
+    interp: bool = False,
+) -> Dict[str, object]:
+    """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError."""
+    validate_bundle(main_name, files)
+    info = analyse_deck(main_name, files)
+    if not info.analyses:
+        raise DeckRejected("The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.")
+    check_definitions(main_name, files, info)
+    chosen = choose_signals(info, signals)
+    max_points = int(min(max(max_points, 50), MAX_POINTS))
+    timeout = float(min(timeout_s or DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S))
+    out_cap = int((max_output_mb or DEFAULT_MAX_OUTPUT_MB) * 1024 * 1024)
+    mem_cap = int((max_memory_mb or DEFAULT_MAX_MEMORY_MB) * 1024 * 1024)
+
+    exe = _ensure_ngspice()
+    deck_text = prepare_deck(files[main_name], info, chosen, interp)
+    meas_names = _meas_names(files[main_name])
+
+    with tempfile.TemporaryDirectory(prefix="tessera_deck_") as tmp:
+        for name, text in files.items():
+            if name == main_name:
+                continue
+            dest = os.path.join(tmp, *name.split("/"))
+            os.makedirs(os.path.dirname(dest), exist_ok=True)
+            with open(dest, "w", encoding="utf-8", newline="\n") as fh:
+                fh.write(text)
+        deck_path = os.path.join(tmp, "tessera_run.cir")
+        raw_paths = [os.path.join(tmp, f"tessera_{k}.raw") for k in dict.fromkeys(info.analyses) if k in _PLOT_KINDS]
+        log_path = os.path.join(tmp, "tessera_run.log")
+        with open(deck_path, "w", encoding="utf-8", newline="\n") as fh:
+            fh.write(deck_text)
+
+        env = {k: v for k, v in os.environ.items() if not k.upper().startswith("SPICE_")}
+        env["HOME"] = tmp  # no user ~/.spiceinit
+        env["USERPROFILE"] = tmp
+        kwargs: Dict[str, object] = {}
+        if os.name == "nt":
+            kwargs["creationflags"] = getattr(subprocess, "CREATE_NO_WINDOW", 0)
+        else:
+            kwargs["preexec_fn"] = _posix_limits(mem_cap)
+            kwargs["start_new_session"] = True
+
+        t0 = time.perf_counter()
+        with open(log_path, "wb") as log_fh:
+            proc = subprocess.Popen(
+                [exe, "-b", deck_path],
+                cwd=tmp,
+                stdin=subprocess.DEVNULL,
+                stdout=log_fh,
+                stderr=subprocess.STDOUT,
+                env=env,
+                **kwargs,  # type: ignore[arg-type]
+            )
+            reason: Optional[str] = None
+            try:
+                while proc.poll() is None:
+                    elapsed = time.perf_counter() - t0
+                    if elapsed > timeout:
+                        reason = f"timed out after {timeout:.0f} s (limit TESSERA_SPICE_TIMEOUT_S)"
+                        break
+                    size = sum(_size(p) for p in raw_paths) + _size(log_path)
+                    if size > out_cap:
+                        reason = (
+                            f"output passed {out_cap / 1048576:.0f} MB (limit TESSERA_SPICE_MAX_OUTPUT_MB). "
+                            "Save fewer signals or use a coarser .tran step."
+                        )
+                        break
+                    if os.name == "nt":
+                        mem = _windows_working_set(proc)
+                        if mem is not None and mem > mem_cap:
+                            reason = f"used more than {mem_cap / 1048576:.0f} MB of memory (limit TESSERA_SPICE_MAX_MEMORY_MB)"
+                            break
+                    time.sleep(0.1 if elapsed < 2 else 0.5)
+            finally:
+                if proc.poll() is None:
+                    proc.kill()
+                    proc.wait(timeout=10)
+        elapsed_s = time.perf_counter() - t0
+        log = _read_tail(log_path, 2_000_000)
+
+        if reason:
+            raise DeckRunError(f"ngspice stopped: the run {reason}.")
+        written = [p for p in raw_paths if os.path.exists(p)]
+        if proc.returncode != 0 or "simulation(s) aborted" in log.lower() or not written:
+            hint = explain_failure(log)
+            low = log.lower()
+            if proc.returncode in (-9, 137) or (proc.returncode and ("memory" in low or "can't allocate" in low)):
+                hint = hint or f"ngspice ran out of memory (limit {mem_cap / 1048576:.0f} MB, TESSERA_SPICE_MAX_MEMORY_MB)."
+            elif proc.returncode is not None and proc.returncode < 0:
+                hint = hint or (
+                    f"ngspice crashed (signal {-proc.returncode}). Large decks can also hit the memory limit "
+                    f"({mem_cap / 1048576:.0f} MB, TESSERA_SPICE_MAX_MEMORY_MB)."
+                )
+            raise DeckRunError(
+                (hint + "\n\n" if hint else "")
+                + f"ngspice produced no results (exit code {proc.returncode}). Last log lines:\n"
+                + "\n".join(_clean_log(log).splitlines()[-25:])
+            )
+        if sum(_size(p) for p in written) + _size(log_path) > out_cap:
+            raise DeckRunError(
+                f"ngspice stopped: the run output passed {out_cap / 1048576:.0f} MB (limit TESSERA_SPICE_MAX_OUTPUT_MB)."
+            )
+        plots = [pl for p in written for pl in read_rawfile(p)]
+        results = plots_to_json(plots, chosen, max_points)
+        del plots  # release the memory maps before the temp folder is removed (Windows)
+        gc.collect()
+
+    warnings: List[str] = []
+    meas = parse_measurements(log, meas_names)
+    failed = [k for k, v in meas.items() if v is None]
+    if failed:
+        warnings.append(f"{len(failed)} .meas line(s) failed: {', '.join(failed[:12])}{'…' if len(failed) > 12 else ''}.")
+    if not info.has_save:
+        warnings.append(
+            f"Saved {len(chosen)} signal(s) for plotting plus the .meas vectors; internal subcircuit nodes are not kept."
+        )
+    if interp and "tran" in info.analyses:
+        warnings.append("Transient waveforms are on the deck's TSTEP grid (.options interp).")
+
+    return {
+        "deck": main_name,
+        "files": sorted(files),
+        "ngspice": os.path.basename(exe),
+        "ngspice_version": _ngspice_version(exe),
+        "elapsed_s": round(elapsed_s, 2),
+        "analyses_in_deck": info.analyses,
+        "signals": chosen,
+        "available_nodes": info.top_nodes,
+        "measurements": meas,
+        "results": results,
+        "warnings": warnings,
+        "log_tail": "\n".join(_clean_log(log).splitlines()[-40:]),
+    }
+
+
+def _size(path: str) -> int:
+    try:
+        return os.path.getsize(path)
+    except OSError:
+        return 0
+
+
+def _read_tail(path: str, limit: int) -> str:
+    size = _size(path)
+    with open(path, "rb") as fh:
+        if size > limit:
+            fh.seek(size - limit)
+        return fh.read().decode("utf-8", errors="replace")
+
+
+def _clean_log(log: str) -> str:
+    # ngspice prints a progress counter ("Reference value : ...") with carriage returns.
+    lines = []
+    for ln in log.replace("\r", "\n").splitlines():
+        if ln.strip().startswith("Reference value") or not ln.strip():
+            continue
+        lines.append(ln)
+    return "\n".join(lines)
+
+
+if __name__ == "__main__":  # pragma: no cover - manual check: python -m virtual_bench.deck_runner deck.cir
+    import json
+
+    path = sys.argv[1]
+    bundle = {os.path.basename(path): open(path, encoding="utf-8").read()}
+    for extra in sys.argv[2:]:
+        bundle[os.path.basename(extra)] = open(extra, encoding="utf-8").read()
+    res = run_deck(os.path.basename(path), bundle)
+    print(json.dumps({k: v for k, v in res.items() if k != "results"}, indent=2))

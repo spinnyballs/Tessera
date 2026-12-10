@@ -1,9 +1,10 @@
-import { useState } from 'react'
+import { useEffect, useState } from 'react'
 import {
   Activity,
   AlertOctagon,
   CheckCircle2,
   Cpu,
+  FileCode2,
   Flame,
   GitCompare,
   Loader2,
@@ -25,17 +26,28 @@ import type {
   PsrrCaptureResponse,
 } from '../types/bench'
 import { BenchSupply } from './BenchSupply'
+import { DeckRunPanel, type DeckRunState } from './DeckRunPanel'
+import type { Waveform } from '../lib/importers'
 import { DigitalTimingPlot, LinePlot } from './SvgPlots'
 
 interface InstrumentRackProps {
   state: BoardStateSnapshot
   onError: (msg: string) => void
+  /** Latest "Simulate as-is" run of an imported deck (ADR-002 stage 1). */
+  deckRun?: DeckRunState | null
+  onDeckRerun?: (signals: string[]) => void
+  onReference?: (w: Waveform) => void
 }
 
-type InstrumentTab = 'supply' | 'opamp' | 'i2c' | 'psrr' | 'cosim' | 'fuzzer' | 'la'
+type InstrumentTab = 'deck' | 'supply' | 'opamp' | 'i2c' | 'psrr' | 'cosim' | 'fuzzer' | 'la'
 
-export function InstrumentRack({ state, onError }: InstrumentRackProps) {
-  const [tab, setTab] = useState<InstrumentTab>('opamp')
+export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReference }: InstrumentRackProps) {
+  const [tab, setTab] = useState<InstrumentTab>(deckRun ? 'deck' : 'opamp')
+  // A new imported-deck run brings its tab to the front.
+  const deckStartedAt = deckRun?.startedAt
+  useEffect(() => {
+    if (deckStartedAt) setTab('deck')
+  }, [deckStartedAt])
   const [loading, setLoading] = useState<string | null>(null)
 
   // Op-Amp Lab state
@@ -79,6 +91,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
   }
 
   const tabs: Array<{ id: InstrumentTab; label: string; engine: string; icon: typeof Activity }> = [
+    ...(deckRun ? [{ id: 'deck' as const, label: 'Imported Deck', engine: 'ngspice', icon: FileCode2 }] : []),
     { id: 'supply', label: 'Bench Supply', engine: 'model', icon: Power },
     { id: 'opamp', label: 'Op-Amp Bode / Step', engine: 'ngspice', icon: Waves },
     { id: 'i2c', label: 'I²C Bus Eye', engine: 'ngspice', icon: Radio },
@@ -128,6 +141,14 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
 
       {/* Main Instrument Viewport */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {tab === 'deck' && deckRun && (
+          <DeckRunPanel
+            run={deckRun}
+            busy={isBusy || deckRun.status === 'running'}
+            onRerun={(signals) => onDeckRerun?.(signals)}
+            onReference={(w) => onReference?.(w)}
+          />
+        )}
         {tab === 'supply' && <BenchSupply state={state} onError={onError} />}
 
         {/* 1. OP-AMP LAB */}

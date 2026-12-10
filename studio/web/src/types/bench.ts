@@ -452,3 +452,41 @@ export interface LogicAnalyzerResponse {
     sb_dff_total: number
   }
 }
+
+// ---------- Imported deck run (ADR-002 stage 1, POST /api/spice/run) ----------
+
+export interface DeckVector {
+  name: string
+  unit: string
+  x: Array<number | null>
+  y: Array<number | null>
+  /** AC analyses return magnitude in `y` and phase here. */
+  phase_deg?: Array<number | null>
+  y_kind: 'real' | 'magnitude'
+}
+
+export interface DeckAnalysisResult {
+  analysis: string
+  plot: string
+  points_total: number
+  scale?: { name: string; unit: string }
+  vectors: DeckVector[]
+  /** Operating point: one value per vector. */
+  values?: Record<string, { value: number; unit: string }>
+}
+
+export interface SpiceRunResponse {
+  deck: string
+  files: string[]
+  ngspice: string
+  ngspice_version: string
+  elapsed_s: number
+  analyses_in_deck: string[]
+  signals: string[]
+  available_nodes: string[]
+  measurements: Record<string, number | null>
+  results: DeckAnalysisResult[]
+  warnings: string[]
+  log_tail: string
+  captured_at?: string
+}

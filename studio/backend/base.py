@@ -17,6 +17,7 @@ from .schemas import (
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
+    SpiceRunRequest,
 )
 
 
@@ -103,6 +104,10 @@ class BenchBackend(ABC):
     async def set_supply(self, settings: Dict[str, Any]) -> Dict[str, Any]:
         """Update the bench supply: current limit, soft start + ramp, expected transients."""
         raise NotImplementedError("This backend has no configurable bench supply.")
+
+    async def run_spice_deck(self, req: SpiceRunRequest) -> Dict[str, Any]:
+        """Run an uploaded SPICE deck as it is in sandboxed batch ngspice (ADR-002 stage 1)."""
+        raise NotImplementedError("This backend cannot run imported SPICE decks.")
 
     @abstractmethod
     async def load_preset(self, preset_id: str) -> Dict[str, Any]:

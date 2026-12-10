@@ -78,6 +78,22 @@ class SpiceExportRequest(BaseModel):
     allow_partial: bool = Field(default=True)
 
 
+class SpiceRunRequest(BaseModel):
+    """Run an uploaded SPICE deck as it is (ADR-002 stage 1, issue #43)."""
+
+    deck_name: str = Field(..., min_length=1, max_length=128, description="Main deck file name, a key of `files`")
+    files: Dict[str, str] = Field(
+        ..., min_length=1, max_length=16, description="Deck plus its .include/.lib files: name -> text"
+    )
+    signals: Optional[List[str]] = Field(
+        default=None,
+        max_length=64,
+        description="Nodes or v()/i() vectors to return; default: the .meas nodes, then top-level nodes (12)",
+    )
+    max_points: int = Field(default=2000, ge=50, le=20000, description="Points per returned vector")
+    timeout_s: Optional[float] = Field(default=None, gt=0, le=1800, description="Wall-clock limit")
+
+
 class EventRecord(BaseModel):
     id: int
     timestamp: str
