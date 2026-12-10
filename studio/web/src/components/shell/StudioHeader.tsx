@@ -44,7 +44,7 @@ const MODES: BackendMode[] = ['SIMULATED', 'HYBRID', 'HARDWARE']
 
 const DOC_TABS: Array<{ id: StudioView; num: string; label: string; meta?: string }> = [
   { id: 'design', num: '0', label: 'Design', meta: 'imported' },
-  { id: 'macro', num: '1', label: 'System Macro Sheet', meta: 'read-only' },
+  { id: 'macro', num: '1', label: 'System Macro Sheet' },
   { id: 'schematic', num: '2', label: 'Sub-CCT Schematic' },
   { id: 'floorplan', num: '3', label: 'Floorplan' },
 ]

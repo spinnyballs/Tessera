@@ -90,6 +90,10 @@ First results (dual-fan on `tessera-24`, full 32 ms run, about 15 min): every re
 ### 8. Recombination through behavioral models
 Each evaluated Sub-CCT yields a behavioral model (port transfer, output impedance, ripple, limits). The whole design is re-simulated with those models swapped in and compared with the original deck (#48). This makes the System Macro Sheet live. The same project format drives real hardware in P2.4.
 
+**Implemented in the stage-6 PR (#48), with one change of plan:** the models swapped in are the Sub-CCT netlists themselves, each on its own routed, back-annotated board (`virtual_bench/recombine.py`), not reduced behavioural models. They keep every nonlinearity (pulse-skip bucks, fan models, MCU code paths) and need no fitting; reduced models can come later if runs get too slow. Each Sub-CCT's `matrix` deck becomes one subcircuit; boards are cabled at their boundary ports (driven ports at the AWG tap without the AWG's 50 Ω, observed ports at the scope tap), so loops across cuts are closed again. Supply rails that feed several Sub-CCTs are cabled too, and the sources every Sub-CCT carried a copy of (the 24 V bench model, a rail source) stay on one board: one bench supply for the stack. The design's `.meas` lines are rewritten to the Sub-CCT that owns each node (`v(x_s2.out)`) and scored like stage 5. Running the same with `ideal` decks checks the method: for dual-fan it matches the whole design (ripple within 4 %), while the board run shows the system-level effect of S1's INA oscillation (temperature reads 55 to 71 % low, so fan 2 never starts). `GET /api/design/report` writes a Markdown report of import, partition, Δ audit and recombination.
+
+Fixed on the way: ESR/DCR resistors to ground touched no signal net, so no Sub-CCT carried them and every Sub-CCT deck lost its capacitors' ESR (buck output ripple came out 80 % low). They now go with their capacitor or inductor, and decks keep the capacitor's inner node so the ESR stays in series.
+
 ## Consequences
 
 - **Positive:**

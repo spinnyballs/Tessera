@@ -8,12 +8,14 @@ import { InstrumentRack } from './components/InstrumentRack'
 import { StudioHeader, type StudioView } from './components/shell/StudioHeader'
 import { TransportBar } from './components/shell/TransportBar'
 import { MacroSheet } from './components/MacroSheet'
+import { DesignMacroSheet } from './components/DesignMacroSheet'
 import { DeltaAudit } from './components/DeltaAudit'
 import { EventTimeline } from './components/EventTimeline'
 import { FloatingWindow } from './components/shell/FloatingWindow'
 import { ImportWizard } from './components/shell/ImportWizard'
 import { DesignView, activeSubcct } from './components/DesignView'
 import { EvaluationPanel } from './components/EvaluationPanel'
+import { RecombinePanel } from './components/RecombinePanel'
 import type { DeckRunState } from './components/DeckRunPanel'
 import { useDeltaAudit } from './hooks/useDeltaAudit'
 import { PARTITIONS_EVENT } from './hooks/usePartitions'
@@ -382,6 +384,25 @@ export default function App() {
               }
             />
           )}
+          {design?.partition && (
+            <RecombinePanel
+              partition={design.partition}
+              recombination={design.recombination ?? null}
+              busy={busyAction !== null}
+              simBusy={!!state.sim_busy}
+              onRecombine={() =>
+                runAction('recombine', async () => {
+                  setDesign((await benchApi.recombineDesign()).design)
+                })
+              }
+              onReport={() =>
+                runAction('design report', async () => {
+                  const r = await benchApi.getDesignReport()
+                  downloadText(r.name, r.markdown)
+                })
+              }
+            />
+          )}
         </DesignView>
       ) : activeView === 'floorplan' ? (
         <div className="flex-1 min-h-0 flex flex-col">
@@ -426,7 +447,18 @@ export default function App() {
           <EventTimeline events={events} marks={audit.marks} />
         </div>
       ) : (
-        <MacroSheet catalog={catalog} state={state} onOpenSchematic={() => setActiveView('schematic')} />
+        design?.partition && design.partition.subccts.length > 0 ? (
+          <DesignMacroSheet
+            catalog={catalog}
+            design={design}
+            activeIndex={activeSubcct(state.active_design, design.name)}
+            onOpenDesign={() => setActiveView('design')}
+            onLoad={loadSubcct}
+            locked={state.power_enabled || state.estop_latched}
+          />
+        ) : (
+          <MacroSheet catalog={catalog} state={state} onOpenSchematic={() => setActiveView('schematic')} />
+        )
       )}
 
       {state && auditFloating && <FloatingWindow title="Δ Audit">{auditPanel}</FloatingWindow>}

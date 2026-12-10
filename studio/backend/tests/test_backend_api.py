@@ -671,3 +671,28 @@ def test_design_evaluate_scores_each_subcct(board_profile):
     assert other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["evaluation"]["verdict"] == ev["verdict"]
     # a new split clears it
     assert client.post("/api/design/partition", json={}).json()["design"]["evaluation"] is None
+
+
+def test_design_recombine_and_report(board_profile):
+    """Stage 6 (#48): recombined run on the boards, kept in the project, and the Markdown report."""
+    client = _make_client()
+    assert client.post("/api/design/recombine", json={}).status_code == 400  # nothing imported
+    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+                                                "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
+    assert r.status_code == 200, r.text
+    assert client.post("/api/design/recombine", json={}).status_code == 400  # not split yet
+    part = client.post("/api/design/partition", json={}).json()["design"]["partition"]
+    r = client.post("/api/design/recombine", json={"analyses": [".tran 1u 3m"]})
+    if not part["feasible"]:
+        assert r.status_code == 400
+        return
+    assert r.status_code == 200, r.text
+    rc = r.json()["recombination"]
+    assert rc["format"] == "tessera.recombination" and rc["rows"]
+    assert r.json()["design"]["recombination"]["verdict"] == rc["verdict"]
+    rep = client.get("/api/design/report").json()
+    assert rep["name"].endswith("_report.md") and "## Recombined" in rep["markdown"]
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    other = _make_client()
+    assert other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["recombination"]["verdict"] == rc["verdict"]
+    assert client.post("/api/design/partition", json={}).json()["design"]["recombination"] is None

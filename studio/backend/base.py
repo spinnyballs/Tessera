@@ -13,6 +13,7 @@ from .schemas import (
     DesignImportRequest,
     DesignPlaceRequest,
     DesignEvaluateRequest,
+    DesignRecombineRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
@@ -155,6 +156,12 @@ class BenchBackend(ABC):
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
     async def evaluate_design(self, req: DesignEvaluateRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def recombine_design(self, req: DesignRecombineRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def design_report(self) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
     async def load_subcct(self, index: int) -> Dict[str, Any]:  # pragma: no cover

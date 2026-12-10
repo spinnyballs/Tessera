@@ -16,6 +16,8 @@ from virtual_bench.partitioner import Partition, check_partition, partition_desi
 from virtual_bench.placer import Placement, place_parts
 from virtual_bench.subcct_deck import SubCctDeck, build_subcct_deck, subcct_placement
 from virtual_bench.subcct_eval import evaluate_partition
+from virtual_bench.recombine import recombine
+from virtual_bench.design_report import design_report
 from virtual_bench.spec import BoardSpec
 
 WORKSPACE_FORMAT = "tessera.design_workspace"
@@ -31,6 +33,7 @@ class DesignWorkspace:
         self.placement: Optional[Placement] = None
         self.partition: Optional[Partition] = None
         self.evaluation: Optional[Dict[str, Any]] = None  # last Sub-CCT evaluation (stage 5)
+        self.recombination: Optional[Dict[str, Any]] = None  # last recombined run (stage 6)
         self._map: Optional[DesignMap] = None
 
     # ------------------------------------------------------------------ build
@@ -67,6 +70,7 @@ class DesignWorkspace:
         self.placement = None
         self.partition = None
         self.evaluation = None
+        self.recombination = None
 
     def split(self, spec: BoardSpec, assign: Optional[Dict[str, int]] = None, *, verify: bool = True) -> Partition:
         """Auto-partition (``assign`` None) or re-check a manual assignment on the board profile ``spec``."""
@@ -78,6 +82,7 @@ class DesignWorkspace:
         else:
             self.partition = partition_design(self.dmap, spec, verify=verify)
         self.evaluation = None
+        self.recombination = None
         return self.partition
 
     def _subcct(self, index: int):
@@ -118,6 +123,27 @@ class DesignWorkspace:
         self.evaluation = report
         return report
 
+    def recombine(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None,
+                  timeout_s: Optional[float] = None) -> Dict[str, Any]:
+        """Stitch every Sub-CCT, on its own routed board, back into the whole design and score it (stage 6)."""
+        if self.partition is None:
+            raise ValueError("Split the design into Sub-CCTs first.")
+        if self.partition.profile != spec.profile_id:
+            raise ValueError(f"The partition was made for {self.partition.profile}; split again for {spec.profile_id}.")
+        if not (analyses or self.design.analyses):
+            raise ValueError("The design has no analysis line (.tran or .op) to run.")
+        whole = None
+        ev = self.evaluation
+        if ev and (analyses is None or list(analyses) == list(ev.get("analyses") or [])):
+            whole = (ev.get("whole") or {}).get("measurements")
+        self.recombination = recombine(self.dmap, spec, self.partition, whole_measurements=whole,
+                                       analyses=analyses, timeout_s=timeout_s)
+        return self.recombination
+
+    def report(self, spec: BoardSpec) -> str:
+        return design_report(self.name, self.design, self.dmap, spec, self.partition, self.evaluation,
+                             self.recombination)
+
     def place(self, spec: BoardSpec, refs: Optional[List[str]] = None) -> Placement:
         self.placement = place_parts(self.dmap, spec, refs)
         return self.placement
@@ -135,6 +161,7 @@ class DesignWorkspace:
             "placement": self.placement.to_dict() if self.placement else None,
             "partition": self.partition.to_dict() if self.partition else None,
             "evaluation": self.evaluation,
+            "recombination": self.recombination,
         }
 
     def deck(self) -> str:
@@ -152,6 +179,7 @@ class DesignWorkspace:
             "placement": self.placement.to_dict() if self.placement else None,
             "partition": self.partition.to_dict() if self.partition else None,
             "evaluation": self.evaluation,
+            "recombination": self.recombination,
         }
 
     @classmethod
@@ -170,4 +198,7 @@ class DesignWorkspace:
             ev = d.get("evaluation")
             if isinstance(ev, dict) and ev.get("format") == "tessera.evaluation" and ev.get("profile") == ws.partition.profile:
                 ws.evaluation = ev
+            rc = d.get("recombination")
+            if isinstance(rc, dict) and rc.get("format") == "tessera.recombination" and rc.get("profile") == ws.partition.profile:
+                ws.recombination = rc
         return ws

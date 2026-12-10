@@ -31,6 +31,8 @@ virtual-bench/
 │   ├── partitioner.py           # Splits a design into board-sized Sub-CCTs: loops kept whole, weighted cuts, tap budget
 │   ├── subcct_deck.py           # Per-Sub-CCT SPICE deck: ideal, or through the back-annotated routed matrix
 │   ├── subcct_eval.py           # Boundary replay + fitted downstream loads, per-Sub-CCT Δ audit vs the whole design
+│   ├── recombine.py             # Whole design rebuilt from Sub-CCTs on their boards, scored with the design .meas
+│   ├── design_report.py         # Markdown report: import, partition, Δ audit, recombination
 │   ├── fuzzer.py                # 2-port impedance-corrected co-simulation + coarse-to-fine adaptive ngspice fuzzer
 │   └── bench_api.py             # MCP-ready VirtualBench controller + agent session demo
 ├── scripts/
@@ -42,7 +44,8 @@ virtual-bench/
     ├── test_design_import.py    # Design IR, pin maps, mapping and placement (0.10 stage 2)
     ├── test_partitioner.py      # Sub-CCT partitioning on fixtures and the dual-fan design (0.10 stage 3)
     ├── test_subcct_deck.py      # Per-Sub-CCT load, route, ERC and decks in ngspice (0.10 stage 4)
-    └── test_subcct_eval.py      # PWL compression, load fits, whole-design ammeters, Δ audit (0.10 stage 5)
+    ├── test_subcct_eval.py      # PWL compression, load fits, whole-design ammeters, Δ audit (0.10 stage 5)
+    └── test_recombine.py        # Recombined deck wiring, shared supply, report (0.10 stage 6)
 ```
 
 ## Quick Start

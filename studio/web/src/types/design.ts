@@ -167,6 +167,24 @@ export interface DesignView {
   partition: PartitionInfo | null
   /** Last Sub-CCT evaluation (stage 5), kept in the project until the design is split again. */
   evaluation?: EvaluationInfo | null
+  /** Last recombined run (stage 6). */
+  recombination?: RecombinationInfo | null
+}
+
+/** The whole design rebuilt from its Sub-CCTs, each on its own routed board (ADR-002 §8, #48). */
+export interface RecombinationInfo {
+  format: 'tessera.recombination'
+  profile: string
+  subccts: number[]
+  boundary_nets: string[]
+  ports: Record<string, Record<string, string>>
+  rows: Array<{ id: string; label: string; whole: number | null; recombined: number | null; delta_pct: number | null; verdict: EvalVerdict }>
+  dropped: string[]
+  verdict: EvalVerdict
+  analyses: string[]
+  elapsed_s: number
+  recombined_s: number
+  whole_s: number | null
 }
 
 export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'N/A'
