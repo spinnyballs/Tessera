@@ -2,7 +2,7 @@
 
 This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **23 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
 
-Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md).
+Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md). Passive tiles and loop-local passives are proposed in [ADR-003](ADR-003-passive-tiles.md).
 
 ADR-001 baseline:
 - **Hardware Baseline (Rev-1.1, proof hardware):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
