@@ -55,3 +55,6 @@ desktop.ini
 
 # Local notes / logs
 conversation_log.md
+
+# Local toolchains (ngspice, iverilog) installed per-checkout
+/tools/
