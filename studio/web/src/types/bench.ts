@@ -236,6 +236,8 @@ export interface BoardStateSnapshot {
   estop_latched: boolean
   estop_reason: string | null
   active_preset: string | null
+  /** Imported design (and Sub-CCT) loaded on the board, if any. */
+  active_design?: string | null
   sim_busy: boolean
   sim_active_job: string | null
   seated_tiles: Record<string, TileDef>

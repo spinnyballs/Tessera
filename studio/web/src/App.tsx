@@ -12,6 +12,7 @@ import { DeltaAudit } from './components/DeltaAudit'
 import { EventTimeline } from './components/EventTimeline'
 import { FloatingWindow } from './components/shell/FloatingWindow'
 import { ImportWizard } from './components/shell/ImportWizard'
+import { DesignView } from './components/DesignView'
 import type { DeckRunState } from './components/DeckRunPanel'
 import { useDeltaAudit } from './hooks/useDeltaAudit'
 import { PARTITIONS_EVENT } from './hooks/usePartitions'
@@ -19,6 +20,7 @@ import { applyProject, buildProject, downloadText, parseProject, partitionsKey }
 import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord } from './types/bench'
+import type { DesignView as DesignData } from './types/design'
 
 export default function App() {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null)
@@ -32,6 +34,7 @@ export default function App() {
   const [importOpen, setImportOpen] = useState(false)
   const [reference, setReference] = useState<Waveform | null>(null)
   const [deckRun, setDeckRun] = useState<DeckRunState | null>(null)
+  const [design, setDesign] = useState<DesignData | null>(null)
   const [auditFloating, setAuditFloating] = useState(false)
   const audit = useDeltaAudit(useCallback((m: string) => setErrorBanner(m), []))
 
@@ -46,6 +49,10 @@ export default function App() {
         setCatalog(cat)
         setState(snap)
         setEvents(snap.recent_events ?? [])
+        benchApi
+          .getDesign()
+          .then((d) => !cancelled && setDesign(d.design))
+          .catch(() => undefined)
       })
       .catch((err) => {
         if (!cancelled) {
@@ -172,8 +179,16 @@ export default function App() {
 
   useGlobalEstop(handleEstop)
 
-  const saveProject = () => {
+  const saveProject = async () => {
     if (!state) return
+    let workspace: Record<string, unknown> | null = null
+    if (design) {
+      try {
+        workspace = (await benchApi.exportDesign()).workspace
+      } catch (err) {
+        setErrorBanner(`Design not saved: ${err instanceof Error ? err.message : String(err)}`)
+      }
+    }
     const key = state.active_preset ?? 'custom'
     let partitions
     try {
@@ -181,9 +196,10 @@ export default function App() {
     } catch {
       partitions = undefined
     }
-    const name = catalog?.presets.find((p) => p.id === state.active_preset)?.name ?? 'Untitled bench'
+    const name =
+      catalog?.presets.find((p) => p.id === state.active_preset)?.name ?? design?.name ?? 'Untitled bench'
     const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'bench'
-    downloadText(`${slug}.tessera.json`, JSON.stringify(buildProject(state, name, partitions), null, 2))
+    downloadText(`${slug}.tessera.json`, JSON.stringify(buildProject(state, name, partitions, workspace), null, 2))
   }
 
   const openProject = (file: File) =>
@@ -194,7 +210,20 @@ export default function App() {
         window.localStorage.setItem(partitionsKey('custom'), JSON.stringify(project.partitions))
         window.dispatchEvent(new Event(PARTITIONS_EVENT))
       }
-      setState(await benchApi.getState())
+      const snap = await benchApi.getState()
+      setState(snap)
+      setDesign((await benchApi.getDesign()).design)
+    })
+
+  const placeDesign = (refs?: string[]) =>
+    runAction('place design', async () => {
+      const res = await benchApi.placeDesign(refs)
+      setState(res.state)
+      setDesign(res.design)
+      if (res.routing && !res.routing.success) {
+        const failed = res.routing.failed.map(([net]) => net)
+        setErrorBanner(`Placed, but ${failed.length} net(s) did not route: ${failed.slice(0, 6).join(', ')}`)
+      }
     })
 
   const runAudit = () => {
@@ -285,6 +314,28 @@ export default function App() {
         <div className="flex-1 flex items-center justify-center text-sm font-mono text-panel-400">
           Connecting to Tessera BenchBackend daemon...
         </div>
+      ) : activeView === 'design' ? (
+        <DesignView
+          catalog={catalog}
+          state={state}
+          design={design}
+          busy={busyAction !== null}
+          onImport={() => setImportOpen(true)}
+          onPlace={placeDesign}
+          onSettings={(settings) =>
+            runAction('design settings', async () => {
+              setDesign((await benchApi.updateDesignSettings(settings)).design)
+            })
+          }
+          onClear={() =>
+            runAction('clear design', async () => {
+              await benchApi.clearDesign()
+              setDesign(null)
+              setState(await benchApi.getState())
+            })
+          }
+          onDownloadDeck={() => benchApi.getDesignDeck()}
+        />
       ) : activeView === 'floorplan' ? (
         <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
       ) : activeView === 'schematic' ? (
@@ -318,12 +369,19 @@ export default function App() {
           onClose={() => setImportOpen(false)}
           onReference={setReference}
           onSimulate={(deck, files) => void simulateDeck(deck, files)}
-          onPlaceTiles={(placements) =>
-            runAction('import tiles', async () => {
-              for (const p of placements) await benchApi.placeTile(p.bay, p.part)
-              setState(await benchApi.getState())
-            })
-          }
+          onImported={(d) => {
+            setDesign(d)
+            void benchApi.getState().then(setState)
+          }}
+          onPlaceDesign={() => {
+            setImportOpen(false)
+            setActiveView('floorplan')
+            placeDesign()
+          }}
+          onOpenDesign={() => {
+            setImportOpen(false)
+            setActiveView('design')
+          }}
         />
       )}
 

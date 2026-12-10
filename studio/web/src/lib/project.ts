@@ -22,9 +22,18 @@ export interface TesseraProject {
   partitions?: PartitionState
   /** Bench supply (current limit, soft start, expected transients). A bench setting, not circuit. */
   supply?: SupplySettings
+  /** Board profile the project was built on (`tessera-24`, `rev1`); restored before the tiles. */
+  board_profile?: string
+  /** Imported design pipeline workspace: design IR, part-class overrides, rails, placement (ADR-002). */
+  design?: Record<string, unknown> | null
 }
 
-export function buildProject(state: BoardStateSnapshot, name: string, partitions?: PartitionState): TesseraProject {
+export function buildProject(
+  state: BoardStateSnapshot,
+  name: string,
+  partitions?: PartitionState,
+  design?: Record<string, unknown> | null,
+): TesseraProject {
   const rails: TesseraProject['rails'] = {}
   for (const [bay, map] of Object.entries(state.bay_rails)) {
     rails[bay] = {}
@@ -44,6 +53,8 @@ export function buildProject(state: BoardStateSnapshot, name: string, partitions
     nets: state.nets.map((n) => ({ ...n })),
     partitions,
     supply: state.supply?.settings,
+    board_profile: state.board_profile,
+    ...(design ? { design } : {}),
   }
 }
 
@@ -61,7 +72,10 @@ export function parseProject(text: string): TesseraProject {
  */
 export async function applyProject(p: TesseraProject, state: BoardStateSnapshot | null): Promise<void> {
   if (state?.power_enabled || state?.estop_latched) throw new Error('De-energize before opening a project.')
+  // Older projects carry no profile: they were built on whatever board was active, so keep it.
+  if (p.board_profile && p.board_profile !== state?.board_profile) await benchApi.setBoardProfile(p.board_profile)
   await benchApi.resetBoard()
+  if (p.design) await benchApi.restoreDesign(p.design)
   for (const [bay, part] of Object.entries(p.tiles)) await benchApi.placeTile(bay, part)
   for (const [bay, map] of Object.entries(p.rails)) {
     for (const [rail, r] of Object.entries(map)) await benchApi.setRail(bay, rail, r.v, r.ocp_a)

@@ -3,7 +3,7 @@ import { Activity, FileDown, FileUp, FolderOpen, OctagonX, RotateCcw } from 'luc
 import type { BackendMode, BoardStateSnapshot, PresetSummary } from '../../types/bench'
 import { isCircuitLocked, systemStatus, type SystemStatus } from '../../lib/safety'
 
-export type StudioView = 'macro' | 'schematic' | 'floorplan' | 'instruments'
+export type StudioView = 'design' | 'macro' | 'schematic' | 'floorplan' | 'instruments'
 
 interface StudioHeaderProps {
   state: BoardStateSnapshot | null
@@ -17,7 +17,7 @@ interface StudioHeaderProps {
   onClearEstop: () => void
   busyAction: string | null
   onOpenProject: (file: File) => void
-  onSaveProject: () => void
+  onSaveProject: () => void | Promise<void>
   onImport: () => void
 }
 
@@ -43,6 +43,7 @@ const PILL: Record<SystemStatus, { label: string; className: string }> = {
 const MODES: BackendMode[] = ['SIMULATED', 'HYBRID', 'HARDWARE']
 
 const DOC_TABS: Array<{ id: StudioView; num: string; label: string; meta?: string }> = [
+  { id: 'design', num: '0', label: 'Design', meta: 'imported' },
   { id: 'macro', num: '1', label: 'System Macro Sheet', meta: 'read-only' },
   { id: 'schematic', num: '2', label: 'Sub-CCT Schematic' },
   { id: 'floorplan', num: '3', label: 'Floorplan' },

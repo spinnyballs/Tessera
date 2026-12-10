@@ -22,6 +22,12 @@ virtual-bench/
 │   ├── spice_backannotate.py    # Route-to-SPICE parasitic back-annotation exporter (RouteAllocation -> .subckt)
 │   ├── spice_sim.py             # Batch ngspice simulations (Op-Amp Rf parasitics, I2C CH446Q vs CB3Q, Stage1->Stage2 PSRR replay)
 │   ├── supply.py                # CV/CC bench supply power-up model, soft start, expected-transient rules
+│   ├── deck_runner.py           # Sandboxed batch ngspice run of imported decks (0.10 stage 1)
+│   ├── spice_expr.py            # Safe SPICE .param/.func expression evaluator (no eval)
+│   ├── design_ir.py             # Design IR: SPICE + KiCad parsers, subckt flattening, deck writer (0.10 stage 2)
+│   ├── pin_maps.py              # Per-tile symbol-pin -> tile-pin maps, aliases, SPICE pin order, MCU GPIO pool
+│   ├── design_map.py            # Part classes (tile/passive/parasitic/instrument/blank...) and electrical nets
+│   ├── placer.py                # Places a mapped design on a board profile: bays, RC banks, taps, rails, nets
 │   ├── fuzzer.py                # 2-port impedance-corrected co-simulation + coarse-to-fine adaptive ngspice fuzzer
 │   └── bench_api.py             # MCP-ready VirtualBench controller + agent session demo
 ├── scripts/
@@ -29,7 +35,8 @@ virtual-bench/
 ├── results/
 │   └── benchmark_results.json   # Consolidated numerical results & waveforms
 └── tests/
-    └── test_virtual_bench.py    # End-to-end pytest suite
+    ├── test_virtual_bench.py    # End-to-end pytest suite
+    └── test_design_import.py    # Design IR, pin maps, mapping and placement (0.10 stage 2)
 ```
 
 ## Quick Start
