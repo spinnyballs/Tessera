@@ -1,6 +1,6 @@
 # ADR-003: Passive Tiles and Loop-Local Passives
 
-- **Status:** Accepted (PR #62); §4b loop-part options added in PR #64
+- **Status:** Accepted (PR #62); §4b loop-part options and project tiles added in PR #64
 - **Date:** 2026-12-10
 - **Scope:** Tile library (Phase 1.2 hardware), virtual-bench twin (`spec.py`, `design_map.py`, `partitioner.py`, `placer.py`, `subcct_deck.py`, `erc.py`), Studio Design tab, Phase 3 swapper
 - **Related:** [ADR-001](ADR-001-architecture-baseline.md) (tile schema, fabric), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (import pipeline, dual-fan findings), check deck in [`designs/passive-tiles/`](designs/passive-tiles/README.md)
@@ -197,8 +197,34 @@ an analog-switch `SwitchModel`), so matrix and ideal decks include the switch's 
 ### 4b. Where loop parts go: options and recommendation
 
 Roshan's follow-ups (2026-12-10) worked through this in steps. The short version: keep every IC tile
-the same for every design, and put the loop parts on a separate small board that sits **on top of**
-the IC tile, not in another bay and not on the matrix.
+the same for every design, put the loop parts on a separate small board that sits **on top of** the IC
+tile (not in another bay and not on the matrix), and have a person assemble that combination once per
+project so the robot only ever sees one finished tile.
+
+#### Primary workflow: human-assembled project tiles
+
+Full automation starts after a short human setup step, which is fine for the goal (Roshan,
+2026-12-10):
+
+1. **Simulate.** The digital run (import, partition, Δ audit) shows which ICs need their loop parts
+   kept local (§1 rule).
+2. **Build sheet.** Studio prints one line per such IC: which universal IC tile, which loop cell or
+   blade (options A and C below), and every part value, with low-value parts on the cell nearest the IC.
+3. **Assemble once.** The user puts the IC tile and its loop board together and fixes them with a latch,
+   clip or screw, so the pair cannot separate or rock. One cell or one blade, never a multi-layer stack.
+4. **Register.** Studio writes a **project tile** record into the combination's ID chip and the
+   project: a new tile ID, what it is made of (IC tile, loop board, topology, values), its height and
+   footprint, and the date. From then on the placer, the twin and the robot treat it as **one tile**
+   with that height and footprint.
+5. **Check before power.** Before ENERGIZE the bench reads the ID chip and measures the combination
+   through the matrix (DC gain with the AWG and a scope tap, or resistance between the loop pins). A
+   result outside its recorded tolerance blocks ENERGIZE.
+6. **Reuse.** A project tile can be used in later projects. Changing any part means registering it
+   again, which issues a new ID, so old results never point at a changed tile.
+
+This removes stacking from the robot's job, avoids the instability of tall stacks (the person fixes
+the pair), and keeps the matrix out of every loop. The options below are the building blocks for the
+loop board; multi-layer stacks and carriers become fallbacks.
 
 #### The common base: a universal IC tile with a top header
 
@@ -316,9 +342,10 @@ Things a tall tile needs:
 | | Bays per loop | Presets without a swap | Contacts in the loop | Fits 1U | Best for |
 | :-- | :-- | :-- | :-- | :-- | :-- |
 | On-tile parts (§4) | 1 | §4a switches | none | yes | high-volume tiles; not universal |
-| **A. Preset cell** | 1 (IC only) | no | 1 | yes | the common case |
-| A. General cells, stacked | 1 (IC only) | jumpers | 1 per layer | 4–6 pins | unusual topologies, ≤ 4 layers |
-| B. 2U carrier, IC on top | 2 | 2–3 by DIP/rotary | 1 | carrier is 2U | spare bays, gain/bandwidth trials |
+| **Project tile** (IC + preset cell or blade, latched, registered) | 1 | per blade | 1 | yes (taller) | the default |
+| A. Preset cell, loose | 1 (IC only) | no | 1 | yes | quick trials before registering |
+| A. General cells, stacked | 1 (IC only) | jumpers | 1 per layer | 4–6 pins | fallback: odd topologies, ≤ 4 layers |
+| B. 2U carrier, IC on top | 2 | 2–3 by DIP/rotary | 1 | carrier is 2U | fallback: spare bays, gain/bandwidth trials |
 | **C. Blade** | 1 (IC only) | several by DIP/rotary | 1 | yes (stands up) | many parts or presets |
 | Through the matrix (today) | 1 + passive bays | — | `130 Ω`, `~110 pF` per node | — | never for loop parts |
 
@@ -326,13 +353,13 @@ Things a tall tile needs:
 
 1. Build every analog IC tile as a **universal tile with a top header** (classes above). Nothing else
    works without it.
-2. **Preset loop cells (A)** for common topologies: inverting, non-inverting, TIA, integrator,
-   3-op-amp INA. SMT, same footprint as the IC tile, one layer.
-3. **Blade (C)** when a loop needs more parts or switchable presets. Prefer it to stacking many
-   general cells: one contact instead of many, and more room.
-4. **General cells (A)** for odd cases, at most about 4 layers, low-value parts at the bottom.
-5. **Carrier (B)** stays available for gain and bandwidth trials when bays are spare.
-6. The combined loop tiles of §4 become optional, and §4a's switched values move onto cells and
+2. **Project tiles are the default:** after simulation, the user assembles each loop IC with one
+   **preset cell** (common topologies: inverting, non-inverting, TIA, integrator, 3-op-amp INA) or one
+   **blade** (many parts or switchable presets), latches it and registers it.
+3. **Fallbacks:** loose preset cells for quick trials before registering; general stacked cells, at
+   most about 4 layers with low-value parts at the bottom, for odd topologies; the 2U carrier when bays
+   are spare and a design wants gain or bandwidth trials.
+4. The combined loop tiles of §4 become optional, and §4a's switched values move onto cells and
    blades.
 
 ### 5. Studio tells the user what to insert and checks it
@@ -374,7 +401,11 @@ Code changes are follow-up work, not part of this ADR.
   `POGO_CONTACT` parasitics per layer, not back-annotated routes.
 - **`erc.py`:** `LOOP_PASSIVE_ROUTED` (warning: a loop-local passive on the matrix),
   `PASSIVE_MATRIX_RATIO` (warning: §1 sensitivity), `CAP_POLARITY`, `PASSIVE_VALUE_RANGE`.
-- **Studio:** load sheet and passive check (§5).
+- **Studio:** load sheet and passive check (§5); the **build sheet** for loop ICs (§4b); a
+  **project-tile record** (tile ID, parent IC tile and header class, loop board and topology, part
+  values and tolerances, height, footprint, expected check result, registration date) stored in the
+  ID chip and the project file and served in the catalog like any tile; registration and
+  re-registration in the Design tab; the pre-energize check against the record.
 
 ## Dual-fan check (`tessera-24`)
 
@@ -392,12 +423,12 @@ With this ADR (hand count, not yet run through the placer):
 | S1 | 5 | INA tile (2U), LM358, 2 × PT-S4 (the two reference dividers with their `1 µF` caps on `GND`) | 3 (thermocouple filter) | none |
 | S2 | 3 | current-sense amp, op-amp loop tile (2U) for the TIA | 6 (anti-alias filters) | none |
 
-With the recommended option (§4b: universal IC tiles, preset loop cells; hand count):
+With the recommended option (§4b: universal IC tiles assembled into project tiles; hand count):
 
 | Sub-CCT | Analog bays | What uses them | RC banks | Loop passives on the matrix |
 | :-- | :-- | :-- | :-- | :-- |
-| S1 | 4 | quad op-amp tile + INA preset cell on top, LM358, 2 × PT-S4 | 3 | none |
-| S2 | 2 | current-sense amp, OPA172 tile + TIA preset cell on top | 6 | none |
+| S1 | 4 | INA project tile (quad op-amp + INA preset cell), LM358, 2 × PT-S4 | 3 | none |
+| S2 | 2 | current-sense amp, TIA project tile (OPA172 + TIA preset cell) | 6 | none |
 
 With 2U carriers (§4b option B) instead, each loop costs one more bay: S1 5, S2 3, total 8.
 
