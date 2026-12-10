@@ -41,3 +41,19 @@ Same deck, all nets ideal, with an analog switch (`9.5 Ω`, `16 pF` each side) a
 
 Without the matrix's bus capacitance the switch does not destabilize the loop; it only costs gain
 where its resistance is comparable to the part it selects.
+
+## Stackable loop adapter (§4b)
+
+`ina_stack_check.cir`: the INA on a universal quad op-amp tile with all seven resistors on a stacked
+adapter. Each op-amp pin and `REF` crosses one stacking contact (series R + L, C on each side); the
+output still goes through the bay pin and matrix to a scope tap.
+
+| Contact per pin | `out_avg` | `out_pp` |
+| :-- | --: | --: |
+| none (as drawn) | 2.315881 V | < 1 nV |
+| `30 mΩ`, `2.5 nH`, `1.5 pF` (`POGO_CONTACT`) | 2.315881 V | < 1 nV |
+| `100 mΩ`, `10 nH`, `5 pF` | 2.315882 V | < 1 nV |
+| `1 Ω`, `30 nH`, `15 pF` | 2.315897 V | < 1 nV |
+
+Against the matrix case above (`2.0095 V`, `6 mV pp`), the stack is indistinguishable from the drawn
+circuit with this op-amp model.

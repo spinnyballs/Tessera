@@ -1,6 +1,6 @@
 # ADR-003: Passive Tiles and Loop-Local Passives
 
-- **Status:** Proposed
+- **Status:** Accepted (PR #62); §4b stackable loop adapters added in a follow-up PR
 - **Date:** 2026-12-10
 - **Scope:** Tile library (Phase 1.2 hardware), virtual-bench twin (`spec.py`, `design_map.py`, `partitioner.py`, `placer.py`, `subcct_deck.py`, `erc.py`), Studio Design tab, Phase 3 swapper
 - **Related:** [ADR-001](ADR-001-architecture-baseline.md) (tile schema, fabric), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (import pipeline, dual-fan findings), check deck in [`designs/passive-tiles/`](designs/passive-tiles/README.md)
@@ -194,6 +194,73 @@ reads it back.
 **Twin.** `TileDef` gains `options`: per position, the values and the switch model (`DIP_SWITCH` or
 an analog-switch `SwitchModel`), so matrix and ideal decks include the switch's R and C.
 
+### 4b. Stackable loop adapters keep IC tiles universal (preferred)
+
+Roshan's follow-up (2026-12-10): putting loop passives on the IC tile (§4) makes every IC tile
+design-specific, so the library would need a version per topology. Correct: on-tile sockets fix the
+values problem but not the topology problem. The fix is to split the two:
+
+- **Universal IC tile.** The IC tile has no loop passives. Besides its bay pins, it brings every IC
+  pin up to a **stack header** on its top face. Used without an adapter it is the tile we have today.
+- **Loop adapter.** A single-footprint board that seats on top of the IC tile and carries the loop
+  passives and the topology (inverting, non-inverting, TIA, integrator, Sallen-Key, 3-op-amp INA).
+  The loop's internal nodes (summing node, gain network) stay on the adapter; only the circuit's
+  inputs and output go down to the bay pins and the matrix. The adapter takes no bay.
+
+**Stacking contacts are negligible, the matrix is not.** Checked with
+[`ina_stack_check.cir`](designs/passive-tiles/ina_stack_check.cir): the dual-fan INA on a universal
+quad op-amp tile, all seven resistors on the adapter, each op-amp pin crossing one stacking contact,
+the output still leaving through the bay and matrix to a scope tap.
+
+| Case | Contact per pin | Gain vs as drawn | Settled ripple |
+| :-- | :-- | --: | --: |
+| As drawn | — | — | < 1 nV |
+| Pogo stack (`POGO_CONTACT` in `spec.py`) | `30 mΩ`, `2.5 nH`, `1.5 pF` each side | `0.00 %` | < 1 nV |
+| Worn spring contact | `100 mΩ`, `10 nH`, `5 pF` | `0.00 %` | < 1 nV |
+| Deliberately pessimistic | `1 Ω`, `30 nH`, `15 pF` | `+0.002 %` | < 1 nV |
+| Loop through the matrix (today, [`ina_matrix_check.cir`](designs/passive-tiles/ina_matrix_check.cir)) | `130 Ω`, `~110 pF` per node | `−46 %` | `6 mV pp`, sustained |
+
+The op-amp model is the one-pole macro from the dual-fan deck. A real OPA172 has more phase lag near
+`10 MHz`, so the absolute margins will be smaller, but the comparison holds: the matrix adds two orders
+more series resistance and capacitance than a stack contact.
+
+**Standard footprints.** Adapters key to a **header class**, not to a part: `OPAMP1` (single,
+SOIC-8 pinout), `OPAMP2` (dual), `OPAMP4` (quad), `INA` (integrated INA with `RG` pins). Each class
+fixes the top-header pinout, so one adapter works on any IC tile of that class (OPA172 or LM358 on
+`OPAMP2`, OPA4172 on `OPAMP4`). The header carries every IC pin plus `GND`, `VPOS`, `VNEG` and the
+ID line. A 2U adapter may span a bay and its `span_2u_partner` to join two 1U IC tiles, but the
+default for multi-amp loops (the INA) is a quad op-amp tile under one adapter.
+
+**Contacts and retention.** Spring pads on the IC tile's top face and flat gold pads under the
+adapter, the same `POGO_CONTACT` part used tile-to-bay, so the twin needs no new contact model.
+Retention uses the tiles' chamfered magnet scheme, sized weaker than the bay's hold, so lifting the
+adapter never lifts the IC tile.
+
+**Height and the Phase 3 robot.** Adapter board `1.6 mm` plus parts lying flat: the whole stack stays
+under the `12 mm` limit from §2. The robot treats an adapter as its own pick: a vacuum or top pick on
+the adapter (which the weaker magnets allow), then a separate pick for the IC tile if it also changes.
+The AprilTag moves to a tile edge (already required in §6) so a seated adapter does not hide it; each
+adapter has its own tag on its top face.
+
+**ID chip.** Each adapter carries an `AT21CS01` on the stack header's ID line, shared 1-Wire with the
+IC tile's own ID chip (each has a unique ROM ID). The bench reads the whole stack before ENERGIZE:
+tile, adapter class, topology, and for SMT adapters the values. A missing or wrong-class adapter blocks
+ENERGIZE.
+
+**Values.** An adapter is socketed THT (§2 ranges) or SMT (§3 rules), and may use §4a switches. The
+INA adapter keeps `RD1`–`RD4` as an SMT matched set with `RF1`, `RF2`, `RG` socketed.
+
+**Studio.** The load sheet shows each stack as bay → IC tile → adapter (class, topology, ID) →
+positions and values. The placer seats a loop's amplifier on a universal tile of the right header
+class and its loop-local passives on an adapter on that tile; the matrix deck models each loop pin
+as one `POGO_CONTACT` instead of a routed net. A design whose loop topology has no adapter gets a
+generic socketed adapter for that class (positions between every pair of header pins it needs) or
+is flagged for a custom adapter.
+
+**Where this leaves §4 and §4a.** The stackable adapter is the default home for loop-local passives.
+The combined loop tiles of §4 become optional (SMT-only builds where a single board is cheaper), and
+§4a's switched values move onto adapters.
+
 ### 5. Studio tells the user what to insert and checks it
 
 For every passive and loop tile, the Design tab gets a **load sheet**: bay, position, value,
@@ -217,7 +284,8 @@ do not hide it.
 
 Code changes are follow-up work, not part of this ADR.
 
-- **`spec.py`:** `PT_Q4`, `PT_S4`, `PT_G4` `TileDef`s (`1U-Passive`, `±15 V` pins), loop tiles
+- **`spec.py`:** `PT_Q4`, `PT_S4`, `PT_G4` `TileDef`s (`1U-Passive`, `±15 V` pins), a `header_class`
+  on IC tiles and `AdapterDef`s for loop adapters (§4b), optional combined loop tiles
   (`OPAMP_LOOP_2U`, `INA_3OA_2U`), and a `SOCKET_THT` parasitic model (`10 mΩ`, `1 pF`, `7 nH`).
 - **`design_map.py`:** a `loop_local` flag on passives (§1 rule), and a `prefer_smt` flag from the
   §3 rules.
@@ -248,7 +316,14 @@ With this ADR (hand count, not yet run through the placer):
 | S1 | 5 | INA tile (2U), LM358, 2 × PT-S4 (the two reference dividers with their `1 µF` caps on `GND`) | 3 (thermocouple filter) | none |
 | S2 | 3 | current-sense amp, op-amp loop tile (2U) for the TIA | 6 (anti-alias filters) | none |
 
-Analog bays drop from 11 to 8 and both Sub-CCTs still fit the `9A` budget, leaving room for the
+With stackable adapters (§4b, hand count):
+
+| Sub-CCT | Analog bays | What uses them | RC banks | Loop passives on the matrix |
+| :-- | :-- | :-- | :-- | :-- |
+| S1 | 4 | quad op-amp tile + INA adapter, LM358, 2 × PT-S4 | 3 | none |
+| S2 | 2 | current-sense amp, OPA172 tile + TIA adapter | 6 | none |
+
+With combined loop tiles analog bays drop from 11 to 8; with adapters, to 6. In both cases the Sub-CCTs still fit the `9A` budget, leaving room for the
 anti-alias filters to move from banks to two PT-S4 tiles if bank values turn out too coarse. The
 PASSIVE_RC_PAIR tiles today are mostly half-empty because their R and C slots are fixed; any-part
 positions and `GND`-pad returns account for most of the saving.
