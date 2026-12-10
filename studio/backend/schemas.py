@@ -131,6 +131,8 @@ class BoardStateSnapshot(BaseModel):
     estop_latched: bool
     estop_reason: Optional[str] = None
     active_preset: Optional[str] = None
+    #: Imported design (and Sub-CCT) currently loaded on the board, if any (ADR-002 pipeline)
+    active_design: Optional[str] = None
     sim_busy: bool = False
     sim_active_job: Optional[str] = None
     seated_tiles: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
@@ -187,3 +189,25 @@ class CatalogResponse(BaseModel):
 class WSMessage(BaseModel):
     type: Literal["state_snapshot", "event", "sim_status"]
     payload: Dict[str, Any]
+
+
+class DesignImportRequest(BaseModel):
+    """Import a design into the pipeline workspace (ADR-002 stage 2, issue #44)."""
+
+    main: str = Field(..., min_length=1, max_length=128, description="Main file name, a key of `files`")
+    files: Dict[str, str] = Field(..., min_length=1, max_length=16, description="Deck / netlist plus .include/.lib files")
+    kind: Optional[str] = Field(default=None, description="spice or kicad (default: from the file extension)")
+
+
+class DesignSettingsRequest(BaseModel):
+    overrides: Optional[Dict[str, str]] = Field(default=None, description="part or instance ref -> part class")
+    rail_voltages: Optional[Dict[str, float]] = Field(default=None, description="rail net -> DC level (V)")
+
+
+class DesignPlaceRequest(BaseModel):
+    refs: Optional[List[str]] = Field(default=None, description="Parts to place (default: the whole design)")
+    apply: bool = Field(default=True, description="Load the placement onto the board and route it")
+
+
+class DesignRestoreRequest(BaseModel):
+    workspace: Dict[str, Any]

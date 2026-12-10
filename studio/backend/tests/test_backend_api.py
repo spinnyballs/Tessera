@@ -509,3 +509,75 @@ def test_spice_run_reports_ngspice_failures(board_profile):
     assert res.status_code == 422
     assert "did not converge" in res.json()["detail"]
     assert client.get("/api/state").json()["sim_busy"] is False
+
+
+# ---------------------------------------------------------------------------
+# ADR-002 stage 2 (#44): design IR import, auto placement and wiring
+# ---------------------------------------------------------------------------
+
+DUAL_FAN_DECK = REPO_ROOT / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
+
+
+def _import_dual_fan(client: TestClient) -> dict:
+    r = client.post(
+        "/api/design/import",
+        json={"main": "dual_fan_demo.cir", "files": {"dual_fan_demo.cir": DUAL_FAN_DECK.read_text(encoding="utf-8")}},
+    )
+    assert r.status_code == 200, r.text
+    return r.json()["design"]
+
+
+def test_design_import_place_and_workspace_round_trip(board_profile):
+    client = _make_client()
+    assert client.get("/api/design").json() == {"design": None}
+    assert client.post("/api/design/place", json={}).status_code == 400
+
+    view = _import_dual_fan(client)
+    assert view["summary"]["top_level_parts"] == 50
+    assert view["map"]["summary"]["classes"]["TILE"] == 16
+    assert client.get("/api/state").json()["active_design"] is None
+
+    r = client.post("/api/design/place", json={"apply": True})
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["routing"]["success"], body["routing"]["failed"]
+    assert body["erc"]["passed"], body["erc"]["errors"]
+    assert body["state"]["active_design"] == "dual_fan_demo"
+    assert body["state"]["seated_tiles"], "placement put no tiles on the board"
+    assert body["design"]["placement"]["profile"] == board_profile
+
+    deck = client.get("/api/design/deck").json()
+    assert deck["deck"].lower().rstrip().endswith(".end")
+
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    assert ws["format"] == "tessera.design_workspace"
+
+    # Restore into a fresh daemon (what "Open project" does).
+    other = _make_client()
+    r = other.put("/api/design/workspace", json={"workspace": ws})
+    assert r.status_code == 200, r.text
+    assert r.json()["design"]["map"]["summary"] == view["map"]["summary"]
+
+    assert client.delete("/api/design").json() == {"design": None}
+    assert client.get("/api/state").json()["active_design"] is None
+
+
+def test_design_settings_overrides(board_profile):
+    client = _make_client()
+    view = _import_dual_fan(client)
+    tile = next(p for p in view["map"]["parts"] if p["cls"] == "TILE")
+    r = client.post("/api/design/settings", json={"overrides": {tile["ref"]: "SIM_ONLY"}, "rail_voltages": {"v3v3": 3.3}})
+    assert r.status_code == 200, r.text
+    part = next(p for p in r.json()["design"]["map"]["parts"] if p["ref"] == tile["ref"])
+    assert part["cls"] == "SIM_ONLY" and part["override"]
+    assert client.post("/api/design/settings", json={"overrides": {tile["ref"]: "NOPE"}}).status_code == 400
+
+
+def test_design_place_refused_while_energized(board_profile):
+    client = _make_client()
+    _import_dual_fan(client)
+    assert client.post("/api/design/place", json={}).status_code == 200
+    # Hard power-up of the placed design hits the 5 A supply limit (bulk caps); soft start avoids the trip.
+    assert client.post("/api/supply", json={"soft_start": True, "ramp_ms": 5.0}).status_code == 200
+    assert client.post("/api/energize").json()["result"]["energized"] is True
+    assert client.post("/api/design/place", json={}).status_code == 409

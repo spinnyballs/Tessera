@@ -1,0 +1,107 @@
+"""The imported design kept by the Studio daemon (ADR-002 pipeline workspace).
+
+One workspace per daemon: the design IR, the user's part-class overrides and rail levels, and the
+latest placement. It is saved inside ``*.tessera.json`` (``project.design``) and restored on open,
+so the whole pipeline is reproducible from the project file.
+"""
+
+from __future__ import annotations
+
+import re
+from typing import Any, Dict, List, Optional
+
+from virtual_bench.design_ir import Design, parse_kicad_design, parse_spice_design
+from virtual_bench.design_map import PART_CLASSES, DesignMap, map_design
+from virtual_bench.placer import Placement, place_parts
+from virtual_bench.spec import BoardSpec
+
+WORKSPACE_FORMAT = "tessera.design_workspace"
+WORKSPACE_VERSION = 1
+
+
+class DesignWorkspace:
+    def __init__(self, name: str, design: Design) -> None:
+        self.name = name
+        self.design = design
+        self.overrides: Dict[str, str] = {}
+        self.rail_voltages: Dict[str, float] = {}
+        self.placement: Optional[Placement] = None
+        self._map: Optional[DesignMap] = None
+
+    # ------------------------------------------------------------------ build
+    @classmethod
+    def from_files(cls, main_name: str, files: Dict[str, str], kind: Optional[str] = None) -> "DesignWorkspace":
+        if main_name not in files:
+            raise ValueError(f"Main file '{main_name}' is not in the upload.")
+        k = kind or ("kicad" if main_name.lower().endswith(".net") else "spice")
+        if k == "kicad":
+            design = parse_kicad_design(main_name, files[main_name])
+        elif k == "spice":
+            design = parse_spice_design(main_name, files)
+        else:
+            raise ValueError(f"Unknown design kind '{kind}' (spice or kicad).")
+        name = re.sub(r"\.(cir|sp|spice|subckt|net|ckt)$", "", main_name, flags=re.I) or "design"
+        return cls(name, design)
+
+    @property
+    def dmap(self) -> DesignMap:
+        if self._map is None:
+            self._map = map_design(self.design, overrides=self.overrides, rail_voltages=self.rail_voltages)
+        return self._map
+
+    def update_settings(self, overrides: Optional[Dict[str, str]] = None,
+                        rail_voltages: Optional[Dict[str, float]] = None) -> None:
+        if overrides is not None:
+            bad = {k: v for k, v in overrides.items() if v and v.upper() not in PART_CLASSES}
+            if bad:
+                raise ValueError(f"Unknown part class(es): {bad}. Use one of {', '.join(PART_CLASSES)}.")
+            self.overrides = {k: v.upper() for k, v in overrides.items() if v}
+        if rail_voltages is not None:
+            self.rail_voltages = {k: float(v) for k, v in rail_voltages.items()}
+        self._map = None
+        self.placement = None
+
+    def place(self, spec: BoardSpec, refs: Optional[List[str]] = None) -> Placement:
+        self.placement = place_parts(self.dmap, spec, refs)
+        return self.placement
+
+    # ------------------------------------------------------------------ views
+    def view(self) -> Dict[str, Any]:
+        dm = self.dmap
+        return {
+            "name": self.name,
+            "summary": self.design.summary(),
+            "report": [r.to_dict() for r in self.design.report] + [i.to_dict() for i in dm.issues],
+            "map": dm.to_dict(),
+            "overrides": dict(self.overrides),
+            "rail_voltages": dict(self.rail_voltages),
+            "placement": self.placement.to_dict() if self.placement else None,
+        }
+
+    def deck(self) -> str:
+        return self.design.to_spice()
+
+    # ------------------------------------------------------------------ persistence
+    def to_dict(self) -> Dict[str, Any]:
+        return {
+            "format": WORKSPACE_FORMAT,
+            "version": WORKSPACE_VERSION,
+            "name": self.name,
+            "design": self.design.to_dict(),
+            "overrides": dict(self.overrides),
+            "rail_voltages": dict(self.rail_voltages),
+            "placement": self.placement.to_dict() if self.placement else None,
+        }
+
+    @classmethod
+    def from_dict(cls, d: Dict[str, Any]) -> "DesignWorkspace":
+        if d.get("format") != WORKSPACE_FORMAT:
+            raise ValueError("Not a Tessera design workspace (missing format 'tessera.design_workspace').")
+        if int(d.get("version", 0)) > WORKSPACE_VERSION:
+            raise ValueError(f"Design workspace version {d.get('version')} is newer than this Studio reads.")
+        ws = cls(str(d.get("name", "design")), Design.from_dict(d["design"]))
+        ws.overrides = {k: str(v) for k, v in (d.get("overrides") or {}).items()}
+        ws.rail_voltages = {k: float(v) for k, v in (d.get("rail_voltages") or {}).items()}
+        if d.get("placement"):
+            ws.placement = Placement.from_dict(d["placement"])
+        return ws

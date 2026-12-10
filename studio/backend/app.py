@@ -16,6 +16,10 @@ from .schemas import (
     CatalogResponse,
     ConnectNetRequest,
     BoardProfileRequest,
+    DesignImportRequest,
+    DesignPlaceRequest,
+    DesignRestoreRequest,
+    DesignSettingsRequest,
     EstopRequest,
     FuzzerRequest,
     LogicAnalyzerRequest,
@@ -232,6 +236,66 @@ def create_app(
     async def run_spice_deck(req: SpiceRunRequest) -> Dict[str, Any]:
         try:
             return await active_backend.run_spice_deck(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    # ------------------------------------------------------------------
+    # Design import pipeline (ADR-002)
+    # ------------------------------------------------------------------
+
+    @app.post("/api/design/import")
+    async def import_design(req: DesignImportRequest) -> Dict[str, Any]:
+        try:
+            return {"design": await active_backend.import_design(req)}
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/design")
+    async def get_design() -> Dict[str, Any]:
+        try:
+            return await active_backend.get_design()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.delete("/api/design")
+    async def clear_design() -> Dict[str, Any]:
+        try:
+            return await active_backend.clear_design()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/settings")
+    async def update_design_settings(req: DesignSettingsRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.update_design_settings(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/place")
+    async def place_design(req: Optional[DesignPlaceRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.place_design(req or DesignPlaceRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/design/deck")
+    async def design_deck() -> Dict[str, Any]:
+        try:
+            return await active_backend.design_deck()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/design/workspace")
+    async def export_design() -> Dict[str, Any]:
+        try:
+            return await active_backend.export_design()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.put("/api/design/workspace")
+    async def restore_design(req: DesignRestoreRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.restore_design(req)
         except Exception as exc:
             raise _translate_error(exc) from exc
 

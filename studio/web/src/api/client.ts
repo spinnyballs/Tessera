@@ -13,6 +13,7 @@ import type {
   SpiceRunResponse,
   SupplySettings,
 } from '../types/bench'
+import type { DesignPlaceResponse, DesignView } from '../types/design'
 
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
 const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
@@ -159,6 +160,20 @@ export const benchApi = {
       method: 'POST',
       body: JSON.stringify(payload),
     }),
+
+  // ---- Design import pipeline (ADR-002) ----
+  importDesign: (main: string, files: Record<string, string>, kind?: 'spice' | 'kicad') =>
+    apiFetch<{ design: DesignView }>('/api/design/import', { method: 'POST', body: JSON.stringify({ main, files, kind }) }),
+  getDesign: () => apiFetch<{ design: DesignView | null }>('/api/design'),
+  clearDesign: () => apiFetch<{ design: null }>('/api/design', { method: 'DELETE' }),
+  updateDesignSettings: (payload: { overrides?: Record<string, string>; rail_voltages?: Record<string, number> }) =>
+    apiFetch<{ design: DesignView }>('/api/design/settings', { method: 'POST', body: JSON.stringify(payload) }),
+  placeDesign: (refs?: string[]) =>
+    apiFetch<DesignPlaceResponse>('/api/design/place', { method: 'POST', body: JSON.stringify({ refs: refs ?? null, apply: true }) }),
+  getDesignDeck: () => apiFetch<{ name: string; deck: string }>('/api/design/deck'),
+  exportDesign: () => apiFetch<{ workspace: Record<string, unknown> | null }>('/api/design/workspace'),
+  restoreDesign: (workspace: Record<string, unknown>) =>
+    apiFetch<{ design: DesignView }>('/api/design/workspace', { method: 'PUT', body: JSON.stringify({ workspace }) }),
 
   captureLogicAnalyzer: (include_yosys_stats = false) =>
     apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', {

@@ -631,7 +631,7 @@ def _make_tile_library() -> Dict[str, TileDef]:
                 1: PinDef(1, "VIN", "PWR_HIGH_I", max_v=36.0, est_current_ma=3000.0),
                 2: PinDef(2, "SW_OUT", "PWR_HIGH_I", max_v=36.0, est_current_ma=3000.0),
                 3: PinDef(3, "PGND", "PWR_GND", max_v=0.3, est_current_ma=3000.0),
-                4: PinDef(4, "VOUT_SENSE", "PWR_HIGH_I", max_v=24.0, est_current_ma=3000.0),
+                4: PinDef(4, "VOUT_SENSE", "PWR_HIGH_I", max_v=24.0, est_current_ma=1.0, notes="Output voltage sense for the FB divider (carries no load current)"),
                 5: PinDef(5, "ENA", "CTRL_FB", max_v=12.0, est_current_ma=0.5, overvoltage_tolerant=True),
                 6: PinDef(6, "FB", "CTRL_FB", max_v=5.5, est_current_ma=0.2),
             },

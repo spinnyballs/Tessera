@@ -19,7 +19,7 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 - Sub-CCT assignments are stored in the browser (`localStorage`) until the project is saved to `*.tessera.json`.
 - The Δ audit **Live** column stays empty in SIMULATED mode; it needs a HYBRID or HARDWARE backend.
 - The macro sheet is read-only until the backend supports boundary coupling (0.10 stage 6, #48).
-- The import wizard only maps part values to catalog tiles: it drops dot-commands, flattens `.subckt`, ignores some element types and does not wire nets, and ngspice never runs the imported deck. The full pipeline (simulate as-is → design IR → auto-partition → reroute → boundary replay → recombine) is sub-phase 0.10, issues #43–#48, per [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md).
+- Imported designs are placed as one piece: parts that do not fit the board profile are listed as unplaced. Automatic splitting into Sub-CCTs, boundary replay and recombination are 0.10 stages 3–6 (#45–#48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
 - The `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3) until the one-board vs. three-module build is chosen.
 
 ## Quick Start
@@ -81,6 +81,13 @@ Sandbox: `.control`/`.endc`, `shell`/`system` lines and `*ng_script` files are r
 | `TESSERA_SPICE_TIMEOUT_S` | `600` | Wall clock per run (max 1800). The dual-fan reference deck takes about 2–3 min. |
 | `TESSERA_SPICE_MAX_OUTPUT_MB` | `512` | Raw waveform files + log. |
 | `TESSERA_SPICE_MAX_MEMORY_MB` | `2048` | ngspice memory (`RLIMIT_AS` on Linux/macOS, working set polled on Windows). |
+
+### Design Import: Design IR, Pin Maps, Auto Wiring (0.10 stage 2, #44)
+`POST /api/design/import` (`main`, `files`, optional `kind` = `spice` | `kicad`) parses a SPICE deck (with its `.include`/`.lib` files) or a KiCad `.net` into the **design IR** (`virtual_bench/design_ir.py`): every ngspice element letter, nested `.subckt` with parameters, `.param`/`.func` expressions (`spice_expr.py`, a safe evaluator, no `eval`), `.model`, analyses and `.meas`. Anything it cannot represent is listed in the import report; `.control` blocks are dropped with an error. The IR writes back to a deck that simulates the same as the original (checked on the dual-fan deck: all 51 `.meas` identical).
+
+`virtual_bench/design_map.py` then flattens the design down to parts Tessera can build and sorts every part into a class: `TILE` (matched to a catalog tile through `pin_maps.py`), `PASSIVE` (RC bank or passive pair), `ABSORBED` (already on a tile, e.g. the TPS5430 catch diode and FB divider), `PARASITIC` (ESR/DCR, stray pF), `SOURCE`/`OFFBOARD` (bench instruments: supply, AWG, DMM/SMU, e-load), `SUPPLY` (rail conditioning the bench rails replace), `SIM_ONLY` (test fixtures and behavioural stimuli) and `BLANK` (needs a custom tile). Nets are merged across ESR/DCR resistors and 0 V ammeters, rails get voltages from their names or sources, and each tile pin gets a function from the tile's pin map (symbol pin names first, then SPICE pin order, then the MCU GPIO pool). Class overrides and rail voltages: `POST /api/design/settings`.
+
+`POST /api/design/place` (`refs` optional, `apply` default true; blocked while energized) runs `virtual_bench/placer.py` on the active board profile: tiles into bays (2U spans, LM358 channel packing), MCU signals that leave the digital zone onto bridge pins, passives into RC banks (1 % decade match) or passive pairs, Kelvin sense split on shunts, instrument taps within the profile's budget, rails per bay; then it routes and runs ERC. `GET /api/design` returns the view, `GET /api/design/deck` the IR deck, `GET`/`PUT /api/design/workspace` the workspace that `*.tessera.json` stores (design IR, overrides, rails, placement; projects also store the board profile now). In Studio: **Import** → **Place & wire on the board**, or the **Design** tab.
 
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins

@@ -50,8 +50,13 @@ from virtual_bench.spice_sim import (  # noqa: E402
 )
 
 from .base import BenchBackend, BroadcastCallback
+from .design_workspace import DesignWorkspace
 from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
+    DesignImportRequest,
+    DesignPlaceRequest,
+    DesignRestoreRequest,
+    DesignSettingsRequest,
     BackendMode,
     BoardStateSnapshot,
     CatalogResponse,
@@ -283,6 +288,9 @@ class SimulatedBackend(BenchBackend):
         self._active_preset: Optional[str] = None
         self._sim_busy: bool = False
         self._sim_active_job: Optional[str] = None
+        #: Imported design pipeline workspace (ADR-002) and what of it is on the board now.
+        self._design: Optional[DesignWorkspace] = None
+        self._active_design: Optional[str] = None
 
         self._record_event_sync(
             "INFO",
@@ -342,6 +350,7 @@ class SimulatedBackend(BenchBackend):
             estop_latched=self._estop_latched,
             estop_reason=self._estop_reason,
             active_preset=self._active_preset,
+            active_design=self._active_design,
             sim_busy=self._sim_busy,
             sim_active_job=self._sim_active_job,
             seated_tiles=raw["seated_tiles"],
@@ -400,6 +409,7 @@ class SimulatedBackend(BenchBackend):
             )
         self._auto_route_if_nets_sync()
         self._active_preset = preset_id
+        self._active_design = None
 
     # ------------------------------------------------------------------
     # Catalog & State Reads
@@ -746,6 +756,7 @@ class SimulatedBackend(BenchBackend):
             self._estop_latched = False
             self._estop_reason = None
             self._active_preset = None
+            self._active_design = None
             await self._log_and_broadcast_event(
                 "INFO",
                 "board",
@@ -765,6 +776,9 @@ class SimulatedBackend(BenchBackend):
                 )
             self._bench = VirtualBench(build_board_spec(profile_id))
             self._active_preset = None
+            self._active_design = None
+            if self._design is not None:
+                self._design.placement = None
             await self._log_and_broadcast_event(
                 "INFO",
                 "board",
@@ -1076,3 +1090,90 @@ class SimulatedBackend(BenchBackend):
                 {"cycles": len(data["trace"]), "elapsed_ms": data["elapsed_ms"]},
             )
             return data
+
+    # ------------------------------------------------------------------
+    # Design import pipeline (ADR-002, issues #44-#48)
+    # ------------------------------------------------------------------
+
+    def _require_design(self) -> DesignWorkspace:
+        if self._design is None:
+            raise ValueError("No design imported. Import a SPICE deck or KiCad netlist first.")
+        return self._design
+
+    async def import_design(self, req: DesignImportRequest) -> Dict[str, Any]:
+        total = sum(len(t.encode("utf-8")) for t in req.files.values())
+        if total > 8 * 1024 * 1024:
+            raise ValueError(f"Upload is {total / 1e6:.1f} MB; the limit is 8 MB.")
+        ws = await asyncio.to_thread(DesignWorkspace.from_files, req.main, dict(req.files), req.kind)
+        view = await asyncio.to_thread(ws.view)
+        async with self._state_lock:
+            self._design = ws
+            s = view["map"]["summary"]["classes"]
+            await self._log_and_broadcast_event(
+                "INFO",
+                "design",
+                f"Imported design '{ws.name}': {view['summary']['top_level_parts']} top-level parts, "
+                f"{s['TILE']} tile parts, {s['PASSIVE']} passives, {s['BLANK']} waiting for blank tiles.",
+                {"design": ws.name, "summary": view["map"]["summary"]},
+            )
+        return view
+
+    async def get_design(self) -> Dict[str, Any]:
+        ws = self._design
+        if ws is None:
+            return {"design": None}
+        return {"design": await asyncio.to_thread(ws.view)}
+
+    async def update_design_settings(self, req: DesignSettingsRequest) -> Dict[str, Any]:
+        ws = self._require_design()
+        ws.update_settings(req.overrides, req.rail_voltages)
+        return {"design": await asyncio.to_thread(ws.view)}
+
+    async def place_design(self, req: DesignPlaceRequest) -> Dict[str, Any]:
+        ws = self._require_design()
+        async with self._state_lock:
+            if req.apply and self._bench.power_enabled:
+                raise RuntimeError("Hardware interlock active: de-energize before placing a design on the board.")
+            pl = ws.place(self._bench.spec, req.refs)
+            result: Dict[str, Any] = {"placement": pl.to_dict()}
+            if req.apply:
+                from virtual_bench.placer import apply_placement
+
+                self._estop_latched = False
+                self._estop_reason = None
+                result.update(apply_placement(self._bench, pl))
+                self._active_preset = None
+                self._active_design = ws.name
+                routed = result.get("routing", {})
+                await self._log_and_broadcast_event(
+                    "INFO" if routed.get("success", True) else "WARN",
+                    "design",
+                    f"Placed '{ws.name}': {len(pl.tiles)} tiles, {len(pl.nets)} nets "
+                    f"({len(routed.get('failed', []))} unrouted), {len(pl.unplaced)} parts did not fit.",
+                    {"design": ws.name, "unplaced": len(pl.unplaced)},
+                )
+            snap = await self._broadcast_snapshot()
+        result["state"] = snap.model_dump()
+        result["design"] = await asyncio.to_thread(ws.view)
+        return result
+
+    async def design_deck(self) -> Dict[str, Any]:
+        ws = self._require_design()
+        return {"name": f"{ws.name}_ir.cir", "deck": await asyncio.to_thread(ws.deck)}
+
+    async def export_design(self) -> Dict[str, Any]:
+        return {"workspace": self._design.to_dict() if self._design else None}
+
+    async def restore_design(self, req: DesignRestoreRequest) -> Dict[str, Any]:
+        ws = await asyncio.to_thread(DesignWorkspace.from_dict, req.workspace)
+        self._design = ws
+        await self._log_and_broadcast_event("INFO", "design", f"Restored design '{ws.name}' from the project.", {"design": ws.name})
+        return {"design": await asyncio.to_thread(ws.view)}
+
+    async def clear_design(self) -> Dict[str, Any]:
+        self._design = None
+        async with self._state_lock:
+            self._active_design = None
+            await self._broadcast_snapshot()
+        return {"design": None}
+

@@ -1,0 +1,588 @@
+"""Place mapped design parts on one board and wire their nets (ADR-002 stages 2 and 4).
+
+``place_parts(dmap, spec, refs)`` assigns tiles to bays (2U tiles take a bay and its span
+partner, the two LM358 op-amps share one tile), plain R/C to the RC banks when the value is
+one of the bank's decades and to passive pair tiles otherwise, reserves a bay for each part that
+still needs a blank tile, sets the bay rails from the design's supply nets, and turns every
+electrical net into a ``LogicalNet`` through the tile pin maps. Parts the bench does not hold
+(sources, off-board sensors and loads, and nets that leave the selection) land on instrument
+taps: AWG or SMU to drive, scope to observe, E-load for power loads. Taps beyond the board
+profile's budget are marked ``SIM-ONLY``.
+
+Everything comes from the board profile (``BoardSpec``): bay names, zones, 2U partners, RC banks
+and instrument channels. Nothing here assumes 8 bays.
+"""
+
+from __future__ import annotations
+
+import math
+from dataclasses import dataclass, field
+from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+
+from .design_ir import ImportIssue
+from .design_map import DesignMap, ENet, MappedPart
+from .pin_maps import TILE_PIN_MAPS
+from .spec import TILE_LIBRARY, BoardSpec
+
+__all__ = ["Placement", "place_parts", "BoundaryPort", "apply_placement"]
+
+_PAIR_SLOTS = {"R": [(1, 2), (3, 4)], "C": [(5, 6), (7, 8)]}
+_PAIR_TILE = "PASSIVE_RC_PAIR"
+
+
+@dataclass
+class BoundaryPort:
+    """A net that leaves the selection: ``drive`` (replayed in) or ``observe`` (measured out)."""
+
+    net: str
+    direction: str  # drive | observe
+    kind: str = "signal"  # signal | power | digital | virtual
+
+
+@dataclass
+class Placement:
+    profile: str
+    parts: List[str] = field(default_factory=list)
+    tiles: Dict[str, str] = field(default_factory=dict)  # bay -> part_id (primary bay of 2U tiles)
+    spans: Dict[str, str] = field(default_factory=dict)  # partner bay -> primary bay
+    sites: Dict[str, dict] = field(default_factory=dict)  # part ref -> where it went
+    rails: Dict[str, Dict[str, float]] = field(default_factory=dict)
+    nets: List[dict] = field(default_factory=list)  # LogicalNet dicts + "design_net"
+    taps: List[dict] = field(default_factory=list)
+    unplaced: List[dict] = field(default_factory=list)
+    sim_links: List[dict] = field(default_factory=list)
+    issues: List[ImportIssue] = field(default_factory=list)
+
+    def bays_used(self) -> Dict[str, int]:
+        out = {"DIGITAL": 0, "ANALOG": 0, "POWER": 0}
+        return out
+
+    def to_dict(self) -> dict:
+        return {
+            "profile": self.profile,
+            "parts": list(self.parts),
+            "tiles": dict(self.tiles),
+            "spans": dict(self.spans),
+            "sites": dict(self.sites),
+            "rails": {b: dict(r) for b, r in self.rails.items()},
+            "nets": [dict(n) for n in self.nets],
+            "taps": [dict(t) for t in self.taps],
+            "unplaced": list(self.unplaced),
+            "sim_links": list(self.sim_links),
+            "issues": [i.to_dict() for i in self.issues],
+        }
+
+    @classmethod
+    def from_dict(cls, d: dict) -> "Placement":
+        return cls(
+            profile=d.get("profile", ""),
+            parts=list(d.get("parts", [])),
+            tiles=dict(d.get("tiles", {})),
+            spans=dict(d.get("spans", {})),
+            sites=dict(d.get("sites", {})),
+            rails={b: dict(r) for b, r in d.get("rails", {}).items()},
+            nets=[dict(n) for n in d.get("nets", [])],
+            taps=[dict(t) for t in d.get("taps", [])],
+            unplaced=list(d.get("unplaced", [])),
+            sim_links=list(d.get("sim_links", [])),
+            issues=[ImportIssue(**i) for i in d.get("issues", [])],
+        )
+
+
+def _near(x: float, target: float, tol: float = 0.01) -> bool:
+    return target != 0 and abs(x - target) <= tol * abs(target)
+
+
+class _Bays:
+    def __init__(self, spec: BoardSpec) -> None:
+        self.spec = spec
+        self.used: Set[str] = set()
+
+    def take(self, zone: str, footprint: int) -> Optional[Tuple[str, Optional[str]]]:
+        for bid in self.spec.zone_bays(zone):  # type: ignore[arg-type]
+            if bid in self.used:
+                continue
+            if footprint >= 2:
+                partner = self.spec.bays[bid].span_2u_partner
+                if not partner or partner in self.used:
+                    continue
+                # primary is the lower-numbered bay of the pair
+                if int(partner[1:]) < int(bid[1:]):
+                    continue
+                self.used.update({bid, partner})
+                return bid, partner
+            self.used.add(bid)
+            return bid, None
+        return None
+
+    def take_single_prefer_unpaired(self, zone: str) -> Optional[str]:
+        """1U parts go to bays without a free 2U partner first, keeping pairs for 2U tiles."""
+        ids = [b for b in self.spec.zone_bays(zone) if b not in self.used]  # type: ignore[arg-type]
+        ids.sort(key=lambda b: (self.spec.bays[b].span_2u_partner is not None
+                                and self.spec.bays[b].span_2u_partner not in self.used, int(b[1:])))
+        if not ids:
+            return None
+        self.used.add(ids[0])
+        return ids[0]
+
+
+def place_parts(
+    dmap: DesignMap,
+    spec: BoardSpec,
+    refs: Optional[Iterable[str]] = None,
+    *,
+    boundary: Sequence[BoundaryPort] = (),
+    use_rc_banks: bool = True,
+) -> Placement:
+    """Place the parts ``refs`` (default: every part that needs a bay) and wire their nets."""
+    parts = dmap.parts
+    by_ref = {p.ref: p for p in parts}
+    selected: List[MappedPart] = (
+        [by_ref[r] for r in refs if r in by_ref] if refs is not None else list(parts)
+    )
+    sel_refs = {p.ref for p in selected}
+    pl = Placement(profile=spec.profile_id, parts=sorted(sel_refs))
+    bays = _Bays(spec)
+
+    # ------------------------------------------------------------------ tiles
+    tiles = [p for p in selected if p.cls == "TILE" and p.tile]
+    groups: Dict[str, List[MappedPart]] = {}
+    for p in tiles:
+        groups.setdefault(p.tile, []).append(p)  # type: ignore[arg-type]
+    instances: List[Tuple[str, List[MappedPart]]] = []
+    for pid, ps in groups.items():
+        nch = max(1, len(TILE_PIN_MAPS[pid].channels))
+        ps = sorted(ps, key=lambda p: (p.top_ref, p.ref))
+        for i in range(0, len(ps), nch):
+            instances.append((pid, ps[i:i + nch]))
+    instances.sort(key=lambda it: (-TILE_LIBRARY[it[0]].footprint_u, it[1][0].ref))
+    for pid, ps in instances:
+        tile = TILE_LIBRARY[pid]
+        got = bays.take(tile.preferred_zone, tile.footprint_u) if tile.footprint_u >= 2 else (
+            (lambda b: (b, None) if b else None)(bays.take_single_prefer_unpaired(tile.preferred_zone)))
+        if got is None:
+            for p in ps:
+                pl.unplaced.append({"ref": p.ref, "reason": f"no free {tile.preferred_zone.lower()} bay for {pid}"
+                                    + (" (2U needs a bay pair)" if tile.footprint_u >= 2 else "")})
+            continue
+        bay, partner = got
+        pl.tiles[bay] = pid
+        if partner:
+            pl.spans[partner] = bay
+        for ch, p in enumerate(ps):
+            pl.sites[p.ref] = {"type": "tile", "bay": bay, "channel": ch, "part_id": pid}
+
+    # MCU general-purpose pins: signals that leave the digital zone need bridge-capable pins
+    for p in tiles:
+        site = pl.sites.get(p.ref)
+        if not site or not p.assignment or not p.tile:
+            continue
+        pm = TILE_PIN_MAPS[p.tile]
+        pool_fns = [f for f in pm.functions(site["channel"]) if f.pool]
+        if not pool_fns:
+            continue
+        bridge = set(spec.bays[site["bay"]].bridge_pins)
+        idx = [i for i, fn in enumerate(p.assignment.functions) if fn in {f.name for f in pool_fns}]
+        if not idx:
+            continue
+
+        def leaves_digital(i: int) -> bool:
+            net = dmap.nets[dmap.node_net[p.nodes[i]]]
+            for r, j in net.pins:
+                q = by_ref[r]
+                if q is p:
+                    continue
+                if q.cls == "TILE" and q.zone == "DIGITAL":
+                    continue
+                if q.cls in ("SIM_ONLY", "PARASITIC", "BLANK", "ABSORBED", "SUPPLY"):
+                    continue
+                return True
+            return False
+
+        need = sorted(idx, key=lambda i: (not leaves_digital(i), i))
+        fns_by_pref = sorted(pool_fns, key=lambda f: (int(f.target[1]) not in bridge, f.pool))  # type: ignore[arg-type]
+        funcs = list(p.assignment.functions)
+        chosen: Dict[int, str] = {}
+        # keep a name match (pwm1 -> PWM_CTRL) when its pin suits the signal
+        for i in need:
+            f0 = pm.fn(funcs[i] or "", site["channel"])
+            if f0 is None or not any(a == p.pins[i].lower() for a in f0.aliases):
+                continue
+            on_bridge = int(f0.target[1]) in bridge  # type: ignore[arg-type]
+            if leaves_digital(i) or not on_bridge:
+                chosen[i] = f0.name
+        for i in need:
+            if i in chosen:
+                continue
+            f = next((f for f in fns_by_pref if f.name not in chosen.values()
+                      and (leaves_digital(i) or int(f.target[1]) not in bridge  # type: ignore[arg-type]
+                           or all(int(g.target[1]) in bridge for g in fns_by_pref if g.name not in chosen.values()))), None)  # type: ignore[arg-type]
+            if f is None:
+                f = next((f for f in fns_by_pref if f.name not in chosen.values()), None)
+            if f is not None:
+                chosen[i] = f.name
+        for i in idx:
+            funcs[i] = chosen.get(i)
+        site["functions"] = funcs
+
+    # ------------------------------------------------------------------ blank parts (reserve a bay)
+    for p in selected:
+        if p.cls != "BLANK":
+            continue
+        zone = p.zone or "ANALOG"
+        b = bays.take_single_prefer_unpaired(zone)
+        if b is None:
+            pl.unplaced.append({"ref": p.ref, "reason": f"no free {zone.lower()} bay to reserve for its blank tile"})
+            continue
+        pl.sites[p.ref] = {"type": "blank", "bay": b, "zone": zone}
+        pl.sim_links.append({"ref": p.ref, "reason": f"{p.label}: bay {b} reserved for a blank tile (P1.2); "
+                                                     "simulated with its model, not wired on the bench"})
+
+    # ------------------------------------------------------------------ passives
+    passives = sorted((p for p in selected if p.cls == "PASSIVE"), key=lambda p: (p.top_ref, p.ref))
+    free_rc = list(spec.rc_blocks) if use_rc_banks else []
+    pending: List[MappedPart] = []
+    for p in passives:
+        placed = False
+        if p.value is not None and p.kind in ("R", "C"):
+            for rc in list(free_rc):
+                vals = spec.rc_block_values.get(rc, {})
+                options = vals.get("r_ohms", []) if p.kind == "R" else vals.get("c_farads", [])
+                if any(_near(p.value, o) for o in options):
+                    free_rc.remove(rc)
+                    pl.sites[p.ref] = {"type": "rc_bank", "rc": rc, "value": p.value}
+                    placed = True
+                    break
+        if not placed:
+            pending.append(p)
+    pair_bays: List[Dict[str, object]] = []  # {"bay":..., "R": [slots], "C": [slots]}
+    for p in pending:
+        if p.kind not in ("R", "C"):
+            pl.unplaced.append({"ref": p.ref, "reason": "only R and C fit the passive pair tile"})
+            continue
+        slot = None
+        for pb in pair_bays:
+            free = pb[p.kind]  # type: ignore[index]
+            if free:
+                slot = (pb["bay"], free.pop(0))  # type: ignore[union-attr]
+                break
+        if slot is None:
+            b = bays.take_single_prefer_unpaired("ANALOG")
+            if b is None:
+                pl.unplaced.append({"ref": p.ref, "reason": "no free analog bay for a passive pair tile"})
+                continue
+            pl.tiles[b] = _PAIR_TILE
+            pb = {"bay": b, "R": list(_PAIR_SLOTS["R"]), "C": list(_PAIR_SLOTS["C"])}
+            pair_bays.append(pb)
+            slot = (b, pb[p.kind].pop(0))  # type: ignore[union-attr]
+        pl.sites[p.ref] = {"type": "pair", "bay": slot[0], "pins": list(slot[1]), "value": p.value}
+
+    # ------------------------------------------------------------------ rails
+    for p in tiles:
+        site = pl.sites.get(p.ref)
+        if not site:
+            continue
+        bay = site["bay"]
+        tile = TILE_LIBRARY[p.tile]  # type: ignore[index]
+        rails = pl.rails.setdefault(bay, {})
+        pm = TILE_PIN_MAPS[p.tile]  # type: ignore[index]
+        assert p.assignment is not None
+        for i, fn in enumerate(p.assignment.functions):
+            f = pm.fn(fn, site["channel"]) if fn else None
+            if f is None or f.target[0] != "pad":
+                continue
+            pad = str(f.target[1])
+            net = dmap.nets[dmap.node_net[p.nodes[i]]]
+            v = 0.0 if net.kind == "ground" else net.voltage
+            if net.kind == "ground" and pad in ("VNEG",):
+                v = 0.0
+            if v is None:
+                pl.issues.append(ImportIssue("warning", f"{p.ref}: rail '{net.name}' has no voltage; set it in the design.", p.ref))
+                continue
+            if pad in rails and abs(rails[pad] - v) > 1e-9:
+                pl.issues.append(ImportIssue(
+                    "warning", f"Bay {bay}: {pad} is {rails[pad]} V for one channel and {v} V for {p.ref}; kept {rails[pad]} V.", bay))
+                continue
+            rails[pad] = v
+        for pad in tile.power_pads:
+            if pad in ("GND", "PGND", "VNEG") and pad not in rails:
+                rails[pad] = 0.0
+
+    # ------------------------------------------------------------------ nets
+    _wire(dmap, spec, pl, selected, sel_refs, boundary)
+    return pl
+
+
+def _pin_endpoint(dmap: DesignMap, pl: Placement, p: MappedPart, i: int) -> Tuple[Optional[tuple], str]:
+    """Endpoint for pin ``i`` of a placed part, and its kind: pin | pad | none."""
+    site = pl.sites.get(p.ref)
+    if site is None:
+        return None, "none"
+    if site["type"] == "tile":
+        assert p.assignment is not None and p.tile
+        funcs = site.get("functions") or p.assignment.functions
+        fn = funcs[i] if i < len(funcs) else None
+        if fn is None:
+            return None, "virtual"
+        f = TILE_PIN_MAPS[p.tile].fn(fn, site["channel"])
+        if f is None:
+            return None, "virtual"
+        if f.target[0] == "pad":
+            return None, "pad"
+        return (site["bay"], int(f.target[1])), "pin"  # type: ignore[arg-type]
+    if site["type"] == "rc_bank":
+        return (site["rc"], "T1" if i == 0 else "T2"), "pin"
+    if site["type"] == "pair":
+        return (site["bay"], int(site["pins"][i])), "pin"
+    return None, "none"
+
+
+def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[MappedPart], sel_refs: Set[str],
+          boundary: Sequence[BoundaryPort]) -> None:
+    by_ref = {p.ref: p for p in dmap.parts}
+    awg = list(spec.awg_channels)
+    scope = list(spec.scope_channels)
+    smu_free = [True]
+    eload_free = [True]
+    la_free = [True]
+    bmap = {b.net: b for b in boundary}
+
+    def take_tap(role: str, net: ENet, why: str, digital: bool = False) -> Optional[tuple]:
+        inst: Optional[tuple] = None
+        if role == "drive":
+            if awg:
+                inst = (awg.pop(0), "OUT")
+        elif role == "dc":
+            if smu_free[0]:
+                smu_free[0] = False
+                inst = ("DMM_SMU", "OUT")
+            elif awg:
+                inst = (awg.pop(0), "OUT")
+        elif role == "observe":
+            if digital and la_free[0]:
+                la_free[0] = False
+                inst = ("LOGIC_ANALYZER", "CH0")
+            elif scope:
+                inst = (scope.pop(0), "IN")
+        elif role == "load":
+            if eload_free[0]:
+                eload_free[0] = False
+                inst = ("ELOAD", "IN")
+        elif role == "supply":
+            inst = ("VOUT_PWR", "RAIL")
+        pl.taps.append({"net": net.name, "role": role, "instrument": inst[0] if inst else None,
+                        "sim_only": inst is None, "reason": why})
+        return inst
+
+    for net in dmap.nets.values():
+        if net.kind in ("virtual",):
+            if any(r in sel_refs for r, _ in net.pins) and net.name in bmap:
+                pl.sim_links.append({"net": net.name, "reason": "data or stimulus that exists only in simulation"})
+            continue
+        pins_here = [(by_ref[r], i) for r, i in net.pins if r in sel_refs]
+        if not pins_here:
+            continue
+        eps: List[tuple] = []
+        sense_eps: List[tuple] = []
+        power_eps = False
+        digital_only = True
+        roles: Set[str] = set()
+        est_ma = 1.0
+        for p, i in pins_here:
+            ep, kind = _pin_endpoint(dmap, pl, p, i)
+            if ep is None:
+                if kind == "virtual" or p.cls in ("BLANK",):
+                    pass
+                continue
+            if p.cls == "TILE" and p.tile:
+                tdef = TILE_LIBRARY[p.tile]
+                pin = tdef.pins.get(int(ep[1]))
+                if pin is not None:
+                    roles.add(pin.role)
+                    if pin.role == "PWR_HIGH_I":
+                        power_eps = True
+                        est_ma = max(est_ma, min(pin.est_current_ma, 2500.0))
+                    if tdef.preferred_zone != "DIGITAL":
+                        digital_only = False
+                fn = p.assignment.functions[i] if p.assignment else None
+                f = TILE_PIN_MAPS[p.tile].fn(fn) if fn else None
+                if f is not None and f.sense_pin is not None:
+                    sense_eps.append((ep[0], f.sense_pin))
+            else:
+                digital_only = False
+            eps.append(ep)
+
+        # Kelvin: signal-level endpoints on a shunt's power terminal use its sense pin
+        if sense_eps and power_eps:
+            signal_eps = [e for e in eps if not _is_power_pin(pl, e)]
+            if signal_eps:
+                eps = [e for e in eps if e not in signal_eps]
+                pl.nets.append(_lnet(_net_name(f"{net.name}_SENSE"), [sense_eps[0], *signal_eps], net, "AUTO", 1.0,
+                                     _vmax(dmap, net, pl), design_net=net.name))
+
+        # sources, off-board models and boundary ports -> instruments
+        for p, i in pins_here:
+            if p.cls == "SOURCE" and p.instrument and i == 0:
+                if net.kind == "ground":
+                    continue
+                if p.instrument == "SUPPLY":
+                    continue  # the bay rail / bench supply provides it
+                inst = take_tap("drive" if p.instrument == "AWG" else "dc", net, f"{p.ref} ({p.label[:24]})")
+                if inst:
+                    eps.append(inst)
+            elif p.cls == "OFFBOARD" and net.kind != "ground":
+                if i == 0 or (i < len(p.directions) and p.directions[i] == "out"):
+                    role = "load" if (p.instrument == "ELOAD" and i == 0) else ("dc" if p.instrument == "DMM_SMU" and i == 0 else "drive")
+                    inst = take_tap(role, net, f"{p.ref} ({p.label}) stands in by instrument")
+                    if inst:
+                        eps.append(inst)
+        if net.name in bmap and net.kind != "ground":
+            b = bmap[net.name]
+            if b.direction == "drive":
+                role = "supply" if net.kind in ("power", "rail") else "drive"
+            else:
+                role = "load" if net.kind == "power" else "observe"
+            if not (net.kind == "rail" and role == "supply"):
+                inst = take_tap(role, net, "boundary port", digital=digital_only)
+                if inst:
+                    eps.append(inst)
+
+        # a tile that carries a part (FB divider) reaches that part's far net through a link pin
+        for t in selected:
+            if t.cls != "TILE" or not t.tile or t.ref not in pl.sites:
+                continue
+            for q in dmap.parts:
+                if q.absorbed_by != t.ref or not q.reason.startswith("link:"):
+                    continue
+                link_fn = q.reason.split(":", 2)[1]
+                far = [dmap.node_net[n] for n in q.nodes]
+                if net.name in far and net.kind != "ground" and not any(
+                        dmap.node_net[t.nodes[j]] == net.name for j in range(len(t.nodes))):
+                    f = TILE_PIN_MAPS[t.tile].fn(link_fn, pl.sites[t.ref]["channel"])
+                    if f is not None and f.target[0] == "pin":
+                        ep = (pl.sites[t.ref]["bay"], int(f.target[1]))  # type: ignore[arg-type]
+                        if ep not in eps:
+                            eps.append(ep)
+                            power_eps = power_eps or _is_power_pin(pl, ep)
+
+        if net.kind == "ground":
+            if eps:
+                eps.append(("GND", "RAIL"))
+                pl.nets.append(_lnet("GND_RETURN", eps, net, "AUTO", 1.0, 0.3, design_net=net.name, min_v=0.0))
+            continue
+        if net.kind == "rail":
+            if eps:
+                v = abs(net.voltage or 0.0)
+                pwr_pins = [e for e in eps if isinstance(e[1], int) and spec.bays.get(e[0]) is not None
+                            and spec.bays[e[0]].zone == "POWER" and e[1] in spec.bays[e[0]].power_relay_pins]
+                if pwr_pins and len(pwr_pins) == len(eps) and any(
+                        pl.rails.get(b, {}).get("VIN_PWR") == net.voltage for b in pl.rails):
+                    eps.append(("VIN_PWR", "RAIL"))
+                elif v <= 15.0:
+                    inst = take_tap("dc", net, f"rail '{net.name}' ({net.voltage} V) for parts not supplied by a bay pad")
+                    if inst:
+                        eps.append(inst)
+                    else:
+                        pl.sim_links.append({"net": net.name, "reason": "no DC tap left for the rail-tied parts"})
+                        continue
+                else:
+                    pl.sim_links.append({"net": net.name, "reason": f"pins tied to the {v:g} V rail cannot be reached "
+                                         "through the signal fabric (rail taps stop at 15 V)"})
+                    for e in eps:
+                        pl.issues.append(ImportIssue("warning", f"{e[0]}.P{e[1]} is tied to '{net.name}' ({v:g} V) in the design; "
+                                                     "not wired on the bench.", str(e[0])))
+                    continue
+        if len(eps) < 2:
+            if len(eps) == 1:
+                pl.sim_links.append({"net": net.name, "reason": "only one bench endpoint (the rest is simulation-only or a blank tile)"})
+            continue
+        nclass = "OPEN_DRAIN" if roles and roles <= {"OPEN_DRAIN"} else "AUTO"
+        pl.nets.append(_lnet(_net_name(net.name), eps, net, nclass, est_ma if power_eps else 1.0, _vmax(dmap, net, pl),
+                             design_net=net.name))
+
+
+def _is_power_pin(pl: Placement, ep: tuple) -> bool:
+    bay, pin = ep
+    pid = pl.tiles.get(bay)
+    if not pid or not isinstance(pin, int):
+        return False
+    pd = TILE_LIBRARY[pid].pins.get(pin)
+    return bool(pd and pd.role == "PWR_HIGH_I")
+
+
+def _net_name(name: str) -> str:
+    out = "".join(ch if ch.isalnum() or ch in "_-" else "_" for ch in name.upper())
+    return out or "NET"
+
+
+def _vmax(dmap: DesignMap, net: ENet, pl: Placement) -> float:
+    if net.voltage is not None:
+        return abs(net.voltage)
+    rails = [abs(n.voltage) for n in dmap.nets.values() if n.kind in ("rail", "power") and n.voltage is not None]
+    if net.kind == "power":
+        return max(rails) if rails else 24.0
+    # signal: the highest supply of the analog / digital tiles on it; power-tile control pins
+    # (FB, ENA) cap it at their own rating
+    hi = 0.0
+    ctrl = []
+    for r, i in net.pins:
+        site = pl.sites.get(r)
+        if site and site.get("type") == "tile":
+            pid = site["part_id"]
+            if TILE_LIBRARY[pid].preferred_zone == "POWER":
+                ep, _ = _pin_endpoint(dmap, pl, next(p for p in dmap.parts if p.ref == r), i)
+                if ep is not None:
+                    pd = TILE_LIBRARY[pid].pins.get(int(ep[1]))
+                    if pd is not None:
+                        ctrl.append(pd.max_v)
+                continue
+            for rail, v in pl.rails.get(site["bay"], {}).items():
+                hi = max(hi, abs(v))
+    if hi:
+        return hi
+    if ctrl:
+        return min(ctrl)
+    return 3.3
+
+
+def _lnet(name: str, eps: List[tuple], net: ENet, nclass: str, est_ma: float, vmax: float, *,
+          design_net: str, min_v: Optional[float] = None) -> dict:
+    seen: List[tuple] = []
+    for e in eps:
+        if e not in seen:
+            seen.append(e)
+    return {
+        "name": name,
+        "endpoints": [list(e) for e in seen],
+        "net_class": nclass,
+        "est_current_ma": float(est_ma),
+        "max_voltage_v": float(round(vmax, 3)),
+        "min_voltage_v": float(min_v if min_v is not None else (min(0.0, net.voltage) if net.voltage is not None else 0.0)),
+        "design_net": design_net,
+    }
+
+
+def apply_placement(bench, pl: Placement, *, route: bool = True) -> dict:
+    """Load a placement onto a ``VirtualBench`` like a preset: clear, seat, rails, nets, route, ERC."""
+    from .router import LogicalNet
+
+    bench.clear_board()
+    for bay, pid in pl.tiles.items():
+        bench.place_tile(bay, pid)
+    for bay, rails in pl.rails.items():
+        for rail, v in rails.items():
+            bench.set_rail(bay, rail, v)
+    for n in pl.nets:
+        bench.connect_net(LogicalNet(
+            name=n["name"], endpoints=[tuple(e) for e in n["endpoints"]], net_class=n.get("net_class", "AUTO"),
+            est_current_ma=n.get("est_current_ma", 1.0), max_voltage_v=n.get("max_voltage_v", 3.3),
+            min_voltage_v=n.get("min_voltage_v", 0.0)))
+    out: dict = {}
+    if route and pl.nets:
+        res = bench.route_all()
+        out["routing"] = {"success": res.success, "failed": [list(f) for f in res.failed_nets],
+                          "routed": len(res.allocations)}
+    erc = bench.run_erc()
+    out["erc"] = {"passed": erc.passed, "errors": [e.to_dict() if hasattr(e, "to_dict") else str(e) for e in erc.errors],
+                  "warnings": [w.to_dict() if hasattr(w, "to_dict") else str(w) for w in erc.warnings]}
+    return out

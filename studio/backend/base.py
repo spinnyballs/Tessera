@@ -10,6 +10,10 @@ from .schemas import (
     BoardStateSnapshot,
     CatalogResponse,
     ConnectNetRequest,
+    DesignImportRequest,
+    DesignPlaceRequest,
+    DesignRestoreRequest,
+    DesignSettingsRequest,
     EventRecord,
     FuzzerRequest,
     LogicAnalyzerRequest,
@@ -128,3 +132,32 @@ class BenchBackend(ABC):
     @abstractmethod
     async def capture_logic_analyzer(self, req: LogicAnalyzerRequest) -> Dict[str, Any]:
         """Run on-demand iverilog simulation of rtl/fpga_crossbar.v and return digital waveforms."""
+
+    # ------------------------------------------------------------------
+    # Design import pipeline (ADR-002). Optional for hardware backends.
+    # ------------------------------------------------------------------
+
+    async def import_design(self, req: DesignImportRequest) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def get_design(self) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def update_design_settings(self, req: DesignSettingsRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def place_design(self, req: DesignPlaceRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def design_deck(self) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def export_design(self) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def restore_design(self, req: DesignRestoreRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def clear_design(self) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
