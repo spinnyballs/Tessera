@@ -153,6 +153,12 @@ class BenchBackend(ABC):
     async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
+    async def load_subcct(self, index: int) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def subcct_deck(self, index: int, mode: str = "matrix") -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
     async def design_deck(self) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 

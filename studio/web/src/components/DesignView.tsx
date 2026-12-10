@@ -18,6 +18,9 @@ interface DesignViewProps {
   onDownloadDeck: () => Promise<{ name: string; deck: string }>
   /** Auto-partition (no argument) or re-check a manual Sub-CCT assignment. */
   onPartition: (assign?: Record<string, number>) => void
+  onLoadSubcct: (index: number) => void
+  onSimulateSubcct: (index: number, mode: 'matrix' | 'ideal') => void
+  onDownloadSubcctDeck: (index: number, mode: 'matrix' | 'ideal') => void
   /** Stage 3+ panels (partition, Sub-CCTs, evaluation) render here. */
   children?: React.ReactNode
 }
@@ -34,6 +37,12 @@ const TONE: Record<PartClass, string> = {
   SUPPLY: 'text-panel-400',
 }
 
+/** "dual_fan_demo · S2" -> 2 when that design is the one on the board. */
+export function activeSubcct(active: string | null | undefined, name: string): number | null {
+  const m = active?.match(/^(.*) · S(\d+)$/)
+  return m && m[1] === name ? Number(m[2]) : null
+}
+
 function fmtValue(p: MappedPart): string {
   if (p.value === null || p.value === undefined) return p.label
   const v = p.value
@@ -48,7 +57,7 @@ function fmtValue(p: MappedPart): string {
  * can be overridden, rail levels can be set, and the whole design (or, from stage 3 on, one
  * Sub-CCT) is placed and wired on the board through the tile pin maps.
  */
-export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, onPartition, children }: DesignViewProps) {
+export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, onPartition, onLoadSubcct, onSimulateSubcct, onDownloadSubcctDeck, children }: DesignViewProps) {
   const [filter, setFilter] = useState<PartClass | 'ALL' | 'BENCH'>('BENCH')
   const locked = state.power_enabled || state.estop_latched
 
@@ -254,8 +263,12 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
           partition={part}
           profileLabel={profileLabel(catalog)}
           busy={busy}
-          locked={false}
+          locked={locked}
           onAuto={() => onPartition()}
+          onLoad={onLoadSubcct}
+          onSimulate={onSimulateSubcct}
+          onDownloadDeck={onDownloadSubcctDeck}
+          activeIndex={activeSubcct(state.active_design, design.name)}
         />
         {children}
 

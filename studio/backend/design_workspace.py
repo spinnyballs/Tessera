@@ -14,6 +14,7 @@ from virtual_bench.design_ir import Design, parse_kicad_design, parse_spice_desi
 from virtual_bench.design_map import PART_CLASSES, DesignMap, map_design
 from virtual_bench.partitioner import Partition, check_partition, partition_design
 from virtual_bench.placer import Placement, place_parts
+from virtual_bench.subcct_deck import SubCctDeck, build_subcct_deck, subcct_placement
 from virtual_bench.spec import BoardSpec
 
 WORKSPACE_FORMAT = "tessera.design_workspace"
@@ -74,6 +75,28 @@ class DesignWorkspace:
         else:
             self.partition = partition_design(self.dmap, spec, verify=verify)
         return self.partition
+
+    def _subcct(self, index: int):
+        if self.partition is None:
+            raise ValueError("Split the design into Sub-CCTs first.")
+        sc = self.partition.subcct(index)
+        if sc is None:
+            raise ValueError(f"There is no Sub-CCT S{index} (this partition has {len(self.partition.subccts)}).")
+        return sc
+
+    def subcct_placement(self, spec: BoardSpec, index: int) -> Placement:
+        if self.partition is not None and self.partition.profile != spec.profile_id:
+            raise ValueError(f"The partition was made for {self.partition.profile}; split again for {spec.profile_id}.")
+        sc = self._subcct(index)
+        pl = subcct_placement(self.dmap, spec, sc)
+        if pl.unplaced:
+            raise ValueError(f"S{index} does not fit the board: "
+                             + "; ".join(f"{u['ref']}: {u['reason']}" for u in pl.unplaced[:4]))
+        return pl
+
+    def subcct_deck(self, spec: BoardSpec, index: int, mode: str = "matrix", **kw: Any) -> SubCctDeck:
+        self.subcct_placement(spec, index)
+        return build_subcct_deck(self.dmap, spec, self._subcct(index), mode=mode, **kw)
 
     def place(self, spec: BoardSpec, refs: Optional[List[str]] = None) -> Placement:
         self.placement = place_parts(self.dmap, spec, refs)

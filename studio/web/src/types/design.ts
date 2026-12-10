@@ -174,3 +174,26 @@ export interface DesignPlaceResponse {
   state: import('./bench').BoardStateSnapshot
   design: DesignView
 }
+
+/** A SPICE deck for one Sub-CCT: its parts, boundary sources and (matrix mode) the routed board. */
+export interface SubCctDeckInfo {
+  name: string
+  subcct: number
+  mode: 'matrix' | 'ideal'
+  text: string
+  probe: Record<string, string>
+  sources: Array<{ net: string; node: string; source: string; tap: string | null; kind: string }>
+  loads: Array<{ net: string; node: string; lines: string[] }>
+  dropped: string[]
+  meas: string[]
+  routing: { success: boolean; failed: Array<[string, string]>; routed: number } | null
+  erc: { passed: boolean; errors: unknown[]; warnings: unknown[] } | null
+}
+
+export interface SubCctLoadResponse {
+  placement: Placement
+  routing?: { success: boolean; failed: Array<[string, string]>; routed: number }
+  erc?: { passed: boolean; errors: unknown[]; warnings: unknown[] }
+  state: import('./bench').BoardStateSnapshot
+  design: DesignView
+}

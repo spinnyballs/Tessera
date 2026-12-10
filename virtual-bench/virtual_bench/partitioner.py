@@ -29,6 +29,7 @@ from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 import networkx as nx
 
 from .bench_api import VirtualBench
+from .design_ir import _VEC_IN_EXPR as _VEC
 from .design_ir import ImportIssue
 from .design_map import DesignMap, MappedPart
 from .pin_maps import TILE_PIN_MAPS
@@ -494,29 +495,82 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
         for r in flow.owner_refs(flow.units[h]):
             assign[r] = g
 
-    # attachments: instruments / sim-only parts go to every Sub-CCT that touches their nets; parasitics to one
+    # attachments: instruments / sim-only parts go to every Sub-CCT that touches their nets (and,
+    # transitively, the stimuli that feed those models); parasitics go to one Sub-CCT
     attached: Dict[int, List[str]] = {g: [] for g in renum.values()}
-    for p in dmap.parts:
-        if p.ref in assign or p.cls not in _SHARED + ("PARASITIC",):
+    nets_of_group: Dict[int, Set[str]] = {g: set() for g in renum.values()}
+    for name, touch in flow.touch.items():
+        if dmap.nets[name].kind == "ground":
             continue
-        hits: Dict[int, int] = {}
-        for node in p.nodes:
-            name = dmap.node_net.get(node)
-            if not name or name not in flow.touch:
+        for r in touch:
+            if r in flow.unit_of:
+                nets_of_group[group_of[flow.unit_of[r]]].add(name)
+    pending = [p for p in dmap.parts if p.ref not in assign and p.cls in _SHARED + ("PARASITIC",)]
+    leaf_line = {lf.ref: lf.line for lf in dmap.flat.leaves}
+
+    def expr_nets(ref: str) -> Set[str]:
+        """Nets a behavioural source reads through v(...) in its expression."""
+        out: Set[str] = set()
+        for m in _VEC.finditer(leaf_line.get(ref, "")):
+            for nd in (m.group(2), m.group(3)):
+                if nd and nd.lower() in dmap.node_net:
+                    out.add(dmap.node_net[nd.lower()])
+        return out
+
+    # a group also needs the sources its own behavioural parts read (B-sources referencing v(node))
+    for h, g in group_of.items():
+        for r in flow.owner_refs(flow.units[h]):
+            nets_of_group[g] |= {n for n in expr_nets(r) if dmap.nets[n].kind != "ground"}
+    def phys_nets(p: MappedPart) -> Set[str]:
+        return {dmap.node_net[nd] for nd in p.nodes if nd in dmap.node_net
+                and dmap.nets[dmap.node_net[nd]].kind not in ("ground", "virtual")}
+
+    # An off-board model that spans several nets (a fan: supply pins and a tach output) stands in
+    # once, in the Sub-CCT holding most of its nets; other Sub-CCTs get its outputs replayed.
+    home: Dict[str, int] = {}
+    changed = True
+    while changed:
+        changed = False
+        for p in pending:
+            pnets = {dmap.node_net[nd] for nd in p.nodes if nd in dmap.node_net} | expr_nets(p.ref)
+            pnets = {n for n in pnets if dmap.nets[n].kind != "ground"}
+            hits = {g: len(pnets & ns) for g, ns in nets_of_group.items() if pnets & ns}
+            if not hits:
                 continue
-            if dmap.nets[name].kind in ("ground",):
-                continue
-            for r in flow.touch[name]:
-                if r in flow.unit_of:
-                    g = group_of[flow.unit_of[r]]
-                    hits[g] = hits.get(g, 0) + 1
-        if not hits:
-            continue
-        if p.cls == "PARASITIC":
-            attached[max(hits, key=lambda g: (hits[g], -g))].append(p.ref)
-        else:
-            for g in sorted(hits):
+            multi = p.cls == "OFFBOARD" and len(phys_nets(p)) >= 2
+            if multi:
+                ph = phys_nets(p)
+                score = {g: len(ph & nets_of_group[g]) for g in hits}
+                g = max(score, key=lambda k: (score[k], -k))
+                if home.get(p.ref) not in (None, g):
+                    continue
+                home[p.ref] = g
+                targets = [g]
+            else:
+                targets = sorted(hits)
+            for g in targets:
+                if p.ref in attached[g]:
+                    continue
                 attached[g].append(p.ref)
+                if not pnets <= nets_of_group[g]:
+                    nets_of_group[g] |= pnets
+                    changed = True
+    replayed: List[dict] = []
+    for ref, g0 in home.items():
+        p = flow.by_ref[ref]
+        for i, nd in enumerate(p.nodes):
+            net = dmap.node_net.get(nd)
+            if net is None or dmap.nets[net].kind in ("ground", "virtual"):
+                continue
+            if i >= len(p.directions) or p.directions[i] != "out":
+                continue
+            others = sorted(g for g, ns in nets_of_group.items() if g != g0 and net in ns)
+            if not others:
+                continue
+            replayed.append({"net": net, "model": ref, "subccts": [g0] + others, "kind": dmap.nets[net].kind})
+            for g in others:
+                ports.setdefault(g, []).append({"net": net, "direction": "drive", "kind": "signal", "weight": 0.0,
+                                                "from": [g0], "to": [], "model": ref})
 
     budget = {
         "DIGITAL": len(spec.zone_bays("DIGITAL")), "ANALOG": len(spec.zone_bays("ANALOG")),
@@ -582,6 +636,8 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
     # cut nets
     cut_nets = [{"net": n, "weight": flow.weight[n], "subccts": sorted(gs), "kind": dmap.nets[n].kind,
                  "bus": n in flow.bus} for n, gs in sorted(cut.items())]
+    cut_nets += [{"net": r["net"], "weight": 0.0, "subccts": sorted(r["subccts"]), "kind": r["kind"], "bus": False,
+                  "model": r["model"]} for r in replayed if r["net"] not in cut]
     for c in cut_nets:
         if c["bus"]:
             issues.append(ImportIssue("warning", f"Bus net {c['net']} crosses Sub-CCTs {c['subccts']}; a bidirectional "

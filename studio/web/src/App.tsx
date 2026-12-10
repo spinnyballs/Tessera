@@ -12,7 +12,7 @@ import { DeltaAudit } from './components/DeltaAudit'
 import { EventTimeline } from './components/EventTimeline'
 import { FloatingWindow } from './components/shell/FloatingWindow'
 import { ImportWizard } from './components/shell/ImportWizard'
-import { DesignView } from './components/DesignView'
+import { DesignView, activeSubcct } from './components/DesignView'
 import type { DeckRunState } from './components/DeckRunPanel'
 import { useDeltaAudit } from './hooks/useDeltaAudit'
 import { PARTITIONS_EVENT } from './hooks/usePartitions'
@@ -226,6 +226,24 @@ export default function App() {
       }
     })
 
+  const loadSubcct = (index: number) =>
+    runAction('load sub-cct', async () => {
+      const res = await benchApi.loadSubcct(index)
+      setState(res.state)
+      setDesign(res.design)
+      setActiveView('floorplan')
+      if (res.routing && !res.routing.success) {
+        const failed = res.routing.failed.map(([net]) => net)
+        setErrorBanner(`S${index} loaded, but ${failed.length} net(s) did not route: ${failed.slice(0, 6).join(', ')}`)
+      }
+    })
+
+  const simulateSubcct = (index: number, mode: 'matrix' | 'ideal') =>
+    runAction('sub-cct deck', async () => {
+      const d = await benchApi.getSubcctDeck(index, mode)
+      void simulateDeck(d.name, { [d.name]: d.text })
+    })
+
   const runAudit = () => {
     if (!auditFloating) setActiveView('instruments')
     void audit.run()
@@ -335,6 +353,14 @@ export default function App() {
             })
           }
           onDownloadDeck={() => benchApi.getDesignDeck()}
+          onLoadSubcct={loadSubcct}
+          onSimulateSubcct={simulateSubcct}
+          onDownloadSubcctDeck={(index, mode) =>
+            runAction('sub-cct deck', async () => {
+              const d = await benchApi.getSubcctDeck(index, mode)
+              downloadText(d.name, d.text)
+            })
+          }
           onPartition={(assign) =>
             runAction('partition design', async () => {
               setDesign((await benchApi.partitionDesign(assign)).design)
@@ -342,7 +368,29 @@ export default function App() {
           }
         />
       ) : activeView === 'floorplan' ? (
-        <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
+        <div className="flex-1 min-h-0 flex flex-col">
+          {design?.partition && design.partition.subccts.length > 0 && (
+            <div className="shrink-0 px-3 py-1.5 border-b border-panel-850 flex items-center gap-1.5 text-[12px]" data-testid="subcct-stepper">
+              <span className="text-panel-400 mr-1">{design.name} Sub-CCTs</span>
+              {design.partition.subccts.map((sc) => {
+                const on = activeSubcct(state.active_design, design.name) === sc.index
+                return (
+                  <button
+                    key={sc.index}
+                    type="button"
+                    disabled={!sc.fits || busyAction !== null || state.power_enabled}
+                    onClick={() => loadSubcct(sc.index)}
+                    title={sc.fits ? `Load ${sc.name} on the board` : `${sc.name} does not fit the board`}
+                    className={`h-6 px-2 rounded border font-mono cursor-pointer disabled:opacity-40 ${on ? 'border-signal-500 text-signal-100 bg-signal-900/40' : 'border-panel-700 text-panel-300'}`}
+                  >
+                    {sc.name}
+                  </button>
+                )
+              })}
+            </div>
+          )}
+          <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
+        </div>
       ) : activeView === 'schematic' ? (
         <SchematicView catalog={catalog} state={state} />
       ) : activeView === 'instruments' ? (

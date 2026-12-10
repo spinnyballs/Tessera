@@ -1,4 +1,4 @@
-import { Scissors, RotateCcw } from 'lucide-react'
+import { Download, LayoutGrid, Play, RotateCcw, Scissors } from 'lucide-react'
 import type { BoundaryPortInfo, PartitionInfo, SubCctInfo } from '../types/design'
 
 interface PartitionPanelProps {
@@ -7,6 +7,13 @@ interface PartitionPanelProps {
   busy: boolean
   locked: boolean
   onAuto: () => void
+  /** Load one Sub-CCT onto the board like a preset. */
+  onLoad: (index: number) => void
+  /** Run the Sub-CCT's deck (matrix = with the board's back-annotated switches). */
+  onSimulate: (index: number, mode: 'matrix' | 'ideal') => void
+  onDownloadDeck: (index: number, mode: 'matrix' | 'ideal') => void
+  /** Sub-CCT now on the board, if any. */
+  activeIndex: number | null
 }
 
 const ZONE_SHORT: Record<string, string> = { DIGITAL: 'D', ANALOG: 'A', POWER: 'P' }
@@ -18,7 +25,21 @@ function portLabel(p: BoundaryPortInfo): string {
   return p.direction === 'drive' ? 'in' : 'out'
 }
 
-function SubCctCard({ sc, budget }: { sc: SubCctInfo; budget: Record<string, number> }) {
+interface CardProps {
+  sc: SubCctInfo
+  budget: Record<string, number>
+  active: boolean
+  busy: boolean
+  locked: boolean
+  onLoad: () => void
+  onSimulate: (mode: 'matrix' | 'ideal') => void
+  onDownloadDeck: (mode: 'matrix' | 'ideal') => void
+}
+
+const ACTION =
+  'softkey h-6 px-2 rounded border border-panel-975 text-[11.5px] text-panel-100 cursor-pointer disabled:opacity-40 inline-flex items-center gap-1'
+
+function SubCctCard({ sc, budget, active, busy, locked, onLoad, onSimulate, onDownloadDeck }: CardProps) {
   const status = !sc.fits
     ? { text: 'does not fit', cls: 'text-safety-estop-hi' }
     : sc.routing && !sc.routing.success
@@ -30,7 +51,10 @@ function SubCctCard({ sc, budget }: { sc: SubCctInfo; budget: Record<string, num
           : { text: 'fits', cls: 'text-safety-live' }
   const placed = sc.refs.length
   return (
-    <li className="rounded border border-panel-850 p-2 space-y-1" data-testid={`subcct-${sc.index}`}>
+    <li
+      className={`rounded border p-2 space-y-1 ${active ? 'border-signal-500' : 'border-panel-850'}`}
+      data-testid={`subcct-${sc.index}`}
+    >
       <div className="flex items-baseline gap-2">
         <span className="font-semibold text-panel-50 text-[13px]">{sc.name}</span>
         <span className="font-mono text-[11.5px] text-panel-300">
@@ -63,6 +87,47 @@ function SubCctCard({ sc, budget }: { sc: SubCctInfo; budget: Record<string, num
           ))}
         </ul>
       )}
+      {sc.fits && (
+        <div className="flex flex-wrap gap-1 pt-0.5">
+          <button
+            type="button"
+            className={ACTION}
+            disabled={busy || locked}
+            onClick={onLoad}
+            title={locked ? 'Locked while energized' : `Seat, wire and route ${sc.name} on the board`}
+            data-testid={`subcct-${sc.index}-load`}
+          >
+            <LayoutGrid className="h-3 w-3" /> {active ? 'Reload' : 'Load on board'}
+          </button>
+          <button
+            type="button"
+            className={ACTION}
+            disabled={busy}
+            onClick={() => onSimulate('matrix')}
+            title="Simulate this Sub-CCT through the routed matrix (back-annotated switches and buses)"
+          >
+            <Play className="h-3 w-3" /> Matrix
+          </button>
+          <button
+            type="button"
+            className={ACTION}
+            disabled={busy}
+            onClick={() => onSimulate('ideal')}
+            title="Simulate this Sub-CCT as drawn (ideal wires)"
+          >
+            <Play className="h-3 w-3" /> Ideal
+          </button>
+          <button
+            type="button"
+            className={ACTION}
+            onClick={() => onDownloadDeck('matrix')}
+            title="Download the back-annotated Sub-CCT deck"
+            aria-label={`Download the ${sc.name} deck`}
+          >
+            <Download className="h-3 w-3" />
+          </button>
+        </div>
+      )}
       {sc.unplaced.length > 0 && (
         <ul className="text-[11.5px] text-safety-estop-hi font-mono">
           {sc.unplaced.map((u) => (
@@ -81,7 +146,17 @@ function SubCctCard({ sc, budget }: { sc: SubCctInfo; budget: Record<string, num
  * board-sized pieces, with boundary ports, taps and feedback loops. Moving a part to another
  * Sub-CCT in the parts table re-checks the same constraints.
  */
-export function PartitionPanel({ partition, profileLabel, busy, locked, onAuto }: PartitionPanelProps) {
+export function PartitionPanel({
+  partition,
+  profileLabel,
+  busy,
+  locked,
+  onAuto,
+  onLoad,
+  onSimulate,
+  onDownloadDeck,
+  activeIndex,
+}: PartitionPanelProps) {
   const p = partition
   return (
     <section className="rounded-md border border-panel-800 p-3 space-y-2" data-testid="design-partition">
@@ -95,7 +170,7 @@ export function PartitionPanel({ partition, profileLabel, busy, locked, onAuto }
         <button
           type="button"
           data-testid="design-partition-auto"
-          disabled={busy || locked}
+          disabled={busy}
           onClick={onAuto}
           title={`Split the design into Sub-CCTs that each fit the ${profileLabel}`}
           className="ml-auto softkey h-7 px-2.5 rounded-md border border-panel-975 text-[12px] font-semibold text-panel-50 cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
@@ -119,7 +194,17 @@ export function PartitionPanel({ partition, profileLabel, busy, locked, onAuto }
           </p>
           <ul className="space-y-1.5">
             {p.subccts.map((sc) => (
-              <SubCctCard key={sc.index} sc={sc} budget={p.budget} />
+              <SubCctCard
+                key={sc.index}
+                sc={sc}
+                budget={p.budget}
+                active={activeIndex === sc.index}
+                busy={busy}
+                locked={locked}
+                onLoad={() => onLoad(sc.index)}
+                onSimulate={(mode) => onSimulate(sc.index, mode)}
+                onDownloadDeck={(mode) => onDownloadDeck(sc.index, mode)}
+              />
             ))}
           </ul>
           {p.loops.length > 0 && (

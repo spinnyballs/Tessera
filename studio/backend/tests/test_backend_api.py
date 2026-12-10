@@ -615,3 +615,32 @@ def test_design_partition_api_and_persistence(board_profile):
     # changing a part class invalidates the partition
     r = client.post("/api/design/settings", json={"overrides": {}})
     assert r.json()["design"]["partition"] is None
+
+
+TWO_STAGE = REPO_ROOT / "virtual-bench" / "tests" / "fixtures" / "two_stage_buck.cir"
+
+
+def test_subcct_load_and_deck(board_profile):
+    client = _make_client()
+    assert client.post("/api/design/subcct/1/load").status_code == 400  # nothing imported
+    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+                                                "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
+    assert r.status_code == 200, r.text
+    assert client.post("/api/design/subcct/1/load").status_code == 400  # not split yet
+    part = client.post("/api/design/partition", json={}).json()["design"]["partition"]
+    assert part["feasible"], part["issues"]
+    for sc in part["subccts"]:
+        r = client.post(f"/api/design/subcct/{sc['index']}/load")
+        assert r.status_code == 200, r.text
+        body = r.json()
+        assert body["routing"]["success"] and body["erc"]["passed"]
+        assert body["state"]["active_design"] == f"two_stage_buck · S{sc['index']}"
+        deck = client.get(f"/api/design/subcct/{sc['index']}/deck", params={"mode": "matrix"}).json()
+        assert deck["name"].endswith("_matrix.cir") and "XMATRIX" in deck["text"]
+        ideal = client.get(f"/api/design/subcct/{sc['index']}/deck", params={"mode": "ideal"}).json()
+        assert "XMATRIX" not in ideal["text"]
+    assert client.post("/api/design/subcct/99/load").status_code == 400
+    assert client.get("/api/design/subcct/1/deck", params={"mode": "nope"}).status_code == 400
+    client.post("/api/energize")
+    if client.get("/api/state").json()["power_enabled"]:
+        assert client.post("/api/design/subcct/1/load").status_code == 409

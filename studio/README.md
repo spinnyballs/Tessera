@@ -19,7 +19,7 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 - Sub-CCT assignments are stored in the browser (`localStorage`) until the project is saved to `*.tessera.json`.
 - The Δ audit **Live** column stays empty in SIMULATED mode; it needs a HYBRID or HARDWARE backend.
 - The macro sheet is read-only until the backend supports boundary coupling (0.10 stage 6, #48).
-- Imported designs can be split into Sub-CCTs (stage 3), but a Sub-CCT cannot yet be loaded onto the board on its own, and boundary replay and recombination are still to come (0.10 stages 4–6, #46–#48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
+- Sub-CCT decks drive their boundary inputs with `DC 0` (or the supply voltage) until boundary replay lands, and recombination is still to come (0.10 stages 5–6, #47–#48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
 - The `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3) until the one-board vs. three-module build is chosen.
 
 ## Quick Start
@@ -91,6 +91,9 @@ Sandbox: `.control`/`.endc`, `shell`/`system` lines and `*ng_script` files are r
 
 ### Sub-CCT Partitioning (0.10 stage 3, #45)
 `POST /api/design/partition` (`assign` optional: part ref → Sub-CCT number; `verify` default true) splits the imported design into Sub-CCTs that each fit the active board profile, or re-checks a manual assignment. The response's `design.partition` lists each Sub-CCT (parts, bays per zone, boundary ports with direction, tap and `sim_only`, upstream Sub-CCTs, routing and ERC), the cut nets, the feedback loops (never cut) and the issues (which constraint, which parts). In Studio: **Design** tab → **Split into Sub-CCTs**; the parts table gets a Sub-CCT column for manual moves. The partition is saved with the project and cleared when part classes, rails or the board profile change.
+
+### Sub-CCT Load & Decks (0.10 stage 4, #46)
+`POST /api/design/subcct/{k}/load` (blocked while energized) seats Sub-CCT `k` on the board like a preset: tiles, rails, nets, AutoRouter, ERC; the snapshot's `active_design` becomes `name · Sk`. `GET /api/design/subcct/{k}/deck?mode=matrix|ideal` returns the Sub-CCT's SPICE deck (`text`), the boundary `sources`, `probe` nodes per design net, `meas` kept and `dropped` lines with reasons. `matrix` includes the back-annotated routed interconnect; `ideal` wires the same parts as drawn. In Studio: Design → Sub-CCTs → **Load on board** / **Matrix** / **Ideal** (runs in the instrument dock) / deck download; the floorplan shows a Sub-CCT stepper.
 
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins
