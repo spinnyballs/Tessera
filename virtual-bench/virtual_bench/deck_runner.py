@@ -535,7 +535,7 @@ def decimate_stride(x: np.ndarray, y: np.ndarray, max_points: int) -> Tuple[np.n
     return x[idx], y[idx]
 
 
-def compress_pwl(x: np.ndarray, y: np.ndarray, tol: float, max_points: int = 20000) -> Tuple[np.ndarray, np.ndarray]:
+def compress_pwl(x: np.ndarray, y: np.ndarray, tol: float, max_points: int = 50000) -> Tuple[np.ndarray, np.ndarray]:
     """Few PWL points whose straight-line interpolation stays within ``tol`` of every sample.
 
     Greedy "swinging door": a segment grows while one line from its start can pass within ``tol``

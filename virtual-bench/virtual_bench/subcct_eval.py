@@ -35,7 +35,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 import numpy as np
 
 from .deck_runner import DeckRejected, DeckRunError, run_deck
-from .design_ir import Directive, flat_deck
+from .design_ir import _VEC_IN_EXPR, Directive, flat_deck
 from .design_map import DesignMap
 from .partitioner import Partition, SubCct
 from .spec import BoardSpec
@@ -47,6 +47,8 @@ PASS_PCT = 2.0
 WARN_PCT = 10.0
 #: A signal load fit worse than this (NRMSE of the current) is replaced by a current replay.
 LOAD_FIT_LIMIT = 0.10
+#: Replay accuracy: PWL points within this fraction of each captured signal's swing (ripple matters).
+CAPTURE_TOL = 1e-4
 _ANALYSES = (".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".sens", ".pz", ".disto")
 _RANK = {"N/A": 0, "PASS": 1, "WARN": 2, "FAIL": 3}
 
@@ -146,8 +148,55 @@ def build_whole_deck(dmap: DesignMap, part: Partition, *, analyses: Optional[Seq
     if analyses is not None:
         extra = list(analyses) + extra
     title = f"* {dmap.design.title.lstrip('* ').strip() or 'design'}: whole design, boundary ammeters (Tessera stage 5)"
+    for net in coupled_rails(dmap, part):
+        deck.drive_vec.setdefault(net, f"v({_net_node(dmap, net)})")
     deck.text = flat_deck(dmap.design, flat, leaves=leaves, extra_lines=extra, directives=directives, title=title)
     return deck
+
+
+def coupled_rails(dmap: DesignMap, part: Partition) -> Dict[str, List[int]]:
+    """Supply nets that are not boundary ports but feed parts of several Sub-CCTs (a shared 24 V
+    input, an LDO rail): in the whole design every Sub-CCT's load moves them, so each Sub-CCT run
+    replays them from the whole run (on the bench they are bench rails). Net -> Sub-CCTs that get it."""
+    ports = {p["net"] for sc in part.subccts for p in sc.ports}
+    group_of = dict(part.assign)
+    touch: Dict[str, Set[int]] = {}
+    for lf in dmap.flat.leaves:
+        g = group_of.get(lf.ref)
+        if g is None:
+            continue
+        for nd in lf.nodes:
+            net = dmap.node_net.get(nd)
+            if net is not None:
+                touch.setdefault(net, set()).add(g)
+    out: Dict[str, List[int]] = {}
+    for net, n in dmap.nets.items():
+        if n.kind not in ("rail", "power") or net in ports or len(touch.get(net, ())) < 2:
+            continue
+        out[net] = sorted(touch[net])
+    return out
+
+
+def _produces(dmap: DesignMap, members: Set[str], net: str) -> bool:
+    """A part of the Sub-CCT drives the net (a regulator output): its own behaviour is under test."""
+    for ref in members:
+        p = dmap.part(ref)
+        if p is None:
+            continue
+        for i, nd in enumerate(p.nodes):
+            if dmap.node_net.get(nd) == net and i < len(p.directions) and p.directions[i] == "out":
+                return True
+    return False
+
+
+def _ideal_source_on(dmap: DesignMap, members: Set[str], net: str) -> bool:
+    nodes = set(dmap.nets[net].members) if net in dmap.nets else {net}
+    for lf in dmap.flat.leaves:
+        if lf.ref not in members or not (set(lf.nodes[:2]) & nodes):
+            continue
+        if lf.kind in ("V", "E", "H") or (lf.kind == "B" and re.search(r"\bv\s*=", lf.line, re.I)):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------------------- waveform helpers
@@ -261,7 +310,7 @@ def _load_lines(net: str, v: Tuple[np.ndarray, np.ndarray], currents: List[Tuple
     from .deck_runner import compress_pwl
 
     span = float(np.ptp(i)) or float(np.max(np.abs(i)))
-    tc, ic = compress_pwl(t, i, max(span * 1e-3, 1e-12))
+    tc, ic = compress_pwl(t, i, max(span * CAPTURE_TOL, 1e-12))
     return [f"I_LD_{{name}} {{node}} 0 {_pwl(tc, ic)}"], {"model": "current", "points": int(len(tc)), "note": note}
 
 
@@ -325,7 +374,7 @@ def evaluate_partition(
     say("whole design")
     try:
         wres = run_deck("whole.cir", {"whole.cir": whole.text}, capture=whole.captures(), signals=whole.captures()[:1] or None,
-                        timeout_s=timeout_s)
+                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL)
     except (DeckRejected, DeckRunError) as e:
         raise DeckRunError(f"The whole design did not run with boundary ammeters: {e}") from e
     caps: Dict[str, dict] = wres.get("captures", {})  # type: ignore[assignment]
@@ -335,22 +384,54 @@ def evaluate_partition(
         "format": "tessera.evaluation", "version": 1, "profile": part.profile,
         "bands": {"pass_pct": PASS_PCT, "warn_pct": WARN_PCT},
         "whole": {"elapsed_s": wres["elapsed_s"], "measurements": wmeas, "ngspice": wres.get("ngspice_version")},
-        "analyses": list(analyses) if analyses is not None else list(dmap.design.analyses),
+        "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "subccts": [],
     }
     wanted = set(subccts) if subccts else None
+    reads = _meas_reads(dmap)
+    count: Dict[str, int] = {}
+    for sc in part.subccts:
+        for r in set(sc.refs) | set(sc.attached):
+            count[r.lower()] = count.get(r.lower(), 0) + 1
+    shared = {r for r, n in count.items() if n > 1}
+    rails = coupled_rails(dmap, part)
     for sc in part.subccts:
         if wanted is not None and sc.index not in wanted:
             continue
-        report["subccts"].append(_evaluate_one(dmap, spec, sc, whole, caps, wmeas, analyses, modes, timeout_s, say))
+        report["subccts"].append(_evaluate_one(dmap, spec, sc, whole, caps, wmeas, analyses, modes, timeout_s, say,
+                                               reads, shared, rails))
     report["verdict"] = _worst([s["verdict"] for s in report["subccts"]])
     report["elapsed_s"] = round(time.perf_counter() - t_start, 2)
     return report
 
 
+def _meas_reads(dmap: DesignMap) -> Dict[str, Tuple[Set[str], Set[str]]]:
+    """.meas name -> (nets it reads through v(), elements it reads through i())."""
+    out: Dict[str, Tuple[Set[str], Set[str]]] = {}
+    for d in dmap.design.directives:
+        if d.keyword not in (".meas", ".measure"):
+            continue
+        toks = d.text.split()
+        if len(toks) < 3:
+            continue
+        nets: Set[str] = set()
+        elems: Set[str] = set()
+        for m in _VEC_IN_EXPR.finditer(d.text):
+            if m.group(1).lower() == "i":
+                elems.add(m.group(2).lower())
+                continue
+            for nd in (m.group(2), m.group(3)):
+                if nd:
+                    nets.add(dmap.node_net.get(nd.lower(), nd.lower()))
+        out[toks[2].lower()] = (nets, elems)
+    return out
+
+
 def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck, caps: Dict[str, dict],
                   wmeas: Dict[str, Optional[float]], analyses: Optional[Sequence[str]], modes: Sequence[str],
-                  timeout_s: Optional[float], say: Callable[[str], None]) -> dict:
+                  timeout_s: Optional[float], say: Callable[[str], None],
+                  reads: Optional[Dict[str, Tuple[Set[str], Set[str]]]] = None, shared: Set[str] = frozenset(),
+                  rails: Optional[Dict[str, List[int]]] = None) -> dict:
     out: dict = {"index": sc.index, "name": sc.name, "rows": [], "ports": [], "notes": [], "runs": {}}
     if not sc.fits:
         out["verdict"] = "N/A"
@@ -387,11 +468,23 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
             out["notes"].append(f"{net}: bus across the cut is not replayed; it floats in this Sub-CCT.")
         out["ports"].append(info)
 
+    rail_src: Dict[str, str] = {}
+    members = set(sc.refs) | set(sc.attached)
+    for net, groups in (rails or {}).items():
+        if sc.index not in groups or _ideal_source_on(dmap, members, net) or _produces(dmap, members, net):
+            continue
+        w = _wave(caps.get(whole.drive_vec.get(net, "")))
+        if w is None:
+            continue
+        rail_src[net] = _pwl(*w)
+        out["ports"].append({"net": net, "direction": "drive", "kind": "rail", "tap": "rail", "sim_only": False,
+                             "replay": {"points": int(len(w[0]))}})
     results: Dict[str, dict] = {}
     for mode in modes:
         say(f"{sc.name} {mode}")
         try:
-            deck = build_subcct_deck(dmap, spec, sc, mode=mode, stimuli=stimuli, loads=loads, analyses=analyses)
+            deck = build_subcct_deck(dmap, spec, sc, mode=mode, stimuli=stimuli, loads=loads, analyses=analyses,
+                                     rails=rail_src)
         except ValueError as e:
             out["notes"].append(f"{mode}: {e}")
             continue
@@ -411,6 +504,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                              "dropped": list(deck.dropped)}
 
     iso, mat = results.get("ideal"), results.get("matrix")
+    driven = {p["net"] for p in sc.ports if p["direction"] == "drive"} | set(rail_src)
     kept = list(dict.fromkeys((iso or mat or {"deck": None})["deck"].meas if (iso or mat) else []))  # type: ignore[union-attr]
     for name in kept:
         w = wmeas.get(name)
@@ -418,10 +512,19 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         vm = mat["meas"].get(name) if mat else None
         d_iso, d_mat = _pct(vi, w), _pct(vm, w)
         v = verdict(d_mat if mat else d_iso)
+        note = None
+        nets, elems = (reads or {}).get(name, (set(), set()))
         if w is None:
-            v = "N/A"
-        out["rows"].append({"id": f"meas:{name}", "label": name, "kind": "meas", "whole": w, "isolated": vi,
-                            "matrix": vm, "iso_delta_pct": d_iso, "delta_pct": d_mat, "verdict": v})
+            v, note = "N/A", "failed in the whole design"
+        elif elems & shared:
+            v, note = "N/A", "reads a source or supply shared with other Sub-CCTs: a whole-design quantity"
+        elif nets and nets <= driven:
+            v, note = "N/A", "reads only inputs replayed into this Sub-CCT"
+        row = {"id": f"meas:{name}", "label": name, "kind": "meas", "whole": w, "isolated": vi,
+               "matrix": vm, "iso_delta_pct": d_iso, "delta_pct": d_mat, "verdict": v}
+        if note:
+            row["note"] = note
+        out["rows"].append(row)
     for p in sc.ports:
         if p["direction"] != "observe" or p["kind"] not in ("signal", "power"):
             continue

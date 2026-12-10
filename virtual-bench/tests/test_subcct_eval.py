@@ -14,7 +14,7 @@ from virtual_bench.partitioner import partition_design
 from virtual_bench.spec import build_board_spec
 from virtual_bench.spice_sim import _ensure_ngspice
 from virtual_bench.subcct_deck import build_subcct_deck
-from virtual_bench.subcct_eval import _model_current, build_whole_deck, evaluate_partition, fit_load
+from virtual_bench.subcct_eval import _model_current, build_whole_deck, coupled_rails, evaluate_partition, fit_load
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
@@ -70,7 +70,7 @@ def test_whole_deck_splits_cut_nets_with_ammeters():
     assert "VAM_s1_o1_0 s1 s1__o1 0" in whole.text
     assert "RLP s1__o1 s1f 1k" in whole.text
     assert whole.drive_vec["s1"] == "v(s1)"
-    assert set(whole.captures()) == {"v(s1)", "i(vam_s1_o1_0)"}
+    assert {"v(s1)", "i(vam_s1_o1_0)"} <= set(whole.captures())
 
 
 def test_rails_from_another_subcct_are_held_by_the_bench():
@@ -80,6 +80,10 @@ def test_rails_from_another_subcct_are_held_by_the_bench():
     rails2 = {s["net"]: s["source"] for s in build_subcct_deck(dmap, spec, s2, mode="ideal").sources if s["kind"] == "rail"}
     assert rails2 == {"v3v3": "DC 3.3", "v1v8": "DC 1.8"}
     assert not [s for s in build_subcct_deck(dmap, spec, s1, mode="ideal").sources if s["kind"] == "rail"]
+    # the 24 V input and the LDO rails feed both halves, so evaluation replays them from the whole run
+    assert set(coupled_rails(dmap, part)) == {"vin24", "v3v3", "v1v8", "avdd"}
+    replay = build_subcct_deck(dmap, spec, s2, mode="ideal", rails={"v3v3": "PWL(0 0 1m 3.3)"})
+    assert "V_RAIL_v3v3 v3v3 0 PWL(0 0 1m 3.3)" in replay.text
 
 
 @needs_ngspice
@@ -116,6 +120,8 @@ def test_two_stage_subccts_match_the_whole_design():
     assert load["model"] == "rc" and load["fit_nrmse"] < 0.1
     assert next(p for p in s2["ports"] if p["net"] == "s1")["replay"]["points"] > 10
     assert any(r["kind"] == "port" and r["label"] == "v(s1) waveform" for r in s1["rows"])
+    # avdd is set by an ideal source in each half: nothing to replay
+    assert not [p for sc in (s1, s2) for p in sc["ports"] if p["kind"] == "rail"]
 
 
 @needs_ngspice
