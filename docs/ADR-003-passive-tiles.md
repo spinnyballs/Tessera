@@ -139,6 +139,61 @@ on the tile:
 A 2U carrier spans a bay and its `span_2u_partner`, which the board profile already models, so these
 need no new fabric.
 
+### 4a. IC tiles with pre-soldered, switch-selected passives
+
+Roshan's follow-up (2026-12-10): IC tiles carry several pre-soldered values per position and a
+switch picks one. This is a variant of the loop tiles in §4, not a replacement for sockets: it
+covers the common values without touching parts, and sockets stay for everything else.
+
+**Layout.** Each switched position has up to four pre-soldered SMT parts (for example `Rf` = `1 k`,
+`10 k`, `100 k`, `1 M`), each in series with one switch pole. Turning on more than one pole puts
+them in parallel, so four parts give up to fifteen values. One socket position in parallel stays
+free for a value the set does not have.
+
+**Where the switch sits in the loop matters less than what it is in series with.** Checked on the
+dual-fan INA with an analog switch on the tile (`9.5 Ω`, `16 pF` each side, ADG1414-class), no bus:
+
+| Switch in series with | Gain vs ideal | Oscillation |
+| :-- | --: | :-- |
+| `RF1`/`RF2` (`49.9 kΩ`), output side | `0.0 %` | none |
+| `RF1`/`RF2`, summing-node side | `0.0 %` | none |
+| `RG` (`150 Ω`), both ends | `−11 %` | none |
+
+On the tile there is no `~110 pF` bus, so the switch alone does not destabilize the loop; the risk is
+only the series resistance against a small resistor. Rule: a switch may sit in series with a part
+whose value is at least `100 ×` the switch's on-resistance; below that (gain resistors of an INA,
+current shunts), use an integrated programmable-gain part (PGA or digitally set INA) instead of
+switching the resistor.
+
+**Two switch types:**
+
+| | DIP switch (manual) | Analog switch (bench-driven) |
+| :-- | :-- | :-- |
+| On-resistance / C | `~50 mΩ` / `~2 pF` | `1–10 Ω` / `10–35 pF` |
+| Signal range | any | its supplies (`±15 V` for ADG1414-class) |
+| Who sets it | the user, from Studio's load sheet | Studio, the AI tuning loop, the fuzzer |
+| Bay needs | nothing new | a control line to the tile (see below) |
+| Read back | measured, not read (§5) | read from the switch's register |
+| Phase | P1.2, with the first IC tiles | after the bay control line exists |
+
+**DIP first.** It is cheap, has no on-resistance worth modelling, and needs no change to the bay.
+The analog-switch version is what lets the AI loop sweep gain or bandwidth without a swap, so it is
+worth doing, but analog bays have no digital control line today. The options are a shared tile
+configuration bus on a spare power-pad position (I²C or the `AT21CS01` 1-Wire line the ID EEPROM
+already needs) or one bridge pin per analog bay given up for it; the choice belongs to P1.1 (bay
+connector) and is listed under open questions.
+
+**Studio records and shows the setting.** Each selectable tile in a project carries a `config`
+(position → chosen value and the switch bits). The placer picks the setting whose value is within the
+part's tolerance, falling back to the socket. The load sheet (§5) draws the DIP switch with the levers
+to set. Before ENERGIZE, the passive check measures the selected network through the tile pins (for
+a feedback network, a small-signal gain from the AWG to a scope tap with the amplifier on its own rail)
+and blocks if the setting reads wrong. For analog-switch tiles Studio writes the setting itself and
+reads it back.
+
+**Twin.** `TileDef` gains `options`: per position, the values and the switch model (`DIP_SWITCH` or
+an analog-switch `SwitchModel`), so matrix and ideal decks include the switch's R and C.
+
 ### 5. Studio tells the user what to insert and checks it
 
 For every passive and loop tile, the Design tab gets a **load sheet**: bay, position, value,
@@ -219,5 +274,7 @@ positions and `GND`-pad returns account for most of the saving.
 2. Power-zone passive tile (bulk capacitors, snubbers, load resistors through the `5 A` relay pins)?
 3. FPGA- or switch-programmable passive banks (option 3 from the project chat) for sweeps without
    swaps. Revisit after the RC banks have hardware data.
-4. Should the 24-bay board give each analog `span_2u_partner` pair a few direct tile-to-tile pins, so
+4. Bench control line for analog-switch tiles (§4a): a shared tile configuration bus on a spare
+   power-pad position, or a bridge pin per analog bay? Decide in P1.1 with the bay connector.
+5. Should the 24-bay board give each analog `span_2u_partner` pair a few direct tile-to-tile pins, so
    a separate passive tile next to an amplifier could be loop-local without a combined carrier?

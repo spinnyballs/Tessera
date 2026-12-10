@@ -28,3 +28,16 @@ What it shows (ngspice-42, 2026-12-10):
 - **Keeping the loop on one tile fixes both.** Only the INA inputs, `REF` and output leave the tile.
   The remaining `+1 %` is the `RD2` feedback resistor seeing the output net's `130 Ω`; on a real loop
   tile `RD2` sits on the tile too.
+
+## Switch-selected passives on the tile (§4a)
+
+Same deck, all nets ideal, with an analog switch (`9.5 Ω`, `16 pF` each side) added on the tile:
+
+| Switch in series with | `out_avg` | Gain vs ideal | `out_pp` |
+| :-- | --: | --: | --: |
+| `RF1`/`RF2`, output side | 2.3160 V | 0.0 % | < 1 nV |
+| `RF1`/`RF2`, summing-node side | 2.3160 V | 0.0 % | < 1 nV |
+| `RG`, both ends | 2.2412 V | −11 % | < 1 nV |
+
+Without the matrix's bus capacitance the switch does not destabilize the loop; it only costs gain
+where its resistance is comparable to the part it selects.
