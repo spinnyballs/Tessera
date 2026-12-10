@@ -12,6 +12,7 @@ from typing import Any, Dict, List, Optional
 
 from virtual_bench.design_ir import Design, parse_kicad_design, parse_spice_design
 from virtual_bench.design_map import PART_CLASSES, DesignMap, map_design
+from virtual_bench.partitioner import Partition, check_partition, partition_design
 from virtual_bench.placer import Placement, place_parts
 from virtual_bench.spec import BoardSpec
 
@@ -26,6 +27,7 @@ class DesignWorkspace:
         self.overrides: Dict[str, str] = {}
         self.rail_voltages: Dict[str, float] = {}
         self.placement: Optional[Placement] = None
+        self.partition: Optional[Partition] = None
         self._map: Optional[DesignMap] = None
 
     # ------------------------------------------------------------------ build
@@ -60,6 +62,18 @@ class DesignWorkspace:
             self.rail_voltages = {k: float(v) for k, v in rail_voltages.items()}
         self._map = None
         self.placement = None
+        self.partition = None
+
+    def split(self, spec: BoardSpec, assign: Optional[Dict[str, int]] = None, *, verify: bool = True) -> Partition:
+        """Auto-partition (``assign`` None) or re-check a manual assignment on the board profile ``spec``."""
+        if assign:
+            before = self.partition.assign if self.partition else {}
+            moved = [k for k, v in assign.items() if before.get(k) != int(v)]
+            self.partition = check_partition(self.dmap, spec, {k: int(v) for k, v in assign.items()}, verify=verify,
+                                             moved=moved)
+        else:
+            self.partition = partition_design(self.dmap, spec, verify=verify)
+        return self.partition
 
     def place(self, spec: BoardSpec, refs: Optional[List[str]] = None) -> Placement:
         self.placement = place_parts(self.dmap, spec, refs)
@@ -76,6 +90,7 @@ class DesignWorkspace:
             "overrides": dict(self.overrides),
             "rail_voltages": dict(self.rail_voltages),
             "placement": self.placement.to_dict() if self.placement else None,
+            "partition": self.partition.to_dict() if self.partition else None,
         }
 
     def deck(self) -> str:
@@ -91,6 +106,7 @@ class DesignWorkspace:
             "overrides": dict(self.overrides),
             "rail_voltages": dict(self.rail_voltages),
             "placement": self.placement.to_dict() if self.placement else None,
+            "partition": self.partition.to_dict() if self.partition else None,
         }
 
     @classmethod
@@ -104,4 +120,6 @@ class DesignWorkspace:
         ws.rail_voltages = {k: float(v) for k, v in (d.get("rail_voltages") or {}).items()}
         if d.get("placement"):
             ws.placement = Placement.from_dict(d["placement"])
+        if d.get("partition"):
+            ws.partition = Partition.from_dict(d["partition"])
         return ws

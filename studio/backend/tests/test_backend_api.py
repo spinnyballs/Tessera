@@ -581,3 +581,37 @@ def test_design_place_refused_while_energized(board_profile):
     assert client.post("/api/supply", json={"soft_start": True, "ramp_ms": 5.0}).status_code == 200
     assert client.post("/api/energize").json()["result"]["energized"] is True
     assert client.post("/api/design/place", json={}).status_code == 409
+
+
+def test_design_partition_api_and_persistence(board_profile):
+    client = _make_client()
+    assert client.post("/api/design/partition", json={}).status_code == 400  # nothing imported
+    _import_dual_fan(client)
+    r = client.post("/api/design/partition", json={})
+    assert r.status_code == 200, r.text
+    part = r.json()["design"]["partition"]
+    assert part["profile"] == board_profile and part["method"] == "auto"
+    assert part["subccts"] and part["assign"]
+    if board_profile == "tessera-24":
+        assert part["feasible"], part["issues"]
+    else:
+        assert not part["feasible"]  # the INA input stage needs more than 3 analog bays
+
+    # manual move: re-checked, method becomes manual
+    ref = next(iter(sorted(part["assign"])))
+    assign = dict(part["assign"])
+    assign[ref] = max(s["index"] for s in part["subccts"]) + 1
+    r = client.post("/api/design/partition", json={"assign": assign, "verify": False})
+    assert r.status_code == 200, r.text
+    manual = r.json()["design"]["partition"]
+    assert manual["method"] == "manual"
+
+    # survives save / reload
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    other = _make_client()
+    restored = other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["partition"]
+    assert restored["assign"] == manual["assign"]
+
+    # changing a part class invalidates the partition
+    r = client.post("/api/design/settings", json={"overrides": {}})
+    assert r.json()["design"]["partition"] is None

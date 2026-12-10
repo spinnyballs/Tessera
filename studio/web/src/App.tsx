@@ -335,6 +335,11 @@ export default function App() {
             })
           }
           onDownloadDeck={() => benchApi.getDesignDeck()}
+          onPartition={(assign) =>
+            runAction('partition design', async () => {
+              setDesign((await benchApi.partitionDesign(assign)).design)
+            })
+          }
         />
       ) : activeView === 'floorplan' ? (
         <BoardCanvas catalog={catalog} state={state} onAction={runAction} />

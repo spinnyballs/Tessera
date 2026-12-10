@@ -12,6 +12,7 @@ from .schemas import (
     ConnectNetRequest,
     DesignImportRequest,
     DesignPlaceRequest,
+    DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
     EventRecord,
@@ -147,6 +148,9 @@ class BenchBackend(ABC):
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
     async def place_design(self, req: DesignPlaceRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
     async def design_deck(self) -> Dict[str, Any]:  # pragma: no cover

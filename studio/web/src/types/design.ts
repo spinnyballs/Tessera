@@ -97,6 +97,60 @@ export interface Placement {
   issues: ImportIssue[]
 }
 
+/** A net where a Sub-CCT meets another one (ADR-002 §5, #45). */
+export interface BoundaryPortInfo {
+  net: string
+  /** drive: replayed into this Sub-CCT; observe: measured out of it; bidir: a bus that cannot be replayed */
+  direction: 'drive' | 'observe' | 'bidir'
+  kind: 'signal' | 'power' | 'virtual' | 'bus' | 'rail'
+  weight: number
+  from: number[]
+  to: number[]
+  tap: string | null
+  sim_only: boolean
+}
+
+export interface SubCctInfo {
+  index: number
+  name: string
+  refs: string[]
+  attached: string[]
+  bays: Record<string, number>
+  ports: BoundaryPortInfo[]
+  fits: boolean
+  unplaced: Array<{ ref: string; reason: string }>
+  upstream: number[]
+  routing: { success: boolean; failed: Array<[string, string]>; routed: number } | null
+  erc: { passed: boolean; errors: unknown[]; warnings: unknown[] } | null
+}
+
+export interface PartitionInfo {
+  format: 'tessera.partition'
+  profile: string
+  method: 'auto' | 'manual'
+  summary: {
+    profile: string
+    method: string
+    subccts: number
+    boundary_nets: number
+    ports: number
+    sim_only_ports: number
+    loops: number
+    cost: number
+    feasible: boolean
+    verified: boolean
+  }
+  subccts: SubCctInfo[]
+  assign: Record<string, number>
+  cut_nets: Array<{ net: string; weight: number; subccts: number[]; kind: string; bus: boolean }>
+  loops: Array<{ refs: string[]; kept: boolean; subccts: number[] }>
+  cost: number
+  feasible: boolean
+  verified: boolean
+  budget: Record<string, number>
+  issues: ImportIssue[]
+}
+
 export interface DesignView {
   name: string
   summary: DesignSummary
@@ -110,6 +164,7 @@ export interface DesignView {
   overrides: Record<string, string>
   rail_voltages: Record<string, number>
   placement: Placement | null
+  partition: PartitionInfo | null
 }
 
 export interface DesignPlaceResponse {

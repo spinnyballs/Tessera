@@ -209,5 +209,12 @@ class DesignPlaceRequest(BaseModel):
     apply: bool = Field(default=True, description="Load the placement onto the board and route it")
 
 
+class DesignPartitionRequest(BaseModel):
+    """Auto-partition the imported design, or re-check a manual Sub-CCT assignment (part ref -> Sub-CCT)."""
+
+    assign: Optional[Dict[str, int]] = None
+    verify: bool = Field(default=True, description="Route and ERC-check every Sub-CCT")
+
+
 class DesignRestoreRequest(BaseModel):
     workspace: Dict[str, Any]

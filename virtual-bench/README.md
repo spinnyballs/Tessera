@@ -28,6 +28,7 @@ virtual-bench/
 │   ├── pin_maps.py              # Per-tile symbol-pin -> tile-pin maps, aliases, SPICE pin order, MCU GPIO pool
 │   ├── design_map.py            # Part classes (tile/passive/parasitic/instrument/blank...) and electrical nets
 │   ├── placer.py                # Places a mapped design on a board profile: bays, RC banks, taps, rails, nets
+│   ├── partitioner.py           # Splits a design into board-sized Sub-CCTs: loops kept whole, weighted cuts, tap budget
 │   ├── fuzzer.py                # 2-port impedance-corrected co-simulation + coarse-to-fine adaptive ngspice fuzzer
 │   └── bench_api.py             # MCP-ready VirtualBench controller + agent session demo
 ├── scripts/
@@ -36,7 +37,8 @@ virtual-bench/
 │   └── benchmark_results.json   # Consolidated numerical results & waveforms
 └── tests/
     ├── test_virtual_bench.py    # End-to-end pytest suite
-    └── test_design_import.py    # Design IR, pin maps, mapping and placement (0.10 stage 2)
+    ├── test_design_import.py    # Design IR, pin maps, mapping and placement (0.10 stage 2)
+    └── test_partitioner.py      # Sub-CCT partitioning on fixtures and the dual-fan design (0.10 stage 3)
 ```
 
 ## Quick Start

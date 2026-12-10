@@ -1,0 +1,89 @@
+* Fixture (0.10 stage 3, #45): sensors + ADC + MCU
+* Photodiode -> OPA172 TIA -> RC -> ADS1115 AIN0; resistive sensor divider -> OPA172 buffer -> AIN1.
+* The MCU turns the two codes into a PWM duty that drives a 1 kOhm load.
+* Models are copied from docs/designs/dual-fan-demo/dual_fan_demo.cir.
+.model B340A D(IS=5u RS=25m N=1.05 CJO=200p M=0.5 BV=40 IBV=1m)
+.model DESD D(IS=1e-14 RS=10 N=1 CJO=2p)
+.model DCLAMP D(IS=1e-12 N=0.2 RS=1)
+.model SWHS SW(VT=0.5 VH=0.2 RON=0.11 ROFF=10Meg)
+.model SWSH SW(VT=0.5 VH=0.05 RON=10 ROFF=1T)
+
+.subckt OPAMP_MACRO inp inn vcc vee out GBW=10Meg SR=10Meg VOS=0 DOH=0.02 DOL=0.02 PSRR=1u
++ IQ=1.6m RO=60
+.param GM=1m
+.param CC={GM/(6.2832*GBW)}
+.param VLIM={SR*CC/GM}
+Bin  vdi 0 V=max(min(v(inp,inn)+VOS+PSRR*(v(vcc,vee)-5), VLIM), -VLIM)
+Gm   0 n1 vdi 0 {GM}
+Cc   n1 0 {CC}
+Rn   n1 0 1G
+Ehi  hi 0 vcc 0 1
+Elo  lo 0 vee 0 1
+Dhi  n1 hi DCLAMP
+Dlo  lo n1 DCLAMP
+Bout oi 0 V=max(min(v(n1), v(vcc)-DOH), v(vee)+DOL)
+Ro   oi out {RO}
+Rq   vcc vee {5/IQ}
+.ends OPAMP_MACRO
+
+* TI OPA172: 36 V, 10 MHz, 10 V/us, rail-to-rail output (pins: in+ in- V+ V- out)
+.subckt OPA172 inp inn vcc vee out VOS=0
+X1 inp inn vcc vee out OPAMP_MACRO GBW=10Meg SR=10Meg VOS={VOS} DOH=0.02 DOL=0.02 IQ=1.6m
+.ends OPA172
+
+.subckt PHOTODIODE k a lux RESP=50n
+Gph  k a lux 0 {RESP}
+Dj   a k DPD
+.model DPD D(IS=2n N=1.1 CJO=70p M=0.5 BV=32)
+.ends PHOTODIODE
+
+.subckt ADS1115 ain0 ain1 ain2 code0 code1 code2 vdd gnd LSB=125u
+D0p  ain0 vdd DESD
+D0n  gnd ain0 DESD
+D1p  ain1 vdd DESD
+D1n  gnd ain1 DESD
+D2p  ain2 vdd DESD
+D2n  gnd ain2 DESD
+R0   ain0 gnd 6Meg
+R1   ain1 gnd 6Meg
+R2   ain2 gnd 6Meg
+B0   code0 gnd V=floor(min(max(v(ain0,gnd), 0), 4.096-LSB)/LSB)
+B1   code1 gnd V=floor(min(max(v(ain1,gnd), 0), 4.096-LSB)/LSB)
+B2   code2 gnd V=floor(min(max(v(ain2,gnd), 0), 4.096-LSB)/LSB)
+Rq   vdd gnd 16.5k
+.ends ADS1115
+
+* MCU (behavioural): duty = code0 / 32768 plus code1 / 65536, 20 kHz PWM, 3.3 V out
+.subckt RP2040 code0 code1 pwm1 vdd gnd
+Bd   d gnd V=min(max(v(code0,gnd)/32768 + v(code1,gnd)/65536, 0), 1)
+Vrmp rmp gnd PULSE(0 1 0 {50u-10n} 10n 0 50u)
+Bp   p gnd V=v(d,gnd) > v(rmp,gnd) ? v(vdd,gnd) : 0
+Rp   p pwm1 50
+Rq   vdd gnd 132
+.ends RP2040
+
+VLUX  lux 0 PWL(0 200 1m 200 1.001m 800)
+V33   v3v3 0 3.3
+VAVDD avdd 0 5
+XPD   pd_k 0 lux PHOTODIODE
+XU1   0 pd_k avdd 0 tia OPA172
+RF    tia pd_k 47k
+CF    tia pd_k 10n
+RA1   tia ain0 1k
+CA1   ain0 0 100n
+RS1   v3v3 sens 10k
+RS2   sens 0 22k
+XU2   sens bufn avdd 0 buf OPA172
+RFB   buf bufn 1k
+RA2   buf ain1 1k
+CA2   ain1 0 100n
+XADC  ain0 ain1 0 code0 code1 code2 v3v3 0 ADS1115
+XMCU  code0 code1 pwm1 v3v3 0 RP2040
+RLED  pwm1 0 1k
+
+.tran 1u 2m 0 1u
+.meas tran tia_s1 AVG v(tia) FROM=0.6m TO=0.9m
+.meas tran tia_s2 AVG v(tia) FROM=1.6m TO=1.9m
+.meas tran buf_avg AVG v(buf) FROM=0.6m TO=0.9m
+.meas tran duty_s2 AVG v(pwm1) FROM=1.6m TO=2m
+.end

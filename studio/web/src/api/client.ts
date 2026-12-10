@@ -170,6 +170,11 @@ export const benchApi = {
     apiFetch<{ design: DesignView }>('/api/design/settings', { method: 'POST', body: JSON.stringify(payload) }),
   placeDesign: (refs?: string[]) =>
     apiFetch<DesignPlaceResponse>('/api/design/place', { method: 'POST', body: JSON.stringify({ refs: refs ?? null, apply: true }) }),
+  partitionDesign: (assign?: Record<string, number>, verify = true) =>
+    apiFetch<{ design: DesignView }>('/api/design/partition', {
+      method: 'POST',
+      body: JSON.stringify({ assign: assign ?? null, verify }),
+    }),
   getDesignDeck: () => apiFetch<{ name: string; deck: string }>('/api/design/deck'),
   exportDesign: () => apiFetch<{ workspace: Record<string, unknown> | null }>('/api/design/workspace'),
   restoreDesign: (workspace: Record<string, unknown>) =>
