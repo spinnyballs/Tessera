@@ -24,6 +24,22 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 
 ## Quick Start
 
+### One command
+```bash
+./tessera-studio.sh          # macOS / Linux, from the repo root
+tessera-studio.bat           # Windows (or double-click it in Explorer)
+```
+Both wrappers find Python 3.10+ and run [`studio/launch.py`](launch.py), which:
+- checks Node.js 20+ and ngspice (`NGSPICE_BIN`, `ngspice_con`, `ngspice`); a missing ngspice or iverilog only warns, because only the instruments need them,
+- creates `.venv` at the repo root and installs `backend/requirements.txt` plus numpy, scipy and networkx (again only when those change),
+- runs `npm ci` when `package-lock.json` changes and `npm run build` when `web/` sources are newer than `web/dist`,
+- starts the daemon on `http://127.0.0.1:8000`, which serves the built UI on the same origin, so the locked CORS allowlist needs no change,
+- opens the browser, and stops the daemon cleanly on Ctrl+C or when the terminal closes.
+
+Options: `--port N` (adds that port to `TESSERA_ALLOWED_ORIGINS` unless you set it yourself), `--no-browser`, `--rebuild`, `--check` (set up only, don't start). `TESSERA_BOARD_PROFILE` and the other daemon env vars pass straight through. If Studio is already running on the port, the launcher just opens the browser; if another program holds the port, it says so and exits. On Windows, cmd may ask "Terminate batch job (Y/N)?" after Ctrl+C; either answer is fine, the daemon is already stopped.
+
+The manual steps below are what the launcher automates.
+
 ### 1. Install Backend & Frontend Dependencies
 ```bash
 # Python backend dependencies (inside virtual-bench venv or system Python)
