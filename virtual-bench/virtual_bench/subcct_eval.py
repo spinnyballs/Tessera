@@ -1,0 +1,551 @@
+"""Evaluate a partition Sub-CCT by Sub-CCT against the whole design (ADR-002 §7, issue #47).
+
+Three runs per Sub-CCT answer "does this piece, on the board, still behave like it does inside
+the design?":
+
+* **Whole design.** The imported design, flattened, with a 0 V ammeter wherever a boundary net
+  crosses from the Sub-CCT that observes it to the parts that read it. One run captures, at full
+  resolution, the voltage of every net that is replayed into a Sub-CCT and the current every
+  observed net delivers to the rest of the design.
+* **Isolated** (``ideal`` deck). The Sub-CCT alone, its driven ports replayed from the whole run and
+  its observed ports loaded like the rest of the design loads them. This checks the cut itself:
+  if it differs from the whole design, the replay or the load model is not good enough.
+* **Board** (``matrix`` deck). The same, through the routed, back-annotated board (switch R/C, AWG
+  50 Ohm, scope 1 MOhm). Its difference from the whole design is what the board costs.
+
+Loads: a signal port gets ``i = v/R + C dv/dt + I0`` fitted to the captured current (passive R and
+C, plus a bias source); when that fit is poor, and on power ports, the captured current is
+replayed as a current source instead.
+
+Replay is open loop: every driven port is replayed from the whole run, so Sub-CCTs that feed each
+other (a loop across the cut) are still each evaluated alone.
+
+Bands: |Δ| <= 2 % PASS, <= 10 % WARN, else FAIL, on each ``.meas`` the Sub-CCT keeps and on the
+normalised RMS error of each waveform it hands on.
+"""
+
+from __future__ import annotations
+
+import math
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
+
+import numpy as np
+
+from .deck_runner import DeckRejected, DeckRunError, run_deck
+from .design_ir import _VEC_IN_EXPR, Directive, flat_deck
+from .design_map import DesignMap
+from .partitioner import Partition, SubCct
+from .spec import BoardSpec
+from .subcct_deck import build_subcct_deck
+
+__all__ = ["WholeDeck", "build_whole_deck", "fit_load", "evaluate_partition", "PASS_PCT", "WARN_PCT"]
+
+PASS_PCT = 2.0
+WARN_PCT = 10.0
+#: A signal load fit worse than this (NRMSE of the current) is replaced by a current replay.
+LOAD_FIT_LIMIT = 0.10
+#: Replay accuracy: PWL points within this fraction of each captured signal's swing (ripple matters).
+CAPTURE_TOL = 1e-4
+_ANALYSES = (".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".sens", ".pz", ".disto")
+_RANK = {"N/A": 0, "PASS": 1, "WARN": 2, "FAIL": 3}
+
+
+def _safe(name: str) -> str:
+    return re.sub(r"[^A-Za-z0-9_]+", "_", name).strip("_") or "n"
+
+
+@dataclass
+class WholeDeck:
+    text: str
+    #: boundary net -> the vector that is replayed into a driven port
+    drive_vec: Dict[str, str] = field(default_factory=dict)
+    #: (observing Sub-CCT, net) -> ammeter currents (sum = current the net hands to other parts)
+    load_vecs: Dict[Tuple[int, str], List[str]] = field(default_factory=dict)
+    meas: List[str] = field(default_factory=list)
+
+    def captures(self) -> List[str]:
+        out = list(self.drive_vec.values())
+        for vs in self.load_vecs.values():
+            out.extend(vs)
+        return list(dict.fromkeys(out))
+
+
+def _net_node(dmap: DesignMap, net: str) -> str:
+    n = dmap.nets.get(net)
+    if n is None:
+        return net
+    return net if net in n.members else (sorted(n.members)[0] if n.members else net)
+
+
+def build_whole_deck(dmap: DesignMap, part: Partition, *, analyses: Optional[Sequence[str]] = None) -> WholeDeck:
+    """The flattened design with ammeters at every observed boundary net."""
+    flat = dmap.flat
+    members: Dict[int, Set[str]] = {sc.index: set(sc.refs) | set(sc.attached) for sc in part.subccts}
+    deck = WholeDeck(text="")
+    rename: Dict[str, Dict[str, str]] = {}  # leaf ref -> {node: new node}
+    ammeters: List[str] = []
+    for sc in part.subccts:
+        for p in sc.ports:
+            net, kind = p["net"], p["kind"]
+            if p["direction"] == "drive":
+                deck.drive_vec.setdefault(net, f"v({_net_node(dmap, net)})")
+                continue
+            if p["direction"] != "observe" or kind not in ("signal", "power") or net not in dmap.nets:
+                continue
+            net_nodes = set(dmap.nets[net].members)
+            mine: Set[str] = set()
+            theirs: Dict[str, List[str]] = {}
+            for lf in flat.leaves:
+                hit = [n for n in lf.nodes if n in net_nodes]
+                if not hit:
+                    continue
+                if lf.ref in members[sc.index]:
+                    mine.update(hit)
+                else:
+                    for n in hit:
+                        theirs.setdefault(n, []).append(lf.ref)
+            vecs: List[str] = []
+            for k, node in enumerate(sorted(n for n in theirs if n in mine)):
+                split = f"{node}__o{sc.index}"
+                for ref in theirs[node]:
+                    rename.setdefault(ref, {})[node] = split
+                name = f"VAM_{_safe(net)}_o{sc.index}_{k}"
+                ammeters.append(f"{name} {node} {split} 0")
+                vecs.append(f"i({name.lower()})")
+            deck.load_vecs[(sc.index, net)] = vecs
+            deck.drive_vec.setdefault(net, f"v({_net_node(dmap, net)})")
+
+    leaves = []
+    for lf in flat.leaves:
+        rn = rename.get(lf.ref)
+        if not rn:
+            leaves.append(lf)
+            continue
+        if lf.kind == "A":
+            line = re.sub(r"(?<![\w.])(" + "|".join(re.escape(n) for n in rn) + r")(?![\w.])",
+                          lambda m: rn[m.group(1)], lf.line, flags=re.I)
+        else:
+            parts = lf.line.split(None, len(lf.nodes) + 1)
+            nodes = [rn.get(n, n) for n in lf.nodes]
+            line = " ".join([parts[0], *nodes] + parts[len(lf.nodes) + 1:])
+        leaves.append(type(lf)(**{**lf.__dict__, "line": line, "nodes": [rn.get(n, n) for n in lf.nodes]}))
+
+    directives: List[Directive] = []
+    for d in dmap.design.directives:
+        if d.keyword in (".save", ".probe", ".print", ".plot"):
+            continue
+        if analyses is not None and d.keyword in _ANALYSES:
+            continue
+        if d.keyword in (".meas", ".measure"):
+            toks = d.text.split()
+            if len(toks) > 2:
+                deck.meas.append(toks[2].lower())
+        directives.append(d)
+    extra = list(ammeters)
+    if analyses is not None:
+        extra = list(analyses) + extra
+    title = f"* {dmap.design.title.lstrip('* ').strip() or 'design'}: whole design, boundary ammeters (Tessera stage 5)"
+    for net in coupled_rails(dmap, part):
+        deck.drive_vec.setdefault(net, f"v({_net_node(dmap, net)})")
+    deck.text = flat_deck(dmap.design, flat, leaves=leaves, extra_lines=extra, directives=directives, title=title)
+    return deck
+
+
+def coupled_rails(dmap: DesignMap, part: Partition) -> Dict[str, List[int]]:
+    """Supply nets that are not boundary ports but feed parts of several Sub-CCTs (a shared 24 V
+    input, an LDO rail): in the whole design every Sub-CCT's load moves them, so each Sub-CCT run
+    replays them from the whole run (on the bench they are bench rails). Net -> Sub-CCTs that get it."""
+    ports = {p["net"] for sc in part.subccts for p in sc.ports}
+    group_of = dict(part.assign)
+    touch: Dict[str, Set[int]] = {}
+    for lf in dmap.flat.leaves:
+        g = group_of.get(lf.ref)
+        if g is None:
+            continue
+        for nd in lf.nodes:
+            net = dmap.node_net.get(nd)
+            if net is not None:
+                touch.setdefault(net, set()).add(g)
+    out: Dict[str, List[int]] = {}
+    for net, n in dmap.nets.items():
+        if n.kind not in ("rail", "power") or net in ports or len(touch.get(net, ())) < 2:
+            continue
+        out[net] = sorted(touch[net])
+    return out
+
+
+def _produces(dmap: DesignMap, members: Set[str], net: str) -> bool:
+    """A part of the Sub-CCT drives the net (a regulator output): its own behaviour is under test."""
+    for ref in members:
+        p = dmap.part(ref)
+        if p is None:
+            continue
+        for i, nd in enumerate(p.nodes):
+            if dmap.node_net.get(nd) == net and i < len(p.directions) and p.directions[i] == "out":
+                return True
+    return False
+
+
+def _ideal_source_on(dmap: DesignMap, members: Set[str], net: str) -> bool:
+    nodes = set(dmap.nets[net].members) if net in dmap.nets else {net}
+    for lf in dmap.flat.leaves:
+        if lf.ref not in members or not (set(lf.nodes[:2]) & nodes):
+            continue
+        if lf.kind in ("V", "E", "H") or (lf.kind == "B" and re.search(r"\bv\s*=", lf.line, re.I)):
+            return True
+    return False
+
+
+# ---------------------------------------------------------------------------- waveform helpers
+
+
+def _wave(cap: Optional[dict]) -> Optional[Tuple[np.ndarray, np.ndarray]]:
+    if not cap:
+        return None
+    if "value" in cap:
+        return np.array([0.0]), np.array([float(cap["value"])])
+    return np.asarray(cap["t"], dtype=float), np.asarray(cap["y"], dtype=float)
+
+
+def _on(t: np.ndarray, w: Tuple[np.ndarray, np.ndarray]) -> np.ndarray:
+    return np.interp(t, w[0], w[1])
+
+
+def _pwl(t: np.ndarray, y: np.ndarray) -> str:
+    if len(t) == 1:
+        return f"DC {y[0]:.6g}"
+    return "PWL(" + " ".join(f"{a:.9g} {b:.6g}" for a, b in zip(t, y)) + ")"
+
+
+def _lstsq(cols: List[np.ndarray], y: np.ndarray) -> np.ndarray:
+    A = np.column_stack(cols)
+    scale = np.linalg.norm(A, axis=0)
+    scale[scale == 0] = 1.0
+    sol, *_ = np.linalg.lstsq(A / scale, y, rcond=None)
+    return sol / scale
+
+
+def _cumtrapz(t: np.ndarray, y: np.ndarray) -> np.ndarray:
+    return np.concatenate(([0.0], np.cumsum(np.diff(t) * (y[1:] + y[:-1]) / 2)))
+
+
+def _model_current(t: np.ndarray, v: np.ndarray, m: dict) -> np.ndarray:
+    """Current the fitted load draws for ``v(t)`` (parallel G, series Rs-Cs branch, bias I0)."""
+    i = m["G"] * v + m["I0"]
+    if m.get("Cs"):
+        tau = m["Rs"] * m["Cs"]
+        ib = np.zeros_like(v)
+        for n in range(1, len(t)):  # trapezoidal step of tau di/dt + i = Cs dv/dt
+            h = t[n] - t[n - 1]
+            ib[n] = ((tau / h - 0.5) * ib[n - 1] + m["Cs"] * (v[n] - v[n - 1]) / h) / (tau / h + 0.5)
+        i = i + ib
+    elif m.get("C"):
+        i = i + m["C"] * np.gradient(v, t)
+    return i
+
+
+def fit_load(t: np.ndarray, v: np.ndarray, i: np.ndarray) -> dict:
+    """Fit the downstream input impedance seen at a cut: ``G`` parallel, a series ``Rs``-``Cs`` branch
+    (or a plain parallel ``C``), and a bias current ``I0``, so ``i + tau di/dt = G v + k1 dv/dt + I0``.
+
+    The fit runs on the integrated equation (no derivatives of sampled data) on a uniform grid.
+    Returns the element values and the NRMSE of the model's current against ``i``.
+    """
+    if len(t) < 8 or t[-1] <= t[0]:
+        g = float(i[-1] / v[-1]) if len(v) and abs(v[-1]) > 1e-9 and i[-1] / v[-1] > 0 else 0.0
+        return {"G": g, "C": 0.0, "Rs": 0.0, "Cs": 0.0, "I0": float(i[-1] - g * v[-1]) if len(v) else 0.0, "nrmse": 0.0}
+    n = int(min(20000, max(2000, len(t))))
+    tu = np.linspace(t[0], t[-1], n)
+    vu, iu = np.interp(tu, t, v), np.interp(tu, t, i)
+    Q, P, one = _cumtrapz(tu, iu), _cumtrapz(tu, vu), np.ones_like(tu)
+    tt = tu - tu[0]
+    cands: List[dict] = []
+    # Q = -tau i + G P + k1 v + I0 t + d
+    tau, G, k1, I0, _d = _lstsq([-iu, P, vu, tt, one], Q)
+    if tau > 0 and G >= 0:
+        Cs = k1 - tau * G
+        if Cs > 0:
+            cands.append({"G": float(G), "C": 0.0, "Rs": float(tau / Cs), "Cs": float(Cs), "I0": float(I0)})
+    # tau = 0: Q = G P + C v + I0 t + d
+    G0, C0, I00, _d0 = _lstsq([P, vu, tt, one], Q)
+    cands.append({"G": max(float(G0), 0.0), "C": max(float(C0), 0.0), "Rs": 0.0, "Cs": 0.0, "I0": float(I00)})
+    span = max(float(np.ptp(iu)), float(np.max(np.abs(iu))) * 0.05, 1e-9)
+    best = None
+    for m in cands:
+        err = float(np.sqrt(np.mean((_model_current(tu, vu, m) - iu) ** 2)) / span)
+        m["nrmse"] = err
+        if best is None or err < best["nrmse"]:
+            best = m
+    return best  # type: ignore[return-value]
+
+
+def _load_lines(net: str, v: Tuple[np.ndarray, np.ndarray], currents: List[Tuple[np.ndarray, np.ndarray]],
+                kind: str) -> Tuple[List[str], dict]:
+    t = np.unique(np.concatenate([v[0]] + [c[0] for c in currents]))
+    i = sum((_on(t, c) for c in currents), np.zeros_like(t))
+    if not np.any(np.abs(i) > 1e-12):
+        return [], {"model": "none", "note": "no current crosses the cut"}
+    if kind == "signal":
+        fit = fit_load(t, _on(t, v), i)
+        if fit["nrmse"] <= LOAD_FIT_LIMIT:
+            lines = []
+            if fit["G"] > 1e-15:
+                lines.append(f"R_LD_{{name}} {{node}} 0 {1.0 / fit['G']:.6g}")
+            if fit["Cs"] > 1e-16:
+                lines.append(f"R_LDS_{{name}} {{node}} ld_{{name}} {fit['Rs']:.6g}")
+                lines.append(f"C_LDS_{{name}} ld_{{name}} 0 {fit['Cs']:.6g}")
+            elif fit["C"] > 1e-16:
+                lines.append(f"C_LD_{{name}} {{node}} 0 {fit['C']:.6g}")
+            if abs(fit["I0"]) > 1e-12:
+                lines.append(f"I_LD_{{name}} {{node}} 0 DC {fit['I0']:.6g}")
+            return lines, {"model": "rc", "R": (1.0 / fit["G"]) if fit["G"] > 1e-15 else None,
+                           "Rs": fit["Rs"] or None, "Cs": fit["Cs"] or None, "C": fit["C"] or None,
+                           "I0": fit["I0"], "fit_nrmse": round(fit["nrmse"], 4)}
+        note = f"R/C fit off by {fit['nrmse'] * 100:.0f} %, current replayed"
+    else:
+        note = "power: current replayed"
+    from .deck_runner import compress_pwl
+
+    span = float(np.ptp(i)) or float(np.max(np.abs(i)))
+    tc, ic = compress_pwl(t, i, max(span * CAPTURE_TOL, 1e-12))
+    return [f"I_LD_{{name}} {{node}} 0 {_pwl(tc, ic)}"], {"model": "current", "points": int(len(tc)), "note": note}
+
+
+def _compare(whole: Tuple[np.ndarray, np.ndarray], got: Tuple[np.ndarray, np.ndarray]) -> Tuple[float, float]:
+    """NRMSE (%) of ``got`` against ``whole`` over their common time span, and ``got``'s mean."""
+    if len(whole[0]) == 1 or len(got[0]) == 1:
+        a, b = float(whole[1][-1]), float(got[1][-1])
+        return abs(b - a) / max(abs(a), 1e-6) * 100.0, b
+    lo, hi = max(whole[0][0], got[0][0]), min(whole[0][-1], got[0][-1])
+    t = np.unique(np.concatenate([whole[0], got[0]]))
+    t = t[(t >= lo) & (t <= hi)]
+    if len(t) < 2:
+        return float("nan"), float("nan")
+    a, b = _on(t, whole), _on(t, got)
+    wt = np.gradient(t)
+    span = max(float(np.ptp(a)), abs(float(np.average(a, weights=wt))), 1e-6)
+    return float(np.sqrt(np.average((b - a) ** 2, weights=wt)) / span * 100.0), float(np.average(b, weights=wt))
+
+
+def _mean(w: Tuple[np.ndarray, np.ndarray]) -> float:
+    if len(w[0]) == 1:
+        return float(w[1][0])
+    return float(np.average(w[1], weights=np.gradient(w[0])))
+
+
+def verdict(delta_pct: Optional[float]) -> str:
+    if delta_pct is None or not math.isfinite(delta_pct):
+        return "N/A"
+    a = abs(delta_pct)
+    return "PASS" if a <= PASS_PCT else "WARN" if a <= WARN_PCT else "FAIL"
+
+
+def _pct(got: Optional[float], ref: Optional[float]) -> Optional[float]:
+    if got is None or ref is None:
+        return None
+    return (got - ref) / max(abs(ref), 1e-9) * 100.0
+
+
+def _worst(vs: Sequence[str]) -> str:
+    return max(vs, key=lambda v: _RANK[v]) if vs else "N/A"
+
+
+# ---------------------------------------------------------------------------- evaluation
+
+
+def evaluate_partition(
+    dmap: DesignMap,
+    spec: BoardSpec,
+    part: Partition,
+    *,
+    analyses: Optional[Sequence[str]] = None,
+    subccts: Optional[Sequence[int]] = None,
+    modes: Sequence[str] = ("ideal", "matrix"),
+    timeout_s: Optional[float] = None,
+    progress: Optional[Callable[[str], None]] = None,
+) -> dict:
+    """Run the whole design and every Sub-CCT (isolated and on the board) and score the differences."""
+    say = progress or (lambda _m: None)
+    t_start = time.perf_counter()
+    whole = build_whole_deck(dmap, part, analyses=analyses)
+    say("whole design")
+    try:
+        wres = run_deck("whole.cir", {"whole.cir": whole.text}, capture=whole.captures(), signals=whole.captures()[:1] or None,
+                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL)
+    except (DeckRejected, DeckRunError) as e:
+        raise DeckRunError(f"The whole design did not run with boundary ammeters: {e}") from e
+    caps: Dict[str, dict] = wres.get("captures", {})  # type: ignore[assignment]
+    wmeas: Dict[str, Optional[float]] = dict(wres["measurements"])  # type: ignore[arg-type]
+
+    report: dict = {
+        "format": "tessera.evaluation", "version": 1, "profile": part.profile,
+        "bands": {"pass_pct": PASS_PCT, "warn_pct": WARN_PCT},
+        "whole": {"elapsed_s": wres["elapsed_s"], "measurements": wmeas, "ngspice": wres.get("ngspice_version")},
+        "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
+        "subccts": [],
+    }
+    wanted = set(subccts) if subccts else None
+    reads = _meas_reads(dmap)
+    count: Dict[str, int] = {}
+    for sc in part.subccts:
+        for r in set(sc.refs) | set(sc.attached):
+            count[r.lower()] = count.get(r.lower(), 0) + 1
+    shared = {r for r, n in count.items() if n > 1}
+    rails = coupled_rails(dmap, part)
+    for sc in part.subccts:
+        if wanted is not None and sc.index not in wanted:
+            continue
+        report["subccts"].append(_evaluate_one(dmap, spec, sc, whole, caps, wmeas, analyses, modes, timeout_s, say,
+                                               reads, shared, rails))
+    report["verdict"] = _worst([s["verdict"] for s in report["subccts"]])
+    report["elapsed_s"] = round(time.perf_counter() - t_start, 2)
+    return report
+
+
+def _meas_reads(dmap: DesignMap) -> Dict[str, Tuple[Set[str], Set[str]]]:
+    """.meas name -> (nets it reads through v(), elements it reads through i())."""
+    out: Dict[str, Tuple[Set[str], Set[str]]] = {}
+    for d in dmap.design.directives:
+        if d.keyword not in (".meas", ".measure"):
+            continue
+        toks = d.text.split()
+        if len(toks) < 3:
+            continue
+        nets: Set[str] = set()
+        elems: Set[str] = set()
+        for m in _VEC_IN_EXPR.finditer(d.text):
+            if m.group(1).lower() == "i":
+                elems.add(m.group(2).lower())
+                continue
+            for nd in (m.group(2), m.group(3)):
+                if nd:
+                    nets.add(dmap.node_net.get(nd.lower(), nd.lower()))
+        out[toks[2].lower()] = (nets, elems)
+    return out
+
+
+def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck, caps: Dict[str, dict],
+                  wmeas: Dict[str, Optional[float]], analyses: Optional[Sequence[str]], modes: Sequence[str],
+                  timeout_s: Optional[float], say: Callable[[str], None],
+                  reads: Optional[Dict[str, Tuple[Set[str], Set[str]]]] = None, shared: Set[str] = frozenset(),
+                  rails: Optional[Dict[str, List[int]]] = None) -> dict:
+    out: dict = {"index": sc.index, "name": sc.name, "rows": [], "ports": [], "notes": [], "runs": {}}
+    if not sc.fits:
+        out["verdict"] = "N/A"
+        out["notes"].append(f"{sc.name} does not fit the board, so it was not evaluated.")
+        return out
+
+    stimuli: Dict[str, str] = {}
+    loads: Dict[str, List[str]] = {}
+    for p in sc.ports:
+        net = p["net"]
+        info = {"net": net, "direction": p["direction"], "kind": p["kind"], "tap": p.get("tap"),
+                "sim_only": bool(p.get("sim_only"))}
+        if p["direction"] == "drive":
+            w = _wave(caps.get(whole.drive_vec.get(net, "")))
+            if w is None:
+                info["replay"] = "missing"
+                out["notes"].append(f"{net}: nothing captured to replay, driven with its default.")
+            else:
+                stimuli[net] = _pwl(*w)
+                info["replay"] = {"points": int(len(w[0]))}
+                if p.get("model"):
+                    info["replay"]["model"] = p["model"]
+        elif p["direction"] == "observe" and p["kind"] in ("signal", "power"):
+            v = _wave(caps.get(whole.drive_vec.get(net, "")))
+            cur = [w for w in (_wave(caps.get(c)) for c in whole.load_vecs.get((sc.index, net), [])) if w is not None]
+            if v is not None and cur:
+                lines, desc = _load_lines(net, v, cur, p["kind"])
+                if lines:
+                    loads[net] = lines
+                info["load"] = desc
+        if info["sim_only"]:
+            out["notes"].append(f"{net}: SIM-ONLY port (no free instrument), so the bench cannot replay it.")
+        if p["direction"] == "bidir":
+            out["notes"].append(f"{net}: bus across the cut is not replayed; it floats in this Sub-CCT.")
+        out["ports"].append(info)
+
+    rail_src: Dict[str, str] = {}
+    members = set(sc.refs) | set(sc.attached)
+    for net, groups in (rails or {}).items():
+        if sc.index not in groups or _ideal_source_on(dmap, members, net) or _produces(dmap, members, net):
+            continue
+        w = _wave(caps.get(whole.drive_vec.get(net, "")))
+        if w is None:
+            continue
+        rail_src[net] = _pwl(*w)
+        out["ports"].append({"net": net, "direction": "drive", "kind": "rail", "tap": "rail", "sim_only": False,
+                             "replay": {"points": int(len(w[0]))}})
+    results: Dict[str, dict] = {}
+    for mode in modes:
+        say(f"{sc.name} {mode}")
+        try:
+            deck = build_subcct_deck(dmap, spec, sc, mode=mode, stimuli=stimuli, loads=loads, analyses=analyses,
+                                     rails=rail_src)
+        except ValueError as e:
+            out["notes"].append(f"{mode}: {e}")
+            continue
+        probes = {}
+        for p in sc.ports:
+            if p["direction"] == "observe" and p["kind"] in ("signal", "power") and p["net"] in deck.probe:
+                probes[p["net"]] = f"v({deck.probe[p['net']].lower()})"
+        try:
+            res = run_deck(f"{sc.name}_{mode}.cir", {f"{sc.name}_{mode}.cir": deck.text},
+                           capture=list(probes.values()), signals=list(probes.values())[:1] or None, timeout_s=timeout_s)
+        except (DeckRejected, DeckRunError) as e:
+            out["notes"].append(f"{mode} run failed: {str(e).splitlines()[0]}")
+            out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}
+            continue
+        results[mode] = {"meas": res["measurements"], "caps": res.get("captures", {}), "probes": probes, "deck": deck}
+        out["runs"][mode] = {"ok": True, "elapsed_s": res["elapsed_s"], "meas_kept": list(deck.meas),
+                             "dropped": list(deck.dropped)}
+
+    iso, mat = results.get("ideal"), results.get("matrix")
+    driven = {p["net"] for p in sc.ports if p["direction"] == "drive"} | set(rail_src)
+    kept = list(dict.fromkeys((iso or mat or {"deck": None})["deck"].meas if (iso or mat) else []))  # type: ignore[union-attr]
+    for name in kept:
+        w = wmeas.get(name)
+        vi = iso["meas"].get(name) if iso else None
+        vm = mat["meas"].get(name) if mat else None
+        d_iso, d_mat = _pct(vi, w), _pct(vm, w)
+        v = verdict(d_mat if mat else d_iso)
+        note = None
+        nets, elems = (reads or {}).get(name, (set(), set()))
+        if w is None:
+            v, note = "N/A", "failed in the whole design"
+        elif elems & shared:
+            v, note = "N/A", "reads a source or supply shared with other Sub-CCTs: a whole-design quantity"
+        elif nets and nets <= driven:
+            v, note = "N/A", "reads only inputs replayed into this Sub-CCT"
+        row = {"id": f"meas:{name}", "label": name, "kind": "meas", "whole": w, "isolated": vi,
+               "matrix": vm, "iso_delta_pct": d_iso, "delta_pct": d_mat, "verdict": v}
+        if note:
+            row["note"] = note
+        out["rows"].append(row)
+    for p in sc.ports:
+        if p["direction"] != "observe" or p["kind"] not in ("signal", "power"):
+            continue
+        net = p["net"]
+        w = _wave(caps.get(whole.drive_vec.get(net, "")))
+        if w is None:
+            continue
+        row = {"id": f"port:{net}", "label": f"v({net}) waveform", "kind": "port", "unit": "V", "whole": _mean(w),
+               "isolated": None, "matrix": None, "iso_delta_pct": None, "delta_pct": None}
+        for mode, key, dkey in (("ideal", "isolated", "iso_delta_pct"), ("matrix", "matrix", "delta_pct")):
+            r = results.get(mode)
+            g = _wave(r["caps"].get(r["probes"].get(net, ""))) if r else None
+            if g is not None:
+                err, mean = _compare(w, g)
+                row[key], row[dkey] = mean, err
+        row["verdict"] = verdict(row["delta_pct"] if mat else row["iso_delta_pct"])
+        row["note"] = "mean shown; Δ is the RMS error of the waveform, % of its swing (or of its level when larger)"
+        out["rows"].append(row)
+    if not out["rows"]:
+        out["notes"].append("Nothing to compare: no .meas of the design reads only this Sub-CCT and it hands on no waveform.")
+    out["verdict"] = _worst([r["verdict"] for r in out["rows"]]) if results else "FAIL"
+    if not results:
+        out["notes"].append("No Sub-CCT run finished.")
+    return out

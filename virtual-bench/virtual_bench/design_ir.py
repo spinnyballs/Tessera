@@ -374,7 +374,10 @@ def _wrap(line: str, width: int = 400) -> str:
     """Keep very long lines readable: ngspice accepts '+' continuations anywhere between tokens."""
     if len(line) <= width or line.startswith("*"):
         return line
-    toks = split_tokens(line)
+    toks: List[str] = []
+    for t in split_tokens(line):
+        # a long PWL(...) is one token: break it between its numbers (continuations are joined first)
+        toks.extend(t.split() if len(t) > width else [t])
     out, cur = [], ""
     for t in toks:
         if cur and len(cur) + 1 + len(t) > width:

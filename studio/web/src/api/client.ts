@@ -13,7 +13,7 @@ import type {
   SpiceRunResponse,
   SupplySettings,
 } from '../types/bench'
-import type { DesignPlaceResponse, DesignView, SubCctDeckInfo, SubCctLoadResponse } from '../types/design'
+import type { DesignPlaceResponse, DesignView, EvaluationInfo, SubCctDeckInfo, SubCctLoadResponse } from '../types/design'
 
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
 const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
@@ -174,6 +174,11 @@ export const benchApi = {
     apiFetch<{ design: DesignView }>('/api/design/partition', {
       method: 'POST',
       body: JSON.stringify({ assign: assign ?? null, verify }),
+    }),
+  evaluateDesign: (opts: { subccts?: number[]; analyses?: string[] } = {}) =>
+    apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', {
+      method: 'POST',
+      body: JSON.stringify({ subccts: opts.subccts ?? null, analyses: opts.analyses ?? null }),
     }),
   loadSubcct: (index: number) => apiFetch<SubCctLoadResponse>(`/api/design/subcct/${index}/load`, { method: 'POST' }),
   getSubcctDeck: (index: number, mode: 'matrix' | 'ideal' = 'matrix') =>

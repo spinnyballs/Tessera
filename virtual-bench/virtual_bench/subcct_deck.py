@@ -97,13 +97,16 @@ def build_subcct_deck(
     extra_lines: Sequence[str] = (),
     keep_meas: bool = True,
     bench: Optional[VirtualBench] = None,
+    rails: Optional[Dict[str, str]] = None,
 ) -> SubCctDeck:
     """Write the deck for Sub-CCT ``sc``.
 
     ``stimuli``: boundary net -> source spec (``PWL(...)``, ``DC 1.2``); a driven port without one
     gets ``DC 0`` (signal) or its net voltage (power). ``loads``: boundary net -> element lines whose
     first node placeholder ``{node}`` is the port node (2-port loads of the downstream side).
-    ``analyses`` replaces the design's analysis lines (``.tran ...``).
+    ``analyses`` replaces the design's analysis lines (``.tran ...``). ``rails``: rail net -> source
+    spec that holds it (a replay of the whole design's rail), in place of the design's own feed or
+    the bench rail's DC level; give it only for rails no ideal voltage source of the Sub-CCT sets.
     """
     if mode not in ("matrix", "ideal"):
         raise ValueError("mode must be 'matrix' or 'ideal'")
@@ -214,6 +217,36 @@ def build_subcct_deck(
         elements.add(line.split()[0].lower())
         nodes_used.update(n.lower() for n in new_nodes)
 
+    # Bench rails: a rail net whose regulator (or supply network) is in another Sub-CCT is held at
+    # its voltage by the board's rail supply, as on the bench.
+    fed: Set[str] = set()
+    for ref in members:
+        p = by_ref.get(ref)
+        if p is None:
+            continue
+        for i, node in enumerate(p.nodes):
+            net = dmap.node_net.get(node)
+            if net is None:
+                continue
+            if p.cls in ("SOURCE", "SUPPLY", "SIM_ONLY") or (i < len(p.directions) and p.directions[i] == "out"):
+                fed.add(net)
+    driven_ports = {pt["net"] for pt in sc.ports if pt["direction"] == "drive"}
+    rails = rails or {}
+    for net, n in sorted(dmap.nets.items()):
+        if net in driven_ports:
+            continue
+        replay = rails.get(net)
+        if replay is None and (n.kind != "rail" or n.voltage is None or net in fed):
+            continue
+        node = collapse(net) if net in dmap.node_net else net
+        if node.lower() not in nodes_used or node == "0":
+            continue
+        safe = re.sub(r"[^A-Za-z0-9_]+", "_", net)
+        src = replay if replay is not None else f"DC {n.voltage:g}"
+        extra.append(f"V_RAIL_{safe} {node} 0 {src}")
+        deck.sources.append({"net": net, "node": node, "source": src if len(src) < 80 else src[:77] + "...",
+                             "tap": None, "kind": "rail", "replay": replay is not None})
+
     # Kelvin sense pins sit on the shunt's power terminals inside the tile
     if mode == "matrix":
         for ref, site in pl.sites.items():
@@ -252,9 +285,11 @@ def build_subcct_deck(
             deck.sources.append({"net": net, "node": at, "source": spec_txt, "tap": tap, "kind": port["kind"]})
             nodes_used.add(at.lower())
         elif port["direction"] == "observe":
-            at = dn_node
-            for j, ln in enumerate(loads.get(net, [])):
-                extra.append(ln.replace("{node}", at).replace("{name}", f"{safe}_{j}"))
+            # the rest of the design sits beyond the port: on the board that is the scope tap
+            at = node_of_key.get(tap, dn_node) if (mode == "matrix" and tap) else dn_node
+            for ln in loads.get(net, []):
+                # {name} is the same in every line of a port, so a series R-C can share its middle node
+                extra.append(ln.replace("{node}", at).replace("{name}", safe))
             if net in loads:
                 deck.loads.append({"net": net, "node": at, "lines": list(loads[net])})
         deck.probe[net] = (node_of_key.get(tap, dn_node) if (mode == "matrix" and tap and port["direction"] == "observe") else dn_node)
