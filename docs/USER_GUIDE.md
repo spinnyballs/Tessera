@@ -1,0 +1,435 @@
+# Tessera Studio user guide
+
+This guide explains what Tessera Studio does and how to use it, in plain words. It is written for someone who knows circuits and breadboards, not the code. Every screenshot in it comes from a real run of Studio on `main` (after PR 62), on the 24-bay board, using the dual-fan reference design.
+
+There is also a short captioned demo video of the same flows: [`user-guide/tessera-studio-demo.mp4`](user-guide/tessera-studio-demo.mp4). The long simulation waits are cut out of it.
+
+**Contents**
+
+1. [The big idea in one page](#1-the-big-idea-in-one-page)
+2. [The parts of the board](#2-the-parts-of-the-board)
+3. [Starting Studio](#3-starting-studio)
+4. [A tour of the screen](#4-a-tour-of-the-screen)
+5. [Task 1: run the dual-fan preset](#5-task-1-run-the-dual-fan-preset)
+6. [Task 2: import a design and evaluate it piece by piece](#6-task-2-import-a-design-and-evaluate-it-piece-by-piece)
+7. [What the dual-fan results mean](#7-what-the-dual-fan-results-mean)
+8. [Saving and opening work](#8-saving-and-opening-work)
+9. [Glossary](#9-glossary)
+10. [What is not in Studio yet](#10-what-is-not-in-studio-yet)
+
+---
+
+## 1. The big idea in one page
+
+**Tessera is a breadboard that wires itself.** Instead of pushing jumper wires into holes, you snap chips (mounted on small carriers called **tiles**) into slots called **bays**. The board then connects the pins to each other through electronic switches. Which pin connects to which is decided in software, so a circuit can be rewired without touching it.
+
+**Studio is the software that drives that board.** You use it to:
+
+- place tiles and connect them (or let Studio do it from a schematic you drew elsewhere),
+- check the wiring for mistakes before any power is applied,
+- switch the power on and measure what happens,
+- compare the circuit on the board with how it "should" behave.
+
+**There is no hardware yet.** Today Studio runs against a **digital twin**: a simulated Tessera board, where the measurements come from ngspice. That is what `SIMULATED` in the top bar means. The screens and the workflow are the ones that will drive the real board in Phase 1; only the backend changes.
+
+**Why the comparison matters.** The switches are not perfect wires. Each one adds some resistance (about 65 to 130 Ω for the analog switches) and the shared buses add capacitance (about 100 to 115 pF per node). A circuit that works on a PCB can behave differently on the matrix. Most of what Studio reports is the answer to one question: *how different is my circuit on the Tessera board from the ideal circuit, and why?*
+
+**Big designs are tested in pieces.** A full design usually does not fit on one board. Studio cuts it into pieces that do fit (called **Sub-CCTs**, short for sub-circuits), tests each piece on the board while bench instruments stand in for the missing pieces, and then puts the pieces back together to judge the whole design. Section 6 walks through that.
+
+```
+ draw it elsewhere      Studio                                                     verdict
+ (SPICE / KiCad)  ──►  import ──► simulate as-is ──► split into ──► test each ──► recombine ──► report
+                                  (the reference)    Sub-CCTs       piece          the pieces
+```
+
+---
+
+## 2. The parts of the board
+
+### Bays and zones
+
+A **bay** is one slot for a tile. Bays come in three kinds, called **zones**, because digital logic, analog signals and power need very different wiring:
+
+| Zone | Colour in Studio | What it carries | How pins are connected | Limits |
+| :-- | :-- | :-- | :-- | :-- |
+| **Digital** (`D0`, `D1`, …) | blue | logic, I²C, SPI, PWM | through an FPGA (a programmable chip that acts as a switchboard) and low-capacitance bus switches for I²C | -0.3 to +3.6 V |
+| **Analog** (`A0`, …) | violet | sensor signals, op-amps, references | through `CH446Q` crosspoint switches on 12 shared analog buses (`ABUS`), plus 2 high-voltage lanes (`HV_ABUS`) | ±6 V on ABUS, ±15 V on HV_ABUS |
+| **Power** (`P0`, …) | rose | bucks, inductors, shunts, fan drivers | through low-resistance relays/MOSFETs and thick copper | up to 5 A per path |
+
+Each bay also has its own fixed power pads (its **rails**, for example `VDD_DIG = 3.3 V`), a current monitor (INA219) and an electronic fuse.
+
+### Board profiles: 8 bays or 24 bays
+
+How many bays the board has is a setting, called the **board profile**:
+
+| Profile | Bays | Mix | What it is |
+| :-- | :-- | :-- | :-- |
+| `rev1` | 8 | 3 digital, 3 analog, 2 power | The Rev-1 proof-of-concept board for Phase 1 |
+| `tessera-24` (default) | 24 | 9 digital, 9 analog, 6 power | The target board, about two breadboards' worth |
+
+Studio starts on the 24-bay board. You can switch with the board dropdown at the top of the Floorplan. Switching clears the board, and it is blocked while the board is powered. The 24-bay wiring numbers are placeholders (three Rev-1 boards' worth) until the build method is chosen.
+
+### Tiles
+
+A **tile** is a chip on a small carrier that snaps into a bay: `1U` is 18 × 18 mm, `2U` is 36 × 18 mm. Each tile has a pinout file, so Studio knows that pin 3 of the `OPA172_OPAMP` tile is `IN_POS`, what voltage it tolerates, and so on. The **Tile library** on the left of the Floorplan lists them. Parts that have no tile yet go into the **blank-tile queue** (a list of tiles to design in Phase 1).
+
+### Routing: nets, buses and switches
+
+A **net** is a set of pins that should be connected, like one wire on a schematic. **Routing** is Studio picking which switches to close to make each net. Each net gets a **route class** depending on what it carries:
+
+| Route class | Used for |
+| :-- | :-- |
+| `ABUS` | normal analog signals within ±6 V |
+| `HV_ABUS` | analog signals beyond ±6 V (up to ±15 V) |
+| `BRIDGE` | signals that cross between zones |
+| `OD_BUS` | open-drain buses like I²C |
+| `FPGA_XBAR` | digital signals through the FPGA |
+| `POWER_RELAY` | power paths up to 5 A |
+
+The coloured curves drawn over the Floorplan are those routes. Studio also knows the resistance and capacitance each route adds, and puts them into the simulation (this is called **back-annotation**). That is how it can predict what the matrix does to a circuit.
+
+### Instrument taps
+
+The board has built-in connections for bench instruments: function generators (`AWG1`…), scope channels (`SCOPE_CH1`…), a DMM/SMU, an electronic load (`ELOAD`) and a logic analyzer. They show as small buttons above the bays. When a design is split into pieces, these taps are what stand in for the missing pieces, so the number of taps limits how a design can be split.
+
+### Safety: ERC, energize and E-STOP
+
+- **ERC** (electrical rule check) runs automatically whenever the board changes. It catches things like a 3.3 V signal wired into a 1.8 V chip, a net above a switch's voltage rating, or more current than a path allows. An ERC **error** blocks power-up until it is fixed; a **warning** does not.
+- **Energize** means switching the bench supply and the bay rails on. While the board is energized, it is locked: you cannot move tiles, reroute or load presets.
+- **E-STOP** (the red button at the top left, or `Shift+Esc` anywhere) cuts all power at once and latches. Nothing can be energized again until you press **Reset to de-energized**.
+
+The pill next to E-STOP always shows the state: `DE-ENERGIZED`, `ERC BLOCKED`, `ENERGIZED — RAILS LIVE` or `E-STOP LATCHED`.
+
+### The bench supply and soft start
+
+Power enters the board from a bench supply model (`VIN_PWR`), like a lab supply with a voltage set point and a current limit. At switch-on, the input capacitors of the power tiles (for example the buck converters) pull a big current spike. If the spike is above the current limit, the supply goes into constant-current mode for a moment (**CC**), then recovers.
+
+- **Soft start** ramps the supply voltage up slowly (1 to 20 ms) so the spike never reaches the limit.
+- An **expected-transient rule** says "a short time in current limit here is fine" (for example: up to 1 ms in the first 5 ms). Time in current limit that a rule covers is a warning. Time no rule covers trips the supply or a bay's fuse, and the bench stays off.
+
+These are bench settings. They are saved with the project but never change the circuit.
+
+---
+
+## 3. Starting Studio
+
+From the repository folder (on your Windows machine, `C:\Users\spinn\Desktop\Tessera`):
+
+```bat
+tessera-studio.bat
+```
+
+Double-clicking it in Explorer works too. On macOS/Linux use `./tessera-studio.sh`.
+
+The first run takes a few minutes: it creates a Python environment (`.venv`), installs the backend packages and builds the web interface. Later runs start in seconds. When it says `Studio is running`, your browser opens at **http://127.0.0.1:8000**. To stop Studio, press `Ctrl+C` in the terminal (if Windows asks "Terminate batch job (Y/N)?", either answer is fine).
+
+You need Python 3.10+, Node.js 20+ and ngspice installed. Without ngspice, Studio still opens, but the instruments and the import pipeline cannot simulate.
+
+---
+
+## 4. A tour of the screen
+
+![Empty 24-bay floorplan](user-guide/img/01-empty-24-bay-floorplan.png)
+
+**Top bar, left to right:** E-STOP, the safety state pill, the backend mode (`SIMULATED` today; `HYBRID` and `HARDWARE` come with the real board), the live-link dot, the bench name, **Open** / **Save** project, **Import…**, **Lab presets…** and reset.
+
+**Document tabs:**
+
+| Tab | What it shows |
+| :-- | :-- |
+| **0 Design** | The imported design: every part, its class, where it sits, the Sub-CCT split and all results. Empty until you import something. |
+| **1 System Macro Sheet** | A one-page overview of the Sub-CCTs as blocks, the cables between them and their verdicts. |
+| **2 Sub-CCT Schematic** | An auto-drawn schematic of what is on the board now. You can view and lasso parts into Sub-CCTs here, but it is not a schematic editor. |
+| **3 Floorplan** | The board from above: bays, tiles, routes, rails and ERC markers. Where you place and fix things. |
+| **Instruments** (right) | The simulated lab instruments and the Δ audit. |
+
+**Bottom bar (the bring-up steps):** `Place → Route → Check → Energize → Measure`. Each step turns green when done, and a locked step tells you why it is locked. The buttons on the right are **Route all**, **Run bench Δ audit** and **Energize** / **De-energize**.
+
+**Event log (bottom):** everything that happens, with a time stamp. Filter by ERC, SOA, E-STOP, Sim, Warn or Info.
+
+---
+
+## 5. Task 1: run the dual-fan preset
+
+The **dual-fan demo** is a small but complete product: a 24 V input feeds a 12 V and a 5 V buck; a thermocouple amplifier and a light sensor feed an ADC; an RP2040 sets two fan speeds by PWM and reads their tach signals back. It uses all three zones. The preset puts it on the 24-bay board, already placed and wired.
+
+### Step 1: load it
+
+Open **Lab presets…** and pick **Demo: Dual-Fan Thermal + Light PWM Controller (24-bay)**.
+
+![Dual-fan preset loaded, ERC blocked](user-guide/img/02-dual-fan-preset-erc-blocked.png)
+
+What you see:
+
+- **Place · 18 tiles** and **Route · 30 nets** are green: every tile is in a bay and every connection found a path.
+- **Check · 2 errors** is red, and the state pill says `ERC BLOCKED · 2 ERRORS`.
+- The right panel lists the errors: `PIN_ESD_OVERVOLTAGE` on `I2C_SDA` and `I2C_SCL` in bay **D2**. In words: the I²C bus swings to 3.3 V, but the SHT40 sensor in D2 is powered at 1.8 V, so its pins would be driven 1.5 V above its own supply. On real hardware that would push current through its protection diodes.
+
+This fault is in the preset on purpose, to show ERC doing its job.
+
+### Step 2: fix it
+
+Click bay **D2**. In the right panel, set its `VDD_DIG` rail to `3.3`, and press **Apply**. ERC runs again and passes (the SHT40 runs from 1.1 to 3.6 V, so 3.3 V is allowed).
+
+### Step 3: energize
+
+Press **Energize** (bottom right).
+
+![Energized](user-guide/img/03-energized.png)
+
+- The pill turns green: `ENERGIZED — RAILS LIVE`. Each bay now shows its live rail voltage and current, e.g. `D2: 3.30 V, 2 mA`.
+- The yellow **EXPECTED_TRANSIENT** note says the supply spent **0.58 ms** in current limit right after switch-on (peak demand 5.83 A against a 5 A limit). That is the buck converters' input capacitors charging. The preset carries a rule that allows up to 1 ms of this in the first 5 ms, so it is a warning and not a trip.
+- The board is now locked against changes. To change anything, press **De-energize** first.
+
+### Step 4: look at the bench supply
+
+Open **Instruments → Bench Supply**.
+
+![Bench supply instrument](user-guide/img/04-bench-supply.png)
+
+The **Last power-up** box shows the same event in numbers: peak 5.00 A, demand 5.83 A, 0.58 ms in limit, and the supply was back at 95 % of its set voltage after 0.55 ms. The mode light reads `CV (was CC at power-up)`: it is regulating voltage now, but it was in current limit at the start.
+
+Try it: de-energize, switch **Soft start** on with a 5 ms ramp, energize again. The current-limit stretch goes away, because the supply now rises slowly enough that the capacitors never ask for more than 5 A.
+
+### Step 5: run the instrument labs and the bench Δ audit
+
+The other instrument tabs are ready-made experiments that show what the matrix does to typical circuits:
+
+| Instrument | What it answers |
+| :-- | :-- |
+| **Op-Amp Bode / Step** | How a 10× op-amp behaves when its feedback goes through the matrix, for feedback resistors from 2 kΩ to 100 kΩ |
+| **I²C Bus Eye** | Whether I²C edges and ACK levels still meet spec through the bus switches |
+| **PSRR Ripple Replay** | How much buck ripple reaches a sensitive circuit, and how well an RC filter helps |
+| **2-Port Co-Sim** | Why recording a signal and replaying it into the next stage is wrong unless you also model the load |
+| **Adaptive Fuzzer** | Finding a part's failure edge (e.g. a saturation knee) with as few test points as possible |
+| **FPGA Logic Analyzer** | The digital crossbar's behaviour in Verilog simulation (needs iverilog) |
+
+**Run bench Δ audit** (bottom bar) runs the first three and scores them in the **Δ Audit** panel on the left:
+
+![Bench Δ audit](user-guide/img/05-bench-delta-audit.png)
+
+Each row compares the **ideal** circuit (perfect wires) with the **matrix prediction** (same circuit with the switch R and C added). Here, with a 10 kΩ feedback resistor, the gain is fine (0.39 dB off, PASS), but the step response overshoots **46 %** and the frequency response has a **5.6 dB** peak: FAIL. The **Live** column stays empty until real hardware is connected.
+
+The lesson from these labs, which comes back in section 7: **feedback resistors should sit on the op-amp's own tile, not out on the matrix.**
+
+---
+
+## 6. Task 2: import a design and evaluate it piece by piece
+
+This is the core workflow: bring in a design you drew elsewhere, and find out how it will behave on Tessera. It uses the same dual-fan design, but this time from its SPICE file (`docs/designs/dual-fan-demo/dual_fan_demo.cir`), as if you had just drawn it.
+
+If the board is energized, press **De-energize** first.
+
+### Step 1: import
+
+Click **Import…** and choose the `.cir` file (or a `.sp`, `.subckt`, or KiCad `.net`). If the deck uses `.include` or `.lib` files, add them with **Add .include / .lib files**.
+
+![Import wizard](user-guide/img/06-import-wizard.png)
+
+Studio reads every element and sorts it into a **class** (the full list is in the [glossary](#9-glossary)). For the dual-fan design: 50 top-level parts, which become 94 once the subcircuits are opened up, of which 16 go on tiles, 24 are passives, 16 are carried by a tile (like a buck's catch diode), 17 are parasitics (ESR and the like), 5 are stood in for by instruments, 9 are simulation-only stimuli, and 5 have no tile yet (the two LDOs, two fan drivers and the I²C level shifter, which are listed in orange and go to the blank-tile queue).
+
+Nothing is on the board yet.
+
+### Step 2: Simulate as-is (the reference)
+
+Press **Simulate as-is**. Studio runs your deck in ngspice exactly as you wrote it, with its own analyses and `.meas` lines. For the dual-fan deck this takes about **2 minutes**. The results open in **Instruments → Imported Deck**:
+
+![Simulate as-is results](user-guide/img/07-simulate-as-is.png)
+
+- **.meas results · 51/51**: every measurement the deck defines, e.g. `temp_s4 = 1.344` (the temperature amplifier output in segment 4), `duty1_s4 = 999.7m` (fan 1 at 100 %), `v12_pp = 49.37m` (49 mV ripple on the 12 V rail).
+- Below them, the waveforms of up to 12 signals. Pick other signals and press **Run again** to plot them, or **Set as Δ audit ideal** to use a waveform as the reference curve in the Δ Audit panel.
+
+**This run is the reference.** Everything Studio does later is compared against these numbers. It answers "what does my design do on paper?". Nothing that follows is allowed to change this design; Studio only builds copies of it.
+
+### Step 3: place and wire the whole design
+
+Choosing the file in step 1 already loaded the design into the **Design** tab. Press **Place & wire whole design** there (or **Place & wire on the board** in the Import window). Studio puts tiles into bays, passives into RC banks or passive tiles, and routes the nets. For the dual-fan design, the Design tab then reports that **13 parts did not fit**: the whole design needs more analog bays than one 24-bay board has. That is normal for a real design, and it is why the next step exists.
+
+### Step 4: split into Sub-CCTs
+
+Open the **Design** tab and press **Split into Sub-CCTs** (**Re-split** if a split already exists).
+
+![Design tab with the Sub-CCT split](user-guide/img/08-design-tab-split.png)
+
+The left side is the **parts table**: every part, its class (you can change it with the dropdown, e.g. to say a part is really an off-board load), its tile, its Sub-CCT and where it landed (`P3`, `A4 P3-4`, or `did not fit`). The filter buttons above it narrow the list.
+
+The right side shows the split. For the dual-fan design on the 24-bay board:
+
+| Sub-CCT | Contents | Bays used |
+| :-- | :-- | :-- |
+| **S1** | the analog side: thermocouple INA, light sensor, references, the 5 V buck | 0 digital, 8 of 9 analog, 6 of 6 power |
+| **S2** | the MCU side: RP2040, ADC, SHT40, the 12 V buck, fan 2 | 6 of 9 digital, 3 of 9 analog, 4 of 6 power |
+
+How Studio decides:
+
+- Feedback loops are **never cut** (6 here), and neither are RC filters or Kelvin sense pairs. A loop cut in half cannot be tested.
+- Each piece must fit the board profile's bays and instrument taps.
+- As few wires as possible cross between pieces.
+
+Each wire that crosses between pieces is a **cut net**, and each end of it is a **boundary port**. Every port gets a stand-in on the bench:
+
+| Port in S1 | Direction | Stand-in | Meaning |
+| :-- | :-- | :-- | :-- |
+| `pwm2` | in | `AWG2 ← S2` | A function generator replays the PWM signal that S2 would send |
+| `temp_amp` | out | `SCOPE_CH1 → S2` | A scope captures what S1 sends to S2 |
+| `v12` | supply in | `VOUT_PWR ← S2` | The bench supply provides the 12 V rail that S2's buck would make |
+| `v5` | load out | `SIM-ONLY → S2` | No free instrument; this one is only simulated |
+
+Orange **SIM-ONLY** warnings mean a port has no free tap, so on real hardware it could not be replayed; in the twin it is simulated.
+
+### Step 5: look at one Sub-CCT on the board
+
+Press **Load on board** under S1. Studio clears the board and places only S1, routed like a preset. The Floorplan shows a **Sub-CCT stepper** (`S1`, `S2`) under the tabs to switch between them.
+
+![S1 placed on the board](user-guide/img/10-s1-on-board.png)
+
+The **Sub-CCT Schematic** tab draws what is on the board now, with the instruments standing in at the boundaries on the left:
+
+![Sub-CCT schematic](user-guide/img/11-subcct-schematic.png)
+
+**Matrix** and **Ideal** under each Sub-CCT run that piece's deck in the instrument dock (with or without the matrix's resistance and capacitance). The download button saves the deck if you want to run it by hand.
+
+### Step 6: Δ audit by Sub-CCT (Evaluate)
+
+In the Design tab, find **Δ audit by Sub-CCT** and press **Evaluate**. For the dual-fan design this takes about **11 minutes** (there is no cancel button yet). Optionally type a shorter analysis first, like `.tran 1u 5m`, to get a quicker first look.
+
+What it does:
+
+1. Runs the **whole design** once, with 0 V ammeters on every cut net, and records the waveform and current at every boundary.
+2. Runs each Sub-CCT **isolated**: the piece as drawn, perfect wires, with the recorded waveforms replayed into its inputs and a fitted load on its outputs.
+3. Runs each Sub-CCT on the **board**: the same, but through the routed matrix, with the AWG's 50 Ω output impedance.
+4. Scores every `.meas` and every handed-on waveform against the whole design.
+
+![Δ audit by Sub-CCT](user-guide/img/12-delta-audit-by-subcct.png)
+
+**How to read a row:** `whole` is the reference value, `isolated` is the piece alone with perfect wiring, `board` is the piece through the matrix, and `Δ` is how far `board` is from `whole`:
+
+- **PASS**: within 2 %
+- **WARN**: within 10 %
+- **FAIL**: more than 10 % off
+- **N/A**: this Sub-CCT cannot judge this measurement (it only reads an input that was replayed into it, or a quantity shared with other Sub-CCTs, like the total input current)
+
+**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, nearly every failure is the second kind (section 7).
+
+Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
+
+### Step 7: recombine and get the report
+
+In the **Recombined** section below, press **Recombine** (about **2.5 minutes**). Studio rebuilds the whole design from its Sub-CCTs, each on its own back-annotated board, cabled together at the boundary ports, with one shared bench supply, and scores every `.meas` against the reference again.
+
+![Recombined result](user-guide/img/13-recombined.png)
+
+This is the system-level answer: does the whole product still work when built on Tessera boards? The Δ audit says which piece is to blame; recombine says what the user of the product would notice.
+
+**Design report (.md)** downloads a Markdown report of everything: import, split, Δ audit and recombine.
+
+### Step 8: the overview
+
+The **System Macro Sheet** tab shows the same story on one page: each Sub-CCT as a block with its verdict, the cables between them (and what instrument stands in for each), and the recombined numbers on the right.
+
+![System Macro Sheet](user-guide/img/14-system-macro-sheet.png)
+
+---
+
+## 7. What the dual-fan results mean
+
+The dual-fan design **fails** on the board. That is a useful result: it found a real weakness in how designs are placed, before any hardware was built. Here is what each finding means.
+
+### Finding 1: the thermocouple amplifier (INA) reads low and oscillates
+
+| Measurement | Reference | S1 isolated | S1 on board | Recombined |
+| :-- | :-- | :-- | :-- | :-- |
+| INA output ripple, segment 1 (`temp_amp_pp_s1`) | 1.6 mV | 1.6 mV | **856 mV** | 876 mV |
+| Temperature signal, segment 4 (`temp_s4`) | 1.344 V | | | **0.384 V (−71 %)** |
+| Fan 2 duty, segment 4 (`duty2_s4`) | 40 % | | | **0 %** |
+
+**What happens:** the thermocouple gives only 41 µV per °C, so it goes through a 3-op-amp instrumentation amplifier with a gain of 666. That gain is set by a small resistor, `RG = 150 Ω`. On the board, `RG` sits on the analog matrix, so the signal passes through two switches of about 65 Ω each on its way through `RG`.
+
+- **It reads low:** 150 Ω + 2 × 65 Ω = 280 Ω instead of 150 Ω, so the gain drops from 666 to about 357, which is about **46 % low**. The temperature reads 55 to 71 % low (the exact figure moves with the operating point), the fan curve thinks the room is cool, and fan 2 never starts.
+- **It oscillates:** the switch resistance together with about 110 pF of bus capacitance adds a delay inside the INA's feedback loop, and the loop rings. Either effect alone does not oscillate; both together do.
+- **How we know it is the matrix:** S1 *isolated* matches the reference to 0.1 %. Only the *board* run is wrong.
+
+**The fix** (proposed in [ADR-003](ADR-003-passive-tiles.md), not yet in Studio): keep a loop's gain-setting passives on the amplifier's own tile, so only the INA's inputs, reference and output cross the matrix. A reduced test deck ([`designs/passive-tiles/ina_matrix_check.cir`](designs/passive-tiles/ina_matrix_check.cir)) puts that within 1 % of ideal, with no oscillation. This is the same rule the op-amp lab in section 5 showed.
+
+### Finding 2: 12 V ripple doubles in S2
+
+`v12_pp` is 49 mV in the reference and 96 mV with S2 on the board (+94 %, FAIL). Isolated it is fine (46 mV), so again it is the matrix, probably the extra resistance in the 12 V buck's output path. **This one has not been investigated yet.** In the recombined run the 12 V ripple is within 6 % (WARN), so it may be partly a side effect of how the rail is replayed into S2.
+
+### Finding 3: fan 2 inrush peak
+
+`ifan2_peak` (the 12 V fan's start-up current peak) is 609 mA in the reference, 699 mA isolated and 734 mA on the board (+21 %, FAIL). The isolated run is already 15 % off, which points at the replay (how the boundary is driven), not only the matrix.
+
+### What passes
+
+The rails themselves are fine: 5 V, 3.3 V and 1.8 V averages, start-up times and 5 V ripple all PASS. The fan-2 PWM signal that S2 sends to S1 is within 3 to 6 % (WARN). In other words: the power and digital sides survive the matrix; the precision analog loop does not.
+
+---
+
+## 8. Saving and opening work
+
+- **Save** downloads a `*.tessera.json` project file: the board (tiles, rails, nets), the board profile, the bench supply settings, and the imported design with its split and results.
+- **Open** loads one back.
+- Results of **Simulate as-is** live only in the browser tab. Re-run it after opening a project if you need the reference plots again; the Δ audit keeps its own copy of the reference.
+- Changing part classes, rails or the board profile clears the split (and with it the Δ audit), because the old pieces no longer match.
+
+---
+
+## 9. Glossary
+
+| Term | Meaning |
+| :-- | :-- |
+| **Bay** | One slot on the board that holds one tile (or half a 2U tile). Named by zone and number: `D0`, `A4`, `P2`. |
+| **Zone** | A group of bays with the same wiring: digital (D), analog (A) or power (P). |
+| **Board profile** | How many bays of each zone the board has. `rev1` = 8 bays (3D + 3A + 2P); `tessera-24` = 24 bays (9D + 9A + 6P). |
+| **Tile** | A chip on a small snap-in carrier with a pinout file. `1U` = 18 × 18 mm, `2U` = 36 × 18 mm. |
+| **Blank tile** | A part that has no tile yet. It goes to the blank-tile queue for Phase 1. |
+| **Net** | A set of pins that should be connected (one wire on a schematic). |
+| **Routing / route class** | Choosing which switches connect a net, and through which kind of fabric (ABUS, HV_ABUS, BRIDGE, OD_BUS, FPGA_XBAR, POWER_RELAY). |
+| **Matrix** | All of the board's switches together. Not a perfect wire: each path adds resistance and capacitance. |
+| **ABUS / HV_ABUS** | The analog buses: 12 through `CH446Q` switches (±6 V, about 65–130 Ω each) and 2 through `ADG1414` switches (±15 V). |
+| **Back-annotation** | Adding each route's real resistance, capacitance and delay to the simulation. |
+| **Rail** | A fixed supply pad on a bay, such as `VDD_DIG` or `±12 V`, with its own current limit (OCP). |
+| **ERC** | Electrical rule check. Runs before power-up and blocks it on errors (wrong voltage, overcurrent, back-powering…). |
+| **Energize / de-energize** | Switch the bench supply and bay rails on or off. The board is locked while energized. |
+| **E-STOP** | Emergency stop: cuts everything and latches until reset. Button or `Shift+Esc`. |
+| **SOA** | Safe operating area: the voltage/current a part may see. The fuzzer and SOA verifier stay inside it. |
+| **Bench supply, CV / CC** | The input supply model. CV = holding its voltage; CC = at its current limit, voltage sagging. |
+| **Soft start** | Ramping the supply up over 1–20 ms so the inrush stays below the current limit. |
+| **Expected transient** | A rule that allows a short, known current-limit event (e.g. capacitor inrush) as a warning, not a trip. |
+| **Instrument tap** | A built-in connection for an AWG, scope channel, DMM/SMU, e-load or logic analyzer. |
+| **AWG** | Arbitrary waveform generator: plays a recorded or defined signal into the board. |
+| **Digital twin** | The simulated board that Studio runs against today (`SIMULATED` mode). |
+| **Preset** | A ready-made board setup (tiles, rails, nets) you load from **Lab presets…**. |
+| **Design IR** | Studio's internal copy of an imported design. It can write the deck back out unchanged. |
+| **Part class** | What Studio decided a part is: `Tile`, `Passive`, `On tile` (carried by another tile), `Parasitic` (ESR, stray pF), `Instrument` / `Off-board` (a bench instrument stands in), `Sim only` (test stimulus), `Supply` (rail filtering the bench rails replace), `Blank tile`. |
+| **Simulate as-is** | Running the imported deck untouched in ngspice. Its results are the reference. |
+| **.meas** | A measurement line written in the SPICE deck (e.g. average 12 V). The numbers that get scored. |
+| **Sub-CCT** | Sub-circuit: one piece of a design that fits on the board by itself. Named `S1`, `S2`, … |
+| **Partition / split** | Cutting a design into Sub-CCTs. Automatic, never cuts a feedback loop, and can be changed by hand. |
+| **Cut net** | A net that crosses between two Sub-CCTs. |
+| **Boundary port** | One end of a cut net on a Sub-CCT, with a direction (in, out, supply, load) and an instrument that stands in for the other side. |
+| **SIM-ONLY port** | A boundary port with no free instrument. It can be simulated but not replayed on real hardware. |
+| **Replay (PWL)** | Recording a waveform in the whole-design run and playing it into a Sub-CCT's input (PWL = piecewise-linear source). |
+| **Load fit** | Modelling what the missing Sub-CCT would load an output with (a resistor, an R–C, or a current). |
+| **Ideal / matrix (deck or mode)** | The same circuit with perfect wires (ideal) or through the routed switches (matrix). |
+| **Δ (delta)** | The difference between a result and the reference, in percent. |
+| **Δ audit** | Scoring results against a reference. The **bench Δ audit** scores the instrument labs; the **Δ audit by Sub-CCT** scores each piece of an imported design. |
+| **Isolated / board** | In the Sub-CCT Δ audit: the piece with perfect wiring, and the piece through the matrix. |
+| **PASS / WARN / FAIL / N/A** | Δ within 2 % / within 10 % / more than 10 % / this piece cannot judge this measurement. |
+| **Recombine** | Rebuilding the whole design from its Sub-CCTs on their boards, cabled together, and scoring it against the reference. |
+| **Design report** | Markdown summary of import, split, Δ audit and recombine. |
+| **Macro sheet** | The one-page view of Sub-CCT blocks, their cables and verdicts. |
+| **Kelvin pair** | The two sense wires of a current shunt; always kept together. |
+
+---
+
+## 10. What is not in Studio yet
+
+- **Passive tiles and loop-local passives ([ADR-003](ADR-003-passive-tiles.md)), proposed, not built.** A 1U tile with four socketed through-hole passives (with SMT versions for precision), and the rule that an amplifier's gain-setting parts live on the amplifier's tile. That is the fix for the INA finding above. The placer still puts those parts on the matrix today, so the dual-fan design still fails until this is coded.
+- **Not investigated yet:** the 12 V ripple doubling in S2.
+- **Usability gaps:** no cancel button for long runs (the Sub-CCT Δ audit takes about 11 minutes); Simulate-as-is results are not saved with the project.
+- **Not a schematic editor:** designs are drawn in another tool (any SPICE editor or KiCad) and imported.
+- **Live column:** the Δ audit's **Live** column fills in only once real hardware (Phase 1) is connected through the `HYBRID` or `HARDWARE` backend.
+- **24-bay wiring is provisional** until the build method (one board or three modules on a backplane) is chosen.
+
+For the reasons behind the design, see [ADR-001](ADR-001-architecture-baseline.md) (hardware baseline), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (the import → Sub-CCT pipeline) and [ROADMAP.md](ROADMAP.md). For developer details (API routes, environment variables), see [studio/README.md](../studio/README.md).

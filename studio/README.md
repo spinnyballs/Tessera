@@ -1,5 +1,7 @@
 # Tessera Studio (Control OS Foundation)
 
+> Looking for how to *use* Studio rather than how it is built? See the [Studio user guide](../docs/USER_GUIDE.md).
+
 Interactive Phase 0 simulation workbench built on top of a pluggable Python **`BenchBackend`** (`FastAPI + WebSockets`) and a **`React + TypeScript + Vite + Tailwind`** single-page application designed to evolve directly into **Tessera OS** across Phases 1–3 with zero rewrite.
 
 ## Architecture
