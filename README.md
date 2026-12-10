@@ -85,11 +85,11 @@ cd virtual-bench
 pip install numpy scipy networkx pytest
 pytest -v
 
-# 2. Launch Tessera Studio (BenchBackend FastAPI/WS daemon + React/TS GUI)
+# 2. Launch Tessera Studio (one command; see below)
 cd ..
-pip install -r studio/backend/requirements.txt
-cd studio/web && npm install && npm run build && cd ../..
-python -m uvicorn studio.backend.app:app --host 127.0.0.1 --port 8000
+./tessera-studio.sh          # Windows: tessera-studio.bat (or double-click it)
 ```
+
+The launcher checks for Python 3.10+, Node.js 20+ and ngspice (a missing ngspice or iverilog only warns, since only the instruments need them), creates `.venv` and installs the backend dependencies on first run, runs `npm ci` and rebuilds the web UI whenever `studio/web` sources are newer than the build, starts the daemon on port 8000, and opens Studio in your browser. Press Ctrl+C to stop it. Options: `--port N`, `--no-browser`, `--rebuild` (force a web build) and `--check` (set up only). Running it again while Studio is up just opens the browser. Manual steps and dev mode (hot reload) are in [studio/README.md](studio/README.md).
 
 Open **http://127.0.0.1:8000** for the live interactive **Tessera Studio** workbench (24-bay profile by default; set `TESSERA_BOARD_PROFILE=rev1` or switch on the floorplan for the 8-bay Rev-1 board; see [studio/README.md](studio/README.md) for dev mode and API details). To inspect static precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.
