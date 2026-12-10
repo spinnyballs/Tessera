@@ -36,6 +36,7 @@ from virtual_bench.fuzzer import (  # noqa: E402
     run_adaptive_fuzzer,
 )
 from virtual_bench.router import LogicalNet, VALID_NET_CLASSES  # noqa: E402
+from virtual_bench.supply import SupplySettings  # noqa: E402
 from virtual_bench.spec import (  # noqa: E402
     TILE_LIBRARY,
     ZONE_ALLOWED_RAILS,
@@ -343,6 +344,7 @@ class SimulatedBackend(BenchBackend):
             nets=raw["nets"],
             routing=routing_obj,
             erc=ERCReportModel(**raw["erc"]),
+            supply=raw["supply"],
             telemetry=raw["telemetry"],
             recent_events=list(self._events)[-60:],
         )
@@ -369,6 +371,9 @@ class SimulatedBackend(BenchBackend):
         if self._bench.power_enabled:
             self._bench.de_energize()
         self._bench.clear_board()
+        # Presets start from the default bench supply plus whatever they declare.
+        self._bench.supply = SupplySettings.from_dict(preset.get("supply", {}), base=SupplySettings())
+        self._bench.last_power_up = None
         self._estop_latched = False
         self._estop_reason = None
         for bay_id, part_id in preset["tiles"].items():
@@ -525,6 +530,20 @@ class SimulatedBackend(BenchBackend):
             snap = await self._broadcast_snapshot()
         return {"result": res, "state": snap.model_dump()}
 
+    async def set_supply(self, settings: Dict[str, Any]) -> Dict[str, Any]:
+        async with self._state_lock:
+            res = self._bench.set_supply(settings)
+            mode = f"soft start {res['ramp_ms']:g} ms" if res["soft_start"] else "soft start off"
+            await self._log_and_broadcast_event(
+                "INFO",
+                "supply",
+                f"Bench supply: limit {res['current_limit_a']:.2f} A, {mode}, "
+                f"{len(res['expected_transients'])} expected transient(s).",
+                res,
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": res, "state": snap.model_dump()}
+
     async def clear_rail(self, bay_id: str, rail_name: Optional[str] = None) -> Dict[str, Any]:
         async with self._state_lock:
             res = self._bench.clear_rail(bay_id, rail_name)
@@ -642,6 +661,18 @@ class SimulatedBackend(BenchBackend):
                     "safety",
                     f"Bench ENERGIZED safely ({res['routed_nets']} routed net(s), {len(res.get('erc_warnings', []))} warning(s)).",
                     res,
+                )
+                pu = res.get("power_up") or {}
+                for w in pu.get("transient_warnings", []):
+                    await self._log_and_broadcast_event("WARN", "supply", w["message"], w)
+            elif res.get("supply_trip"):
+                for e in res.get("erc_errors", []):
+                    await self._log_and_broadcast_event("ERROR", "supply", e["message"], e)
+                await self._log_and_broadcast_event(
+                    "ERC_BLOCK",
+                    "safety",
+                    "ENERGIZE ABORTED: supply/eFuse current-limit trip during power-up. Rails are off.",
+                    {"power_up": {k: v for k, v in (res.get("power_up") or {}).items() if k != "waveform"}},
                 )
             else:
                 err_codes = [e["code"] for e in res.get("erc_errors", [])]

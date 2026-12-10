@@ -31,6 +31,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
   const [caseIdx, setCaseIdx] = useState(1)
   const [hidden, setHidden] = useState<Partial<Record<CurveId, boolean>>>({})
   const liveAvailable = state.backend_mode !== 'SIMULATED'
+  const powerUp = state.supply?.power_up ?? null
 
   const c = result ? result.opamp.cases[Math.min(caseIdx, result.opamp.cases.length - 1)] : null
   const metrics = useMemo(() => (result ? scoreAudit(result, caseIdx) : []), [result, caseIdx])
@@ -156,6 +157,23 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
             </tbody>
           </table>
           {!liveAvailable && <p className="text-[12px] text-panel-400">Live column fills in once a HYBRID or HARDWARE backend is connected.</p>}
+        </div>
+      )}
+      {powerUp && (powerUp.transient_warnings.length > 0 || powerUp.trips.length > 0) && (
+        <div className="px-3 pb-3 space-y-1" data-testid="delta-supply-events">
+          <div className="text-[11px] font-mono text-panel-400">
+            POWER-UP · peak {powerUp.peak_a.toFixed(2)} A · in limit {powerUp.cc_ms.toFixed(2)} ms
+          </div>
+          {powerUp.transient_warnings.map((w, i) => (
+            <p key={`w${i}`} className="text-[12px] text-safety-warn">
+              WARN {w.message}
+            </p>
+          ))}
+          {powerUp.trips.map((e, i) => (
+            <p key={`e${i}`} className="text-[12px] text-red-300">
+              TRIP {e.message}
+            </p>
+          ))}
         </div>
       )}
     </section>

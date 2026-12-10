@@ -410,4 +410,36 @@ def test_dual_fan_demo_preset(board_profile):
     erc = client.post("/api/erc").json()["erc"]
     assert erc["passed"] is True, erc
     assert erc["warnings"] == []
-    assert client.post("/api/energize").json()["result"]["energized"] is True
+
+    # Soft start off: the 5 A supply sits in current limit while the buck input caps charge.
+    # The preset marks that as an expected transient, so it energizes with a warning.
+    en = client.post("/api/energize").json()
+    assert en["result"]["energized"] is True
+    pu = en["result"]["power_up"]
+    assert pu["peak_a"] == pytest.approx(5.0) and 0.2 < pu["cc_ms"] < 1.0
+    codes = [w["code"] for w in en["result"]["erc_warnings"]]
+    assert codes == ["EXPECTED_TRANSIENT"]
+    assert any(w["code"] == "EXPECTED_TRANSIENT" for w in en["state"]["erc"]["warnings"])
+    assert en["state"]["supply"]["settings"]["soft_start"] is False
+
+    # Supply settings are interlocked like rails.
+    assert client.post("/api/supply", json={"soft_start": True}).status_code == 409
+    client.post("/api/de-energize")
+
+    # Soft start on: the peak stays under the limit, no warning.
+    r = client.post("/api/supply", json={"soft_start": True, "ramp_ms": 5.0})
+    assert r.status_code == 200
+    en = client.post("/api/energize").json()
+    assert en["result"]["energized"] is True
+    assert en["result"]["power_up"]["peak_a"] < 1.0
+    assert en["result"]["power_up"]["cc_ms"] == 0
+    assert en["result"]["erc_warnings"] == []
+    client.post("/api/de-energize")
+
+    # Soft start off and no expected-transient rule: the same inrush trips the supply.
+    assert client.post("/api/supply", json={"soft_start": False, "expected_transients": []}).status_code == 200
+    en = client.post("/api/energize").json()
+    assert en["result"]["energized"] is False and en["result"]["supply_trip"] is True
+    assert [e["code"] for e in en["result"]["erc_errors"]] == ["SUPPLY_OCP_TRIP"]
+    assert en["state"]["power_enabled"] is False
+    assert client.post("/api/supply", json={"ramp_ms": 50}).status_code == 400

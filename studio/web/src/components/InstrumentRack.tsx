@@ -8,6 +8,7 @@ import {
   GitCompare,
   Loader2,
   Play,
+  Power,
   Radio,
   ShieldAlert,
   Waves,
@@ -23,6 +24,7 @@ import type {
   OpAmpCaptureResponse,
   PsrrCaptureResponse,
 } from '../types/bench'
+import { BenchSupply } from './BenchSupply'
 import { DigitalTimingPlot, LinePlot } from './SvgPlots'
 
 interface InstrumentRackProps {
@@ -30,7 +32,7 @@ interface InstrumentRackProps {
   onError: (msg: string) => void
 }
 
-type InstrumentTab = 'opamp' | 'i2c' | 'psrr' | 'cosim' | 'fuzzer' | 'la'
+type InstrumentTab = 'supply' | 'opamp' | 'i2c' | 'psrr' | 'cosim' | 'fuzzer' | 'la'
 
 export function InstrumentRack({ state, onError }: InstrumentRackProps) {
   const [tab, setTab] = useState<InstrumentTab>('opamp')
@@ -77,6 +79,7 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
   }
 
   const tabs: Array<{ id: InstrumentTab; label: string; engine: string; icon: typeof Activity }> = [
+    { id: 'supply', label: 'Bench Supply', engine: 'model', icon: Power },
     { id: 'opamp', label: 'Op-Amp Bode / Step', engine: 'ngspice', icon: Waves },
     { id: 'i2c', label: 'I²C Bus Eye', engine: 'ngspice', icon: Radio },
     { id: 'psrr', label: 'PSRR Ripple Replay', engine: 'ngspice', icon: Activity },
@@ -125,6 +128,8 @@ export function InstrumentRack({ state, onError }: InstrumentRackProps) {
 
       {/* Main Instrument Viewport */}
       <div className="flex-1 overflow-y-auto p-4 space-y-4">
+        {tab === 'supply' && <BenchSupply state={state} onError={onError} />}
+
         {/* 1. OP-AMP LAB */}
         {tab === 'opamp' && (
           <div className="space-y-4">

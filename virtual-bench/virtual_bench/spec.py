@@ -319,6 +319,8 @@ class TileDef:
     power_pads: Tuple[str, ...] = ()
     est_supply_ma: float = 0.0
     footprint_u: int = 1
+    #: Capacitance the tile puts across its supply input (inrush seen by the bench supply).
+    input_cap_uf: float = 0.0
 
     @property
     def required_rails(self) -> Tuple[str, ...]:
@@ -364,6 +366,7 @@ class TileDef:
             power_pads=tuple(data.get("power_pads", ())),
             est_supply_ma=float(data.get("est_supply_ma", 0.0)),
             footprint_u=int(data.get("footprint_u", default_u)),
+            input_cap_uf=float(data.get("input_cap_uf", 0.0)),
         )
 
 
@@ -619,7 +622,11 @@ def _make_tile_library() -> Dict[str, TileDef]:
             power_pads=("VIN_PWR", "PGND"),
             est_supply_ma=3000.0,
             footprint_u=1,
-            description="High-current buck converter IC + diode + bootstrap on 1U-Power carrier (5A/40V contacts on P1-P4)",
+            input_cap_uf=60.0,
+            description=(
+                "High-current buck converter IC + diode + bootstrap on 1U-Power carrier (5A/40V contacts on P1-P4); "
+                "50 uF bulk + 10 uF ceramic input capacitance"
+            ),
             pins={
                 1: PinDef(1, "VIN", "PWR_HIGH_I", max_v=36.0, est_current_ma=3000.0),
                 2: PinDef(2, "SW_OUT", "PWR_HIGH_I", max_v=36.0, est_current_ma=3000.0),

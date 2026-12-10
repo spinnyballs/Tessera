@@ -18,6 +18,7 @@ from .spec import (
     normalize_rail_name,
 )
 from .spice_backannotate import SpiceBoardExport, export_routing_to_spice
+from .supply import SupplySettings, evaluate_transients, simulate_power_up
 from .spice_sim import sim_i2c_switch_comparison, sim_opamp_matrix_parasitics, sim_psrr_ripple_replay
 
 
@@ -46,6 +47,9 @@ class VirtualBench:
         self.nets: List[LogicalNet] = []
         self.last_routing: Optional[RoutingResult] = None
         self.power_enabled: bool = False
+        #: Bench supply feeding VIN_PWR (CV/CC, soft start, expected transients).
+        self.supply: SupplySettings = SupplySettings()
+        self.last_power_up: Optional[dict] = None
 
     def _require_de_energized(self, action: str) -> None:
         """Enforce pre-mutation power-down interlock before hardware state changes."""
@@ -191,6 +195,42 @@ class VirtualBench:
         self.last_routing = None
         return {"cleared": True}
 
+    def set_supply(self, settings: dict) -> dict:
+        """Update the bench supply (partial dict allowed). Refused while energized."""
+        self._require_de_energized("set_supply")
+        self.supply = SupplySettings.from_dict(settings, base=self.supply)
+        self.last_power_up = None
+        return self.supply.to_dict()
+
+    def _powered_supply_bays(self) -> Dict[str, float]:
+        """Power bays fed from VIN_PWR, mapped to their VIN_PWR setpoint."""
+        out: Dict[str, float] = {}
+        for bay_id, rails in self.bay_rails.items():
+            if self.spec.bays[bay_id].zone != "POWER" or bay_id not in self.seated_tiles:
+                continue
+            v = rails.get("VIN_PWR", 0.0)
+            if v > 1e-6:
+                out[bay_id] = float(v)
+        return out
+
+    def simulate_power_up(self) -> Optional[dict]:
+        """Run the CV/CC power-up model for the current board (``None`` if nothing on VIN_PWR)."""
+        bays = self._powered_supply_bays()
+        if not bays:
+            return None
+        caps = {b: self.seated_tiles[b].input_cap_uf for b in bays}
+        ocps = {
+            b: self.bay_ocp_limits.get(b, {}).get("VIN_PWR", ZONE_DEFAULT_OCP_A["POWER"]) for b in bays
+        }
+        res = simulate_power_up(self.supply, max(bays.values()), caps, ocps)
+        net_bays = {
+            n.name: [str(ep[0]) for ep in n.endpoints if str(ep[0]) in self.spec.bays] for n in self.nets
+        }
+        warnings, errors = evaluate_transients(res.pop("_events"), self.supply.expected_transients, net_bays)
+        res["transient_warnings"] = warnings
+        res["trips"] = errors
+        return res
+
     def route_all(self) -> RoutingResult:
         self._require_de_energized("route_all")
         self.last_routing = self.router.route(self.nets, self.seated_tiles, bay_rails=self.bay_rails)
@@ -301,7 +341,15 @@ class VirtualBench:
                 "failed_nets": [f"{n}: {r}" for n, r in self.last_routing.failed_nets],
                 "bus_utilization": bus_util,
             }
+        supply_payload = {
+            "settings": self.supply.to_dict(),
+            "power_up": self.last_power_up,
+            "mode": (
+                "OFF" if not self.power_enabled or not self._powered_supply_bays() else "CV"
+            ),
+        }
         return {
+            "supply": supply_payload,
             "power_enabled": self.power_enabled,
             "seated_tiles": {bid: tile.to_dict() for bid, tile in self.seated_tiles.items()},
             "bay_rails": {bid: dict(rails) for bid, rails in self.bay_rails.items()},
@@ -321,7 +369,8 @@ class VirtualBench:
             "erc": {
                 "passed": erc_passed,
                 "errors": all_errors,
-                "warnings": [w.__dict__ for w in erc.warnings],
+                "warnings": [w.__dict__ for w in erc.warnings]
+                + (list(self.last_power_up["transient_warnings"]) if self.power_enabled and self.last_power_up else []),
             },
             "telemetry": self._compute_simulated_telemetry(),
         }
@@ -365,11 +414,27 @@ class VirtualBench:
                 "erc_passed": erc_passed,
                 "erc_errors": all_errors,
             }
+        # Power-up through the bench supply: inrush may push it (or a bay eFuse) into
+        # current limit. Allowed only inside an expected-transient rule; otherwise trip.
+        self.last_power_up = self.simulate_power_up()
+        if self.last_power_up is not None and self.last_power_up["trips"]:
+            self.power_enabled = False
+            return {
+                "energized": False,
+                "supply_trip": True,
+                "routing_success": True,
+                "failed_nets": [],
+                "erc_passed": True,
+                "erc_errors": list(self.last_power_up["trips"]),
+                "power_up": self.last_power_up,
+            }
         self.power_enabled = True
+        transient = self.last_power_up["transient_warnings"] if self.last_power_up else []
         return {
             "energized": True,
             "routed_nets": len(self.last_routing.allocations),
-            "erc_warnings": [w.__dict__ for w in erc.warnings],
+            "erc_warnings": [w.__dict__ for w in erc.warnings] + list(transient),
+            "power_up": self.last_power_up,
         }
 
     def capture_scope(self, mode: str = "opamp_parasitics", **kwargs) -> dict:
