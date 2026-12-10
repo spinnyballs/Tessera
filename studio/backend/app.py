@@ -23,15 +23,22 @@ from .schemas import (
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
+    SpiceRunRequest,
     SupplySettingsRequest,
 )
-from .simulated import SimulatedBackend
+from .simulated import DeckRunError, SimBusyError, SimulatedBackend
 from .ws_hub import WebSocketHub
 
 
 def _translate_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, SimBusyError):
+        return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, RuntimeError) and "interlock" in str(exc).lower():
         return HTTPException(status_code=409, detail=str(exc))
+    if isinstance(exc, DeckRunError):
+        return HTTPException(status_code=422, detail=str(exc))
+    if isinstance(exc, NotImplementedError):
+        return HTTPException(status_code=501, detail=str(exc))
     if isinstance(exc, ValueError):
         return HTTPException(status_code=400, detail=str(exc))
     return HTTPException(status_code=500, detail=str(exc))
@@ -218,6 +225,13 @@ def create_app(
     async def export_spice(req: Optional[SpiceExportRequest] = None) -> Dict[str, Any]:
         try:
             return await active_backend.export_spice(req or SpiceExportRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/spice/run")
+    async def run_spice_deck(req: SpiceRunRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.run_spice_deck(req)
         except Exception as exc:
             raise _translate_error(exc) from exc
 

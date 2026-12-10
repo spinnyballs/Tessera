@@ -1,0 +1,36 @@
+* Stage-1 fixture (issue #43): 12 V -> 5 V open-loop buck feeding an op-amp gain stage
+* Uses .param, .model, .subckt (nested) and .tran with .meas, the shape of a real imported deck.
+.param VIN=12 DUTY=0.42 FSW=200k GAIN=2
+.include opamp_macro.lib
+
+.model SWBUCK SW(VT=0.5 VH=0.1 RON=0.05 ROFF=10Meg)
+.model DFW D(IS=1u RS=20m N=1.0 CJO=100p)
+
+.subckt BUCK vin vout gnd
+Vclk clk gnd PULSE(0 1 0 10n 10n {DUTY/FSW} {1/FSW})
+S1   vin sw clk gnd SWBUCK
+D1   gnd sw DFW
+L1   sw vout 22u
+C1   vout gnd 47u
+.ends BUCK
+
+.subckt NONINV in out vcc gnd
+XU   in fb vcc gnd out OPAMP1
+RF   out fb {(GAIN-1)*10k}
+RG   fb gnd 10k
+.ends NONINV
+
+VIN  vin 0 {VIN}
+XB   vin v5 0 BUCK
+RL   v5 0 10
+RDIV v5 mid 30k
+RBOT mid 0 10k
+XA   mid amp v5 0 NONINV
+RLD  amp 0 10k
+
+.tran 0.2u 1.5m 0 0.2u
+.meas tran v5_avg AVG v(v5) FROM=1.2m TO=1.5m
+.meas tran amp_avg AVG v(amp) FROM=1.2m TO=1.5m
+.meas tran v5_pp PP v(v5) FROM=1.2m TO=1.5m
+.meas tran ratio AVG par('v(amp)/v(v5)') FROM=1.2m TO=1.5m
+.end

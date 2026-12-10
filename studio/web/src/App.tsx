@@ -12,6 +12,7 @@ import { DeltaAudit } from './components/DeltaAudit'
 import { EventTimeline } from './components/EventTimeline'
 import { FloatingWindow } from './components/shell/FloatingWindow'
 import { ImportWizard } from './components/shell/ImportWizard'
+import type { DeckRunState } from './components/DeckRunPanel'
 import { useDeltaAudit } from './hooks/useDeltaAudit'
 import { PARTITIONS_EVENT } from './hooks/usePartitions'
 import { applyProject, buildProject, downloadText, parseProject, partitionsKey } from './lib/project'
@@ -30,6 +31,7 @@ export default function App() {
 
   const [importOpen, setImportOpen] = useState(false)
   const [reference, setReference] = useState<Waveform | null>(null)
+  const [deckRun, setDeckRun] = useState<DeckRunState | null>(null)
   const [auditFloating, setAuditFloating] = useState(false)
   const audit = useDeltaAudit(useCallback((m: string) => setErrorBanner(m), []))
 
@@ -212,6 +214,21 @@ export default function App() {
     />
   )
 
+  // "Simulate as-is" (ADR-002 stage 1): run an imported deck in sandboxed batch ngspice. The run
+  // lives here, not in the wizard, so it keeps going and lands in the instrument dock.
+  const simulateDeck = useCallback(async (deck: string, files: Record<string, string>, signals?: string[]) => {
+    const startedAt = Date.now()
+    setDeckRun({ deck, files, startedAt, status: 'running' })
+    setActiveView('instruments')
+    try {
+      const result = await benchApi.runSpiceDeck({ deck_name: deck, files, ...(signals ? { signals } : {}) })
+      setDeckRun((r) => (r && r.startedAt === startedAt ? { ...r, status: 'done', result } : r))
+    } catch (err) {
+      const error = err instanceof Error ? err.message : String(err)
+      setDeckRun((r) => (r && r.startedAt === startedAt ? { ...r, status: 'error', error } : r))
+    }
+  }, [])
+
   return (
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
       <StudioHeader
@@ -277,7 +294,13 @@ export default function App() {
           <div className="flex-1 min-h-0 flex gap-2">
             {!auditFloating && <div className="w-[540px] shrink-0 overflow-y-auto">{auditPanel}</div>}
             <div className="flex-1 min-w-0 flex flex-col rounded-md border border-panel-800 overflow-hidden">
-              <InstrumentRack state={state} onError={(m) => setErrorBanner(m)} />
+              <InstrumentRack
+                state={state}
+                onError={(m) => setErrorBanner(m)}
+                deckRun={deckRun}
+                onDeckRerun={(signals) => deckRun && void simulateDeck(deckRun.deck, deckRun.files, signals)}
+                onReference={setReference}
+              />
             </div>
           </div>
           <EventTimeline events={events} marks={audit.marks} />
@@ -294,6 +317,7 @@ export default function App() {
           state={state}
           onClose={() => setImportOpen(false)}
           onReference={setReference}
+          onSimulate={(deck, files) => void simulateDeck(deck, files)}
           onPlaceTiles={(placements) =>
             runAction('import tiles', async () => {
               for (const p of placements) await benchApi.placeTile(p.bay, p.part)

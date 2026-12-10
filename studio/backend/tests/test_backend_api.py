@@ -443,3 +443,69 @@ def test_dual_fan_demo_preset(board_profile):
     assert [e["code"] for e in en["result"]["erc_errors"]] == ["SUPPLY_OCP_TRIP"]
     assert en["state"]["power_enabled"] is False
     assert client.post("/api/supply", json={"ramp_ms": 50}).status_code == 400
+
+
+# ---------------------------------------------------------------------------
+# 0.10 stage 1 (#43): simulate imported SPICE decks as-is
+# ---------------------------------------------------------------------------
+
+FIXTURES = REPO_ROOT / "virtual-bench" / "tests" / "fixtures"
+
+
+def _deck_payload(**extra):
+    return {
+        "deck_name": "buck_opamp.cir",
+        "files": {
+            "buck_opamp.cir": (FIXTURES / "buck_opamp.cir").read_text(encoding="utf-8"),
+            "opamp_macro.lib": (FIXTURES / "opamp_macro.lib").read_text(encoding="utf-8"),
+        },
+        **extra,
+    }
+
+
+def test_spice_run_imported_deck(board_profile):
+    client = _make_client()
+    res = client.post("/api/spice/run", json=_deck_payload(signals=["v5", "amp"], max_points=500))
+    assert res.status_code == 200, res.text
+    data = res.json()
+    assert data["measurements"]["ratio"] == pytest.approx(0.5, abs=0.005)
+    tran = data["results"][0]
+    assert {v["name"] for v in tran["vectors"]} == {"v(v5)", "v(amp)"}
+    assert all(len(v["x"]) <= 500 for v in tran["vectors"])
+    assert client.get("/api/state").json()["sim_busy"] is False
+    msgs = [e["message"] for e in client.get("/api/events").json()["events"]]
+    assert any("buck_opamp.cir" in m and "finished" in m for m in msgs)
+
+
+def test_spice_run_rejects_control_blocks_and_missing_includes(board_profile):
+    client = _make_client()
+    bad = _deck_payload()
+    bad["files"]["buck_opamp.cir"] += "\n.control\nshell echo pwned\n.endc\n"
+    res = client.post("/api/spice/run", json=bad)
+    assert res.status_code == 400 and ".control" in res.json()["detail"]
+
+    missing = _deck_payload()
+    del missing["files"]["opamp_macro.lib"]
+    res = client.post("/api/spice/run", json=missing)
+    assert res.status_code == 400 and "opamp_macro.lib" in res.json()["detail"]
+
+
+def test_spice_run_is_refused_while_another_simulation_runs(board_profile, monkeypatch):
+    app = create_app(
+        SimulatedBackend(load_default_preset=False, board_profile=board_profile),
+        serve_static=False,
+        security=SecurityConfig.from_env(allowed_origins=None, allowed_hosts=None, api_token=""),
+    )
+    backend = app.state.backend
+    monkeypatch.setattr(backend._sim_lock, "locked", lambda: True)
+    res = TestClient(app, base_url=LOCAL_BASE).post("/api/spice/run", json=_deck_payload())
+    assert res.status_code == 409
+
+
+def test_spice_run_reports_ngspice_failures(board_profile):
+    client = _make_client()
+    deck = "voltage source loop\nV1 a 0 1\nV2 a 0 2\nR1 a 0 1k\n.tran 1u 1m\n.end\n"
+    res = client.post("/api/spice/run", json={"deck_name": "d.cir", "files": {"d.cir": deck}})
+    assert res.status_code == 422
+    assert "did not converge" in res.json()["detail"]
+    assert client.get("/api/state").json()["sim_busy"] is False

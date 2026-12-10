@@ -10,6 +10,7 @@ import type {
   PsrrCaptureResponse,
   ScopeMode,
   SpiceExportResponse,
+  SpiceRunResponse,
   SupplySettings,
 } from '../types/bench'
 
@@ -127,6 +128,10 @@ export const benchApi = {
       method: 'POST',
       body: JSON.stringify({ include_inductance, include_instrument_loads, allow_partial: true }),
     }),
+
+  /** Run an imported SPICE deck as it is (batch ngspice, sandboxed). Whole designs can take minutes. */
+  runSpiceDeck: (payload: { deck_name: string; files: Record<string, string>; signals?: string[]; max_points?: number }) =>
+    apiFetch<SpiceRunResponse>('/api/spice/run', { method: 'POST', body: JSON.stringify(payload) }),
 
   captureScope: <T = OpAmpCaptureResponse | I2CCaptureResponse | PsrrCaptureResponse | CosimCaptureResponse>(
     payload: {

@@ -37,6 +37,7 @@ from virtual_bench.fuzzer import (  # noqa: E402
 )
 from virtual_bench.router import LogicalNet, VALID_NET_CLASSES  # noqa: E402
 from virtual_bench.supply import SupplySettings  # noqa: E402
+from virtual_bench.deck_runner import DeckRejected, DeckRunError, run_deck  # noqa: E402,F401
 from virtual_bench.spec import (  # noqa: E402
     TILE_LIBRARY,
     ZONE_ALLOWED_RAILS,
@@ -66,6 +67,7 @@ from .schemas import (
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
+    SpiceRunRequest,
 )
 
 
@@ -164,6 +166,10 @@ PRESETS: Dict[str, Dict[str, Any]] = {
     },
     "dual_fan_demo": DUAL_FAN_DEMO_PRESET,
 }
+
+
+class SimBusyError(RuntimeError):
+    """Another simulation holds the sim lock."""
 
 
 def _now_iso() -> str:
@@ -898,6 +904,48 @@ class SimulatedBackend(BenchBackend):
                 "ngspice",
                 f"Completed live ngspice capture ({req.mode}) in {elapsed_ms:.0f} ms.",
                 {"mode": req.mode, "elapsed_ms": elapsed_ms},
+            )
+            return data
+
+    async def run_spice_deck(self, req: SpiceRunRequest) -> Dict[str, Any]:
+        """Run an imported deck as it is (ADR-002 stage 1). One run at a time: a second request
+        while any simulation holds the sim lock is refused instead of queued, because a whole
+        design can take minutes."""
+        if self._sim_lock.locked():
+            raise SimBusyError(
+                f"A simulation is already running ({self._sim_active_job or 'ngspice'}). Wait for it to finish."
+            )
+        async with self._sim_lock:
+            job = f"ngspice:deck:{req.deck_name}"
+            await self._set_sim_status(True, job)
+            await self._log_and_broadcast_event(
+                "SIM", "ngspice", f"Simulating imported deck '{req.deck_name}' as it is...", {"deck": req.deck_name}
+            )
+            try:
+                data = await asyncio.to_thread(
+                    run_deck,
+                    req.deck_name,
+                    dict(req.files),
+                    signals=req.signals,
+                    max_points=req.max_points,
+                    timeout_s=req.timeout_s,
+                )
+            except Exception as exc:
+                await self._log_and_broadcast_event(
+                    "ERROR", "ngspice", f"Imported deck '{req.deck_name}' did not run: {str(exc).splitlines()[0]}",
+                    {"deck": req.deck_name},
+                )
+                raise
+            finally:
+                await self._set_sim_status(False, None)
+            data["captured_at"] = _now_iso()
+            n_meas = sum(1 for v in data["measurements"].values() if v is not None)
+            await self._log_and_broadcast_event(
+                "SIM",
+                "ngspice",
+                f"Imported deck '{req.deck_name}' finished in {data['elapsed_s']:.1f} s "
+                f"({n_meas}/{len(data['measurements'])} .meas results).",
+                {"deck": req.deck_name, "elapsed_s": data["elapsed_s"]},
             )
             return data
 

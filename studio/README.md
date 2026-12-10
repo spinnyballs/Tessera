@@ -71,6 +71,17 @@ The daemon starts on the `tessera-24` profile (24 bays, `9D + 9A + 6P`). Set `TE
 ### Bench Supply (CV/CC, soft start, expected transients)
 `POST /api/supply` (blocked while energized) sets the VIN_PWR bench supply: `current_limit_a` (≤ 10 A), `soft_start` + `ramp_ms` (1–20 ms), `hard_ramp_ms`, `bulk_cap_uf`, `steady_load_a` and `expected_transients` (`name`, `target` = `SUPPLY` / net / bay, `max_cc_ms`, `window_start_ms`, `window_end_ms`, `reason`). Fields are optional; omitted ones keep their value. ENERGIZE simulates the power-up into the Power tiles' input capacitance. Time in current limit that a rule covers becomes an `EXPECTED_TRANSIENT` warning; uncovered time aborts the energize with `SUPPLY_OCP_TRIP` or `EFUSE_TRIP`. The state snapshot carries `supply` (`settings`, `power_up`, `mode`), and projects save the settings.
 
+### Simulate Imported Decks As-Is (0.10 stage 1, #43)
+`POST /api/spice/run` runs an uploaded SPICE deck with its own `.subckt`/`.model`/`.param`, analyses (`.op`/`.dc`/`.ac`/`.tran`) and `.meas` lines in batch ngspice (`ngspice_con` on Windows). Body: `deck_name`, `files` (deck plus its `.include`/`.lib` files, name → text, up to 16 files, 2 MB each, up to two folder levels), optional `signals` (nodes or `v()`/`i()` vectors, default: the `.meas` nodes then top-level nodes, 12), `max_points` (per vector, default 2000; transients keep each bin's min and max so switching ripple stays visible) and `timeout_s`. The response has `measurements` (`null` for a failed `.meas`), `results` per analysis (vectors with units; AC as magnitude + phase; `.op` as values), `available_nodes`, `warnings` and the log tail. In Studio: Import → a `.cir`/`.sp` file → **Simulate as-is**; results open in the instrument dock (**Imported Deck** tab) and any transient signal can be set as the Δ audit ideal curve.
+
+Sandbox: `.control`/`.endc`, `shell`/`system` lines and `*ng_script` files are rejected (400), as are `.include`/`.lib`/`file=` paths that are absolute, contain `..` or were not uploaded, and `X`/`D` lines that use subcircuits or models the upload does not define. Tessera only appends output plumbing (`.save` for the plotted and `.meas` vectors, and a fixed control block that writes the raw files). Runs are one at a time behind the simulation lock (a second request gets 409). A run that fails in ngspice gets 422 with the reason and log tail.
+
+| Variable | Default | Limit |
+| :--- | :--- | :--- |
+| `TESSERA_SPICE_TIMEOUT_S` | `600` | Wall clock per run (max 1800). The dual-fan reference deck takes about 2–3 min. |
+| `TESSERA_SPICE_MAX_OUTPUT_MB` | `512` | Raw waveform files + log. |
+| `TESSERA_SPICE_MAX_MEMORY_MB` | `2048` | ngspice memory (`RLIMIT_AS` on Linux/macOS, working set polled on Windows). |
+
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins
 (`http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:8000`, `http://localhost:8000`)

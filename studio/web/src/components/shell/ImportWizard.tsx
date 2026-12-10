@@ -1,11 +1,11 @@
 import { useEffect, useMemo, useState } from 'react'
-import { FileUp, X } from 'lucide-react'
+import { FileUp, Play, X } from 'lucide-react'
 import type { BoardStateSnapshot, CatalogResponse } from '../../types/bench'
 import { zoneBays } from '../../lib/board'
 import {
   detectImportKind,
   isRcBankCandidate,
-  mapPartToTile,
+  mapPartToTiles,
   parseCsvWaveform,
   parseKicadNet,
   parseSpice,
@@ -35,9 +35,21 @@ interface ImportWizardProps {
   onClose: () => void
   onPlaceTiles: (placements: Array<{ bay: string; part: string }>) => void
   onReference: (w: Waveform) => void
+  /** Run the SPICE deck as it is (ADR-002 stage 1); `files` holds the deck and its include files. */
+  onSimulate: (deckName: string, files: Record<string, string>) => void
 }
 
-type Row = { ref: string; value: string; tile: string | null; rc: boolean; instr: boolean; bay: string | null }
+type Row = {
+  ref: string
+  value: string
+  detail: string
+  tiles: Array<{ tile: string; bay: string | null }>
+  rc: boolean
+  instr: boolean
+  behavioural: boolean
+}
+
+const MAX_DECK_BYTES = 2 * 1024 * 1024
 
 
 /**
@@ -45,9 +57,11 @@ type Row = { ref: string; value: string; tile: string | null; rc: boolean; instr
  * the 13 tiles and free bays; unmapped parts go to the custom-tile queue
  * (P1.2 blank tiles). A .csv waveform becomes the Δ audit reference curve.
  */
-export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReference }: ImportWizardProps) {
+export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReference, onSimulate }: ImportWizardProps) {
   const [fileName, setFileName] = useState<string | null>(null)
   const [netlist, setNetlist] = useState<ImportedNetlist | null>(null)
+  const [deckText, setDeckText] = useState<string | null>(null)
+  const [includeFiles, setIncludeFiles] = useState<Record<string, string>>({})
   const [wave, setWave] = useState<Waveform | null>(null)
   const [error, setError] = useState<string | null>(null)
   const [queue, setQueue] = useState<QueuedPart[]>(loadCustomQueue)
@@ -67,16 +81,25 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
     if (!netlist) return []
     const taken = new Set(Object.keys(state.seated_tiles))
     return netlist.parts.map((p) => {
-      const tile = mapPartToTile(p, tileIds)
-      let bay: string | null = null
-      if (tile) {
+      // An X instance maps through its subcircuit: BUCK_STAGE -> TPS5430 + 10 uH tiles.
+      const tiles = mapPartToTiles(p, tileIds).map((tile) => {
         const zone = catalog.tiles.find((t) => t.part_id === tile)?.preferred_zone ?? 'ANALOG'
-        bay = zoneBays(catalog, zone).find((b) => !taken.has(b)) ?? null
+        const bay = zoneBays(catalog, zone).find((b) => !taken.has(b)) ?? null
         if (bay) taken.add(bay)
-      }
+        return { tile, bay }
+      })
       // Independent V / I sources become instrument taps (AWG, supply), not tiles.
-      const instr = !tile && /^[VI]/i.test(p.ref)
-      return { ref: p.ref, value: p.value, tile, rc: !tile && !instr && isRcBankCandidate(p), instr, bay }
+      const instr = !tiles.length && /^[VI]/i.test(p.ref)
+      // Behavioural sources (B/E/G/F/H) model physics or test gear; they only exist in simulation.
+      const behavioural = !tiles.length && /^[BEGFH]/i.test(p.ref)
+      const detail = p.subckt
+        ? p.defined === false
+          ? 'subcircuit not defined in this file'
+          : `subcircuit · ${p.children?.length ?? 0} parts`
+        : p.esr
+          ? 'capacitor ESR'
+          : ''
+      return { ref: p.ref, value: p.value, detail, tiles, rc: !tiles.length && !instr && isRcBankCandidate(p), instr, behavioural }
     })
   }, [netlist, state.seated_tiles, catalog.tiles, tileIds])
 
@@ -84,12 +107,17 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
     setError(null)
     setNetlist(null)
     setWave(null)
+    setDeckText(null)
+    setIncludeFiles({})
     setFileName(f.name)
     try {
       const text = await f.text()
       const kind = detectImportKind(f.name)
       if (kind === 'kicad') setNetlist(parseKicadNet(text))
-      else if (kind === 'spice') setNetlist(parseSpice(text))
+      else if (kind === 'spice') {
+        setNetlist(parseSpice(text))
+        setDeckText(text)
+      }
       else if (kind === 'csv') setWave(parseCsvWaveform(text, f.name))
       else throw new Error('Unsupported file. Use .cir / .subckt / .sp, KiCad .net, or .csv.')
     } catch (err) {
@@ -97,8 +125,21 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
     }
   }
 
-  const unmapped = rows.filter((r) => !r.tile && !r.rc && !r.instr)
-  const placeable = rows.filter((r) => r.tile && r.bay)
+  const unmapped = rows.filter((r) => !r.tiles.length && !r.rc && !r.instr && !r.behavioural)
+  const placeable = rows.flatMap((r) => r.tiles.filter((t) => t.bay).map((t) => ({ bay: t.bay as string, part: t.tile })))
+  const tileCount = rows.reduce((n, r) => n + r.tiles.length, 0)
+  const missingIncludes = (netlist?.includes ?? []).filter((f) => !(f.replace(/\\/g, '/') in includeFiles))
+  const deckTooBig = (deckText?.length ?? 0) > MAX_DECK_BYTES
+
+  const addIncludes = async (list: FileList) => {
+    const next = { ...includeFiles }
+    for (const f of Array.from(list)) {
+      // Key the file by the path the deck uses (".include models/opa.lib"), so ngspice finds it.
+      const path = (netlist?.includes ?? []).find((inc) => inc.split(/[\\/]/).pop() === f.name)
+      next[path ? path.replace(/\\/g, '/') : f.name] = await f.text()
+    }
+    setIncludeFiles(next)
+  }
 
   const queueUnmapped = () => {
     const next = [...queue, ...unmapped.map((r) => ({ ref: r.ref, value: r.value, source: fileName ?? 'import' }))]
@@ -145,9 +186,64 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
         {netlist && (
           <div className="space-y-3">
             <p className="text-[13px] text-panel-300">
-              {netlist.kind === 'kicad' ? 'KiCad' : 'SPICE'} netlist: {netlist.parts.length} parts, {netlist.nets.length} nets. Nets are listed for wiring on
-              the floorplan; they are not connected automatically because tile pin names differ from the source symbols.
+              {netlist.kind === 'kicad' ? 'KiCad' : 'SPICE'} netlist: {netlist.parts.length} top-level parts
+              {netlist.subcktCount ? ` (${netlist.subcktCount} subcircuit definitions)` : ''}, {netlist.nets.length} nets, {tileCount} tile
+              {tileCount === 1 ? '' : 's'}. Nets are listed for wiring on the floorplan; they are not connected automatically yet because
+              tile pin names differ from the source symbols.
             </p>
+            {netlist.kind === 'spice' && deckText !== null && (
+              <div className="rounded-md border border-panel-700 p-3 space-y-2" data-testid="import-simulate">
+                <p className="text-[13px] text-panel-200">
+                  <span className="font-semibold text-panel-50">Simulate as-is</span> runs the deck's own analyses and .meas lines in
+                  ngspice (batch mode, sandboxed: no .control blocks, includes only from the files you upload). Nothing is placed on
+                  the board. Results open in the instrument dock.
+                </p>
+                {(netlist.includes?.length ?? 0) > 0 && (
+                  <div className="space-y-1">
+                    <p className="text-[12px] text-panel-300 font-mono">
+                      {netlist.includes!.map((f) => (
+                        <span key={f} className={`mr-3 ${missingIncludes.includes(f) ? 'text-safety-warn' : 'text-signal-200'}`}>
+                          {missingIncludes.includes(f) ? '✗' : '✓'} {f}
+                        </span>
+                      ))}
+                    </p>
+                    <label className="text-[12px] text-panel-300 inline-flex items-center gap-2 cursor-pointer">
+                      <span className="softkey h-7 px-2.5 rounded-md border border-panel-975 inline-flex items-center">Add .include / .lib files</span>
+                      <input
+                        type="file"
+                        multiple
+                        className="sr-only"
+                        data-testid="import-includes"
+                        onChange={(e) => e.target.files && void addIncludes(e.target.files)}
+                      />
+                    </label>
+                  </div>
+                )}
+                <button
+                  type="button"
+                  data-testid="import-simulate-run"
+                  disabled={state.sim_busy || missingIncludes.length > 0 || deckTooBig}
+                  title={
+                    state.sim_busy
+                      ? 'Another simulation is running'
+                      : missingIncludes.length
+                        ? 'Upload the include files first'
+                        : deckTooBig
+                          ? 'Deck is larger than 2 MB'
+                          : undefined
+                  }
+                  onClick={() => {
+                    // The sandbox only takes plain file names: "My deck (v2).cir" -> "My_deck__v2_.cir".
+                    const deckName = (fileName ?? 'deck.cir').replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '') || 'deck.cir'
+                    onSimulate(deckName, { ...includeFiles, [deckName]: deckText })
+                    onClose()
+                  }}
+                  className="softkey h-8 px-3 rounded-md border border-panel-975 text-[13px] font-semibold text-panel-50 cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
+                >
+                  <Play className="h-3.5 w-3.5" /> Simulate as-is
+                </button>
+              </div>
+            )}
             <table className="w-full font-mono text-[12px]" data-testid="import-mapping">
               <thead>
                 <tr className="text-left text-[10px] text-panel-400">
@@ -161,11 +257,26 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
                 {rows.map((r) => (
                   <tr key={r.ref} className="border-t border-panel-850 text-panel-200">
                     <td className="py-1">{r.ref}</td>
-                    <td className="py-1">{r.value}</td>
-                    <td className={`py-1 ${r.tile ? 'text-signal-200' : r.rc || r.instr ? 'text-panel-300' : 'text-safety-warn'}`}>
-                      {r.tile ?? (r.rc ? 'RC bank' : r.instr ? 'instrument tap' : 'unmapped')}
+                    <td className="py-1">
+                      {r.value}
+                      {r.detail && <span className="block text-[10px] text-panel-500">{r.detail}</span>}
                     </td>
-                    <td className="py-1">{r.tile ? (r.bay ?? 'no free bay') : '—'}</td>
+                    <td
+                      className={`py-1 ${r.tiles.length ? 'text-signal-200' : r.rc || r.instr || r.behavioural ? 'text-panel-300' : 'text-safety-warn'}`}
+                    >
+                      {r.tiles.length
+                        ? r.tiles.map((t, i) => <span key={i} className="block">{t.tile}</span>)
+                        : r.rc
+                          ? 'RC bank'
+                          : r.instr
+                            ? 'instrument tap'
+                            : r.behavioural
+                              ? 'simulation only'
+                              : 'unmapped'}
+                    </td>
+                    <td className="py-1">
+                      {r.tiles.length ? r.tiles.map((t, i) => <span key={i} className="block">{t.bay ?? 'no free bay'}</span>) : '—'}
+                    </td>
                   </tr>
                 ))}
               </tbody>
@@ -177,7 +288,7 @@ export function ImportWizard({ catalog, state, onClose, onPlaceTiles, onReferenc
                 disabled={locked || placeable.length === 0}
                 title={locked ? 'Locked while energized' : undefined}
                 onClick={() => {
-                  onPlaceTiles(placeable.map((r) => ({ bay: r.bay as string, part: r.tile as string })))
+                  onPlaceTiles(placeable)
                   onClose()
                 }}
                 className="softkey h-8 px-3 rounded-md border border-panel-975 text-[13px] font-semibold text-panel-50 cursor-pointer disabled:opacity-40"

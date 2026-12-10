@@ -1,0 +1,8 @@
+* Single-pole op-amp macro used by buck_opamp.cir through .include
+.subckt OPAMP1 inp inn vcc vee out
+Gm  0 n1 inp inn 1m
+Rn  n1 0 100Meg
+Cn  n1 0 1.6n
+Eo  oi 0 n1 0 1
+Ro  oi out 10
+.ends OPAMP1
