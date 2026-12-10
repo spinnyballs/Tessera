@@ -34,6 +34,12 @@
 * Design parameters
 * ======================================================================
 .param VIN_NOM=24
+* Bench supply (Studio's supply instrument): current limit, soft start on/off, ramp times
+.param ILIM=5
+.param SOFTSTART=0
+.param T_SS=5m
+.param T_HARD=0.5m
+.param T_RAMP={T_HARD + SOFTSTART*(T_SS-T_HARD)}
 .param SEEBECK=41u
 .param TCJ_C=25
 .param RG_INA=150
@@ -56,7 +62,7 @@
 .model SS14 D(IS=1u RS=40m N=1.0 CJO=110p M=0.5 BV=40 IBV=1m)
 .model DESD D(IS=1e-14 RS=10 N=1 CJO=2p)
 .model DCLAMP D(IS=1e-12 N=0.2 RS=1)
-.model SWHS SW(VT=0.5 VH=0.05 RON=0.11 ROFF=10Meg)
+.model SWHS SW(VT=0.5 VH=0.2 RON=0.11 ROFF=10Meg)
 .model SWOD SW(VT=0.5 VH=0.05 RON=20 ROFF=100Meg)
 .model SWSH SW(VT=0.5 VH=0.05 RON=10 ROFF=1T)
 .model AO3400 VDMOS(Rg=3 Vto=1.1 Rd=10m Rs=8m Rb=15m Kp=40 Cgdmax=0.3n Cgdmin=0.05n
@@ -108,7 +114,8 @@ X1 inp inn vcc vee out OPAMP_MACRO GBW=0.7Meg SR=0.3Meg VOS={VOS} DOH=1.5 DOL=0.
 * ======================================================================
 .subckt TPS5430 vin ph gnd fb ena VNOM=5 TSS=3m FSW=500k
 Ren  ena vin 1Meg
-Ben  en gnd V=v(ena,gnd) > 1.3 ? 1 : 0
+* enable: ENA high and VIN above the 5.3 V UVLO
+Ben  en gnd V=(v(ena,gnd) > 1.3 && v(vin,gnd) > 5.3) ? 1 : 0
 * linear soft start: the reference ramps 0 -> 1.221 V in TSS once enabled
 Gss  gnd ss value={v(en,gnd) > 0.5 ? (v(ss,gnd) < 1.221 ? 1.221*1n/TSS : 0) : -1m*v(ss,gnd)}
 Css  ss gnd 1n
@@ -120,7 +127,9 @@ Vclk clk gnd PULSE(0 1 0 1n 1n 20n {1/FSW})
 Bcmp cmp gnd V=v(fb,gnd) < v(ss,gnd) ? 1 : 0
 Ssh  cmp q clk gnd SWSH
 Cq   q gnd 10p
-Bgate gate gnd V=(v(q,gnd) > 0.5 && v(duty,gnd) > v(ramp,gnd)) ? 1 : 0
+Bgate gated gnd V=(v(q,gnd) > 0.5 && v(duty,gnd) > v(ramp,gnd)) ? 1 : 0
+Rgt  gated gate 100
+Cgt  gate gnd 10p
 S1   vin ph gate gnd SWHS
 Rq   vin gnd 8k
 .ends TPS5430
@@ -131,6 +140,9 @@ XU   vin ph gnd fb ena TPS5430 VNOM={VNOM}
 D1   gnd ph B340A
 L1   ph lx 10uH
 RL1  lx vout 25m
+* input caps on the TPS5430 tile carrier: 50 uF bulk + 10 uF ceramic
+Cbk  vin cbkx 50u
+RCbk cbkx gnd 30m
 Cin  vin cinx 10u
 RCin cinx gnd 5m
 Co1  vout co1x 47u
@@ -328,13 +340,18 @@ Stach tach 0 tg 0 SWOD
 * ======================================================================
 * Top level
 * ======================================================================
-* --- stimuli: supply, temperatures (V = degC), light (V = lux)
-* 24 V supply ramps up in 0.5 ms (power-on), so the operating point is the unpowered board
-VIN   vin_src 0 PWL(0 0 0.5m {VIN_NOM})
-VIIN  vin_src vin_s DC 0
-RSRC  vin_s vin24 50m
-CBULK vin24 cbx 100u
-RCBX  cbx 0 30m
+* --- bench supply: CV/CC lab supply with optional soft start (bench settings, not circuit)
+* The setpoint ramps from 0 V in T_HARD (switch-on slew) or, with SOFTSTART=1, in T_SS.
+* The source holds the current at ILIM when the load asks for more (constant current).
+* The operating point is the unpowered board.
+Bvt   vt 0 V={VIN_NOM}*min(time/{T_RAMP}, 1)
+Bsup  0 vin_b I=min(max((v(vt)-v(vin_src))/0.1, 0), {ILIM})
+VIIN  vin_b vin_src DC 0
+Csup  vin_src 0 1u
+Rsup  vin_src 0 1Meg
+RSRC  vin_src vin24 50m
+* 1 when the supply is in current limit (for the cc_time measurement)
+Bccf  ccf 0 V=i(VIIN) > {0.99*ILIM} ? 1 : 0
 VTH   t_hot 0 PWL(0 25 8m 25 8.2m 45 24m 45 24.2m 65 32m 65)
 VTA   t_amb 0 DC {TCJ_C}
 VLUX  lux 0 PWL(0 800 16m 800 16.2m 50 32m 50)
@@ -411,10 +428,12 @@ XSHT  sda_l scl_l v1v8 0 t_amb tcj_c SHT40
 .meas tran avdd_pp   PP  v(avdd)       FROM=14m TO=15m
 .meas tran v3v3_avg  AVG v(v3v3)       FROM=14m TO=15m
 .meas tran v1v8_avg  AVG v(v1v8)       FROM=14m TO=15m
-* Start-up: 5 V soft start, 12 V enabled by the MCU at 2 ms, peak currents vs eFuse
+* Start-up: supply inrush (CC time in s), 5 V soft start, 12 V enabled by the MCU at 2 ms
 .meas tran t_v5_good  WHEN v(v5)=4.75   RISE=1
 .meas tran t_v12_good WHEN v(v12)=11.4  RISE=1
 .meas tran iin_peak   MAX i(VIIN)        FROM=0 TO=32m
+.meas tran cc_time    INTEG v(ccf)       FROM=0 TO=10m
+.meas tran t_v24_good WHEN v(vin24)=22.8 RISE=1
 .meas tran v12_max    MAX v(v12)         FROM=0 TO=32m
 .meas tran v5_max     MAX v(v5)          FROM=0 TO=32m
 .meas tran iin_avg_s4 AVG i(VIIN)        FROM=30m TO=32m

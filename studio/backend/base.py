@@ -100,6 +100,10 @@ class BenchBackend(ABC):
         """Switch the board profile (e.g. ``rev1`` or ``tessera-24``); clears the board."""
         raise NotImplementedError("This backend has a fixed board profile.")
 
+    async def set_supply(self, settings: Dict[str, Any]) -> Dict[str, Any]:
+        """Update the bench supply: current limit, soft start + ramp, expected transients."""
+        raise NotImplementedError("This backend has no configurable bench supply.")
+
     @abstractmethod
     async def load_preset(self, preset_id: str) -> Dict[str, Any]:
         """Load a named canonical bench scenario cleanly."""

@@ -96,3 +96,7 @@ def test_main_deck_transient_reference_values(tmp_path):
         assert m[key] == pytest.approx(duty, abs=0.02), key
     assert m["scl_l_max"] < 1.9  # level shifter keeps the 1.8 V side within its rail
     assert m["sda_h_min"] < 0.4  # SHT40 ack reaches the 3.3 V side as a valid low
+    # CV/CC bench supply (ILIM = 5 A, soft start off): inrush is clamped at the limit
+    # for ~0.5 ms, inside the preset's 1 ms expected-transient rule.
+    assert m["iin_peak"] <= 5.0 * 1.01
+    assert 0.2e-3 < m["cc_time"] < 1.0e-3

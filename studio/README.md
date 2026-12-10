@@ -52,6 +52,9 @@ cd studio/web && npm run dev
 ### Board Profile
 The daemon starts on the `tessera-24` profile (24 bays, `9D + 9A + 6P`). Set `TESSERA_BOARD_PROFILE=rev1` to start on the 8-bay Rev-1 proof board, or switch on the floorplan / `POST /api/board-profile` (blocked while energized; clears the board). `/api/catalog` serves the active profile (`profile_id`, `profiles`, `zone_bays`, `num_modules`, per-bay `module`/`x_mm`/`y_mm`), and the state snapshot carries `board_profile`.
 
+### Bench Supply (CV/CC, soft start, expected transients)
+`POST /api/supply` (blocked while energized) sets the VIN_PWR bench supply: `current_limit_a` (≤ 10 A), `soft_start` + `ramp_ms` (1–20 ms), `hard_ramp_ms`, `bulk_cap_uf`, `steady_load_a` and `expected_transients` (`name`, `target` = `SUPPLY` / net / bay, `max_cc_ms`, `window_start_ms`, `window_end_ms`, `reason`). Fields are optional; omitted ones keep their value. ENERGIZE simulates the power-up into the Power tiles' input capacitance. Time in current limit that a rule covers becomes an `EXPECTED_TRANSIENT` warning; uncovered time aborts the energize with `SUPPLY_OCP_TRIP` or `EFUSE_TRIP`. The state snapshot carries `supply` (`settings`, `power_up`, `mode`), and projects save the settings.
+
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins
 (`http://127.0.0.1:5173`, `http://localhost:5173`, `http://127.0.0.1:8000`, `http://localhost:8000`)

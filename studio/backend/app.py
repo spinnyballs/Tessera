@@ -23,6 +23,7 @@ from .schemas import (
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
+    SupplySettingsRequest,
 )
 from .simulated import SimulatedBackend
 from .ws_hub import WebSocketHub
@@ -192,6 +193,13 @@ def create_app(
     async def set_board_profile(req: BoardProfileRequest) -> Dict[str, Any]:
         try:
             return await active_backend.set_board_profile(req.profile_id)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/supply")
+    async def set_supply(req: SupplySettingsRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_supply(req.model_dump(exclude_none=True))
         except Exception as exc:
             raise _translate_error(exc) from exc
 

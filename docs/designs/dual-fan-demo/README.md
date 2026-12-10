@@ -47,6 +47,17 @@ flowchart LR
 
 **Sequencing:** the 5 V buck starts with the 24 V input, using a 3 ms soft start. The 3.3 V and 1.8 V LDOs follow. The MCU enables the 12 V buck 2 ms after 3.3 V is good.
 
+**Bench supply (CV/CC) and soft start:** the 24 V input is a bench supply model, not an ideal source. It regulates voltage (CV) until the load asks for more than its current limit, then holds the limit (CC) and lets the output sag until the capacitors catch up. Deck parameters:
+
+| `.param` | Default | Meaning |
+|---|---|---|
+| `ILIM` | 5 | Supply current limit (A) |
+| `SOFTSTART` | 0 | 1 = ramp the output setpoint over `T_SS` |
+| `T_SS` | 5m | Soft-start ramp (Studio allows 1-20 ms) |
+| `T_HARD` | 0.5m | Output slew with soft start off |
+
+`.meas cc_time` integrates the time the supply spends in CC. Studio's **Bench Supply** instrument exposes the same settings (`POST /api/supply`), saves them in the `.tessera.json` project, and never edits the imported circuit. The preset ships with soft start off and one expected-transient rule: "Buck input-cap inrush", target SUPPLY, up to 1 ms in CC within 0-5 ms of energize. See risk 1 for the numbers.
+
 **Fan curve** (in the `RP2040` subcircuit), where T is the hot-junction temperature: T = T<sub>cj</sub> + (code·125 µV − 0.2519 V) / 666.33 / 41 µV/°C, with T<sub>cj</sub> from the SHT40.
 
 - Fan 1 runs at 25 % below 30 °C, rising linearly to 100 % at 60 °C.
@@ -114,7 +125,7 @@ Instruments stand in for the parts that are off the board:
 **ERC result (expected):** two errors, both intentional, the same "fault → fix → energize" pattern as `erc_fault_demo`:
 
 - `PIN_ESD_OVERVOLTAGE` D2 I2C_SDA, and the same on I2C_SCL. The 3.3 V I2C bus swings past the SHT40's clamp rating at VDD = 1.8 V (VDD + 0.3 = 2.1 V). This is the mixed-voltage check working: the level shifter that fixes it in the deck has no tile.
-- **Fix in Studio:** set D2 `VDD_DIG` to 3.3 V, which stands in for the level shifter. ERC then passes with 0 errors and 0 warnings, and the bench energizes. A backend test covers both states.
+- **Fix in Studio:** set D2 `VDD_DIG` to 3.3 V, which stands in for the level shifter. ERC then passes with 0 errors and 0 warnings, and the bench energizes with one `EXPECTED_TRANSIENT` warning from the supply (0.58 ms in CC at 5 A). Turning soft start on clears the warning; deleting the rule makes energize abort with `SUPPLY_OCP_TRIP`. A backend test covers both states.
 
 ## Natural Sub-CCT split on Rev-1 (8 bays: 3D + 3A + 2P)
 
@@ -164,9 +175,11 @@ All values come from ngspice-42 with nominal parts and zero op-amp offset. Δ-au
 | 5 V ripple | `v5_pp` | 30.9 mV pp | | ≤ 2× |
 | AVDD ripple after 10 Ω / 47 µF | `avdd_pp` | 0.85 mV pp | | ≤ 2× |
 | 3.3 V / 1.8 V LDOs | `v3v3_avg`, `v1v8_avg` | 3.299 V / 1.800 V | | ±2 % |
-| 5 V good (4.75 V) / 12 V good (11.4 V) | `t_v5_good`, `t_v12_good` | 2.88 ms / 4.84 ms | | ±20 % |
+| 5 V good (4.75 V) / 12 V good (11.4 V) | `t_v5_good`, `t_v12_good` | 2.99 ms / 4.93 ms | | ±20 % |
 | Peak output during start-up | `v5_max`, `v12_max` | 5.03 V / 12.10 V | no overshoot | < 5 % over |
-| Input inrush peak (24 V ramp in 0.5 ms) | `iin_peak` | **8.0 A** | 100 µF × 24 V / 0.5 ms = 4.8 A, plus buck input caps | see risks |
+| Input current peak (CV/CC supply, `ILIM=5`, soft start off) | `iin_peak` | 5.00 A (clamped) | demand 120 µF × 24 V / 0.5 ms + load = 5.8 A | ≤ `ILIM` |
+| Time in current limit (soft start off / on) | `cc_time` | 0.54 ms / 0 | 120 µF × 24 V / 5 A = 0.58 ms | ≤ expected-transient `max_cc_ms` (1 ms) |
+| 24 V good (22.8 V), soft start off / on | `t_v24_good` | 0.57 ms / 4.78 ms | | ±20 % |
 
 **Thermocouple chain** (G<sub>INA</sub> = 1 + 2 × 49.9k / 150 = 666.33; REF = 0.2519 V):
 
@@ -208,7 +221,7 @@ All values come from ngspice-42 with nominal parts and zero op-amp offset. Δ-au
 |---|---|---|
 | Fan 1 supply current, S2 / S4 | `ifan1_s2`, `ifan1_s4` | 54 mA / 199 mA |
 | Fan 2 supply current, S2 / S4 (40 %) | `ifan2_s2`, `ifan2_s4` | 20.6 mA / 20.6 mA |
-| Fan 2 peak current | `ifan2_peak` | 0.68 A |
+| Fan 2 peak current | `ifan2_peak` | 0.60 A |
 | INA180 output / ADC code, S4 | `imon_s4`, `code_i_s4` | 0.993 V / 7943 (0.1 Ω × 50 × 199 mA) |
 | Fan speed, S4 (1 = rated) | `w1_s4`, `w2_s4` | 0.997 / 0.450 |
 | Fan 1 tach period at 62.5 % | `tach1_per` | 9.93 ms (≈ 3020 rpm, 2 pulses per revolution) |
@@ -217,10 +230,10 @@ All values come from ngspice-42 with nominal parts and zero op-amp offset. Δ-au
 
 ## Open risks
 
-1. **Fan current vs the per-bay eFuse limits.** The running currents are small against the POWER zone's 3 A default (5 A max): 0.02-0.2 A average and 0.68 A peak. A stalled or starting fan 2 draws about 1 A (12 V across its 12 Ω winding) for a moment. The real eFuse problem is **inrush at power-up**. With a 0.5 ms 24 V ramp into 100 µF of bulk plus the buck input caps, the peak is 8.0 A, above both the default and the max limit, so the P bays would trip on energize. Mitigations:
-   - Ramp VIN in ≥ 2 ms (≈ 2.4 A peak), for example with an eFuse dv/dt setting.
-   - Shrink the bulk cap.
-   - Make energize sequence the P bays.
+1. **Fan current vs the per-bay eFuse limits.** The running currents are small against the POWER zone's 3 A default (5 A max): 0.02-0.2 A average and 0.60 A peak. A stalled or starting fan 2 draws about 1 A (12 V across its 12 Ω winding) for a moment. The fans are **not** the power-up problem. An earlier revision of this README reported an 8.0 A inrush; that came from the stimulus (an ideal 24 V source stepped in 0.5 ms into a 100 µF bulk cap plus the buck input caps), not from the fans, and no real bench supply delivers it. The deck now uses a CV/CC bench supply model instead:
+   - With `ILIM=5` and soft start off, the supply holds the 5 A limit for 0.54 ms while it charges the 2 × 60 µF buck input capacitance (50 µF bulk + 10 µF ceramic per TPS5430 tile), then returns to CV. Each P bay sees 2.5 A, under its 3 A eFuse. The preset marks this as an **expected transient** (SUPPLY, ≤ 1 ms in CC, inside 0-5 ms after energize), so Studio energizes with a warning in the Δ audit and event log. Without the rule, energize aborts with `SUPPLY_OCP_TRIP`.
+   - With soft start on (`SOFTSTART=1`, `T_SS=5m`), the peak stays under the limit: about 0.65 A in Studio's lumped model and 1.17 A in the deck, which also includes the 5 V buck starting up. No warning.
+   - On hardware, a real eFuse dv/dt setting or staged P-bay enable does the same job.
 
    The analog bays (≈ 12 mA from AVDD) and the digital bays (≈ 50 mA) are far under their limits.
 2. **PWM noise coupling into the mV path.** With 0.5 pF from the fan-2 switch node onto the thermocouple's + lead, the INA output carries 0.17 mV pp. The input filter gives 36 dB of attenuation at 25 kHz, so this is ≈ 0.006 °C, and it scales linearly with the coupling capacitance. The deck does **not** model the paths the board adds:

@@ -21,6 +21,7 @@ virtual-bench/
 │   ├── router.py                # NetworkX graph auto-router + 25-circuit Monte Carlo bus-sizing benchmark
 │   ├── spice_backannotate.py    # Route-to-SPICE parasitic back-annotation exporter (RouteAllocation -> .subckt)
 │   ├── spice_sim.py             # Batch ngspice simulations (Op-Amp Rf parasitics, I2C CH446Q vs CB3Q, Stage1->Stage2 PSRR replay)
+│   ├── supply.py                # CV/CC bench supply power-up model, soft start, expected-transient rules
 │   ├── fuzzer.py                # 2-port impedance-corrected co-simulation + coarse-to-fine adaptive ngspice fuzzer
 │   └── bench_api.py             # MCP-ready VirtualBench controller + agent session demo
 ├── scripts/

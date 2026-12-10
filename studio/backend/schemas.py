@@ -123,8 +123,30 @@ class BoardStateSnapshot(BaseModel):
     nets: List[Dict[str, Any]] = Field(default_factory=list)
     routing: Optional[RoutingSnapshotModel] = None
     erc: ERCReportModel
+    supply: Dict[str, Any] = Field(default_factory=dict)
     telemetry: Dict[str, Any] = Field(default_factory=dict)
     recent_events: List[EventRecord] = Field(default_factory=list)
+
+
+class ExpectedTransientModel(BaseModel):
+    name: str
+    target: str = Field(default="SUPPLY", description="SUPPLY, a bay ID, or a net name")
+    max_cc_ms: float = Field(default=2.0, ge=0.0)
+    window_start_ms: float = Field(default=0.0, ge=0.0)
+    window_end_ms: float = Field(default=10.0, gt=0.0)
+    reason: str = ""
+
+
+class SupplySettingsRequest(BaseModel):
+    """Partial update of the bench supply feeding VIN_PWR (omitted fields keep their value)."""
+
+    current_limit_a: Optional[float] = Field(default=None, description="CC limit in A (0.01-10)")
+    soft_start: Optional[bool] = None
+    ramp_ms: Optional[float] = Field(default=None, description="Soft-start ramp, 1-20 ms")
+    hard_ramp_ms: Optional[float] = Field(default=None, description="Output slew with soft start off")
+    bulk_cap_uf: Optional[float] = None
+    steady_load_a: Optional[float] = None
+    expected_transients: Optional[List[ExpectedTransientModel]] = None
 
 
 class PresetSummary(BaseModel):

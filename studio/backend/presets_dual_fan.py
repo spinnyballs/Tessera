@@ -30,6 +30,27 @@ DUAL_FAN_DEMO_PRESET: Dict[str, Any] = {
     "has_intentional_fault": False,
     # Needs the 24-bay board (bays D3+, A3+, P2+). Hidden from the catalog on smaller profiles.
     "board_profile": "tessera-24",
+    # Bench supply on VIN_PWR: 5 A CV/CC, soft start off. Energizing charges both bucks'
+    # input caps (2 x 60 uF) in 0.5 ms, which needs ~5.9 A, so the supply sits in current
+    # limit for ~0.6 ms. That is marked as an expected transient (a warning); turn soft start
+    # on (5 ms ramp) and the peak drops to ~0.65 A with no warning. Remove the rule and the
+    # same power-up trips the supply.
+    "supply": {
+        "current_limit_a": 5.0,
+        "soft_start": False,
+        "ramp_ms": 5.0,
+        "steady_load_a": 0.07,
+        "expected_transients": [
+            {
+                "name": "Buck input-cap inrush",
+                "target": "SUPPLY",
+                "max_cc_ms": 1.0,
+                "window_start_ms": 0.0,
+                "window_end_ms": 5.0,
+                "reason": "TPS5430 tiles' 60 uF input caps charging at power-up",
+            }
+        ],
+    },
     "tiles": {
         # Digital zone: MCU (2U), 1.8 V cold-junction sensor, 16-bit ADC (2U)
         "D0": "RP2040_XIAO",  # 2U, spans D0+D1

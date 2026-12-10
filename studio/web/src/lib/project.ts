@@ -1,5 +1,5 @@
 import { benchApi } from '../api/client'
-import type { BoardStateSnapshot, EndpointTuple } from '../types/bench'
+import type { BoardStateSnapshot, EndpointTuple, SupplySettings } from '../types/bench'
 import type { PartitionState } from '../hooks/usePartitions'
 
 /** On-disk project format (`*.tessera.json`). Bump `version` on breaking changes. */
@@ -20,6 +20,8 @@ export interface TesseraProject {
     min_voltage_v: number
   }>
   partitions?: PartitionState
+  /** Bench supply (current limit, soft start, expected transients). A bench setting, not circuit. */
+  supply?: SupplySettings
 }
 
 export function buildProject(state: BoardStateSnapshot, name: string, partitions?: PartitionState): TesseraProject {
@@ -41,6 +43,7 @@ export function buildProject(state: BoardStateSnapshot, name: string, partitions
     rails,
     nets: state.nets.map((n) => ({ ...n })),
     partitions,
+    supply: state.supply?.settings,
   }
 }
 
@@ -63,6 +66,7 @@ export async function applyProject(p: TesseraProject, state: BoardStateSnapshot 
   for (const [bay, map] of Object.entries(p.rails)) {
     for (const [rail, r] of Object.entries(map)) await benchApi.setRail(bay, rail, r.v, r.ocp_a)
   }
+  if (p.supply) await benchApi.setSupply(p.supply)
   for (const n of p.nets) await benchApi.connectNet(n)
   if (p.nets.length) await benchApi.routeAll()
 }

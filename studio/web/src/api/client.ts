@@ -10,6 +10,7 @@ import type {
   PsrrCaptureResponse,
   ScopeMode,
   SpiceExportResponse,
+  SupplySettings,
 } from '../types/bench'
 
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
@@ -104,6 +105,12 @@ export const benchApi = {
     }),
   clearEstop: () =>
     apiFetch<{ state: BoardStateSnapshot }>('/api/estop/clear', { method: 'POST' }),
+  setSupply: (settings: Partial<SupplySettings>) =>
+    apiFetch<{ result: SupplySettings; state: BoardStateSnapshot }>('/api/supply', {
+      method: 'POST',
+      body: JSON.stringify(settings),
+    }),
+
   resetBoard: () => apiFetch<{ state: BoardStateSnapshot }>('/api/reset', { method: 'POST' }),
   setBoardProfile: (profile_id: string) =>
     apiFetch<{ state: BoardStateSnapshot }>('/api/board-profile', {

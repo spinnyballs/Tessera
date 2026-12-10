@@ -28,6 +28,7 @@ export interface TileDef {
   power_pads: string[]
   est_supply_ma: number
   footprint_u: number
+  input_cap_uf?: number
 }
 
 export interface BaySpecInfo {
@@ -175,6 +176,59 @@ export interface EventRecord {
   data: Record<string, unknown>
 }
 
+export interface ExpectedTransient {
+  name: string
+  /** `SUPPLY`, a bay ID, or a net name. */
+  target: string
+  max_cc_ms: number
+  window_start_ms: number
+  window_end_ms: number
+  reason: string
+}
+
+export interface SupplySettings {
+  current_limit_a: number
+  soft_start: boolean
+  ramp_ms: number
+  hard_ramp_ms: number
+  bulk_cap_uf: number
+  steady_load_a: number
+  expected_transients: ExpectedTransient[]
+}
+
+export interface OvercurrentEvent {
+  target: string
+  start_ms: number
+  end_ms: number
+  duration_ms: number
+  peak_a: number
+  limit_a: number
+}
+
+export interface PowerUpResult {
+  supply_v: number
+  current_limit_a: number
+  soft_start: boolean
+  ramp_ms: number
+  load_cap_uf: number
+  steady_load_a: number
+  peak_a: number
+  peak_demand_a: number
+  cc_ms: number
+  t_95pct_ms: number | null
+  bay_peak_a: Record<string, number>
+  events: OvercurrentEvent[]
+  waveform: { t_ms: number[]; v: number[]; i_a: number[] }
+  transient_warnings: ERCIssue[]
+  trips: ERCIssue[]
+}
+
+export interface SupplyState {
+  settings: SupplySettings
+  power_up: PowerUpResult | null
+  mode: 'OFF' | 'CV' | 'CC'
+}
+
 export interface BoardStateSnapshot {
   backend_mode: BackendMode
   board_profile?: string
@@ -190,6 +244,7 @@ export interface BoardStateSnapshot {
   nets: LogicalNetItem[]
   routing: RoutingSnapshot | null
   erc: ERCReport
+  supply?: SupplyState
   telemetry: Record<string, BayTelemetry>
   recent_events: EventRecord[]
 }
