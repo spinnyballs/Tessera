@@ -268,6 +268,16 @@ positions and `GND`-pad returns account for most of the saving.
   - The loop rule moves tile choice for op-amp stages into the importer, which needs testing on more
     designs than the dual-fan.
 
+## Deferred: passive side-strip bays
+
+Kept as an idea, not implemented (Roshan, 2026-12-10). A board could add **passive-only bays**: a
+strip of simpler, cheaper bays beside the analog bays, with no rails, no INA219/eFuse and no FPGA
+buffering, each joined to its neighbouring analog bay by a few short direct pins that bypass the
+matrix. A passive tile seated there would be loop-local to the amplifier next to it without a combined
+carrier (§4), and would not use up an analog bay. Revisit once real imported designs show how many
+passive tiles they use per Sub-CCT. Until then passive tiles stay in analog bays, on Rev-1 and on
+`tessera-24`.
+
 ## Open questions
 
 1. Is `12 mm` part height compatible with the Phase 3 gripper and camera? Depends on P3.1.
