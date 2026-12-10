@@ -1174,6 +1174,44 @@ class SimulatedBackend(BenchBackend):
         )
         return {"design": await asyncio.to_thread(ws.view)}
 
+    async def load_subcct(self, index: int) -> Dict[str, Any]:
+        """Load one Sub-CCT onto the board like a preset: seat, rails, nets, route, ERC (ADR-002 stage 4)."""
+        ws = self._require_design()
+        async with self._state_lock:
+            if self._bench.power_enabled:
+                raise RuntimeError("Hardware interlock active: de-energize before loading a Sub-CCT.")
+            pl = await asyncio.to_thread(ws.subcct_placement, self._bench.spec, index)
+            from virtual_bench.placer import apply_placement
+
+            self._estop_latched = False
+            self._estop_reason = None
+            result: Dict[str, Any] = apply_placement(self._bench, pl)
+            self._active_preset = None
+            self._active_design = f"{ws.name} · S{index}"
+            routed = result.get("routing", {})
+            erc = result.get("erc", {})
+            ok = routed.get("success", True) and erc.get("passed", True)
+            await self._log_and_broadcast_event(
+                "INFO" if ok else "WARN",
+                "design",
+                f"Loaded S{index} of '{ws.name}': {len(pl.tiles)} tiles, {len(pl.nets)} nets"
+                + ("" if routed.get("success", True) else f", {len(routed.get('failed', []))} unrouted")
+                + ("" if erc.get("passed", True) else ", ERC fails") + ".",
+                {"design": ws.name, "subcct": index},
+            )
+            snap = await self._broadcast_snapshot()
+        result["placement"] = pl.to_dict()
+        result["state"] = snap.model_dump()
+        result["design"] = await asyncio.to_thread(ws.view)
+        return result
+
+    async def subcct_deck(self, index: int, mode: str = "matrix") -> Dict[str, Any]:
+        ws = self._require_design()
+        deck = await asyncio.to_thread(ws.subcct_deck, self._bench.spec, index, mode)
+        d = deck.to_dict()
+        d["name"] = f"{ws.name}_S{index}_{mode}.cir"
+        return d
+
     async def design_deck(self) -> Dict[str, Any]:
         ws = self._require_design()
         return {"name": f"{ws.name}_ir.cir", "deck": await asyncio.to_thread(ws.deck)}

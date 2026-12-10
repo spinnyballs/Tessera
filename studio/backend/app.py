@@ -286,6 +286,20 @@ def create_app(
         except Exception as exc:
             raise _translate_error(exc) from exc
 
+    @app.post("/api/design/subcct/{index}/load")
+    async def load_subcct(index: int) -> Dict[str, Any]:
+        try:
+            return await active_backend.load_subcct(index)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/design/subcct/{index}/deck")
+    async def subcct_deck(index: int, mode: str = "matrix") -> Dict[str, Any]:
+        try:
+            return await active_backend.subcct_deck(index, mode)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
     @app.get("/api/design/deck")
     async def design_deck() -> Dict[str, Any]:
         try:

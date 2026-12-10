@@ -1,0 +1,105 @@
+"""Stage-4 import (ADR-002 §6, issue #46): per-Sub-CCT placement, routing and back-annotated decks."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from virtual_bench.bench_api import VirtualBench
+from virtual_bench.deck_runner import run_deck
+from virtual_bench.design_ir import parse_spice_design
+from virtual_bench.design_map import map_design
+from virtual_bench.partitioner import partition_design
+from virtual_bench.placer import apply_placement
+from virtual_bench.spec import build_board_spec
+from virtual_bench.spice_sim import _ensure_ngspice
+from virtual_bench.subcct_deck import build_subcct_deck, subcct_placement
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
+
+
+def _has_ngspice() -> bool:
+    try:
+        _ensure_ngspice()
+        return True
+    except RuntimeError:
+        return False
+
+
+needs_ngspice = pytest.mark.skipif(not _has_ngspice(), reason="ngspice not found (NGSPICE_BIN, ngspice_con, ngspice)")
+
+
+def _setup(name: str, profile: str):
+    path = FIXTURES / name if not name.startswith("/") else Path(name)
+    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
+    spec = build_board_spec(profile)
+    return dmap, spec, partition_design(dmap, spec)
+
+
+@pytest.mark.parametrize("fixture", ["two_stage_buck.cir", "sensor_mcu_adc.cir"])
+def test_each_subcct_loads_like_a_preset(fixture):
+    dmap, spec, part = _setup(fixture, "rev1")
+    assert len(part.subccts) == 2
+    for sc in part.subccts:
+        sc.placement = None  # as after a project reload
+        pl = subcct_placement(dmap, spec, sc)
+        assert not pl.unplaced
+        res = apply_placement(VirtualBench(spec), pl)
+        assert res["routing"]["success"], res["routing"]["failed"]
+        assert res["erc"]["passed"], res["erc"]["errors"]
+
+
+def test_matrix_deck_wires_pins_through_the_back_annotated_board():
+    dmap, spec, part = _setup("two_stage_buck.cir", "rev1")
+    s2 = part.subcct(2)
+    ideal = build_subcct_deck(dmap, spec, s2, mode="ideal", stimuli={"s1": "SIN(0.2 0.1 2k)"})
+    matrix = build_subcct_deck(dmap, spec, s2, mode="matrix", stimuli={"s1": "SIN(0.2 0.1 2k)"})
+    assert "XMATRIX" in matrix.text and ".subckt tessera_board_interconnect" in matrix.text
+    assert "XMATRIX" not in ideal.text
+    # the boundary source sits behind the AWG's 50 Ohm in matrix mode
+    assert matrix.sources[0]["tap"].startswith("AWG") and "R_BND_s1" in matrix.text
+    assert ideal.sources[0]["node"] == "s1"
+    assert matrix.routing and matrix.routing["success"] and matrix.erc and matrix.erc["passed"]
+    # measurements on nodes outside S2 are left out and say why
+    assert "v5_avg" not in matrix.meas and any("v5_avg" in d for d in matrix.dropped)
+
+
+@needs_ngspice
+@pytest.mark.parametrize("fixture", ["two_stage_buck.cir", "sensor_mcu_adc.cir"])
+def test_subcct_decks_run_in_ngspice(fixture):
+    dmap, spec, part = _setup(fixture, "rev1")
+    for sc in part.subccts:
+        for mode in ("ideal", "matrix"):
+            deck = build_subcct_deck(dmap, spec, sc, mode=mode)
+            res = run_deck("s.cir", {"s.cir": deck.text})
+            got = {k: v for k, v in res["measurements"].items() if v is not None}
+            assert got, (sc.name, mode, deck.meas)
+
+
+@needs_ngspice
+def test_two_stage_replayed_input_matches_the_whole_design():
+    """Stage 2 alone, driven with what stage 1 produces, gives the whole design's output."""
+    dmap, spec, part = _setup("two_stage_buck.cir", "rev1")
+    whole = run_deck("w.cir", {"w.cir": (FIXTURES / "two_stage_buck.cir").read_text(encoding="utf-8")})["measurements"]
+    s2 = part.subcct(2)
+    # stage 1 is a gain-2 non-inverting amp of SIN(0.1 0.05 2k)
+    deck = build_subcct_deck(dmap, spec, s2, mode="ideal", stimuli={"s1": "SIN(0.2 0.1 2k)"})
+    got = run_deck("s.cir", {"s.cir": deck.text})["measurements"]
+    assert got["out_pp"] == pytest.approx(whole["out_pp"], rel=0.02)
+    assert got["out_avg"] == pytest.approx(whole["out_avg"], rel=0.02)
+    matrix = build_subcct_deck(dmap, spec, s2, mode="matrix", stimuli={"s1": "SIN(0.2 0.1 2k)"})
+    got_m = run_deck("m.cir", {"m.cir": matrix.text})["measurements"]
+    # the CH446Q path changes the result a little, not a lot
+    assert got_m["out_pp"] == pytest.approx(whole["out_pp"], rel=0.05)
+
+
+@needs_ngspice
+def test_dual_fan_subcct_decks_start_up():
+    dmap, spec, part = _setup(str(DUAL_FAN), "tessera-24")
+    assert part.feasible
+    for sc in part.subccts:
+        deck = build_subcct_deck(dmap, spec, sc, mode="matrix", analyses=[".tran 100n 1m 0 100n"], keep_meas=False)
+        res = run_deck("s.cir", {"s.cir": deck.text})
+        assert res["results"], sc.name
