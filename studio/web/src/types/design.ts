@@ -165,6 +165,57 @@ export interface DesignView {
   rail_voltages: Record<string, number>
   placement: Placement | null
   partition: PartitionInfo | null
+  /** Last Sub-CCT evaluation (stage 5), kept in the project until the design is split again. */
+  evaluation?: EvaluationInfo | null
+}
+
+export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'N/A'
+
+/** One scorecard row: a kept .meas, or the waveform a Sub-CCT hands on (Δ = RMS error, % of swing). */
+export interface EvalRow {
+  id: string
+  label: string
+  kind: 'meas' | 'port'
+  unit?: string
+  whole: number | null
+  isolated: number | null
+  matrix: number | null
+  iso_delta_pct: number | null
+  delta_pct: number | null
+  verdict: EvalVerdict
+  note?: string
+}
+
+export interface EvalPort {
+  net: string
+  direction: 'drive' | 'observe' | 'bidir'
+  kind: string
+  tap: string | null
+  sim_only: boolean
+  replay?: 'missing' | { points: number; model?: string }
+  load?: { model: 'rc' | 'current' | 'none'; R?: number | null; Rs?: number | null; Cs?: number | null; C?: number | null; I0?: number; fit_nrmse?: number; points?: number; note?: string }
+}
+
+export interface SubCctEvaluation {
+  index: number
+  name: string
+  verdict: EvalVerdict
+  rows: EvalRow[]
+  ports: EvalPort[]
+  notes: string[]
+  runs: Record<string, { ok: boolean; elapsed_s?: number; error?: string; meas_kept?: string[]; dropped?: string[] }>
+}
+
+/** Sub-CCT by Sub-CCT replay against the whole design (ADR-002 §7, #47). */
+export interface EvaluationInfo {
+  format: 'tessera.evaluation'
+  profile: string
+  bands: { pass_pct: number; warn_pct: number }
+  whole: { elapsed_s: number; measurements: Record<string, number | null>; ngspice?: string }
+  analyses: string[]
+  subccts: SubCctEvaluation[]
+  verdict: EvalVerdict
+  elapsed_s: number
 }
 
 export interface DesignPlaceResponse {

@@ -644,3 +644,30 @@ def test_subcct_load_and_deck(board_profile):
     client.post("/api/energize")
     if client.get("/api/state").json()["power_enabled"]:
         assert client.post("/api/design/subcct/1/load").status_code == 409
+
+
+def test_design_evaluate_scores_each_subcct(board_profile):
+    """Stage 5 (#47): boundary replay against the whole design, kept in the project."""
+    client = _make_client()
+    assert client.post("/api/design/evaluate", json={}).status_code == 400  # nothing imported
+    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+                                                "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
+    assert r.status_code == 200, r.text
+    assert client.post("/api/design/evaluate", json={}).status_code == 400  # not split yet
+    client.post("/api/design/partition", json={})
+    assert client.post("/api/design/evaluate", json={"analyses": [".control"]}).status_code == 422
+    r = client.post("/api/design/evaluate", json={"analyses": [".tran 1u 3m"]})
+    assert r.status_code == 200, r.text
+    ev = r.json()["evaluation"]
+    assert ev["format"] == "tessera.evaluation" and ev["subccts"]
+    for sc in ev["subccts"]:
+        assert sc["verdict"] in ("PASS", "WARN", "FAIL", "N/A")
+        assert sc["runs"]["ideal"]["ok"] and sc["runs"]["matrix"]["ok"]
+        assert sc["rows"]
+    assert r.json()["design"]["evaluation"]["verdict"] == ev["verdict"]
+    # kept in the workspace and restored with it
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    other = _make_client()
+    assert other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["evaluation"]["verdict"] == ev["verdict"]
+    # a new split clears it
+    assert client.post("/api/design/partition", json={}).json()["design"]["evaluation"] is None

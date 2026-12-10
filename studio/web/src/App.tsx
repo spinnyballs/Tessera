@@ -13,6 +13,7 @@ import { EventTimeline } from './components/EventTimeline'
 import { FloatingWindow } from './components/shell/FloatingWindow'
 import { ImportWizard } from './components/shell/ImportWizard'
 import { DesignView, activeSubcct } from './components/DesignView'
+import { EvaluationPanel } from './components/EvaluationPanel'
 import type { DeckRunState } from './components/DeckRunPanel'
 import { useDeltaAudit } from './hooks/useDeltaAudit'
 import { PARTITIONS_EVENT } from './hooks/usePartitions'
@@ -366,7 +367,22 @@ export default function App() {
               setDesign((await benchApi.partitionDesign(assign)).design)
             })
           }
-        />
+        >
+          {design?.partition && (
+            <EvaluationPanel
+              name={design.name}
+              partition={design.partition}
+              evaluation={design.evaluation ?? null}
+              busy={busyAction !== null}
+              simBusy={!!state.sim_busy}
+              onEvaluate={(analyses) =>
+                runAction('evaluate sub-ccts', async () => {
+                  setDesign((await benchApi.evaluateDesign({ analyses })).design)
+                })
+              }
+            />
+          )}
+        </DesignView>
       ) : activeView === 'floorplan' ? (
         <div className="flex-1 min-h-0 flex flex-col">
           {design?.partition && design.partition.subccts.length > 0 && (

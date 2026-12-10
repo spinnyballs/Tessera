@@ -214,6 +214,30 @@ def build_subcct_deck(
         elements.add(line.split()[0].lower())
         nodes_used.update(n.lower() for n in new_nodes)
 
+    # Bench rails: a rail net whose regulator (or supply network) is in another Sub-CCT is held at
+    # its voltage by the board's rail supply, as on the bench.
+    fed: Set[str] = set()
+    for ref in members:
+        p = by_ref.get(ref)
+        if p is None:
+            continue
+        for i, node in enumerate(p.nodes):
+            net = dmap.node_net.get(node)
+            if net is None:
+                continue
+            if p.cls in ("SOURCE", "SUPPLY", "SIM_ONLY") or (i < len(p.directions) and p.directions[i] == "out"):
+                fed.add(net)
+    driven_ports = {pt["net"] for pt in sc.ports if pt["direction"] == "drive"}
+    for net, n in sorted(dmap.nets.items()):
+        if n.kind != "rail" or n.voltage is None or net in fed or net in driven_ports:
+            continue
+        node = collapse(net) if net in dmap.node_net else net
+        if node.lower() not in nodes_used or node == "0":
+            continue
+        safe = re.sub(r"[^A-Za-z0-9_]+", "_", net)
+        extra.append(f"V_RAIL_{safe} {node} 0 DC {n.voltage:g}")
+        deck.sources.append({"net": net, "node": node, "source": f"DC {n.voltage:g}", "tap": None, "kind": "rail"})
+
     # Kelvin sense pins sit on the shunt's power terminals inside the tile
     if mode == "matrix":
         for ref, site in pl.sites.items():
@@ -252,7 +276,8 @@ def build_subcct_deck(
             deck.sources.append({"net": net, "node": at, "source": spec_txt, "tap": tap, "kind": port["kind"]})
             nodes_used.add(at.lower())
         elif port["direction"] == "observe":
-            at = dn_node
+            # the rest of the design sits beyond the port: on the board that is the scope tap
+            at = node_of_key.get(tap, dn_node) if (mode == "matrix" and tap) else dn_node
             for j, ln in enumerate(loads.get(net, [])):
                 extra.append(ln.replace("{node}", at).replace("{name}", f"{safe}_{j}"))
             if net in loads:

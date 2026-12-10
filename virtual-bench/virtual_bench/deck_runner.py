@@ -535,6 +535,58 @@ def decimate_stride(x: np.ndarray, y: np.ndarray, max_points: int) -> Tuple[np.n
     return x[idx], y[idx]
 
 
+def compress_pwl(x: np.ndarray, y: np.ndarray, tol: float, max_points: int = 20000) -> Tuple[np.ndarray, np.ndarray]:
+    """Few PWL points whose straight-line interpolation stays within ``tol`` of every sample.
+
+    Greedy "swinging door": a segment grows while one line from its start can pass within ``tol``
+    of every sample so far; it then ends on that line (mid-window slope) above the last sample it
+    covers. Repeated time points are dropped (a PWL needs rising time). When the result is longer
+    than ``max_points`` the tolerance doubles until it fits.
+    """
+    x = np.asarray(x, dtype=float)
+    y = np.asarray(y, dtype=float)
+    if len(x) == 0:
+        return x, y
+    keep = np.concatenate(([True], np.diff(x) > 0))
+    x, y = x[keep], y[keep]
+    tol = max(float(tol), 1e-15)
+    xs, ys = x.tolist(), y.tolist()
+    while True:
+        ox, oy = _swinging_door(xs, ys, tol)
+        if len(ox) <= max_points:
+            return np.asarray(ox), np.asarray(oy)
+        tol *= 2.0
+
+
+def _swinging_door(xs: List[float], ys: List[float], tol: float) -> Tuple[List[float], List[float]]:
+    n = len(xs)
+    if n <= 2:
+        return list(xs), list(ys)
+    ox, oy = [xs[0]], [ys[0]]
+    ax, ay = xs[0], ys[0]
+    lo, hi = -math.inf, math.inf  # slopes from the anchor that pass every sample within tol
+    last = 0
+    i = 1
+    while i < n:
+        dx = xs[i] - ax
+        nlo = max(lo, (ys[i] - tol - ay) / dx)
+        nhi = min(hi, (ys[i] + tol - ay) / dx)
+        if nlo > nhi and last > 0 and xs[last] > ax:
+            slope = (lo + hi) / 2 if math.isfinite(lo) and math.isfinite(hi) else (ys[last] - ay) / (xs[last] - ax)
+            ax, ay = xs[last], ay + slope * (xs[last] - ax)
+            ox.append(ax)
+            oy.append(ay)
+            lo, hi = -math.inf, math.inf
+            continue
+        lo, hi = nlo, nhi
+        last = i
+        i += 1
+    if ox[-1] != xs[-1]:
+        ox.append(xs[-1])
+        oy.append(ys[-1])
+    return ox, oy
+
+
 def _finite(a: np.ndarray) -> List[Optional[float]]:
     return [float(v) if math.isfinite(v) else None for v in a]
 
@@ -587,6 +639,32 @@ def plots_to_json(plots: List[RawPlot], signals: Sequence[str], max_points: int)
         entry["vectors"] = vecs
         result.append(entry)
     return result
+
+
+def capture_vectors(plots: List[RawPlot], names: Sequence[str], rel_tol: float) -> Dict[str, Dict[str, object]]:
+    """Full-resolution transient vectors as compressed PWL points (operating point: the value)."""
+    out: Dict[str, Dict[str, object]] = {}
+    tran = next((p for p in plots if ANALYSIS_KIND.get(p.plotname.lower(), "") == "tran"), None)
+    op = next((p for p in plots if ANALYSIS_KIND.get(p.plotname.lower(), "") == "op"), None)
+    for plot in (tran, op):
+        if plot is None:
+            continue
+        cols = {_raw_name_to_vector(nm): i for i, nm in enumerate(plot.names)}
+        for nm in names:
+            if nm in out or nm not in cols:
+                continue
+            col = np.real(plot.data[:, cols[nm]])
+            if plot is op or plot.data.shape[0] == 1:
+                out[nm] = {"value": float(col[0])}
+                continue
+            t = np.real(plot.data[:, 0])
+            finite = np.isfinite(col)
+            t, col = t[finite], col[finite]
+            swing = float(np.ptp(col)) if len(col) else 0.0
+            tol = max(swing * rel_tol, 1e-12 if nm.startswith("i(") else 1e-9)
+            xs, ys = compress_pwl(t, col, tol)
+            out[nm] = {"t": xs.tolist(), "y": ys.tolist(), "points_total": int(len(t))}
+    return out
 
 
 def _raw_name_to_vector(raw: str) -> str:
@@ -668,14 +746,26 @@ def run_deck(
     max_output_mb: Optional[float] = None,
     max_memory_mb: Optional[float] = None,
     interp: bool = False,
+    capture: Sequence[str] = (),
+    capture_tol: float = 1e-3,
 ) -> Dict[str, object]:
-    """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError."""
+    """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError.
+
+    ``capture``: vectors to return at full resolution as compressed PWL points (``captures``:
+    name -> ``{"t", "y", "points_total"}`` for a transient, ``{"value"}`` for an operating point).
+    ``capture_tol`` is the PWL error allowed, relative to each vector's peak-to-peak swing.
+    """
     validate_bundle(main_name, files)
     info = analyse_deck(main_name, files)
     if not info.analyses:
         raise DeckRejected("The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.")
     check_definitions(main_name, files, info)
     chosen = choose_signals(info, signals)
+    wanted_caps = list(dict.fromkeys(_normalize_signal(c) for c in capture))
+    if wanted_caps:
+        if len(set(chosen) | set(wanted_caps)) > MAX_SIGNALS:
+            raise DeckRejected(f"At most {MAX_SIGNALS} signals per run (plotted plus captured).")
+        chosen = list(dict.fromkeys([*chosen, *wanted_caps]))
     max_points = int(min(max(max_points, 50), MAX_POINTS))
     timeout = float(min(timeout_s or DEFAULT_TIMEOUT_S, MAX_TIMEOUT_S))
     out_cap = int((max_output_mb or DEFAULT_MAX_OUTPUT_MB) * 1024 * 1024)
@@ -771,6 +861,7 @@ def run_deck(
             )
         plots = [pl for p in written for pl in read_rawfile(p)]
         results = plots_to_json(plots, chosen, max_points)
+        captures = capture_vectors(plots, wanted_caps, capture_tol) if wanted_caps else {}
         del plots  # release the memory maps before the temp folder is removed (Windows)
         gc.collect()
 
@@ -797,6 +888,7 @@ def run_deck(
         "available_nodes": info.top_nodes,
         "measurements": meas,
         "results": results,
+        **({"captures": captures} if wanted_caps else {}),
         "warnings": warnings,
         "log_tail": "\n".join(_clean_log(log).splitlines()[-40:]),
     }

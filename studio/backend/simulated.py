@@ -55,6 +55,7 @@ from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
     DesignImportRequest,
     DesignPlaceRequest,
+    DesignEvaluateRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
@@ -1173,6 +1174,46 @@ class SimulatedBackend(BenchBackend):
             {"design": ws.name, "partition": s},
         )
         return {"design": await asyncio.to_thread(ws.view)}
+
+    async def evaluate_design(self, req: DesignEvaluateRequest) -> Dict[str, Any]:
+        """Replay each Sub-CCT's boundary from the whole design, isolated and on the routed board, and
+        score it (ADR-002 stage 5). Holds the sim lock like an imported-deck run; refused while busy."""
+        ws = self._require_design()
+        spec = self._bench.spec
+        if self._sim_lock.locked():
+            raise SimBusyError(
+                f"A simulation is already running ({self._sim_active_job or 'ngspice'}). Wait for it to finish."
+            )
+        loop = asyncio.get_running_loop()
+
+        def progress(step: str) -> None:
+            asyncio.run_coroutine_threadsafe(self._set_sim_status(True, f"ngspice:evaluate:{step}"), loop)
+
+        async with self._sim_lock:
+            await self._set_sim_status(True, "ngspice:evaluate")
+            await self._log_and_broadcast_event(
+                "SIM", "design", f"Evaluating the Sub-CCTs of '{ws.name}' against the whole design...", {"design": ws.name}
+            )
+            try:
+                report = await asyncio.to_thread(
+                    ws.evaluate, spec, analyses=req.analyses, subccts=req.subccts, timeout_s=req.timeout_s, progress=progress
+                )
+            except Exception as exc:
+                await self._log_and_broadcast_event(
+                    "ERROR", "design", f"Sub-CCT evaluation of '{ws.name}' failed: {str(exc).splitlines()[0]}",
+                    {"design": ws.name},
+                )
+                raise
+            finally:
+                await self._set_sim_status(False, None)
+            verdicts = ", ".join(f"{s['name']} {s['verdict']}" for s in report["subccts"])
+            await self._log_and_broadcast_event(
+                {"FAIL": "WARN"}.get(report["verdict"], "INFO"),
+                "design",
+                f"Evaluated '{ws.name}' in {report['elapsed_s']:.0f} s: {verdicts or 'no Sub-CCTs'} (overall {report['verdict']}).",
+                {"design": ws.name, "verdict": report["verdict"]},
+            )
+        return {"evaluation": report, "design": await asyncio.to_thread(ws.view)}
 
     async def load_subcct(self, index: int) -> Dict[str, Any]:
         """Load one Sub-CCT onto the board like a preset: seat, rails, nets, route, ERC (ADR-002 stage 4)."""

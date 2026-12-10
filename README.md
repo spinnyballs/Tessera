@@ -36,7 +36,7 @@ Pull requests are based directly on `main`, one per stage; PRs are not stacked.
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.9 Done** · 0.10 design-import pipeline in progress (stages 1–4 done: simulate as-is, design IR + auto wiring, Sub-CCT partitioning, per-Sub-CCT load and decks; #47–#48 open) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.9 Done** · 0.10 design-import pipeline in progress (stages 1–5 done: simulate as-is, design IR + auto wiring, Sub-CCT partitioning, per-Sub-CCT load and decks, boundary replay + per-Sub-CCT Δ audit; #48 open) |
 | **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & 5 Blank Tiles | Ready to Start (FPGA logic-cell decision #31 due before P1.3) |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |

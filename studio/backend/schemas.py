@@ -2,9 +2,10 @@
 
 from __future__ import annotations
 
+import re
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
-from pydantic import BaseModel, Field
+from pydantic import BaseModel, Field, field_validator
 
 
 BackendMode = Literal["SIMULATED", "HYBRID", "HARDWARE"]
@@ -214,6 +215,28 @@ class DesignPartitionRequest(BaseModel):
 
     assign: Optional[Dict[str, int]] = None
     verify: bool = Field(default=True, description="Route and ERC-check every Sub-CCT")
+
+
+class DesignEvaluateRequest(BaseModel):
+    """Evaluate the partition Sub-CCT by Sub-CCT against the whole design (ADR-002 stage 5)."""
+
+    subccts: Optional[List[int]] = Field(default=None, description="Sub-CCT indexes to evaluate (default all)")
+    analyses: Optional[List[str]] = Field(
+        default=None, description="Replace the design's analysis lines, e.g. ['.tran 1u 5m'] for a quicker run"
+    )
+    timeout_s: Optional[float] = Field(default=None, gt=0, le=1800, description="Per ngspice run")
+
+    @field_validator("analyses")
+    @classmethod
+    def _analysis_lines(cls, v: Optional[List[str]]) -> Optional[List[str]]:
+        if v is None:
+            return v
+        if not v or len(v) > 4:
+            raise ValueError("Give 1 to 4 analysis lines.")
+        for line in v:
+            if not re.fullmatch(r"\.(tran|op)(\s+[0-9A-Za-z.+\-]+)*\s*", line.strip(), re.I):
+                raise ValueError(f"'{line}' is not a .tran or .op line.")
+        return [line.strip() for line in v]
 
 
 class DesignRestoreRequest(BaseModel):

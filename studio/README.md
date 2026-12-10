@@ -19,7 +19,7 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 - Sub-CCT assignments are stored in the browser (`localStorage`) until the project is saved to `*.tessera.json`.
 - The Δ audit **Live** column stays empty in SIMULATED mode; it needs a HYBRID or HARDWARE backend.
 - The macro sheet is read-only until the backend supports boundary coupling (0.10 stage 6, #48).
-- Sub-CCT decks drive their boundary inputs with `DC 0` (or the supply voltage) until boundary replay lands, and recombination is still to come (0.10 stages 5–6, #47–#48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
+- Sub-CCT decks you download or run by hand drive their boundary inputs with `DC 0` (or the supply voltage); the **Evaluate** run replays them from the whole design. Replay is open loop (each side of a loop across a cut is evaluated alone), and recombination is still to come (0.10 stage 6, #48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
 - The `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3) until the one-board vs. three-module build is chosen.
 
 ## Quick Start
@@ -94,6 +94,9 @@ Sandbox: `.control`/`.endc`, `shell`/`system` lines and `*ng_script` files are r
 
 ### Sub-CCT Load & Decks (0.10 stage 4, #46)
 `POST /api/design/subcct/{k}/load` (blocked while energized) seats Sub-CCT `k` on the board like a preset: tiles, rails, nets, AutoRouter, ERC; the snapshot's `active_design` becomes `name · Sk`. `GET /api/design/subcct/{k}/deck?mode=matrix|ideal` returns the Sub-CCT's SPICE deck (`text`), the boundary `sources`, `probe` nodes per design net, `meas` kept and `dropped` lines with reasons. `matrix` includes the back-annotated routed interconnect; `ideal` wires the same parts as drawn. In Studio: Design → Sub-CCTs → **Load on board** / **Matrix** / **Ideal** (runs in the instrument dock) / deck download; the floorplan shows a Sub-CCT stepper.
+
+### Sub-CCT Δ Audit (0.10 stage 5, #47)
+`POST /api/design/evaluate` (`{"subccts": [1, 2] | null, "analyses": [".tran 1u 5m"] | null}`; holds the sim lock, 409 while another run is going) runs the whole design once with 0 V ammeters at every observed cut, then each Sub-CCT twice: **isolated** (the `ideal` deck) and on the **board** (the `matrix` deck). Driven ports get a PWL replay of the whole-design waveform (through the AWG's 50 Ω in matrix mode); observed ports get the downstream input impedance fitted from the captured current (shunt R, series R–C, bias I; power nets and poor fits get a current replay); rails whose regulator sits in another Sub-CCT are held by the bench rail. Every kept `.meas` and every waveform a Sub-CCT hands on is scored against the whole design: |Δ| ≤ 2 % PASS, ≤ 10 % WARN, else FAIL. The report is kept in the design workspace (saved in the project) until the design is split again. In Studio: Design → **Δ audit by Sub-CCT** → Evaluate (optionally with a shorter `.tran`), scorecard per Sub-CCT, JSON download.
 
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins

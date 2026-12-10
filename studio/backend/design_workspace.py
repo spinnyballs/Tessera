@@ -8,13 +8,14 @@ so the whole pipeline is reproducible from the project file.
 from __future__ import annotations
 
 import re
-from typing import Any, Dict, List, Optional
+from typing import Any, Callable, Dict, List, Optional
 
 from virtual_bench.design_ir import Design, parse_kicad_design, parse_spice_design
 from virtual_bench.design_map import PART_CLASSES, DesignMap, map_design
 from virtual_bench.partitioner import Partition, check_partition, partition_design
 from virtual_bench.placer import Placement, place_parts
 from virtual_bench.subcct_deck import SubCctDeck, build_subcct_deck, subcct_placement
+from virtual_bench.subcct_eval import evaluate_partition
 from virtual_bench.spec import BoardSpec
 
 WORKSPACE_FORMAT = "tessera.design_workspace"
@@ -29,6 +30,7 @@ class DesignWorkspace:
         self.rail_voltages: Dict[str, float] = {}
         self.placement: Optional[Placement] = None
         self.partition: Optional[Partition] = None
+        self.evaluation: Optional[Dict[str, Any]] = None  # last Sub-CCT evaluation (stage 5)
         self._map: Optional[DesignMap] = None
 
     # ------------------------------------------------------------------ build
@@ -64,6 +66,7 @@ class DesignWorkspace:
         self._map = None
         self.placement = None
         self.partition = None
+        self.evaluation = None
 
     def split(self, spec: BoardSpec, assign: Optional[Dict[str, int]] = None, *, verify: bool = True) -> Partition:
         """Auto-partition (``assign`` None) or re-check a manual assignment on the board profile ``spec``."""
@@ -74,6 +77,7 @@ class DesignWorkspace:
                                              moved=moved)
         else:
             self.partition = partition_design(self.dmap, spec, verify=verify)
+        self.evaluation = None
         return self.partition
 
     def _subcct(self, index: int):
@@ -98,6 +102,22 @@ class DesignWorkspace:
         self.subcct_placement(spec, index)
         return build_subcct_deck(self.dmap, spec, self._subcct(index), mode=mode, **kw)
 
+    def evaluate(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None, subccts: Optional[List[int]] = None,
+                 timeout_s: Optional[float] = None, progress: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
+        """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5)."""
+        if self.partition is None:
+            raise ValueError("Split the design into Sub-CCTs first.")
+        if self.partition.profile != spec.profile_id:
+            raise ValueError(f"The partition was made for {self.partition.profile}; split again for {spec.profile_id}.")
+        if not (analyses or self.design.analyses):
+            raise ValueError("The design has no analysis line (.tran or .op) to evaluate with.")
+        for i in subccts or []:
+            self._subcct(i)
+        report = evaluate_partition(self.dmap, spec, self.partition, analyses=analyses, subccts=subccts,
+                                    timeout_s=timeout_s, progress=progress)
+        self.evaluation = report
+        return report
+
     def place(self, spec: BoardSpec, refs: Optional[List[str]] = None) -> Placement:
         self.placement = place_parts(self.dmap, spec, refs)
         return self.placement
@@ -114,6 +134,7 @@ class DesignWorkspace:
             "rail_voltages": dict(self.rail_voltages),
             "placement": self.placement.to_dict() if self.placement else None,
             "partition": self.partition.to_dict() if self.partition else None,
+            "evaluation": self.evaluation,
         }
 
     def deck(self) -> str:
@@ -130,6 +151,7 @@ class DesignWorkspace:
             "rail_voltages": dict(self.rail_voltages),
             "placement": self.placement.to_dict() if self.placement else None,
             "partition": self.partition.to_dict() if self.partition else None,
+            "evaluation": self.evaluation,
         }
 
     @classmethod
@@ -145,4 +167,7 @@ class DesignWorkspace:
             ws.placement = Placement.from_dict(d["placement"])
         if d.get("partition"):
             ws.partition = Partition.from_dict(d["partition"])
+            ev = d.get("evaluation")
+            if isinstance(ev, dict) and ev.get("format") == "tessera.evaluation" and ev.get("profile") == ws.partition.profile:
+                ws.evaluation = ev
         return ws

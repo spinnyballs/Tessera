@@ -18,6 +18,7 @@ from .schemas import (
     BoardProfileRequest,
     DesignImportRequest,
     DesignPlaceRequest,
+    DesignEvaluateRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
@@ -283,6 +284,13 @@ def create_app(
     async def partition_design(req: Optional[DesignPartitionRequest] = None) -> Dict[str, Any]:
         try:
             return await active_backend.partition_design(req or DesignPartitionRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/evaluate")
+    async def evaluate_design(req: Optional[DesignEvaluateRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.evaluate_design(req or DesignEvaluateRequest())
         except Exception as exc:
             raise _translate_error(exc) from exc
 
