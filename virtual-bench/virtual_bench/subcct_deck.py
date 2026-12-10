@@ -52,6 +52,11 @@ class SubCctDeck:
     meas: List[str] = field(default_factory=list)  # .meas names kept
     routing: Optional[dict] = None
     erc: Optional[dict] = None
+    #: the deck in parts, for stitching Sub-CCTs together (stage 6): shared definitions, then the
+    #: Sub-CCT's own lines (board interconnect, parts, sources, loads), then its directives
+    defs: List[str] = field(default_factory=list, repr=False)
+    body: List[str] = field(default_factory=list, repr=False)
+    directives: List[str] = field(default_factory=list, repr=False)
 
     def to_dict(self) -> dict:
         return {
@@ -98,6 +103,8 @@ def build_subcct_deck(
     keep_meas: bool = True,
     bench: Optional[VirtualBench] = None,
     rails: Optional[Dict[str, str]] = None,
+    exclude: Iterable[str] = (),
+    no_bench_rails: Iterable[str] = (),
 ) -> SubCctDeck:
     """Write the deck for Sub-CCT ``sc``.
 
@@ -107,6 +114,8 @@ def build_subcct_deck(
     ``analyses`` replaces the design's analysis lines (``.tran ...``). ``rails``: rail net -> source
     spec that holds it (a replay of the whole design's rail), in place of the design's own feed or
     the bench rail's DC level; give it only for rails no ideal voltage source of the Sub-CCT sets.
+    ``exclude``: attached parts to leave out (a shared source another Sub-CCT already carries);
+    ``no_bench_rails``: rails another board feeds through a cable, so no bench rail holds them here.
     """
     if mode not in ("matrix", "ideal"):
         raise ValueError("mode must be 'matrix' or 'ideal'")
@@ -119,7 +128,7 @@ def build_subcct_deck(
     pl = subcct_placement(dmap, spec, sc)
     deck = SubCctDeck(subcct=sc.index, mode=mode, text="")
 
-    members = sorted(set(sc.refs) | set(sc.attached), key=lambda r: [lf.ref for lf in flat.leaves].index(r) if r in leaves else 0)
+    members = sorted((set(sc.refs) | set(sc.attached)) - set(exclude), key=lambda r: [lf.ref for lf in flat.leaves].index(r) if r in leaves else 0)
 
     # ---------------------------------------------------------------- endpoints per routed net
     ground = {n.name for n in dmap.nets.values() if n.kind == "ground"}
@@ -171,6 +180,22 @@ def build_subcct_deck(
             return net
         return node
 
+    # ESR / DCR kept as real elements: the capacitor's (inductor's) inner node stays its own node and
+    # the series resistor joins it to the net, so output ripple keeps its ESR term
+    member_set = set(members)
+    inner: Set[str] = set()
+    for ref in members:
+        p = by_ref.get(ref)
+        lf = leaves.get(ref)
+        if p is None or lf is None or p.cls != "PARASITIC" or not p.reason.startswith(("ESR of ", "DCR of ")):
+            continue
+        host = p.reason.split(" of ", 1)[1]
+        hl = leaves.get(host)
+        if host not in member_set or hl is None:
+            continue
+        shared_nodes = [n for n in lf.nodes if n in hl.nodes and n not in _RAILS_GROUND and n != "0"]
+        inner.update(shared_nodes)
+
     # ---------------------------------------------------------------- leaves
     lines: List[str] = []
     extra: List[str] = []
@@ -186,6 +211,9 @@ def build_subcct_deck(
         for i, node in enumerate(lf.nodes):
             net = dmap.node_net.get(node)
             target = collapse(node)
+            if node in inner:
+                new_nodes.append(node)
+                continue
             if p.cls in PLACEABLE:
                 ep, kind = _pin_endpoint(dmap, pl, p, i)
                 if ep is not None:
@@ -236,7 +264,7 @@ def build_subcct_deck(
         if net in driven_ports:
             continue
         replay = rails.get(net)
-        if replay is None and (n.kind != "rail" or n.voltage is None or net in fed):
+        if replay is None and (n.kind != "rail" or n.voltage is None or net in fed or net in set(no_bench_rails)):
             continue
         node = collapse(net) if net in dmap.node_net else net
         if node.lower() not in nodes_used or node == "0":
@@ -361,28 +389,32 @@ def build_subcct_deck(
         directives.append(d.text)
     directives = list(analyses or []) + directives
 
+    defs: List[str] = []
+    if design.globals:
+        defs.append(".global " + " ".join(design.globals))
+    for k, v in design.params:
+        defs.append(f".param {k}={v}")
+    defs.extend(design.funcs)
+    for m in design.models.values():
+        defs.append(m.text)
+    defs.extend(flat.extra_models)
+    for s_ in design.subckts.values():
+        s_.write(defs)
+    body: List[str] = []
+    if matrix_text:
+        body.append("* ---- board interconnect (route-to-SPICE back-annotation)")
+        body.extend(matrix_text.rstrip().splitlines())
+    body.append(f"* ---- S{sc.index} parts")
+    body.extend(lines)
+    body.append("* ---- boundary sources, loads, instrument models")
+    body.extend(extra)
+    deck.defs, deck.body, deck.directives = defs, body, list(directives) + list(extra_lines)
     out: List[str] = [f"* Tessera Sub-CCT S{sc.index} of {design.title.lstrip('* ').strip() or 'design'} ({mode})"]
     out.append("* Written by Tessera (ADR-002 stage 4): Sub-CCT parts, boundary sources"
                + (", back-annotated board interconnect" if mode == "matrix" else ""))
-    if design.globals:
-        out.append(".global " + " ".join(design.globals))
-    for k, v in design.params:
-        out.append(f".param {k}={v}")
-    out.extend(design.funcs)
-    for m in design.models.values():
-        out.append(m.text)
-    out.extend(flat.extra_models)
-    for s in design.subckts.values():
-        s.write(out)
-    if matrix_text:
-        out.append("* ---- board interconnect (route-to-SPICE back-annotation)")
-        out.extend(matrix_text.rstrip().splitlines())
-    out.append(f"* ---- S{sc.index} parts")
-    out.extend(lines)
-    out.append("* ---- boundary sources, loads, instrument models")
-    out.extend(extra)
-    out.extend(directives)
-    out.extend(extra_lines)
+    out.extend(defs)
+    out.extend(body)
+    out.extend(deck.directives)
     out.append(".end")
     deck.text = "\n".join(_wrap(line) for line in out) + "\n"
     return deck

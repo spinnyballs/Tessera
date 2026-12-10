@@ -1,0 +1,304 @@
+"""Recombine the Sub-CCTs into the whole design, each on its own routed board (ADR-002 §8, issue #48).
+
+Stage 5 checks each Sub-CCT alone, open loop. Recombination closes the loops again: every Sub-CCT's
+``matrix`` deck (its parts on the routed, back-annotated board, its own bench rails and
+instruments) becomes one subcircuit, and the subcircuits are wired together at their boundary
+ports, the way the boards would be cabled together. The result predicts the whole design as built
+from board-sized pieces, including feedback across cuts, and is scored against the whole design
+with the design's own ``.meas`` lines.
+
+The models swapped in are the Sub-CCT netlists themselves, not reduced behavioural models: they
+keep every nonlinearity and need no fitting. A Sub-CCT that does not fit the board is left out and
+the recombination is not run.
+
+Port wiring: a driven port connects at the node its replay source would drive (the AWG tap in
+matrix mode, without the AWG's 50 Ohm, since a cable replaces the AWG), an observed port at its
+probe node (the scope tap). Buses and simulation-only data links connect at their net node.
+"""
+
+from __future__ import annotations
+
+import re
+import time
+from dataclasses import dataclass, field
+from typing import Dict, List, Optional, Sequence, Set, Tuple
+
+from .deck_runner import DeckRejected, DeckRunError, run_deck
+from .design_ir import _VEC_IN_EXPR, _wrap
+from .design_map import DesignMap
+from .partitioner import Partition
+from .spec import BoardSpec
+from .subcct_deck import build_subcct_deck
+from .subcct_eval import _pct, _worst, coupled_rails, verdict
+
+__all__ = ["RecombinedDeck", "build_recombined_deck", "recombine"]
+
+_ANALYSES = (".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".sens", ".pz", ".disto")
+_BND = re.compile(r"^(V_BND_|R_BND_)", re.I)
+
+
+@dataclass
+class RecombinedDeck:
+    text: str
+    #: Sub-CCT index -> {design net: node of the subcircuit port}
+    ports: Dict[int, Dict[str, str]] = field(default_factory=dict)
+    meas: List[str] = field(default_factory=list)
+    dropped: List[str] = field(default_factory=list)
+    nets: List[str] = field(default_factory=list)  # top-level boundary nets
+    deduped: Dict[int, List[str]] = field(default_factory=dict)  # shared sources left to another board
+
+
+def _tokens(lines: Sequence[str]) -> Set[str]:
+    out: Set[str] = set()
+    for ln in lines:
+        if ln.startswith(("*", ".")):
+            continue
+        out.update(t.lower() for t in ln.split()[1:])
+    return out
+
+
+def _elements(lines: Sequence[str]) -> Set[str]:
+    depth = 0
+    out: Set[str] = set()
+    for ln in lines:
+        low = ln.strip().lower()
+        if low.startswith(".subckt"):
+            depth += 1
+        elif low.startswith(".ends"):
+            depth -= 1
+        elif depth == 0 and low and not low.startswith(("*", ".", "+")):
+            out.add(low.split()[0])
+    return out
+
+
+def _shared_supply_plan(dmap: DesignMap, part: Partition) -> Tuple[Dict[int, Set[str]], Dict[int, Set[str]], List[str]]:
+    """Rails that feed parts of several Sub-CCTs are cabled between the boards, so the sources and
+    supply networks every Sub-CCT carried a copy of (the 24 V bench model, a rail source) stay on
+    one board only. Returns (parts to leave out per Sub-CCT, rails no bench rail holds per Sub-CCT,
+    cabled rails)."""
+    cabled = sorted(coupled_rails(dmap, part))
+    if not cabled:
+        return {}, {}, []
+    holders: Dict[str, List[int]] = {}
+    for sc in part.subccts:
+        for r in sc.attached:
+            holders.setdefault(r, []).append(sc.index)
+    shared = {r for r, gs in holders.items() if len(gs) > 1}
+    touch: Dict[str, Set[str]] = {}
+    for p in dmap.parts:
+        for nd in p.nodes:
+            net = dmap.node_net.get(nd)
+            if net is not None:
+                touch.setdefault(net, set()).add(p.ref)
+    connected = set(cabled) | {p["net"] for sc in part.subccts for p in sc.ports}
+    exclude: Dict[int, Set[str]] = {sc.index: set() for sc in part.subccts}
+    for r in sorted(shared):
+        p = dmap.part(r)
+        if p is None:
+            continue
+        nets = {dmap.node_net[nd] for nd in p.nodes if nd in dmap.node_net}
+        if all(n in connected or dmap.nets[n].kind == "ground" or touch.get(n, set()) <= shared for n in nets):
+            for g in holders[r][1:]:
+                exclude[g].add(r)
+    no_bench: Dict[int, Set[str]] = {sc.index: set() for sc in part.subccts}
+    for net in cabled:
+        feeders = []
+        for sc in part.subccts:
+            mem = (set(sc.refs) | set(sc.attached)) - exclude[sc.index]
+            for r in mem:
+                p = dmap.part(r)
+                if p is None:
+                    continue
+                for i, nd in enumerate(p.nodes):
+                    if dmap.node_net.get(nd) != net:
+                        continue
+                    if p.cls in ("SOURCE", "SUPPLY", "SIM_ONLY") or (i < len(p.directions) and p.directions[i] == "out"):
+                        feeders.append(sc.index)
+        keep = None if feeders else min(sc.index for sc in part.subccts)
+        for sc in part.subccts:
+            if sc.index != keep:
+                no_bench[sc.index].add(net)
+    return exclude, no_bench, cabled
+
+
+def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
+                          analyses: Optional[Sequence[str]] = None, mode: str = "matrix") -> RecombinedDeck:
+    """The whole design as Sub-CCT subcircuits on their boards, wired at the boundary ports."""
+    unfit = [sc.name for sc in part.subccts if not sc.fits]
+    if unfit:
+        raise ValueError(f"{', '.join(unfit)} do(es) not fit the board, so the design cannot be recombined.")
+    rec = RecombinedDeck(text="")
+    defs: List[str] = []
+    blocks: List[str] = []
+    top: List[str] = []
+    nodes_in: Dict[int, Set[str]] = {}
+    elems_in: Dict[int, Set[str]] = {}
+    boundary: Set[str] = set()
+    exclude, no_bench, cabled = _shared_supply_plan(dmap, part)
+    rec.deduped = {k: sorted(v) for k, v in exclude.items() if v}
+    for sc in part.subccts:
+        deck = build_subcct_deck(dmap, spec, sc, mode=mode, keep_meas=False, analyses=[],
+                                 exclude=exclude.get(sc.index, ()), no_bench_rails=no_bench.get(sc.index, ()))
+        if not defs:
+            defs = list(deck.defs)
+        at: Dict[str, str] = {}
+        for src in deck.sources:
+            if src.get("kind") != "rail":
+                at[src["net"]] = src["node"]
+        for p in sc.ports:
+            net = p["net"]
+            if p["direction"] == "observe":
+                at[net] = deck.probe.get(net, net)
+            elif p["direction"] == "bidir" or net not in at:
+                at.setdefault(net, deck.probe.get(net, net))
+        # the replay source goes; a cable from the other board drives the port instead
+        body = [ln for ln in deck.body if not _BND.match(ln)]
+        # supply rails shared by several boards are cabled together (one bench supply for the stack)
+        toks0 = _tokens(deck.body)
+        for net in cabled:
+            if net not in at and net in toks0:
+                at[net] = net
+        # outputs of an off-board model that lives here and is replayed into other Sub-CCTs (a tach)
+        toks = _tokens(body)
+        for other in part.subccts:
+            for p in other.ports:
+                if p.get("model") and sc.index in p.get("from", []) and p["net"] not in at and p["net"] in toks:
+                    at[p["net"]] = p["net"]
+        port_nodes = list(dict.fromkeys(at.values()))
+        if "0" in port_nodes:
+            port_nodes.remove("0")
+        nets_of_node: Dict[str, str] = {}
+        for net, node in at.items():
+            nets_of_node.setdefault(node, net)
+        name = f"tessera_subcct_s{sc.index}"
+        blocks.append(f"* ---- {sc.name}: {len(sc.refs)} parts on its own board")
+        blocks.append(f".subckt {name} {' '.join(port_nodes)}".rstrip())
+        blocks.extend(body)
+        blocks.append(f".ends {name}")
+        top.append(f"X_S{sc.index} {' '.join(nets_of_node[n] for n in port_nodes)} {name}".replace("  ", " "))
+        rec.ports[sc.index] = {nets_of_node[n]: n for n in port_nodes}
+        boundary.update(nets_of_node[n] for n in port_nodes)
+        nodes_in[sc.index] = _tokens(body)
+        elems_in[sc.index] = _elements(body)
+    rec.nets = sorted(boundary)
+
+    owner: Dict[str, int] = {}
+    for sc in part.subccts:
+        for r in sc.refs:
+            owner.setdefault(r.lower(), sc.index)
+    for sc in part.subccts:
+        for r in sc.attached:
+            owner.setdefault(r.lower(), sc.index)
+
+    def where(node: str) -> Optional[str]:
+        node = node.lower()
+        net = dmap.node_net.get(node)
+        if net is not None and net in boundary:
+            return net
+        if net is not None and dmap.nets.get(net) is not None and dmap.nets[net].kind == "ground":
+            return "0"
+        cands = [c for c in ((net or node), node) if c]
+        # the Sub-CCT whose own parts touch the node, then any that has it
+        by_part = sorted({owner[lf.ref.lower()] for lf in dmap.flat.leaves
+                          if node in lf.nodes and lf.ref.lower() in owner})
+        for k in by_part + sorted(nodes_in):
+            for c in cands:
+                if c in nodes_in[k]:
+                    return f"x_s{k}.{c}"
+        # a node inside a part kept as a subcircuit (an MCU model's internal t_c)
+        if "." in node:
+            head = node.split(".")[0]
+            for k in sorted(elems_in):
+                if head in elems_in[k]:
+                    return f"x_s{k}.{node}"
+        return None
+
+    directives: List[str] = []
+    for d in dmap.design.directives:
+        kw = d.keyword
+        if kw in (".end", ".save", ".probe", ".print", ".plot", ".ic", ".nodeset"):
+            continue
+        if analyses is not None and kw in _ANALYSES:
+            continue
+        if kw not in (".meas", ".measure"):
+            directives.append(d.text)
+            continue
+        ok = True
+
+        def rep(m: "re.Match[str]") -> str:
+            nonlocal ok
+            fn, a, b = m.group(1), m.group(2), m.group(3)
+            if fn.lower() == "i":
+                k = owner.get(a.lower())
+                ks = [k] if k is not None else []
+                ks += [j for j in sorted(elems_in) if j not in ks]
+                for j in ks:
+                    if a.lower() in elems_in[j]:
+                        return f"i(v.x_s{j}.{a.lower()})" if a.lower().startswith("v") else f"i({a})"
+                ok = False
+                return m.group(0)
+            na = where(a)
+            nb = where(b) if b else None
+            if na is None or (b and nb is None):
+                ok = False
+                return m.group(0)
+            return f"{fn}({na},{nb})" if b else f"{fn}({na})"
+
+        text = _VEC_IN_EXPR.sub(rep, d.text)
+        toks = d.text.split()
+        mname = toks[2].lower() if len(toks) > 2 else "?"
+        if ok:
+            directives.append(text)
+            rec.meas.append(mname)
+        else:
+            rec.dropped.append(f".meas {mname}: reads a node or current no Sub-CCT keeps")
+    directives = list(analyses or []) + directives
+
+    title = dmap.design.title.lstrip("* ").strip() or "design"
+    out = [f"* {title}: recombined from {len(part.subccts)} Sub-CCTs on their boards (Tessera stage 6)"]
+    out += defs + blocks + ["* ---- boards wired at their boundary ports"] + top + directives + [".end"]
+    rec.text = "\n".join(_wrap(ln) for ln in out) + "\n"
+    return rec
+
+
+def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
+              whole_measurements: Optional[Dict[str, Optional[float]]] = None,
+              analyses: Optional[Sequence[str]] = None, timeout_s: Optional[float] = None,
+              mode: str = "matrix") -> dict:
+    """Run the recombined design and score every ``.meas`` it keeps against the whole design."""
+    t0 = time.perf_counter()
+    rec = build_recombined_deck(dmap, spec, part, analyses=analyses, mode=mode)
+    whole = whole_measurements
+    whole_s = None
+    if whole is None:
+        text = dmap.design.to_spice() if analyses is None else _with_analyses(dmap, analyses)
+        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s)
+        whole, whole_s = dict(wres["measurements"]), wres["elapsed_s"]  # type: ignore[arg-type]
+    try:
+        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s)
+    except (DeckRejected, DeckRunError) as e:
+        raise DeckRunError(f"The recombined design did not run: {e}") from e
+    got: Dict[str, Optional[float]] = dict(res["measurements"])  # type: ignore[arg-type]
+    rows = []
+    for name in rec.meas:
+        w, r = whole.get(name), got.get(name)
+        d = _pct(r, w)
+        rows.append({"id": f"meas:{name}", "label": name, "whole": w, "recombined": r, "delta_pct": d,
+                     "verdict": "N/A" if w is None or r is None else verdict(d)})
+    return {
+        "format": "tessera.recombination", "version": 1, "profile": part.profile, "mode": mode,
+        "subccts": [sc.index for sc in part.subccts], "boundary_nets": rec.nets, "ports": {str(k): v for k, v in rec.ports.items()},
+        "rows": rows, "dropped": rec.dropped, "verdict": _worst([r["verdict"] for r in rows]),
+        "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
+        "elapsed_s": round(time.perf_counter() - t0, 2), "recombined_s": res["elapsed_s"], "whole_s": whole_s,
+        "deck_lines": rec.text.count("\n"),
+    }
+
+
+def _with_analyses(dmap: DesignMap, analyses: Sequence[str]) -> str:
+    from .design_ir import Directive
+
+    ds = [Directive(keyword=a.split()[0].lower(), text=a) for a in analyses]
+    ds += [d for d in dmap.design.directives if d.keyword not in _ANALYSES]
+    return dmap.design.to_spice(directives=ds)
+

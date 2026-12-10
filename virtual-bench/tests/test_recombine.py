@@ -1,0 +1,89 @@
+"""Stage-6 import (ADR-002 §8, issue #48): Sub-CCTs recombined on their boards, and the design report."""
+
+from __future__ import annotations
+
+from pathlib import Path
+
+import pytest
+
+from virtual_bench.design_ir import parse_spice_design
+from virtual_bench.design_map import map_design
+from virtual_bench.design_report import design_report
+from virtual_bench.partitioner import partition_design
+from virtual_bench.recombine import build_recombined_deck, recombine
+from virtual_bench.spec import build_board_spec
+from virtual_bench.spice_sim import _ensure_ngspice
+
+FIXTURES = Path(__file__).resolve().parent / "fixtures"
+DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
+
+
+def _has_ngspice() -> bool:
+    try:
+        _ensure_ngspice()
+        return True
+    except RuntimeError:
+        return False
+
+
+needs_ngspice = pytest.mark.skipif(not _has_ngspice(), reason="ngspice not found (NGSPICE_BIN, ngspice_con, ngspice)")
+
+
+def _setup(path: Path, profile: str):
+    design = parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")})
+    dmap = map_design(design)
+    spec = build_board_spec(profile)
+    return design, dmap, spec, partition_design(dmap, spec)
+
+
+def test_recombined_deck_wires_subccts_at_their_ports():
+    _, dmap, spec, part = _setup(FIXTURES / "two_stage_buck.cir", "rev1")
+    rec = build_recombined_deck(dmap, spec, part)
+    # S1 hands s1 on at its scope tap, S2 takes it at its AWG tap; the AWG replay source is gone
+    assert rec.ports == {1: {"s1": "m_scope_ch1", "avdd": "avdd"}, 2: {"s1": "m_awg1", "avdd": "avdd"}}
+    # avdd feeds both halves: one cable, and the 5 V source stays on S1's board only
+    assert rec.deduped == {2: ["VAVDD"]}
+    assert "X_S1 s1 avdd tessera_subcct_s1" in rec.text and "X_S2 s1 avdd tessera_subcct_s2" in rec.text
+    assert "V_BND_" not in rec.text and "R_BND_" not in rec.text
+    # measurements read nodes inside the Sub-CCT that owns them
+    assert ".meas tran out_pp PP v(x_s2.out)" in rec.text
+    assert ".meas tran s1_pp PP v(s1)" in rec.text
+    assert set(rec.meas) == {"out_pp", "out_avg", "s1_pp", "v5_avg"}
+
+
+def test_off_board_model_outputs_cross_to_the_subccts_that_read_them():
+    _, dmap, spec, part = _setup(DUAL_FAN, "tessera-24")
+    rec = build_recombined_deck(dmap, spec, part)
+    # the fan model lives in S1; its tach output is cabled to the MCU in S2
+    assert "tach2" in rec.ports[1] and "tach2" in rec.ports[2]
+    assert {"pwm2", "temp_amp", "v5", "v12", "vin24", "v3v3"} <= set(rec.ports[1]) & set(rec.ports[2])
+    # one 24 V bench supply model for the stack
+    assert {"Bsup", "VIIN", "RSRC", "RAF"} <= set(rec.deduped[2])
+    assert rec.text.count("Bsup ") == 1
+
+
+def test_unfit_partition_cannot_be_recombined():
+    _, dmap, spec, part = _setup(DUAL_FAN, "rev1")
+    assert not part.feasible
+    with pytest.raises(ValueError, match="does not fit|do\\(es\\) not fit"):
+        build_recombined_deck(dmap, spec, part)
+
+
+def test_report_covers_every_stage():
+    design, dmap, spec, part = _setup(FIXTURES / "two_stage_buck.cir", "rev1")
+    md = design_report("two_stage", design, dmap, spec, part, None, None)
+    assert md.startswith("# two_stage: Tessera design report")
+    assert "| S1 |" in md and "| S2 |" in md and "Not evaluated yet." in md and "Not recombined yet." in md
+
+
+@needs_ngspice
+def test_two_stage_recombined_matches_the_whole_design():
+    design, dmap, spec, part = _setup(FIXTURES / "two_stage_buck.cir", "rev1")
+    rc = recombine(dmap, spec, part)
+    rows = {r["label"]: r for r in rc["rows"]}
+    assert set(rows) == {"out_pp", "out_avg", "s1_pp", "v5_avg"}
+    for r in rows.values():
+        assert r["recombined"] is not None and abs(r["delta_pct"]) < 5.0, r
+    assert rc["verdict"] in ("PASS", "WARN")
+    md = design_report("two_stage", design, dmap, spec, part, None, rc)
+    assert "## Recombined" in md and "out_pp" in md

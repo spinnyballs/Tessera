@@ -56,6 +56,7 @@ from .schemas import (
     DesignImportRequest,
     DesignPlaceRequest,
     DesignEvaluateRequest,
+    DesignRecombineRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
@@ -1214,6 +1215,42 @@ class SimulatedBackend(BenchBackend):
                 {"design": ws.name, "verdict": report["verdict"]},
             )
         return {"evaluation": report, "design": await asyncio.to_thread(ws.view)}
+
+    async def recombine_design(self, req: DesignRecombineRequest) -> Dict[str, Any]:
+        """Run the whole design rebuilt from its Sub-CCTs, each on its own routed board (ADR-002 stage 6)."""
+        ws = self._require_design()
+        spec = self._bench.spec
+        if self._sim_lock.locked():
+            raise SimBusyError(
+                f"A simulation is already running ({self._sim_active_job or 'ngspice'}). Wait for it to finish."
+            )
+        async with self._sim_lock:
+            await self._set_sim_status(True, "ngspice:recombine")
+            await self._log_and_broadcast_event(
+                "SIM", "design", f"Recombining the Sub-CCTs of '{ws.name}' on their boards...", {"design": ws.name}
+            )
+            try:
+                rc = await asyncio.to_thread(ws.recombine, spec, analyses=req.analyses, timeout_s=req.timeout_s)
+            except Exception as exc:
+                await self._log_and_broadcast_event(
+                    "ERROR", "design", f"Recombining '{ws.name}' failed: {str(exc).splitlines()[0]}", {"design": ws.name}
+                )
+                raise
+            finally:
+                await self._set_sim_status(False, None)
+            await self._log_and_broadcast_event(
+                {"FAIL": "WARN"}.get(rc["verdict"], "INFO"),
+                "design",
+                f"Recombined '{ws.name}' from {len(rc['subccts'])} Sub-CCT(s) in {rc['elapsed_s']:.0f} s: {rc['verdict']} "
+                f"against the whole design ({len(rc['rows'])} .meas).",
+                {"design": ws.name, "verdict": rc["verdict"]},
+            )
+        return {"recombination": rc, "design": await asyncio.to_thread(ws.view)}
+
+    async def design_report(self) -> Dict[str, Any]:
+        ws = self._require_design()
+        text = await asyncio.to_thread(ws.report, self._bench.spec)
+        return {"name": f"{ws.name}_report.md", "markdown": text}
 
     async def load_subcct(self, index: int) -> Dict[str, Any]:
         """Load one Sub-CCT onto the board like a preset: seat, rails, nets, route, ERC (ADR-002 stage 4)."""

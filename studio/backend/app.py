@@ -19,6 +19,7 @@ from .schemas import (
     DesignImportRequest,
     DesignPlaceRequest,
     DesignEvaluateRequest,
+    DesignRecombineRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
     DesignSettingsRequest,
@@ -291,6 +292,20 @@ def create_app(
     async def evaluate_design(req: Optional[DesignEvaluateRequest] = None) -> Dict[str, Any]:
         try:
             return await active_backend.evaluate_design(req or DesignEvaluateRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/recombine")
+    async def recombine_design(req: Optional[DesignRecombineRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.recombine_design(req or DesignRecombineRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/design/report")
+    async def design_report() -> Dict[str, Any]:
+        try:
+            return await active_backend.design_report()
         except Exception as exc:
             raise _translate_error(exc) from exc
 

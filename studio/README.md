@@ -18,8 +18,8 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 ### Known limits (as of PR #50)
 - Sub-CCT assignments are stored in the browser (`localStorage`) until the project is saved to `*.tessera.json`.
 - The Δ audit **Live** column stays empty in SIMULATED mode; it needs a HYBRID or HARDWARE backend.
-- The macro sheet is read-only until the backend supports boundary coupling (0.10 stage 6, #48).
-- Sub-CCT decks you download or run by hand drive their boundary inputs with `DC 0` (or the supply voltage); the **Evaluate** run replays them from the whole design. Replay is open loop (each side of a loop across a cut is evaluated alone), and recombination is still to come (0.10 stage 6, #48, [ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md)).
+- The System Macro Sheet is live for an imported, partitioned design (Sub-CCT blocks, boundary couplings, Δ and recombined verdicts); for hand-built benches it still shows the localStorage lasso plan.
+- Sub-CCT decks you download or run by hand drive their boundary inputs with `DC 0` (or the supply voltage); the **Evaluate** run replays them from the whole design. Replay is open loop (each side of a loop across a cut is evaluated alone); **Recombine** closes the loops ([ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md) §7–8).
 - The `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3) until the one-board vs. three-module build is chosen.
 
 ## Quick Start
@@ -97,6 +97,9 @@ Sandbox: `.control`/`.endc`, `shell`/`system` lines and `*ng_script` files are r
 
 ### Sub-CCT Δ Audit (0.10 stage 5, #47)
 `POST /api/design/evaluate` (`{"subccts": [1, 2] | null, "analyses": [".tran 1u 5m"] | null}`; holds the sim lock, 409 while another run is going) runs the whole design once with 0 V ammeters at every observed cut, then each Sub-CCT twice: **isolated** (the `ideal` deck) and on the **board** (the `matrix` deck). Driven ports get a PWL replay of the whole-design waveform (through the AWG's 50 Ω in matrix mode); observed ports get the downstream input impedance fitted from the captured current (shunt R, series R–C, bias I; power nets and poor fits get a current replay); rails whose regulator sits in another Sub-CCT are held by the bench rail. Every kept `.meas` and every waveform a Sub-CCT hands on is scored against the whole design: |Δ| ≤ 2 % PASS, ≤ 10 % WARN, else FAIL. The report is kept in the design workspace (saved in the project) until the design is split again. In Studio: Design → **Δ audit by Sub-CCT** → Evaluate (optionally with a shorter `.tran`), scorecard per Sub-CCT, JSON download.
+
+### Recombination & Design Report (0.10 stage 6, #48)
+`POST /api/design/recombine` (`{"analyses": [...] | null}`; sim lock) runs the whole design rebuilt from its Sub-CCTs, each on its own back-annotated board, cabled at the boundary ports with one shared bench supply, and scores every `.meas` it can map against the whole design (reusing the Δ audit's whole-design run when there is one). The result is kept in the design workspace. `GET /api/design/report` returns `{name, markdown}`: import, partition, Δ audit, recombination. In Studio: Design → **Recombined** → Recombine / Design report (.md); System Macro Sheet shows the live partition.
 
 ### Daemon Security (P0.7)
 The daemon only accepts browser requests from the local Studio origins

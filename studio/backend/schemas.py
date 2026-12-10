@@ -239,5 +239,14 @@ class DesignEvaluateRequest(BaseModel):
         return [line.strip() for line in v]
 
 
+class DesignRecombineRequest(BaseModel):
+    """Recombine the Sub-CCTs, each on its own routed board, into the whole design (ADR-002 stage 6)."""
+
+    analyses: Optional[List[str]] = Field(default=None, description="Replace the design's analysis lines")
+    timeout_s: Optional[float] = Field(default=None, gt=0, le=1800)
+
+    _check = field_validator("analyses")(DesignEvaluateRequest._analysis_lines.__func__)  # type: ignore[attr-defined]
+
+
 class DesignRestoreRequest(BaseModel):
     workspace: Dict[str, Any]

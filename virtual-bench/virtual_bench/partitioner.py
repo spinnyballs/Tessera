@@ -555,6 +555,16 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
                 if not pnets <= nets_of_group[g]:
                     nets_of_group[g] |= pnets
                     changed = True
+    # ESR / DCR resistors go with the capacitor or inductor they belong to (one to ground touches no
+    # signal net, so the net rule above never attaches it)
+    for p in dmap.parts:
+        if p.cls != "PARASITIC" or not p.reason.startswith(("ESR of ", "DCR of ")):
+            continue
+        host = p.reason.split(" of ", 1)[1]
+        for g in attached:
+            mine = {r for r, gg in assign.items() if gg == g} | set(attached[g])
+            if host in mine and p.ref not in attached[g]:
+                attached[g].append(p.ref)
     replayed: List[dict] = []
     for ref, g0 in home.items():
         p = flow.by_ref[ref]
