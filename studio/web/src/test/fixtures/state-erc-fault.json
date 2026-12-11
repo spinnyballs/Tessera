@@ -1,0 +1,1280 @@
+{
+ "active_design": null,
+ "active_preset": "erc_fault_demo",
+ "backend_mode": "SIMULATED",
+ "bay_ocp_limits": {
+  "A0": {
+   "VNEG": 0.25,
+   "VPOS": 0.25
+  },
+  "D0": {
+   "VDD_DIG": 0.5
+  },
+  "D1": {
+   "VDD_DIG": 0.5
+  }
+ },
+ "bay_rails": {
+  "A0": {
+   "GND": 0.0,
+   "VNEG": -12.0,
+   "VPOS": 12.0
+  },
+  "D0": {
+   "GND": 0.0,
+   "VDD_DIG": 3.3
+  },
+  "D1": {
+   "GND": 0.0,
+   "VDD_DIG": 12.0
+  }
+ },
+ "board_profile": "tessera-24",
+ "erc": {
+  "errors": [
+   {
+    "bay_id": "D1",
+    "code": "ZONE_VOLTAGE_LIMIT",
+    "message": "Bay 'D1' (DIGITAL zone) rail VDD_DIG=12.00V exceeds zone limit [-0.3V, 3.6V].",
+    "net_name": null,
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D1",
+    "code": "OVERVOLTAGE_RAIL",
+    "message": "Bay 'D1' rail VDD_DIG=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!",
+    "net_name": null,
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D0",
+    "code": "PIN_OVERVOLTAGE",
+    "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P1 (SDA) rating [-0.30V, 3.60V].",
+    "net_name": "I2C_SDA",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D0",
+    "code": "PIN_ESD_OVERVOLTAGE",
+    "message": "Net 'I2C_SDA' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P1 (SDA) at VDD=3.30V.",
+    "net_name": "I2C_SDA",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D1",
+    "code": "PIN_OVERVOLTAGE",
+    "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P1 (SDA) rating [-0.30V, 3.60V].",
+    "net_name": "I2C_SDA",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": null,
+    "code": "SWITCH_OVERVOLTAGE",
+    "message": "Net 'I2C_SDA' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
+    "net_name": "I2C_SDA",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D0",
+    "code": "PIN_OVERVOLTAGE",
+    "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P2 (SCL) rating [-0.30V, 3.60V].",
+    "net_name": "I2C_SCL",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D0",
+    "code": "PIN_ESD_OVERVOLTAGE",
+    "message": "Net 'I2C_SCL' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P2 (SCL) at VDD=3.30V.",
+    "net_name": "I2C_SCL",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": "D1",
+    "code": "PIN_OVERVOLTAGE",
+    "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P2 (SCL) rating [-0.30V, 3.60V].",
+    "net_name": "I2C_SCL",
+    "severity": "ERROR"
+   },
+   {
+    "bay_id": null,
+    "code": "SWITCH_OVERVOLTAGE",
+    "message": "Net 'I2C_SCL' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
+    "net_name": "I2C_SCL",
+    "severity": "ERROR"
+   }
+  ],
+  "passed": false,
+  "warnings": []
+ },
+ "estop_latched": false,
+ "estop_reason": null,
+ "nets": [
+  {
+   "endpoints": [
+    [
+     "D0",
+     1
+    ],
+    [
+     "D1",
+     1
+    ]
+   ],
+   "est_current_ma": 3.0,
+   "max_voltage_v": 3.3,
+   "min_voltage_v": 0.0,
+   "name": "I2C_SDA",
+   "net_class": "AUTO"
+  },
+  {
+   "endpoints": [
+    [
+     "D0",
+     2
+    ],
+    [
+     "D1",
+     2
+    ]
+   ],
+   "est_current_ma": 3.0,
+   "max_voltage_v": 3.3,
+   "min_voltage_v": 0.0,
+   "name": "I2C_SCL",
+   "net_class": "AUTO"
+  },
+  {
+   "endpoints": [
+    [
+     "D0",
+     8
+    ],
+    [
+     "A0",
+     3
+    ]
+   ],
+   "est_current_ma": 1.0,
+   "max_voltage_v": 3.3,
+   "min_voltage_v": 0.0,
+   "name": "AMP_IN",
+   "net_class": "AUTO"
+  },
+  {
+   "endpoints": [
+    [
+     "A0",
+     6
+    ],
+    [
+     "A1",
+     1
+    ],
+    [
+     "SCOPE_CH1",
+     "IN"
+    ]
+   ],
+   "est_current_ma": 1.0,
+   "max_voltage_v": 10.0,
+   "min_voltage_v": -10.0,
+   "name": "AMP_OUT",
+   "net_class": "AUTO"
+  },
+  {
+   "endpoints": [
+    [
+     "A0",
+     2
+    ],
+    [
+     "A1",
+     2
+    ],
+    [
+     "A1",
+     3
+    ]
+   ],
+   "est_current_ma": 1.0,
+   "max_voltage_v": 5.0,
+   "min_voltage_v": -5.0,
+   "name": "AMP_SUM",
+   "net_class": "AUTO"
+  }
+ ],
+ "power_enabled": false,
+ "recent_events": [
+  {
+   "data": {
+    "backend_mode": "SIMULATED",
+    "board_profile": "tessera-24"
+   },
+   "id": 1,
+   "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
+   "severity": "INFO",
+   "source": "backend",
+   "timestamp": "2026-12-11T05:38:41.509+00:00"
+  },
+  {
+   "data": {
+    "has_intentional_fault": true,
+    "preset_id": "erc_fault_demo"
+   },
+   "id": 2,
+   "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
+   "severity": "WARN",
+   "source": "preset",
+   "timestamp": "2026-12-11T05:38:41.565+00:00"
+  }
+ ],
+ "routing": {
+  "allocations": [
+   {
+    "branches": [
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 6.0,
+      "c_pf": 13.5,
+      "c_switch_pf": 7.5,
+      "endpoint": "D0.P1",
+      "l_nh": 4.3,
+      "r_ohm": 5.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CB3Q_FET_BUS"
+      ],
+      "t_pd_ns": 0.25,
+      "target_bus": "OD_BUS0"
+     },
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 6.0,
+      "c_pf": 13.5,
+      "c_switch_pf": 7.5,
+      "endpoint": "D1.P1",
+      "l_nh": 4.3,
+      "r_ohm": 5.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CB3Q_FET_BUS"
+      ],
+      "t_pd_ns": 0.25,
+      "target_bus": "OD_BUS0"
+     }
+    ],
+    "buses_allocated": [
+     "OD_BUS0"
+    ],
+    "c_bus_shunt_pf": 61.0,
+    "c_total_pf": 88.0,
+    "hop_paths": [
+     [
+      "D0.P1",
+      "OD_BUS0"
+     ],
+     [
+      "D1.P1",
+      "OD_BUS0"
+     ]
+    ],
+    "l_series_nh": 8.6,
+    "net_name": "I2C_SDA",
+    "r_series_ohm": 10.06,
+    "resolved_class": "OPEN_DRAIN",
+    "resource": "OD_BUS0",
+    "switches_used": [
+     "POGO_CONTACT",
+     "CB3Q_FET_BUS"
+    ],
+    "t_pd_ns": 0.5
+   },
+   {
+    "branches": [
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 6.0,
+      "c_pf": 13.5,
+      "c_switch_pf": 7.5,
+      "endpoint": "D0.P2",
+      "l_nh": 4.3,
+      "r_ohm": 5.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CB3Q_FET_BUS"
+      ],
+      "t_pd_ns": 0.25,
+      "target_bus": "OD_BUS1"
+     },
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 6.0,
+      "c_pf": 13.5,
+      "c_switch_pf": 7.5,
+      "endpoint": "D1.P2",
+      "l_nh": 4.3,
+      "r_ohm": 5.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CB3Q_FET_BUS"
+      ],
+      "t_pd_ns": 0.25,
+      "target_bus": "OD_BUS1"
+     }
+    ],
+    "buses_allocated": [
+     "OD_BUS1"
+    ],
+    "c_bus_shunt_pf": 61.0,
+    "c_total_pf": 88.0,
+    "hop_paths": [
+     [
+      "D0.P2",
+      "OD_BUS1"
+     ],
+     [
+      "D1.P2",
+      "OD_BUS1"
+     ]
+    ],
+    "l_series_nh": 8.6,
+    "net_name": "I2C_SCL",
+    "r_series_ohm": 10.06,
+    "resolved_class": "OPEN_DRAIN",
+    "resource": "OD_BUS1",
+    "switches_used": [
+     "POGO_CONTACT",
+     "CB3Q_FET_BUS"
+    ],
+    "t_pd_ns": 0.5
+   },
+   {
+    "branches": [
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 6.0,
+      "c_pf": 29.5,
+      "c_switch_pf": 23.5,
+      "endpoint": "D0.P8",
+      "l_nh": 5.5,
+      "r_ohm": 65.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CH446Q_PASS"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "BRIDGE0"
+     },
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 0,
+      "c_pf": 23.5,
+      "c_switch_pf": 23.5,
+      "endpoint": "A0.P3",
+      "l_nh": 5.5,
+      "r_ohm": 65.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CH446Q_PASS"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "BRIDGE0"
+     }
+    ],
+    "buses_allocated": [
+     "BRIDGE0"
+    ],
+    "c_bus_shunt_pf": 130.0,
+    "c_total_pf": 183.0,
+    "hop_paths": [
+     [
+      "D0.P8",
+      "BRIDGE0"
+     ],
+     [
+      "A0.P3",
+      "BRIDGE0"
+     ]
+    ],
+    "l_series_nh": 11.0,
+    "net_name": "AMP_IN",
+    "r_series_ohm": 130.06,
+    "resolved_class": "MIXED_BRIDGE",
+    "resource": "BRIDGE0",
+    "switches_used": [
+     "POGO_CONTACT",
+     "CH446Q_PASS"
+    ],
+    "t_pd_ns": 0.0
+   },
+   {
+    "branches": [
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 52.0,
+      "c_pf": 85.5,
+      "c_switch_pf": 33.5,
+      "endpoint": "A0.P6",
+      "l_nh": 4.5,
+      "r_ohm": 9.53,
+      "switches": [
+       "POGO_CONTACT",
+       "ADG1414_HV"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "HV_ABUS0"
+     },
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 52.0,
+      "c_pf": 85.5,
+      "c_switch_pf": 33.5,
+      "endpoint": "A1.P1",
+      "l_nh": 4.5,
+      "r_ohm": 9.53,
+      "switches": [
+       "POGO_CONTACT",
+       "ADG1414_HV"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "HV_ABUS0"
+     },
+     {
+      "c_load_pf": 15.0,
+      "c_off_pf": 0.0,
+      "c_pf": 47.0,
+      "c_switch_pf": 32.0,
+      "endpoint": "SCOPE_CH1",
+      "l_nh": 2.0,
+      "r_ohm": 9.5,
+      "switches": [
+       "ADG1414_HV"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "HV_ABUS0"
+     }
+    ],
+    "buses_allocated": [
+     "HV_ABUS0"
+    ],
+    "c_bus_shunt_pf": 366.0,
+    "c_total_pf": 584.0,
+    "hop_paths": [
+     [
+      "A0.P6",
+      "HV_ABUS0"
+     ],
+     [
+      "A1.P1",
+      "HV_ABUS0"
+     ],
+     [
+      "SCOPE_CH1",
+      "HV_ABUS0"
+     ]
+    ],
+    "l_series_nh": 9.0,
+    "net_name": "AMP_OUT",
+    "r_series_ohm": 19.06,
+    "resolved_class": "HV_ANALOG",
+    "resource": "HV_ABUS0",
+    "switches_used": [
+     "POGO_CONTACT",
+     "ADG1414_HV"
+    ],
+    "t_pd_ns": 0.0
+   },
+   {
+    "branches": [
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 0,
+      "c_pf": 23.5,
+      "c_switch_pf": 23.5,
+      "endpoint": "A0.P2",
+      "l_nh": 5.5,
+      "r_ohm": 65.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CH446Q_PASS"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "ABUS0"
+     },
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 0,
+      "c_pf": 23.5,
+      "c_switch_pf": 23.5,
+      "endpoint": "A1.P2",
+      "l_nh": 5.5,
+      "r_ohm": 65.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CH446Q_PASS"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "ABUS0"
+     },
+     {
+      "c_load_pf": 0.0,
+      "c_off_pf": 0,
+      "c_pf": 23.5,
+      "c_switch_pf": 23.5,
+      "endpoint": "A1.P3",
+      "l_nh": 5.5,
+      "r_ohm": 65.03,
+      "switches": [
+       "POGO_CONTACT",
+       "CH446Q_PASS"
+      ],
+      "t_pd_ns": 0.0,
+      "target_bus": "ABUS0"
+     }
+    ],
+    "buses_allocated": [
+     "ABUS0"
+    ],
+    "c_bus_shunt_pf": 80.0,
+    "c_total_pf": 150.5,
+    "hop_paths": [
+     [
+      "A0.P2",
+      "ABUS0"
+     ],
+     [
+      "A1.P2",
+      "ABUS0"
+     ],
+     [
+      "A1.P3",
+      "ABUS0"
+     ]
+    ],
+    "l_series_nh": 11.0,
+    "net_name": "AMP_SUM",
+    "r_series_ohm": 130.06,
+    "resolved_class": "ANALOG_SIGNAL",
+    "resource": "ABUS0",
+    "switches_used": [
+     "POGO_CONTACT",
+     "CH446Q_PASS"
+    ],
+    "t_pd_ns": 0.0
+   }
+  ],
+  "bus_utilization": {
+   "ABUS": 1,
+   "BRIDGE": 1,
+   "HV_ABUS0": 1,
+   "OD_BUS": 2
+  },
+  "failed_nets": [],
+  "success": true
+ },
+ "seated_tiles": {
+  "A0": {
+   "amp_channels": 1,
+   "apriltag_id": 201,
+   "description": "Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads; universal IC tile with an OPAMP1 top header for a loop cell or blade (ADR-003 \u00a74b)",
+   "est_supply_ma": 5.0,
+   "footprint_u": 1,
+   "header_class": "OPAMP1",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "OPA172_OPAMP",
+   "part_name": "TI OPA172 36V 10MHz Op-Amp",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "NC"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "IN_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "IN_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC3",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_OUT"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "NC"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC5",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VPOS",
+    "VNEG",
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 36.0,
+   "v_supply_min": 4.5
+  },
+  "A1": {
+   "amp_channels": 0,
+   "apriltag_id": 204,
+   "description": "2 independent resistors + 2 capacitors on 1U-Passive breakout (+/-15 V rated for HV_ABUS lanes)",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "PASSIVE_RC_PAIR",
+   "part_name": "Dual Discrete R/C Network Tile",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R1_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_IO"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R1_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IO"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R2_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IO"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R2_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "ANALOG_IO"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C1_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "ANALOG_IO"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C1_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IO"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C2_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IO"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C2_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IO"
+    }
+   },
+   "positions": [],
+   "power_pads": [],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Passive",
+   "v_supply_max": 15.0,
+   "v_supply_min": 0.0
+  },
+  "D0": {
+   "amp_channels": 0,
+   "apriltag_id": 101,
+   "description": "Dual-core MCU 2U carrier (primary 8 signal pins + dedicated VDD_DIG/GND pads): I2C on P1-P2, SPI on P3-P5, bridge/GPIO/ADC/PWM on P6-P8",
+   "est_supply_ma": 45.0,
+   "footprint_u": 2,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "RP2040_XIAO",
+   "part_name": "Seeed XIAO RP2040 Carrier",
+   "pins": {
+    "1": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IO",
+      "DIG_OUT",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IO",
+      "DIG_OUT",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCK",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_OUT"
+    },
+    "4": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "MOSI",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_OUT"
+    },
+    "5": {
+     "allowed_roles": [
+      "DIG_IN",
+      "DIG_IO",
+      "DIG_OUT"
+     ],
+     "est_current_ma": 1.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "MISO",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "DIG_IN"
+    },
+    "6": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO",
+      "ANALOG_IO"
+     ],
+     "est_current_ma": 2.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "CS_GPIO",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "DIG_OUT"
+    },
+    "7": {
+     "allowed_roles": [
+      "ANALOG_IN",
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 0.5,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "ADC0",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IN"
+    },
+    "8": {
+     "allowed_roles": [
+      "ANALOG_IO",
+      "DIG_OUT",
+      "DIG_IO"
+     ],
+     "est_current_ma": 2.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "PWM_CTRL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IO"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "2U-Proto",
+   "v_supply_max": 3.6,
+   "v_supply_min": 1.8
+  },
+  "D1": {
+   "amp_channels": 0,
+   "apriltag_id": 103,
+   "description": "3.3V max I2C/SPI environmental sensor on 1U-Small-IC carrier (dedicated VDD_DIG/GND pads)",
+   "est_supply_ma": 2.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "BME280_I2C",
+   "part_name": "Bosch BME280 Env Sensor",
+   "pins": {
+    "1": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 3.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "I2C SDA or SPI SDI",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IN"
+     ],
+     "est_current_ma": 3.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "I2C SCL or SPI SCK",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "CSB",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_IN"
+    },
+    "4": {
+     "allowed_roles": [
+      "DIG_IN",
+      "DIG_OUT"
+     ],
+     "est_current_ma": 0.1,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDO_ADDR",
+     "notes": "I2C address strap or SPI SDO",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_IN"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "NC"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC3",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "NC"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 3.6,
+   "v_supply_min": 1.8
+  }
+ },
+ "sim_active_job": null,
+ "sim_busy": false,
+ "supply": {
+  "mode": "OFF",
+  "power_up": null,
+  "settings": {
+   "bulk_cap_uf": 0.0,
+   "current_limit_a": 5.0,
+   "expected_transients": [],
+   "hard_ramp_ms": 0.5,
+   "ramp_ms": 5.0,
+   "soft_start": false,
+   "steady_load_a": 0.2
+  }
+ },
+ "telemetry": {
+  "A0": {
+   "energized": false,
+   "rails": {
+    "GND": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.0,
+     "power_mw": 0.0,
+     "set_v": 0.0
+    },
+    "VNEG": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.25,
+     "power_mw": 0.0,
+     "set_v": -12.0
+    },
+    "VPOS": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.25,
+     "power_mw": 0.0,
+     "set_v": 12.0
+    }
+   },
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A1": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A2": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A3": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A4": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A5": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A6": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A7": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A8": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "D0": {
+   "energized": false,
+   "rails": {
+    "GND": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.0,
+     "power_mw": 0.0,
+     "set_v": 0.0
+    },
+    "VDD_DIG": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.5,
+     "power_mw": 0.0,
+     "set_v": 3.3
+    }
+   },
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D1": {
+   "energized": false,
+   "rails": {
+    "GND": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.0,
+     "power_mw": 0.0,
+     "set_v": 0.0
+    },
+    "VDD_DIG": {
+     "current_ma": 0.0,
+     "measured_v": 0.0,
+     "ocp_limit_a": 0.5,
+     "power_mw": 0.0,
+     "set_v": 12.0
+    }
+   },
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D2": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D3": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D4": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D5": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D6": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D7": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D8": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "P0": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P1": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P2": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P3": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P4": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P5": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  }
+ }
+}

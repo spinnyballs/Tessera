@@ -1,0 +1,5389 @@
+{
+ "evaluation": null,
+ "map": {
+  "issues": [
+   {
+    "message": "XLDO3 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "severity": "warning",
+    "where": "XLDO3"
+   },
+   {
+    "message": "XLDO1 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "severity": "warning",
+    "where": "XLDO1"
+   },
+   {
+    "message": "XDRV1 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "severity": "warning",
+    "where": "XDRV1"
+   },
+   {
+    "message": "XDRV2 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "severity": "warning",
+    "where": "XDRV2"
+   },
+   {
+    "message": "XADC (ADS1115_ADC): pins code0, code1, code2 have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+    "severity": "info",
+    "where": "XADC"
+   },
+   {
+    "message": "XMCU (RP2040_XIAO): pins code_t, code_l, code_i, tcj_c have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+    "severity": "info",
+    "where": "XMCU"
+   },
+   {
+    "message": "XLS (I2C_LSHIFT): no catalog tile (M1 (MOSFET) has no tile). Queued for a blank tile (DIGITAL).",
+    "severity": "warning",
+    "where": "XLS"
+   },
+   {
+    "message": "XSHT (SHT40_I2C): pins t_amb, tcj_c have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+    "severity": "info",
+    "where": "XSHT"
+   }
+  ],
+  "nets": [
+   {
+    "kind": "virtual",
+    "members": [
+     "vt"
+    ],
+    "name": "vt",
+    "pins": [
+     [
+      "Bvt",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "ground",
+    "members": [
+     "0",
+     "cafx",
+     "cfb1x",
+     "cfb2x",
+     "xb12.cbkx",
+     "xb12.cinx",
+     "xb12.co1x",
+     "xb12.co2x",
+     "xb5.cbkx",
+     "xb5.cinx",
+     "xb5.co1x",
+     "xb5.co2x"
+    ],
+    "name": "0",
+    "pins": [
+     [
+      "Bvt",
+      1
+     ],
+     [
+      "Bsup",
+      0
+     ],
+     [
+      "Csup",
+      1
+     ],
+     [
+      "Rsup",
+      1
+     ],
+     [
+      "Bccf",
+      1
+     ],
+     [
+      "VTH",
+      1
+     ],
+     [
+      "VTA",
+      1
+     ],
+     [
+      "VLUX",
+      1
+     ],
+     [
+      "XB12.XU",
+      2
+     ],
+     [
+      "XB12.D1",
+      0
+     ],
+     [
+      "XB12.Cbk",
+      1
+     ],
+     [
+      "XB12.RCbk",
+      0
+     ],
+     [
+      "XB12.RCbk",
+      1
+     ],
+     [
+      "XB12.Cin",
+      1
+     ],
+     [
+      "XB12.RCin",
+      0
+     ],
+     [
+      "XB12.RCin",
+      1
+     ],
+     [
+      "XB12.Co1",
+      1
+     ],
+     [
+      "XB12.RCo1",
+      0
+     ],
+     [
+      "XB12.RCo1",
+      1
+     ],
+     [
+      "XB12.Co2",
+      1
+     ],
+     [
+      "XB12.RCo2",
+      0
+     ],
+     [
+      "XB12.RCo2",
+      1
+     ],
+     [
+      "XB12.Rbot",
+      1
+     ],
+     [
+      "XB5.XU",
+      2
+     ],
+     [
+      "XB5.D1",
+      0
+     ],
+     [
+      "XB5.Cbk",
+      1
+     ],
+     [
+      "XB5.RCbk",
+      0
+     ],
+     [
+      "XB5.RCbk",
+      1
+     ],
+     [
+      "XB5.Cin",
+      1
+     ],
+     [
+      "XB5.RCin",
+      0
+     ],
+     [
+      "XB5.RCin",
+      1
+     ],
+     [
+      "XB5.Co1",
+      1
+     ],
+     [
+      "XB5.RCo1",
+      0
+     ],
+     [
+      "XB5.RCo1",
+      1
+     ],
+     [
+      "XB5.Co2",
+      1
+     ],
+     [
+      "XB5.RCo2",
+      0
+     ],
+     [
+      "XB5.RCo2",
+      1
+     ],
+     [
+      "XB5.Rbot",
+      1
+     ],
+     [
+      "RPL12",
+      1
+     ],
+     [
+      "XLDO3",
+      2
+     ],
+     [
+      "XLDO1",
+      2
+     ],
+     [
+      "CAF",
+      1
+     ],
+     [
+      "RCAF",
+      0
+     ],
+     [
+      "RCAF",
+      1
+     ],
+     [
+      "XREF.R2",
+      1
+     ],
+     [
+      "XREF.C1",
+      1
+     ],
+     [
+      "XREF.XU5A",
+      3
+     ],
+     [
+      "XREF.R4",
+      1
+     ],
+     [
+      "XREF.C2",
+      1
+     ],
+     [
+      "XREF.XU5B",
+      3
+     ],
+     [
+      "XINA.XU1",
+      3
+     ],
+     [
+      "XINA.XU2",
+      3
+     ],
+     [
+      "XINA.XU3",
+      3
+     ],
+     [
+      "CAA1",
+      1
+     ],
+     [
+      "XPD",
+      1
+     ],
+     [
+      "XTIA.XU4",
+      0
+     ],
+     [
+      "XTIA.XU4",
+      3
+     ],
+     [
+      "CAA2",
+      1
+     ],
+     [
+      "XINA180",
+      4
+     ],
+     [
+      "CAA3",
+      1
+     ],
+     [
+      "XDRV1",
+      4
+     ],
+     [
+      "CFB1",
+      1
+     ],
+     [
+      "RCFB1",
+      0
+     ],
+     [
+      "RCFB1",
+      1
+     ],
+     [
+      "CFB2",
+      1
+     ],
+     [
+      "RCFB2",
+      0
+     ],
+     [
+      "RCFB2",
+      1
+     ],
+     [
+      "XDRV2",
+      4
+     ],
+     [
+      "XADC",
+      7
+     ],
+     [
+      "XMCU",
+      11
+     ],
+     [
+      "XLS",
+      6
+     ],
+     [
+      "XSHT",
+      3
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "vin_b",
+     "vin_src"
+    ],
+    "name": "vin_b",
+    "pins": [
+     [
+      "Bsup",
+      1
+     ],
+     [
+      "VIIN",
+      0
+     ],
+     [
+      "VIIN",
+      1
+     ],
+     [
+      "Csup",
+      0
+     ],
+     [
+      "Rsup",
+      0
+     ],
+     [
+      "RSRC",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "rail",
+    "members": [
+     "vin24"
+    ],
+    "name": "vin24",
+    "pins": [
+     [
+      "RSRC",
+      1
+     ],
+     [
+      "XB12.XU",
+      0
+     ],
+     [
+      "XB12.Cbk",
+      0
+     ],
+     [
+      "XB12.Cin",
+      0
+     ],
+     [
+      "XB5.XU",
+      0
+     ],
+     [
+      "XB5.XU",
+      4
+     ],
+     [
+      "XB5.Cbk",
+      0
+     ],
+     [
+      "XB5.Cin",
+      0
+     ]
+    ],
+    "voltage": 24.0
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "ccf"
+    ],
+    "name": "ccf",
+    "pins": [
+     [
+      "Bccf",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "t_hot"
+    ],
+    "name": "t_hot",
+    "pins": [
+     [
+      "VTH",
+      0
+     ],
+     [
+      "XTC",
+      2
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "t_amb"
+    ],
+    "name": "t_amb",
+    "pins": [
+     [
+      "VTA",
+      0
+     ],
+     [
+      "XTC",
+      3
+     ],
+     [
+      "XSHT",
+      4
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "lux"
+    ],
+    "name": "lux",
+    "pins": [
+     [
+      "VLUX",
+      0
+     ],
+     [
+      "XPD",
+      2
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "power",
+    "members": [
+     "xb12.ph"
+    ],
+    "name": "xb12.ph",
+    "pins": [
+     [
+      "XB12.XU",
+      1
+     ],
+     [
+      "XB12.D1",
+      1
+     ],
+     [
+      "XB12.L1",
+      0
+     ]
+    ],
+    "voltage": 24.0
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xb12.fb"
+    ],
+    "name": "xb12.fb",
+    "pins": [
+     [
+      "XB12.XU",
+      3
+     ],
+     [
+      "XB12.Rtop",
+      1
+     ],
+     [
+      "XB12.Rbot",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "en12"
+    ],
+    "name": "en12",
+    "pins": [
+     [
+      "XB12.XU",
+      4
+     ],
+     [
+      "XMCU",
+      8
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "power",
+    "members": [
+     "v12",
+     "xb12.lx"
+    ],
+    "name": "v12",
+    "pins": [
+     [
+      "XB12.L1",
+      1
+     ],
+     [
+      "XB12.RL1",
+      0
+     ],
+     [
+      "XB12.RL1",
+      1
+     ],
+     [
+      "XB12.Co1",
+      0
+     ],
+     [
+      "XB12.Co2",
+      0
+     ],
+     [
+      "XB12.Rtop",
+      0
+     ],
+     [
+      "RPL12",
+      0
+     ],
+     [
+      "CFB2",
+      0
+     ],
+     [
+      "RSH2",
+      0
+     ]
+    ],
+    "voltage": 12.0
+   },
+   {
+    "kind": "power",
+    "members": [
+     "xb5.ph"
+    ],
+    "name": "xb5.ph",
+    "pins": [
+     [
+      "XB5.XU",
+      1
+     ],
+     [
+      "XB5.D1",
+      1
+     ],
+     [
+      "XB5.L1",
+      0
+     ]
+    ],
+    "voltage": 24.0
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xb5.fb"
+    ],
+    "name": "xb5.fb",
+    "pins": [
+     [
+      "XB5.XU",
+      3
+     ],
+     [
+      "XB5.Rtop",
+      1
+     ],
+     [
+      "XB5.Rbot",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "power",
+    "members": [
+     "v5",
+     "xb5.lx"
+    ],
+    "name": "v5",
+    "pins": [
+     [
+      "XB5.L1",
+      1
+     ],
+     [
+      "XB5.RL1",
+      0
+     ],
+     [
+      "XB5.RL1",
+      1
+     ],
+     [
+      "XB5.Co1",
+      0
+     ],
+     [
+      "XB5.Co2",
+      0
+     ],
+     [
+      "XB5.Rtop",
+      0
+     ],
+     [
+      "XLDO3",
+      0
+     ],
+     [
+      "RAF",
+      0
+     ],
+     [
+      "RSH1",
+      0
+     ],
+     [
+      "XINA180",
+      0
+     ],
+     [
+      "XDRV1",
+      3
+     ],
+     [
+      "CFB1",
+      0
+     ],
+     [
+      "XDRV2",
+      3
+     ]
+    ],
+    "voltage": 5.0
+   },
+   {
+    "kind": "rail",
+    "members": [
+     "v3v3"
+    ],
+    "name": "v3v3",
+    "pins": [
+     [
+      "XLDO3",
+      1
+     ],
+     [
+      "XLDO1",
+      0
+     ],
+     [
+      "XREF.R1",
+      0
+     ],
+     [
+      "XREF.R3",
+      0
+     ],
+     [
+      "XINA180",
+      3
+     ],
+     [
+      "XADC",
+      6
+     ],
+     [
+      "XMCU",
+      10
+     ],
+     [
+      "XLS",
+      4
+     ]
+    ],
+    "voltage": 3.3
+   },
+   {
+    "kind": "rail",
+    "members": [
+     "v1v8"
+    ],
+    "name": "v1v8",
+    "pins": [
+     [
+      "XLDO1",
+      1
+     ],
+     [
+      "XLS",
+      5
+     ],
+     [
+      "XSHT",
+      2
+     ]
+    ],
+    "voltage": 1.8
+   },
+   {
+    "kind": "rail",
+    "members": [
+     "avdd"
+    ],
+    "name": "avdd",
+    "pins": [
+     [
+      "RAF",
+      1
+     ],
+     [
+      "CAF",
+      0
+     ],
+     [
+      "XREF.XU5A",
+      2
+     ],
+     [
+      "XREF.XU5B",
+      2
+     ],
+     [
+      "XINA.XU1",
+      2
+     ],
+     [
+      "XINA.XU2",
+      2
+     ],
+     [
+      "XINA.XU3",
+      2
+     ],
+     [
+      "XTIA.XU4",
+      2
+     ]
+    ],
+    "voltage": 5.0
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "tc_p"
+    ],
+    "name": "tc_p",
+    "pins": [
+     [
+      "XTC",
+      0
+     ],
+     [
+      "CPAR",
+      1
+     ],
+     [
+      "RTF1",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "vcm"
+    ],
+    "name": "vcm",
+    "pins": [
+     [
+      "XTC",
+      1
+     ],
+     [
+      "RTF2",
+      0
+     ],
+     [
+      "XREF.XU5A",
+      1
+     ],
+     [
+      "XREF.XU5A",
+      4
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "fan2_n"
+    ],
+    "name": "fan2_n",
+    "pins": [
+     [
+      "CPAR",
+      0
+     ],
+     [
+      "XDRV2",
+      2
+     ],
+     [
+      "XFAN2",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "tcf_p"
+    ],
+    "name": "tcf_p",
+    "pins": [
+     [
+      "RTF1",
+      1
+     ],
+     [
+      "CTF",
+      0
+     ],
+     [
+      "XINA.XU1",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "tcf_n"
+    ],
+    "name": "tcf_n",
+    "pins": [
+     [
+      "RTF2",
+      1
+     ],
+     [
+      "CTF",
+      1
+     ],
+     [
+      "XINA.XU2",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xref.vcmd"
+    ],
+    "name": "xref.vcmd",
+    "pins": [
+     [
+      "XREF.R1",
+      1
+     ],
+     [
+      "XREF.R2",
+      0
+     ],
+     [
+      "XREF.C1",
+      0
+     ],
+     [
+      "XREF.XU5A",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xref.vrefd"
+    ],
+    "name": "xref.vrefd",
+    "pins": [
+     [
+      "XREF.R3",
+      1
+     ],
+     [
+      "XREF.R4",
+      0
+     ],
+     [
+      "XREF.C2",
+      0
+     ],
+     [
+      "XREF.XU5B",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "vref_ina"
+    ],
+    "name": "vref_ina",
+    "pins": [
+     [
+      "XREF.XU5B",
+      1
+     ],
+     [
+      "XREF.XU5B",
+      4
+     ],
+     [
+      "XINA.RD4",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xina.n1m"
+    ],
+    "name": "xina.n1m",
+    "pins": [
+     [
+      "XINA.XU1",
+      1
+     ],
+     [
+      "XINA.RF1",
+      1
+     ],
+     [
+      "XINA.RG",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xina.s1p"
+    ],
+    "name": "xina.s1p",
+    "pins": [
+     [
+      "XINA.XU1",
+      4
+     ],
+     [
+      "XINA.RF1",
+      0
+     ],
+     [
+      "XINA.RD3",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xina.n2m"
+    ],
+    "name": "xina.n2m",
+    "pins": [
+     [
+      "XINA.XU2",
+      1
+     ],
+     [
+      "XINA.RG",
+      1
+     ],
+     [
+      "XINA.RF2",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xina.s1n"
+    ],
+    "name": "xina.s1n",
+    "pins": [
+     [
+      "XINA.XU2",
+      4
+     ],
+     [
+      "XINA.RF2",
+      0
+     ],
+     [
+      "XINA.RD1",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xina.dm"
+    ],
+    "name": "xina.dm",
+    "pins": [
+     [
+      "XINA.RD1",
+      1
+     ],
+     [
+      "XINA.RD2",
+      0
+     ],
+     [
+      "XINA.XU3",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "temp_amp"
+    ],
+    "name": "temp_amp",
+    "pins": [
+     [
+      "XINA.RD2",
+      1
+     ],
+     [
+      "XINA.XU3",
+      4
+     ],
+     [
+      "RAA1",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "xina.dp"
+    ],
+    "name": "xina.dp",
+    "pins": [
+     [
+      "XINA.RD3",
+      1
+     ],
+     [
+      "XINA.RD4",
+      0
+     ],
+     [
+      "XINA.XU3",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "temp_out"
+    ],
+    "name": "temp_out",
+    "pins": [
+     [
+      "RAA1",
+      1
+     ],
+     [
+      "CAA1",
+      0
+     ],
+     [
+      "XADC",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "pd_k"
+    ],
+    "name": "pd_k",
+    "pins": [
+     [
+      "XPD",
+      0
+     ],
+     [
+      "XTIA.XU4",
+      1
+     ],
+     [
+      "XTIA.Rf",
+      1
+     ],
+     [
+      "XTIA.Cf",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "light_tia"
+    ],
+    "name": "light_tia",
+    "pins": [
+     [
+      "XTIA.XU4",
+      4
+     ],
+     [
+      "XTIA.Rf",
+      0
+     ],
+     [
+      "XTIA.Cf",
+      0
+     ],
+     [
+      "RAA2",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "light_out"
+    ],
+    "name": "light_out",
+    "pins": [
+     [
+      "RAA2",
+      1
+     ],
+     [
+      "CAA2",
+      0
+     ],
+     [
+      "XADC",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "power",
+    "members": [
+     "fan1_p",
+     "fan1_s"
+    ],
+    "name": "fan1_p",
+    "pins": [
+     [
+      "RSH1",
+      1
+     ],
+     [
+      "VIS1",
+      0
+     ],
+     [
+      "VIS1",
+      1
+     ],
+     [
+      "XINA180",
+      1
+     ],
+     [
+      "XDRV1",
+      1
+     ],
+     [
+      "XFAN1",
+      0
+     ]
+    ],
+    "voltage": 5.0
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "imon_raw"
+    ],
+    "name": "imon_raw",
+    "pins": [
+     [
+      "XINA180",
+      2
+     ],
+     [
+      "RAA3",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "imon"
+    ],
+    "name": "imon",
+    "pins": [
+     [
+      "RAA3",
+      1
+     ],
+     [
+      "CAA3",
+      0
+     ],
+     [
+      "XADC",
+      2
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "pwm1"
+    ],
+    "name": "pwm1",
+    "pins": [
+     [
+      "XDRV1",
+      0
+     ],
+     [
+      "XMCU",
+      6
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "fan1_n"
+    ],
+    "name": "fan1_n",
+    "pins": [
+     [
+      "XDRV1",
+      2
+     ],
+     [
+      "XFAN1",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "tach1"
+    ],
+    "name": "tach1",
+    "pins": [
+     [
+      "XFAN1",
+      2
+     ],
+     [
+      "XMCU",
+      4
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "power",
+    "members": [
+     "fan2_p",
+     "fan2_s"
+    ],
+    "name": "fan2_p",
+    "pins": [
+     [
+      "RSH2",
+      1
+     ],
+     [
+      "VIS2",
+      0
+     ],
+     [
+      "VIS2",
+      1
+     ],
+     [
+      "XDRV2",
+      1
+     ],
+     [
+      "XFAN2",
+      0
+     ]
+    ],
+    "voltage": 12.0
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "pwm2"
+    ],
+    "name": "pwm2",
+    "pins": [
+     [
+      "XDRV2",
+      0
+     ],
+     [
+      "XMCU",
+      7
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "tach2"
+    ],
+    "name": "tach2",
+    "pins": [
+     [
+      "XFAN2",
+      2
+     ],
+     [
+      "XMCU",
+      5
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "code_t"
+    ],
+    "name": "code_t",
+    "pins": [
+     [
+      "XADC",
+      3
+     ],
+     [
+      "XMCU",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "code_l"
+    ],
+    "name": "code_l",
+    "pins": [
+     [
+      "XADC",
+      4
+     ],
+     [
+      "XMCU",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "code_i"
+    ],
+    "name": "code_i",
+    "pins": [
+     [
+      "XADC",
+      5
+     ],
+     [
+      "XMCU",
+      2
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "virtual",
+    "members": [
+     "tcj_c"
+    ],
+    "name": "tcj_c",
+    "pins": [
+     [
+      "XMCU",
+      3
+     ],
+     [
+      "XSHT",
+      5
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "scl_h"
+    ],
+    "name": "scl_h",
+    "pins": [
+     [
+      "XMCU",
+      9
+     ],
+     [
+      "XLS",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "sda_h"
+    ],
+    "name": "sda_h",
+    "pins": [
+     [
+      "XLS",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "sda_l"
+    ],
+    "name": "sda_l",
+    "pins": [
+     [
+      "XLS",
+      2
+     ],
+     [
+      "XSHT",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "scl_l"
+    ],
+    "name": "scl_l",
+    "pins": [
+     [
+      "XLS",
+      3
+     ],
+     [
+      "XSHT",
+      1
+     ]
+    ],
+    "voltage": null
+   }
+  ],
+  "parts": [
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "B",
+    "label": "V={VIN_NOM}*min(time/{T_RAMP}, 1)",
+    "nodes": [
+     "vt",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "behavioural or simulation-only element",
+    "ref": "Bvt",
+    "tile": null,
+    "top_ref": "Bvt",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "B",
+    "label": "I=min(max((v(vt)-v(vin_src))/0.1, 0), {I",
+    "nodes": [
+     "0",
+     "vin_b"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "behavioural or simulation-only element",
+    "ref": "Bsup",
+    "tile": null,
+    "top_ref": "Bsup",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "V",
+    "label": "DC 0",
+    "nodes": [
+     "vin_b",
+     "vin_src"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "0 V ammeter (current probe)",
+    "ref": "VIIN",
+    "tile": null,
+    "top_ref": "VIIN",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "1u",
+    "nodes": [
+     "vin_src",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "test fixture around 'vin_b' (driven only in simulation)",
+    "ref": "Csup",
+    "tile": null,
+    "top_ref": "Csup",
+    "value": 1e-06,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1Meg",
+    "nodes": [
+     "vin_src",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "test fixture around 'vin_b' (driven only in simulation)",
+    "ref": "Rsup",
+    "tile": null,
+    "top_ref": "Rsup",
+    "value": 1000000.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "50m",
+    "nodes": [
+     "vin_src",
+     "vin24"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "test fixture around 'vin_b' (driven only in simulation)",
+    "ref": "RSRC",
+    "tile": null,
+    "top_ref": "RSRC",
+    "value": 0.05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "B",
+    "label": "V=i(VIIN) > {0.99*ILIM} ? 1 : 0",
+    "nodes": [
+     "ccf",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "behavioural or simulation-only element",
+    "ref": "Bccf",
+    "tile": null,
+    "top_ref": "Bccf",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "V",
+    "label": "PWL(0 25 8m 25 8.2m 45 24m 45 24.2m 65 3",
+    "nodes": [
+     "t_hot",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "stimulus for a simulation-only model",
+    "ref": "VTH",
+    "tile": null,
+    "top_ref": "VTH",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "V",
+    "label": "DC {TCJ_C}",
+    "nodes": [
+     "t_amb",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "stimulus for a simulation-only model",
+    "ref": "VTA",
+    "tile": null,
+    "top_ref": "VTA",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SIM_ONLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "V",
+    "label": "PWL(0 800 16m 800 16.2m 50 32m 50)",
+    "nodes": [
+     "lux",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "stimulus for a simulation-only model",
+    "ref": "VLUX",
+    "tile": null,
+    "top_ref": "VLUX",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "VIN",
+      "PH",
+      "GND",
+      "FB",
+      "ENA"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "TPS5430_BUCK",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "supply",
+     "out",
+     "supply",
+     "in",
+     "in"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "TPS5430",
+    "nodes": [
+     "vin24",
+     "xb12.ph",
+     "0",
+     "xb12.fb",
+     "en12"
+    ],
+    "override": false,
+    "pins": [
+     "vin",
+     "ph",
+     "gnd",
+     "fb",
+     "ena"
+    ],
+    "reason": "",
+    "ref": "XB12.XU",
+    "tile": "TPS5430_BUCK",
+    "top_ref": "XB12",
+    "value": null,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "D",
+    "label": "B340A",
+    "nodes": [
+     "0",
+     "xb12.ph"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "catch diode on the TPS5430 carrier",
+    "ref": "XB12.D1",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "L_IN",
+      "L_OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "INDUCTOR_10UH",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "L",
+    "label": "10uH",
+    "nodes": [
+     "xb12.ph",
+     "xb12.lx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XB12.L1",
+    "tile": "INDUCTOR_10UH",
+    "top_ref": "XB12",
+    "value": 9.999999999999999e-06,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "25m",
+    "nodes": [
+     "xb12.lx",
+     "v12"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "DCR of XB12.L1",
+    "ref": "XB12.RL1",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 0.025,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "50u",
+    "nodes": [
+     "vin24",
+     "xb12.cbkx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "input capacitors on the TPS5430 carrier (60 uF)",
+    "ref": "XB12.Cbk",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 4.9999999999999996e-05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "30m",
+    "nodes": [
+     "xb12.cbkx",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB12.Cbk",
+    "ref": "XB12.RCbk",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 0.03,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "10u",
+    "nodes": [
+     "vin24",
+     "xb12.cinx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "input capacitors on the TPS5430 carrier (60 uF)",
+    "ref": "XB12.Cin",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 9.999999999999999e-06,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "5m",
+    "nodes": [
+     "xb12.cinx",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB12.Cin",
+    "ref": "XB12.RCin",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 0.005,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.L1",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "47u",
+    "nodes": [
+     "v12",
+     "xb12.co1x"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "output capacitors on the inductor carrier",
+    "ref": "XB12.Co1",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 4.7e-05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "80m",
+    "nodes": [
+     "xb12.co1x",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB12.Co1",
+    "ref": "XB12.RCo1",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 0.08,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.L1",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "10u",
+    "nodes": [
+     "v12",
+     "xb12.co2x"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "output capacitors on the inductor carrier",
+    "ref": "XB12.Co2",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 9.999999999999999e-06,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "5m",
+    "nodes": [
+     "xb12.co2x",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB12.Co2",
+    "ref": "XB12.RCo2",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 0.005,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "88700",
+    "nodes": [
+     "v12",
+     "xb12.fb"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "link:VSENSE:feedback divider (top) populated on the TPS5430 carrier",
+    "ref": "XB12.Rtop",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 88700.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10000",
+    "nodes": [
+     "xb12.fb",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "feedback divider (bottom) populated on the TPS5430 carrier",
+    "ref": "XB12.Rbot",
+    "tile": null,
+    "top_ref": "XB12",
+    "value": 10000.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "VIN",
+      "PH",
+      "GND",
+      "FB",
+      "ENA"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "TPS5430_BUCK",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "supply",
+     "out",
+     "supply",
+     "in",
+     "in"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "TPS5430",
+    "nodes": [
+     "vin24",
+     "xb5.ph",
+     "0",
+     "xb5.fb",
+     "vin24"
+    ],
+    "override": false,
+    "pins": [
+     "vin",
+     "ph",
+     "gnd",
+     "fb",
+     "ena"
+    ],
+    "reason": "",
+    "ref": "XB5.XU",
+    "tile": "TPS5430_BUCK",
+    "top_ref": "XB5",
+    "value": null,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": "XB5.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "D",
+    "label": "B340A",
+    "nodes": [
+     "0",
+     "xb5.ph"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "catch diode on the TPS5430 carrier",
+    "ref": "XB5.D1",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "L_IN",
+      "L_OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "INDUCTOR_10UH",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "L",
+    "label": "10uH",
+    "nodes": [
+     "xb5.ph",
+     "xb5.lx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XB5.L1",
+    "tile": "INDUCTOR_10UH",
+    "top_ref": "XB5",
+    "value": 9.999999999999999e-06,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "25m",
+    "nodes": [
+     "xb5.lx",
+     "v5"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "DCR of XB5.L1",
+    "ref": "XB5.RL1",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 0.025,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "50u",
+    "nodes": [
+     "vin24",
+     "xb5.cbkx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "input capacitors on the TPS5430 carrier (60 uF)",
+    "ref": "XB5.Cbk",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 4.9999999999999996e-05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "30m",
+    "nodes": [
+     "xb5.cbkx",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB5.Cbk",
+    "ref": "XB5.RCbk",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 0.03,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "10u",
+    "nodes": [
+     "vin24",
+     "xb5.cinx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "input capacitors on the TPS5430 carrier (60 uF)",
+    "ref": "XB5.Cin",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 9.999999999999999e-06,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "5m",
+    "nodes": [
+     "xb5.cinx",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB5.Cin",
+    "ref": "XB5.RCin",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 0.005,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB5.L1",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "47u",
+    "nodes": [
+     "v5",
+     "xb5.co1x"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "output capacitors on the inductor carrier",
+    "ref": "XB5.Co1",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 4.7e-05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "80m",
+    "nodes": [
+     "xb5.co1x",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB5.Co1",
+    "ref": "XB5.RCo1",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 0.08,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB5.L1",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "10u",
+    "nodes": [
+     "v5",
+     "xb5.co2x"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "output capacitors on the inductor carrier",
+    "ref": "XB5.Co2",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 9.999999999999999e-06,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "5m",
+    "nodes": [
+     "xb5.co2x",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of XB5.Co2",
+    "ref": "XB5.RCo2",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 0.005,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB5.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "30900",
+    "nodes": [
+     "v5",
+     "xb5.fb"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "link:VSENSE:feedback divider (top) populated on the TPS5430 carrier",
+    "ref": "XB5.Rtop",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 30900.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB5.XU",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10000",
+    "nodes": [
+     "xb5.fb",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "feedback divider (bottom) populated on the TPS5430 carrier",
+    "ref": "XB5.Rbot",
+    "tile": null,
+    "top_ref": "XB5",
+    "value": 10000.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "OFFBOARD",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": "ELOAD",
+    "kind": "R",
+    "label": "2.4k",
+    "nodes": [
+     "v12",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "load resistor on a power net; the E-load stands in",
+    "ref": "RPL12",
+    "tile": null,
+    "top_ref": "RPL12",
+    "value": 2400.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "BLANK",
+    "directions": [
+     "in",
+     "out",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "TLV755",
+    "nodes": [
+     "v5",
+     "v3v3",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "in",
+     "out",
+     "gnd"
+    ],
+    "reason": "no catalog tile (Bset is a behavioural or simulation-only element)",
+    "ref": "XLDO3",
+    "tile": null,
+    "top_ref": "XLDO3",
+    "value": null,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "BLANK",
+    "directions": [
+     "in",
+     "out",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "TLV755",
+    "nodes": [
+     "v3v3",
+     "v1v8",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "in",
+     "out",
+     "gnd"
+    ],
+    "reason": "no catalog tile (Bset is a behavioural or simulation-only element)",
+    "ref": "XLDO1",
+    "tile": null,
+    "top_ref": "XLDO1",
+    "value": null,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SUPPLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10",
+    "nodes": [
+     "v5",
+     "avdd"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "conditions the 'avdd' supply; the bay rails provide it on the bench",
+    "ref": "RAF",
+    "tile": null,
+    "top_ref": "RAF",
+    "value": 10.0,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SUPPLY",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "47u",
+    "nodes": [
+     "avdd",
+     "cafx"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "conditions the 'avdd' supply; the bay rails provide it on the bench",
+    "ref": "CAF",
+    "tile": null,
+    "top_ref": "CAF",
+    "value": 4.7e-05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "0.2",
+    "nodes": [
+     "cafx",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of CAF",
+    "ref": "RCAF",
+    "tile": null,
+    "top_ref": "RCAF",
+    "value": 0.2,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "OFFBOARD",
+    "directions": [
+     "bidir",
+     "bidir",
+     "in",
+     "in"
+    ],
+    "instrument": "AWG",
+    "kind": "X",
+    "label": "TC_TYPE_K",
+    "nodes": [
+     "tc_p",
+     "vcm",
+     "t_hot",
+     "t_amb"
+    ],
+    "override": false,
+    "pins": [
+     "tp",
+     "tn",
+     "t_hot",
+     "t_cj"
+    ],
+    "reason": "sensor or load model; an instrument stands in on the bench",
+    "ref": "XTC",
+    "tile": null,
+    "top_ref": "XTC",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "{C_PWM_TC}",
+    "nodes": [
+     "fan2_n",
+     "tc_p"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "stray coupling capacitance",
+    "ref": "CPAR",
+    "tile": null,
+    "top_ref": "CPAR",
+    "value": 5e-13,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1k",
+    "nodes": [
+     "tc_p",
+     "tcf_p"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RTF1",
+    "tile": null,
+    "top_ref": "RTF1",
+    "value": 1000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1k",
+    "nodes": [
+     "vcm",
+     "tcf_n"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RTF2",
+    "tile": null,
+    "top_ref": "RTF2",
+    "value": 1000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "100n",
+    "nodes": [
+     "tcf_p",
+     "tcf_n"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "CTF",
+    "tile": null,
+    "top_ref": "CTF",
+    "value": 1.0000000000000001e-07,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10k",
+    "nodes": [
+     "v3v3",
+     "xref.vcmd"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XREF.R1",
+    "tile": null,
+    "top_ref": "XREF",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "31.6k",
+    "nodes": [
+     "xref.vcmd",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XREF.R2",
+    "tile": null,
+    "top_ref": "XREF",
+    "value": 31600.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "1u",
+    "nodes": [
+     "xref.vcmd",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XREF.C1",
+    "tile": null,
+    "top_ref": "XREF",
+    "value": 1e-06,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "V+",
+      "V-",
+      "OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "LM358_DUAL_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "supply",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "LM358",
+    "nodes": [
+     "xref.vcmd",
+     "vcm",
+     "avdd",
+     "0",
+     "vcm"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "vcc",
+     "vee",
+     "out"
+    ],
+    "reason": "",
+    "ref": "XREF.XU5A",
+    "tile": "LM358_DUAL_OPAMP",
+    "top_ref": "XREF",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "12.1k",
+    "nodes": [
+     "v3v3",
+     "xref.vrefd"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XREF.R3",
+    "tile": null,
+    "top_ref": "XREF",
+    "value": 12100.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1k",
+    "nodes": [
+     "xref.vrefd",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XREF.R4",
+    "tile": null,
+    "top_ref": "XREF",
+    "value": 1000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "1u",
+    "nodes": [
+     "xref.vrefd",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XREF.C2",
+    "tile": null,
+    "top_ref": "XREF",
+    "value": 1e-06,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "V+",
+      "V-",
+      "OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "LM358_DUAL_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "supply",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "LM358",
+    "nodes": [
+     "xref.vrefd",
+     "vref_ina",
+     "avdd",
+     "0",
+     "vref_ina"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "vcc",
+     "vee",
+     "out"
+    ],
+    "reason": "",
+    "ref": "XREF.XU5B",
+    "tile": "LM358_DUAL_OPAMP",
+    "top_ref": "XREF",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "V+",
+      "V-",
+      "OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "OPA172_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "supply",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "OPA172",
+    "nodes": [
+     "tcf_p",
+     "xina.n1m",
+     "avdd",
+     "0",
+     "xina.s1p"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "vcc",
+     "vee",
+     "out"
+    ],
+    "reason": "",
+    "ref": "XINA.XU1",
+    "tile": "OPA172_OPAMP",
+    "top_ref": "XINA",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "V+",
+      "V-",
+      "OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "OPA172_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "supply",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "OPA172",
+    "nodes": [
+     "tcf_n",
+     "xina.n2m",
+     "avdd",
+     "0",
+     "xina.s1n"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "vcc",
+     "vee",
+     "out"
+    ],
+    "reason": "",
+    "ref": "XINA.XU2",
+    "tile": "OPA172_OPAMP",
+    "top_ref": "XINA",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "49900",
+    "nodes": [
+     "xina.s1p",
+     "xina.n1m"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RF1",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 49900.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "150",
+    "nodes": [
+     "xina.n1m",
+     "xina.n2m"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RG",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 150.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "49900",
+    "nodes": [
+     "xina.s1n",
+     "xina.n2m"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RF2",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 49900.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10000",
+    "nodes": [
+     "xina.s1n",
+     "xina.dm"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RD1",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10000",
+    "nodes": [
+     "xina.dm",
+     "temp_amp"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RD2",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10000",
+    "nodes": [
+     "xina.s1p",
+     "xina.dp"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RD3",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10000",
+    "nodes": [
+     "xina.dp",
+     "vref_ina"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XINA.RD4",
+    "tile": null,
+    "top_ref": "XINA",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "V+",
+      "V-",
+      "OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "OPA172_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "supply",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "OPA172",
+    "nodes": [
+     "xina.dp",
+     "xina.dm",
+     "avdd",
+     "0",
+     "temp_amp"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "vcc",
+     "vee",
+     "out"
+    ],
+    "reason": "",
+    "ref": "XINA.XU3",
+    "tile": "OPA172_OPAMP",
+    "top_ref": "XINA",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1k",
+    "nodes": [
+     "temp_amp",
+     "temp_out"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RAA1",
+    "tile": null,
+    "top_ref": "RAA1",
+    "value": 1000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "100n",
+    "nodes": [
+     "temp_out",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "CAA1",
+    "tile": null,
+    "top_ref": "CAA1",
+    "value": 1.0000000000000001e-07,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "OFFBOARD",
+    "directions": [
+     "bidir",
+     "in",
+     "in"
+    ],
+    "instrument": "DMM_SMU",
+    "kind": "X",
+    "label": "PHOTODIODE",
+    "nodes": [
+     "pd_k",
+     "0",
+     "lux"
+    ],
+    "override": false,
+    "pins": [
+     "k",
+     "a",
+     "lux"
+    ],
+    "reason": "sensor or load model; an instrument stands in on the bench",
+    "ref": "XPD",
+    "tile": null,
+    "top_ref": "XPD",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "V+",
+      "V-",
+      "OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "OPA172_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "supply",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "OPA172",
+    "nodes": [
+     "0",
+     "pd_k",
+     "avdd",
+     "0",
+     "light_tia"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "vcc",
+     "vee",
+     "out"
+    ],
+    "reason": "",
+    "ref": "XTIA.XU4",
+    "tile": "OPA172_OPAMP",
+    "top_ref": "XTIA",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "47000",
+    "nodes": [
+     "light_tia",
+     "pd_k"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XTIA.Rf",
+    "tile": null,
+    "top_ref": "XTIA",
+    "value": 47000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "1e-08",
+    "nodes": [
+     "light_tia",
+     "pd_k"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "XTIA.Cf",
+    "tile": null,
+    "top_ref": "XTIA",
+    "value": 1e-08,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1k",
+    "nodes": [
+     "light_tia",
+     "light_out"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RAA2",
+    "tile": null,
+    "top_ref": "RAA2",
+    "value": 1000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "100n",
+    "nodes": [
+     "light_out",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "CAA2",
+    "tile": null,
+    "top_ref": "CAA2",
+    "value": 1.0000000000000001e-07,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "I_IN",
+      "I_OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "SHUNT_100MOHM",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "0.1",
+    "nodes": [
+     "v5",
+     "fan1_s"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RSH1",
+    "tile": "SHUNT_100MOHM",
+    "top_ref": "RSH1",
+    "value": 0.1,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "V",
+    "label": "DC 0",
+    "nodes": [
+     "fan1_s",
+     "fan1_p"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "0 V ammeter (current probe)",
+    "ref": "VIS1",
+    "tile": null,
+    "top_ref": "VIS1",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "IN_POS",
+      "IN_NEG",
+      "OUT",
+      "VS",
+      "GND"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "INA219_CSA",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "out",
+     "supply",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "INA180A2",
+    "nodes": [
+     "v5",
+     "fan1_s",
+     "imon_raw",
+     "v3v3",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "inp",
+     "inn",
+     "out",
+     "vs",
+     "gnd"
+    ],
+    "reason": "",
+    "ref": "XINA180",
+    "tile": "INA219_CSA",
+    "top_ref": "XINA180",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "1k",
+    "nodes": [
+     "imon_raw",
+     "imon"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RAA3",
+    "tile": null,
+    "top_ref": "RAA3",
+    "value": 1000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "100n",
+    "nodes": [
+     "imon",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "CAA3",
+    "tile": null,
+    "top_ref": "CAA3",
+    "value": 1.0000000000000001e-07,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "BLANK",
+    "directions": [
+     "in",
+     "bidir",
+     "bidir",
+     "supply",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "FAN_LS_DRIVER",
+    "nodes": [
+     "pwm1",
+     "fan1_p",
+     "fan1_n",
+     "v5",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "pwm",
+     "fanp",
+     "fann",
+     "vdrv",
+     "gnd"
+    ],
+    "reason": "no catalog tile (Bdrv is a behavioural or simulation-only element)",
+    "ref": "XDRV1",
+    "tile": null,
+    "top_ref": "XDRV1",
+    "value": null,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "OFFBOARD",
+    "directions": [
+     "bidir",
+     "bidir",
+     "out"
+    ],
+    "instrument": "ELOAD",
+    "kind": "X",
+    "label": "FAN_BLDC",
+    "nodes": [
+     "fan1_p",
+     "fan1_n",
+     "tach1"
+    ],
+    "override": false,
+    "pins": [
+     "fp",
+     "fn",
+     "tach"
+    ],
+    "reason": "sensor or load model; an instrument stands in on the bench",
+    "ref": "XFAN1",
+    "tile": null,
+    "top_ref": "XFAN1",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB5.L1",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "100u",
+    "nodes": [
+     "v5",
+     "cfb1x"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "output capacitors on the inductor carrier",
+    "ref": "CFB1",
+    "tile": null,
+    "top_ref": "CFB1",
+    "value": 9.999999999999999e-05,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "0.15",
+    "nodes": [
+     "cfb1x",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of CFB1",
+    "ref": "RCFB1",
+    "tile": null,
+    "top_ref": "RCFB1",
+    "value": 0.15,
+    "zone": null
+   },
+   {
+    "absorbed_by": "XB12.L1",
+    "assignment": null,
+    "cls": "ABSORBED",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "220u",
+    "nodes": [
+     "v12",
+     "cfb2x"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "output capacitors on the inductor carrier",
+    "ref": "CFB2",
+    "tile": null,
+    "top_ref": "CFB2",
+    "value": 0.00021999999999999998,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "0.12",
+    "nodes": [
+     "cfb2x",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "ESR of CFB2",
+    "ref": "RCFB2",
+    "tile": null,
+    "top_ref": "RCFB2",
+    "value": 0.12,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "I_IN",
+      "I_OUT"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "SHUNT_100MOHM",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "out"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "0.1",
+    "nodes": [
+     "v12",
+     "fan2_s"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "RSH2",
+    "tile": "SHUNT_100MOHM",
+    "top_ref": "RSH2",
+    "value": 0.1,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PARASITIC",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "V",
+    "label": "DC 0",
+    "nodes": [
+     "fan2_s",
+     "fan2_p"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "0 V ammeter (current probe)",
+    "ref": "VIS2",
+    "tile": null,
+    "top_ref": "VIS2",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "BLANK",
+    "directions": [
+     "in",
+     "bidir",
+     "bidir",
+     "supply",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "FAN_LS_DRIVER",
+    "nodes": [
+     "pwm2",
+     "fan2_p",
+     "fan2_n",
+     "v5",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "pwm",
+     "fanp",
+     "fann",
+     "vdrv",
+     "gnd"
+    ],
+    "reason": "no catalog tile (Bdrv is a behavioural or simulation-only element)",
+    "ref": "XDRV2",
+    "tile": null,
+    "top_ref": "XDRV2",
+    "value": null,
+    "zone": "POWER"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "OFFBOARD",
+    "directions": [
+     "bidir",
+     "bidir",
+     "out"
+    ],
+    "instrument": "ELOAD",
+    "kind": "X",
+    "label": "FAN_BLDC",
+    "nodes": [
+     "fan2_p",
+     "fan2_n",
+     "tach2"
+    ],
+    "override": false,
+    "pins": [
+     "fp",
+     "fn",
+     "tach"
+    ],
+    "reason": "sensor or load model; an instrument stands in on the bench",
+    "ref": "XFAN2",
+    "tile": null,
+    "top_ref": "XFAN2",
+    "value": null,
+    "zone": null
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "AIN0",
+      "AIN1",
+      "AIN2",
+      null,
+      null,
+      null,
+      "VDD",
+      "GND"
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "ADS1115_ADC",
+     "virtual": [
+      "code0",
+      "code1",
+      "code2"
+     ]
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "in",
+     "virtual",
+     "virtual",
+     "virtual",
+     "supply",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "ADS1115",
+    "nodes": [
+     "temp_out",
+     "light_out",
+     "imon",
+     "code_t",
+     "code_l",
+     "code_i",
+     "v3v3",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "ain0",
+     "ain1",
+     "ain2",
+     "code0",
+     "code1",
+     "code2",
+     "vdd",
+     "gnd"
+    ],
+    "reason": "simulation-only pins: code0, code1, code2",
+    "ref": "XADC",
+    "tile": "ADS1115_ADC",
+    "top_ref": "XADC",
+    "value": null,
+    "zone": "DIGITAL"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      null,
+      null,
+      null,
+      null,
+      "SCK",
+      "MOSI",
+      "PWM_CTRL",
+      "MISO",
+      "CS_GPIO",
+      "SCL",
+      "VDD",
+      "GND"
+     ],
+     "method": "mixed",
+     "notes": [
+      "GPIO signals without a named tile pin were given free general-purpose pins."
+     ],
+     "part_id": "RP2040_XIAO",
+     "virtual": [
+      "code_t",
+      "code_l",
+      "code_i",
+      "tcj_c"
+     ]
+    },
+    "cls": "TILE",
+    "directions": [
+     "virtual",
+     "virtual",
+     "virtual",
+     "virtual",
+     "in",
+     "in",
+     "out",
+     "out",
+     "out",
+     "out",
+     "supply",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "RP2040",
+    "nodes": [
+     "code_t",
+     "code_l",
+     "code_i",
+     "tcj_c",
+     "tach1",
+     "tach2",
+     "pwm1",
+     "pwm2",
+     "en12",
+     "scl_h",
+     "v3v3",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "code_t",
+     "code_l",
+     "code_i",
+     "tcj_c",
+     "tach1",
+     "tach2",
+     "pwm1",
+     "pwm2",
+     "en12",
+     "scl",
+     "vdd",
+     "gnd"
+    ],
+    "reason": "simulation-only pins: code_t, code_l, code_i, tcj_c",
+    "ref": "XMCU",
+    "tile": "RP2040_XIAO",
+    "top_ref": "XMCU",
+    "value": null,
+    "zone": "DIGITAL"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "BLANK",
+    "directions": [
+     "bidir",
+     "bidir",
+     "bidir",
+     "bidir",
+     "supply",
+     "supply",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "I2C_LSHIFT",
+    "nodes": [
+     "sda_h",
+     "scl_h",
+     "sda_l",
+     "scl_l",
+     "v3v3",
+     "v1v8",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "sda_h",
+     "scl_h",
+     "sda_l",
+     "scl_l",
+     "vh",
+     "vl",
+     "gnd"
+    ],
+    "reason": "no catalog tile (M1 (MOSFET) has no tile)",
+    "ref": "XLS",
+    "tile": null,
+    "top_ref": "XLS",
+    "value": null,
+    "zone": "DIGITAL"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "functions": [
+      "SDA",
+      "SCL",
+      "VDD",
+      "GND",
+      null,
+      null
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "SHT40_I2C",
+     "virtual": [
+      "t_amb",
+      "tcj_c"
+     ]
+    },
+    "cls": "TILE",
+    "directions": [
+     "bidir",
+     "bidir",
+     "supply",
+     "supply",
+     "virtual",
+     "virtual"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "SHT40",
+    "nodes": [
+     "sda_l",
+     "scl_l",
+     "v1v8",
+     "0",
+     "t_amb",
+     "tcj_c"
+    ],
+    "override": false,
+    "pins": [
+     "sda",
+     "scl",
+     "vdd",
+     "gnd",
+     "t_amb",
+     "tcj_c"
+    ],
+    "reason": "simulation-only pins: t_amb, tcj_c",
+    "ref": "XSHT",
+    "tile": "SHT40_I2C",
+    "top_ref": "XSHT",
+    "value": null,
+    "zone": "DIGITAL"
+   }
+  ],
+  "summary": {
+   "classes": {
+    "ABSORBED": 16,
+    "BLANK": 5,
+    "OFFBOARD": 5,
+    "PARASITIC": 17,
+    "PASSIVE": 24,
+    "SIM_ONLY": 9,
+    "SOURCE": 0,
+    "SUPPLY": 2,
+    "TILE": 16
+   },
+   "nets": {
+    "ground": 1,
+    "power": 6,
+    "rail": 4,
+    "signal": 34,
+    "virtual": 9
+   },
+   "parts": 94,
+   "tiles": {
+    "ADS1115_ADC": 1,
+    "INA219_CSA": 1,
+    "INDUCTOR_10UH": 2,
+    "LM358_DUAL_OPAMP": 2,
+    "OPA172_OPAMP": 4,
+    "RP2040_XIAO": 1,
+    "SHT40_I2C": 1,
+    "SHUNT_100MOHM": 2,
+    "TPS5430_BUCK": 2
+   }
+  }
+ },
+ "name": "dual_fan_demo",
+ "overrides": {},
+ "partition": {
+  "assign": {
+   "CAA1": 2,
+   "CAA2": 2,
+   "CAA3": 2,
+   "CFB1": 1,
+   "CFB2": 2,
+   "CTF": 2,
+   "RAA1": 2,
+   "RAA2": 2,
+   "RAA3": 2,
+   "RSH1": 2,
+   "RSH2": 1,
+   "RTF1": 2,
+   "RTF2": 2,
+   "XADC": 2,
+   "XB12.Cbk": 2,
+   "XB12.Cin": 2,
+   "XB12.Co1": 2,
+   "XB12.Co2": 2,
+   "XB12.D1": 2,
+   "XB12.L1": 2,
+   "XB12.Rbot": 2,
+   "XB12.Rtop": 2,
+   "XB12.XU": 2,
+   "XB5.Cbk": 2,
+   "XB5.Cin": 2,
+   "XB5.Co1": 1,
+   "XB5.Co2": 1,
+   "XB5.D1": 1,
+   "XB5.L1": 1,
+   "XB5.Rbot": 1,
+   "XB5.Rtop": 1,
+   "XB5.XU": 1,
+   "XDRV1": 2,
+   "XDRV2": 1,
+   "XINA.RD1": 2,
+   "XINA.RD2": 2,
+   "XINA.RD3": 2,
+   "XINA.RD4": 2,
+   "XINA.RF1": 2,
+   "XINA.RF2": 2,
+   "XINA.RG": 2,
+   "XINA.XU1": 2,
+   "XINA.XU2": 2,
+   "XINA.XU3": 2,
+   "XINA180": 2,
+   "XLDO1": 1,
+   "XLDO3": 1,
+   "XLS": 2,
+   "XMCU": 2,
+   "XREF.C1": 2,
+   "XREF.C2": 2,
+   "XREF.R1": 2,
+   "XREF.R2": 2,
+   "XREF.R3": 2,
+   "XREF.R4": 2,
+   "XREF.XU5A": 2,
+   "XREF.XU5B": 2,
+   "XSHT": 2,
+   "XTIA.Cf": 2,
+   "XTIA.Rf": 2,
+   "XTIA.XU4": 2
+  },
+  "budget": {
+   "ANALOG": 9,
+   "DIGITAL": 9,
+   "POWER": 6,
+   "awg": 6,
+   "scope": 12
+  },
+  "cost": 6.0,
+  "cut_nets": [
+   {
+    "bus": false,
+    "kind": "signal",
+    "net": "pwm2",
+    "subccts": [
+     1,
+     2
+    ],
+    "weight": 1.0
+   },
+   {
+    "bus": false,
+    "kind": "power",
+    "net": "v12",
+    "subccts": [
+     1,
+     2
+    ],
+    "weight": 2.0
+   },
+   {
+    "bus": false,
+    "kind": "power",
+    "net": "v5",
+    "subccts": [
+     1,
+     2
+    ],
+    "weight": 2.0
+   },
+   {
+    "bus": false,
+    "kind": "signal",
+    "model": "XFAN2",
+    "net": "tach2",
+    "subccts": [
+     1,
+     2
+    ],
+    "weight": 0.0
+   }
+  ],
+  "feasible": true,
+  "format": "tessera.partition",
+  "issues": [
+   {
+    "message": "S1: 1 boundary port(s) have no free tap or cannot be replayed and run SIM-ONLY: v5",
+    "severity": "warning",
+    "where": "S1"
+   },
+   {
+    "message": "S2: 1 boundary port(s) have no free tap or cannot be replayed and run SIM-ONLY: v12",
+    "severity": "warning",
+    "where": "S2"
+   }
+  ],
+  "loops": [
+   {
+    "kept": true,
+    "refs": [
+     "XB12.L1",
+     "XB12.XU"
+    ],
+    "subccts": [
+     2
+    ]
+   },
+   {
+    "kept": true,
+    "refs": [
+     "XB5.L1",
+     "XB5.XU"
+    ],
+    "subccts": [
+     1
+    ]
+   },
+   {
+    "kept": true,
+    "refs": [
+     "XINA.RD1",
+     "XINA.RD2",
+     "XINA.XU3"
+    ],
+    "subccts": [
+     2
+    ]
+   },
+   {
+    "kept": true,
+    "refs": [
+     "XINA.RF1",
+     "XINA.RF2",
+     "XINA.RG",
+     "XINA.XU1",
+     "XINA.XU2"
+    ],
+    "subccts": [
+     2
+    ]
+   },
+   {
+    "kept": true,
+    "refs": [
+     "XTIA.Cf",
+     "XTIA.Rf",
+     "XTIA.XU4"
+    ],
+    "subccts": [
+     2
+    ]
+   },
+   {
+    "kept": true,
+    "refs": [
+     "XLS",
+     "XSHT"
+    ],
+    "subccts": [
+     2
+    ]
+   }
+  ],
+  "method": "auto",
+  "profile": "tessera-24",
+  "subccts": [
+   {
+    "attached": [
+     "Bsup",
+     "Bvt",
+     "CAF",
+     "CPAR",
+     "Csup",
+     "RAF",
+     "RCAF",
+     "RCFB1",
+     "RPL12",
+     "RSRC",
+     "Rsup",
+     "VIIN",
+     "VIS2",
+     "XB12.RL1",
+     "XB5.RCo1",
+     "XB5.RCo2",
+     "XB5.RL1",
+     "XFAN2"
+    ],
+    "bays": {
+     "ANALOG": 0,
+     "DIGITAL": 0,
+     "POWER": 6
+    },
+    "erc": {
+     "errors": [],
+     "passed": true,
+     "warnings": []
+    },
+    "fits": true,
+    "index": 1,
+    "loop_local": true,
+    "name": "S1",
+    "ports": [
+     {
+      "direction": "drive",
+      "from": [
+       2
+      ],
+      "kind": "signal",
+      "net": "pwm2",
+      "sim_only": false,
+      "tap": "AWG1",
+      "to": [],
+      "weight": 1.0
+     },
+     {
+      "direction": "drive",
+      "from": [
+       2
+      ],
+      "kind": "power",
+      "net": "v12",
+      "sim_only": false,
+      "tap": "VOUT_PWR",
+      "to": [],
+      "weight": 2.0
+     },
+     {
+      "direction": "observe",
+      "from": [],
+      "kind": "power",
+      "net": "v5",
+      "sim_only": true,
+      "tap": null,
+      "to": [
+       2
+      ],
+      "weight": 2.0
+     }
+    ],
+    "refs": [
+     "CFB1",
+     "RSH2",
+     "XB5.Co1",
+     "XB5.Co2",
+     "XB5.D1",
+     "XB5.L1",
+     "XB5.Rbot",
+     "XB5.Rtop",
+     "XB5.XU",
+     "XDRV2",
+     "XLDO1",
+     "XLDO3"
+    ],
+    "routing": {
+     "failed": [],
+     "routed": 3,
+     "success": true
+    },
+    "unplaced": [],
+    "upstream": [
+     2
+    ]
+   },
+   {
+    "attached": [
+     "Bsup",
+     "Bvt",
+     "CAF",
+     "CPAR",
+     "Csup",
+     "RAF",
+     "RCAF",
+     "RCFB2",
+     "RPL12",
+     "RSRC",
+     "Rsup",
+     "VIIN",
+     "VIS1",
+     "VLUX",
+     "VTA",
+     "VTH",
+     "XB12.RCbk",
+     "XB12.RCin",
+     "XB12.RCo1",
+     "XB12.RCo2",
+     "XB12.RL1",
+     "XB5.RCbk",
+     "XB5.RCin",
+     "XB5.RL1",
+     "XFAN1",
+     "XPD",
+     "XTC"
+    ],
+    "bays": {
+     "ANALOG": 7,
+     "DIGITAL": 6,
+     "POWER": 4
+    },
+    "erc": {
+     "errors": [],
+     "passed": true,
+     "warnings": []
+    },
+    "fits": true,
+    "index": 2,
+    "loop_local": true,
+    "name": "S2",
+    "ports": [
+     {
+      "direction": "observe",
+      "from": [],
+      "kind": "signal",
+      "net": "pwm2",
+      "sim_only": false,
+      "tap": "LOGIC_ANALYZER",
+      "to": [
+       1
+      ],
+      "weight": 1.0
+     },
+     {
+      "direction": "observe",
+      "from": [],
+      "kind": "power",
+      "net": "v12",
+      "sim_only": true,
+      "tap": null,
+      "to": [
+       1
+      ],
+      "weight": 2.0
+     },
+     {
+      "direction": "drive",
+      "from": [
+       1
+      ],
+      "kind": "power",
+      "net": "v5",
+      "sim_only": false,
+      "tap": "VOUT_PWR",
+      "to": [],
+      "weight": 2.0
+     },
+     {
+      "direction": "drive",
+      "from": [
+       1
+      ],
+      "kind": "signal",
+      "model": "XFAN2",
+      "net": "tach2",
+      "sim_only": false,
+      "tap": "AWG4",
+      "to": [],
+      "weight": 0.0
+     }
+    ],
+    "refs": [
+     "CAA1",
+     "CAA2",
+     "CAA3",
+     "CFB2",
+     "CTF",
+     "RAA1",
+     "RAA2",
+     "RAA3",
+     "RSH1",
+     "RTF1",
+     "RTF2",
+     "XADC",
+     "XB12.Cbk",
+     "XB12.Cin",
+     "XB12.Co1",
+     "XB12.Co2",
+     "XB12.D1",
+     "XB12.L1",
+     "XB12.Rbot",
+     "XB12.Rtop",
+     "XB12.XU",
+     "XB5.Cbk",
+     "XB5.Cin",
+     "XDRV1",
+     "XINA.RD1",
+     "XINA.RD2",
+     "XINA.RD3",
+     "XINA.RD4",
+     "XINA.RF1",
+     "XINA.RF2",
+     "XINA.RG",
+     "XINA.XU1",
+     "XINA.XU2",
+     "XINA.XU3",
+     "XINA180",
+     "XLS",
+     "XMCU",
+     "XREF.C1",
+     "XREF.C2",
+     "XREF.R1",
+     "XREF.R2",
+     "XREF.R3",
+     "XREF.R4",
+     "XREF.XU5A",
+     "XREF.XU5B",
+     "XSHT",
+     "XTIA.Cf",
+     "XTIA.Rf",
+     "XTIA.XU4"
+    ],
+    "routing": {
+     "failed": [],
+     "routed": 25,
+     "success": true
+    },
+    "unplaced": [],
+    "upstream": [
+     1
+    ]
+   }
+  ],
+  "summary": {
+   "boundary_nets": 4,
+   "cost": 6.0,
+   "feasible": true,
+   "loops": 6,
+   "method": "auto",
+   "ports": 7,
+   "profile": "tessera-24",
+   "project_tiles": true,
+   "sim_only_ports": 2,
+   "subccts": 2,
+   "verified": true
+  },
+  "verified": true,
+  "version": 1
+ },
+ "placement": null,
+ "project_tiles": {
+  "enabled": true,
+  "groups": [
+   {
+    "amps": [
+     "XINA.XU1",
+     "XINA.XU2",
+     "XINA.XU3"
+    ],
+    "base_tile": "OPA4172_QUAD",
+    "base_tile_name": "TI OPA4172 Quad 36V 10MHz Op-Amp (universal, OPAMP4 header)",
+    "board": "preset_cell",
+    "check": {
+     "gains": [],
+     "group": "XINA",
+     "ok": false,
+     "problems": [
+      "XINA: the project tile is not registered. Assemble it from the build sheet, latch it and register it."
+     ],
+     "tile": "PRJ_PLAN_XINA"
+    },
+    "expected": [
+     {
+      "from": "IN+",
+      "gain": 665.888297100667,
+      "to": "OUT",
+      "tol": 0.04,
+      "via_test_r": false
+     },
+     {
+      "from": "IN-",
+      "gain": -665.8882971007781,
+      "to": "OUT",
+      "tol": 0.04,
+      "via_test_r": false
+     },
+     {
+      "from": "REF",
+      "gain": 0.999998000004,
+      "to": "OUT",
+      "tol": 0.04,
+      "via_test_r": false
+     }
+    ],
+    "feasible": true,
+    "footprint_u": 1,
+    "group": "XINA",
+    "header_class": "OPAMP4",
+    "height_mm": 10.0,
+    "internal_nets": [
+     "xina.n1m",
+     "xina.s1p",
+     "xina.n2m",
+     "xina.s1n",
+     "xina.dp",
+     "xina.dm"
+    ],
+    "note": "",
+    "parts": [
+     {
+      "between": [
+       "xina.s1n",
+       "xina.dm"
+      ],
+      "kind": "R",
+      "label": "10000",
+      "layer": 0,
+      "ref": "XINA.RD1",
+      "tolerance": 0.001,
+      "value": 10000.0
+     },
+     {
+      "between": [
+       "xina.dm",
+       "temp_amp"
+      ],
+      "kind": "R",
+      "label": "10000",
+      "layer": 0,
+      "ref": "XINA.RD2",
+      "tolerance": 0.001,
+      "value": 10000.0
+     },
+     {
+      "between": [
+       "xina.s1p",
+       "xina.dp"
+      ],
+      "kind": "R",
+      "label": "10000",
+      "layer": 0,
+      "ref": "XINA.RD3",
+      "tolerance": 0.001,
+      "value": 10000.0
+     },
+     {
+      "between": [
+       "xina.dp",
+       "vref_ina"
+      ],
+      "kind": "R",
+      "label": "10000",
+      "layer": 0,
+      "ref": "XINA.RD4",
+      "tolerance": 0.001,
+      "value": 10000.0
+     },
+     {
+      "between": [
+       "xina.s1p",
+       "xina.n1m"
+      ],
+      "kind": "R",
+      "label": "49900",
+      "layer": 0,
+      "ref": "XINA.RF1",
+      "tolerance": 0.01,
+      "value": 49900.0
+     },
+     {
+      "between": [
+       "xina.s1n",
+       "xina.n2m"
+      ],
+      "kind": "R",
+      "label": "49900",
+      "layer": 0,
+      "ref": "XINA.RF2",
+      "tolerance": 0.01,
+      "value": 49900.0
+     },
+     {
+      "between": [
+       "xina.n1m",
+       "xina.n2m"
+      ],
+      "kind": "R",
+      "label": "150",
+      "layer": 0,
+      "ref": "XINA.RG",
+      "tolerance": 0.01,
+      "value": 150.0
+     }
+    ],
+    "pins": {
+     "2": {
+      "name": "IN-",
+      "net": "tcf_n",
+      "role": "in"
+     },
+     "3": {
+      "name": "IN+",
+      "net": "tcf_p",
+      "role": "in"
+     },
+     "5": {
+      "name": "REF",
+      "net": "vref_ina",
+      "role": "ref"
+     },
+     "6": {
+      "name": "OUT",
+      "net": "temp_amp",
+      "role": "out"
+     }
+    },
+    "planned_id": "PRJ_PLAN_XINA",
+    "reason": "",
+    "record": null,
+    "status": "planned",
+    "topology": "ina_3oa",
+    "topology_name": "3-op-amp instrumentation amplifier"
+   },
+   {
+    "amps": [
+     "XTIA.XU4"
+    ],
+    "base_tile": "OPA172_OPAMP",
+    "base_tile_name": "TI OPA172 36V 10MHz Op-Amp",
+    "board": "preset_cell",
+    "check": {
+     "gains": [],
+     "group": "XTIA",
+     "ok": false,
+     "problems": [
+      "XTIA: the project tile is not registered. Assemble it from the build sheet, latch it and register it."
+     ],
+     "tile": "PRJ_PLAN_XTIA"
+    },
+    "expected": [
+     {
+      "from": "IN-",
+      "gain": -0.46999930910101567,
+      "to": "OUT",
+      "tol": 0.04,
+      "via_test_r": true
+     }
+    ],
+    "feasible": true,
+    "footprint_u": 1,
+    "group": "XTIA",
+    "header_class": "OPAMP1",
+    "height_mm": 10.0,
+    "internal_nets": [],
+    "note": "",
+    "parts": [
+     {
+      "between": [
+       "light_tia",
+       "pd_k"
+      ],
+      "kind": "C",
+      "label": "1e-08",
+      "layer": 0,
+      "ref": "XTIA.Cf",
+      "tolerance": 0.01,
+      "value": 1e-08
+     },
+     {
+      "between": [
+       "light_tia",
+       "pd_k"
+      ],
+      "kind": "R",
+      "label": "47000",
+      "layer": 0,
+      "ref": "XTIA.Rf",
+      "tolerance": 0.01,
+      "value": 47000.0
+     }
+    ],
+    "pins": {
+     "3": {
+      "name": "IN-",
+      "net": "pd_k",
+      "role": "in"
+     },
+     "6": {
+      "name": "OUT",
+      "net": "light_tia",
+      "role": "out"
+     }
+    },
+    "planned_id": "PRJ_PLAN_XTIA",
+    "reason": "",
+    "record": null,
+    "status": "planned",
+    "topology": "tia",
+    "topology_name": "transimpedance amplifier"
+   }
+  ],
+  "records": []
+ },
+ "rail_voltages": {},
+ "recombination": null,
+ "report": [
+  {
+   "message": "XLDO3 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "severity": "warning",
+   "where": "XLDO3"
+  },
+  {
+   "message": "XLDO1 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "severity": "warning",
+   "where": "XLDO1"
+  },
+  {
+   "message": "XDRV1 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "severity": "warning",
+   "where": "XDRV1"
+  },
+  {
+   "message": "XDRV2 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "severity": "warning",
+   "where": "XDRV2"
+  },
+  {
+   "message": "XADC (ADS1115_ADC): pins code0, code1, code2 have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+   "severity": "info",
+   "where": "XADC"
+  },
+  {
+   "message": "XMCU (RP2040_XIAO): pins code_t, code_l, code_i, tcj_c have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+   "severity": "info",
+   "where": "XMCU"
+  },
+  {
+   "message": "XLS (I2C_LSHIFT): no catalog tile (M1 (MOSFET) has no tile). Queued for a blank tile (DIGITAL).",
+   "severity": "warning",
+   "where": "XLS"
+  },
+  {
+   "message": "XSHT (SHT40_I2C): pins t_amb, tcj_c have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+   "severity": "info",
+   "where": "XSHT"
+  }
+ ],
+ "summary": {
+  "analyses": [
+   "tran"
+  ],
+  "element_kinds": {
+   "B": 28,
+   "C": 31,
+   "D": 15,
+   "E": 3,
+   "G": 3,
+   "L": 2,
+   "M": 3,
+   "R": 68,
+   "S": 5,
+   "V": 12,
+   "X": 27
+  },
+  "errors": 0,
+  "files": [
+   "dual_fan_demo.cir"
+  ],
+  "meas": 51,
+  "models": 10,
+  "nets": 47,
+  "params": 21,
+  "source_kind": "spice",
+  "subckts": 18,
+  "title": "* Tessera reference design: dual-fan thermal + light PWM controller",
+  "top_level_parts": 50,
+  "warnings": 0
+ }
+}
