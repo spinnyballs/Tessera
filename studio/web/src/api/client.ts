@@ -69,6 +69,13 @@ export const benchApi = {
       method: 'DELETE',
     }),
 
+  /** Rename pins for this design (display only). A blank label goes back to the pin's own name. */
+  setPinLabels: (bay_id: string, labels: Record<string, string>) =>
+    apiFetch<{ state: BoardStateSnapshot }>(`/api/tiles/${encodeURIComponent(bay_id)}/pin-labels`, {
+      method: 'PUT',
+      body: JSON.stringify({ labels }),
+    }),
+
   setRail: (bay_id: string, rail_name: string, voltage_v: number, current_limit_a?: number) =>
     apiFetch<{ state: BoardStateSnapshot }>('/api/rails', {
       method: 'POST',
@@ -195,6 +202,12 @@ export const benchApi = {
   getBuildSheet: () => apiFetch<{ name: string; markdown: string }>('/api/design/project-tiles/build-sheet'),
   registerProjectTile: (payload: { group: string; values?: Record<string, number>; height_mm?: number; board?: 'preset_cell' | 'blade'; note?: string }) =>
     apiFetch<{ record: ProjectTileRecord; design: DesignView }>('/api/design/project-tiles', { method: 'POST', body: JSON.stringify(payload) }),
+  /** Store pin labels on a registered project tile (its ID chip); the tile keeps its ID. */
+  setProjectTilePinLabels: (id: string, labels: Record<string, string>) =>
+    apiFetch<{ record: ProjectTileRecord; design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}/pin-labels`, {
+      method: 'PUT',
+      body: JSON.stringify({ labels }),
+    }),
   removeProjectTile: (id: string) =>
     apiFetch<{ design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   evaluateDesign: (opts: { subccts?: number[]; analyses?: string[] } = {}) =>

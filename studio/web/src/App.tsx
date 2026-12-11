@@ -453,7 +453,7 @@ export default function App() {
               })}
             </div>
           )}
-          <BoardCanvas catalog={catalog} state={state} onAction={runAction} />
+          <BoardCanvas catalog={catalog} state={state} onAction={runAction} onDesign={setDesign} />
         </div>
       ) : activeView === 'schematic' ? (
         <SchematicView catalog={catalog} state={state} />

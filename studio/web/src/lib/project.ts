@@ -24,6 +24,8 @@ export interface TesseraProject {
   supply?: SupplySettings
   /** Board profile the project was built on (`tessera-24`, `rev1`); restored before the tiles. */
   board_profile?: string
+  /** Per-design pin aliases (bay -> pin number -> label); display only, restored after the tiles. */
+  pin_labels?: Record<string, Record<string, string>>
   /** Imported design pipeline workspace: design IR, part-class overrides, rails, placement (ADR-002). */
   design?: Record<string, unknown> | null
 }
@@ -54,6 +56,7 @@ export function buildProject(
     partitions,
     supply: state.supply?.settings,
     board_profile: state.board_profile,
+    ...(state.pin_labels && Object.keys(state.pin_labels).length ? { pin_labels: state.pin_labels } : {}),
     ...(design ? { design } : {}),
   }
 }
@@ -77,6 +80,9 @@ export async function applyProject(p: TesseraProject, state: BoardStateSnapshot 
   await benchApi.resetBoard()
   if (p.design) await benchApi.restoreDesign(p.design)
   for (const [bay, part] of Object.entries(p.tiles)) await benchApi.placeTile(bay, part)
+  for (const [bay, labels] of Object.entries(p.pin_labels ?? {})) {
+    if (p.tiles[bay] && Object.keys(labels).length) await benchApi.setPinLabels(bay, labels)
+  }
   for (const [bay, map] of Object.entries(p.rails)) {
     for (const [rail, r] of Object.entries(map)) await benchApi.setRail(bay, rail, r.v, r.ocp_a)
   }

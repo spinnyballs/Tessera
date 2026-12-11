@@ -45,4 +45,19 @@ describe('project files (*.tessera.json)', () => {
     expect(seq.at(-1)).toBe('POST /api/route')
     expect(be.called('POST /api/tiles')).toHaveLength(Object.keys(p.tiles).length)
   })
+
+  it('saves pin names and restores them after the tiles are seated', async () => {
+    const s = fx.ready()
+    s.pin_labels = { A0: { '6': 'Vout' } }
+    const p = buildProject(s, 'x')
+    expect(p.pin_labels).toEqual({ A0: { '6': 'Vout' } })
+    expect(buildProject(fx.ready(), 'x')).not.toHaveProperty('pin_labels')
+    const be = installFakeBackend()
+    for (const r of ['POST /api/rails', 'POST /api/nets', 'POST /api/supply', 'PUT /api/tiles/*']) be.on(r, () => ({ state: be.state }))
+    await applyProject(parseProject(JSON.stringify(p)), fx.empty())
+    const seq = be.calls.map((c) => `${c.method} ${c.path}`)
+    expect(seq.indexOf('PUT /api/tiles/A0/pin-labels')).toBeGreaterThan(seq.lastIndexOf('POST /api/tiles'))
+    expect(be.called('PUT /api/tiles/A0/pin-labels')[0].body).toEqual({ labels: { '6': 'Vout' } })
+  })
 })
+

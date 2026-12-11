@@ -18,9 +18,11 @@ from virtual_bench.project_tiles import (
     planned_tile_id,
     project_tile_def,
     register_project_tile,
+    set_pin_labels,
     set_records,
 )
-from virtual_bench.spec import TILE_LIBRARY, TileDef, build_board_spec
+from virtual_bench.bench_api import VirtualBench
+from virtual_bench.spec import TILE_LIBRARY, PinDef, TileDef, build_board_spec
 
 FIXTURES = Path(__file__).resolve().parent / "fixtures"
 DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
@@ -145,3 +147,36 @@ def test_registered_record_replaces_the_planned_tile(dual_fan):
     pl = place_parts(dual_fan, spec, ["XTIA.XU4", "XTIA.Rf", "XTIA.Cf"])
     assert pl.project_tiles["XTIA"]["part_id"] == rec.id and pl.project_tiles["XTIA"]["status"] == "registered"
     assert TILE_LIBRARY[rec.id].height_mm == 14.0
+
+
+def test_pin_labels_on_records_and_the_bench(dual_fan):
+    """Pin labels are display only: the record keeps its ID and gains, the TileDef keeps its
+    canonical pin names, and the bench's per-design aliases sit on top of both."""
+    tia = next(g for g in find_loop_groups(dual_fan) if g.key == "XTIA")
+    rec = register_project_tile(dual_fan, tia, when="2026-12-11T00:00:03Z")
+    out_pin = next(k for k, v in rec.pins.items() if v["name"] == "OUT")
+    expected = [dict(e) for e in rec.expected]
+    set_pin_labels(rec, {out_pin: " Photo  V "})
+    assert rec.pins[out_pin]["label"] == "Photo V" and rec.expected == expected
+    with pytest.raises(ValueError):
+        set_pin_labels(rec, {next(str(n) for n in range(1, 9) if str(n) not in rec.pins): "x"})
+    with pytest.raises(ValueError):
+        set_pin_labels(rec, {out_pin: "y" * 30})
+    assert rec.to_dict()["pins"][out_pin]["label"] == "Photo V"
+    set_records([rec])
+    tdef = project_tile_def(dual_fan, tia, rec)
+    pin = tdef.pins[int(out_pin)]
+    assert pin.name == "OUT" and pin.label == "Photo V"
+    assert PinDef.from_dict(pin.to_dict()).label == "Photo V"
+    assert check_project_tile(dual_fan, tia, rec)["ok"]
+
+    bench = VirtualBench(build_board_spec("tessera-24"))
+    bench.place_tile("A0", rec.id)
+    assert bench.pin_label("A0", int(out_pin)) == "Photo V"  # the tile's own label
+    bench.set_pin_label("A0", int(out_pin), "Detector")
+    assert bench.pin_label("A0", int(out_pin)) == "Detector"  # the design alias wins
+    assert bench.get_state()["pin_labels"] == {"A0": {out_pin: "Detector"}}
+    bench.set_pin_label("A0", int(out_pin), "")
+    assert bench.pin_label("A0", int(out_pin)) == "Photo V"
+    set_pin_labels(rec, {out_pin: ""})
+    assert "label" not in rec.pins[out_pin]

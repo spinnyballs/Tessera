@@ -13,6 +13,8 @@ export interface PinDef {
   est_current_ma: number
   notes?: string
   allowed_roles: string[]
+  /** Label stored with the tile itself (a project tile's ID chip). Display only. */
+  label?: string
 }
 
 export interface TileDef {
@@ -250,6 +252,8 @@ export interface BoardStateSnapshot {
   /** Long ngspice job in progress (simulate as-is, Δ audit by Sub-CCT, recombine), if any. */
   sim_job?: SimJob | null
   seated_tiles: Record<string, TileDef>
+  /** Per-design pin aliases: bay -> pin number -> label. Display only; nets use pin numbers. */
+  pin_labels?: Record<string, Record<string, string>>
   bay_rails: Record<string, Record<string, number>>
   bay_ocp_limits: Record<string, Record<string, number>>
   nets: LogicalNetItem[]

@@ -139,6 +139,8 @@ class BoardStateSnapshot(BaseModel):
     #: Long ngspice job in progress: id, kind, title, state, label, done/total runs, elapsed (issue #67)
     sim_job: Optional[Dict[str, Any]] = None
     seated_tiles: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
+    #: Per-design pin aliases: bay -> pin number -> label (display only; nets use pin numbers)
+    pin_labels: Dict[str, Dict[str, str]] = Field(default_factory=dict)
     bay_rails: Dict[str, Dict[str, float]] = Field(default_factory=dict)
     bay_ocp_limits: Dict[str, Dict[str, float]] = Field(default_factory=dict)
     nets: List[Dict[str, Any]] = Field(default_factory=list)
@@ -222,6 +224,21 @@ class DesignPartitionRequest(BaseModel):
         description="ADR-003: put each amplifier loop on one project tile (true, the default) or route its loop "
         "parts through the matrix (false). Omitted: keep the design's current setting.",
     )
+
+
+class PinLabelsRequest(BaseModel):
+    """Rename pins for display. Keys are pin numbers; a blank label goes back to the pin's own name.
+    Pins not listed keep their label."""
+
+    labels: Dict[str, str] = Field(description="pin number -> label (at most 24 characters)")
+
+    @field_validator("labels")
+    @classmethod
+    def _pin_numbers(cls, v: Dict[str, str]) -> Dict[str, str]:
+        for k in v:
+            if not str(k).isdigit():
+                raise ValueError(f"Pin key '{k}' is not a pin number.")
+        return v
 
 
 class ProjectTileRegisterRequest(BaseModel):

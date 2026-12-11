@@ -33,10 +33,10 @@ import numpy as np
 
 from .design_map import DesignMap
 from .loop_local import LoopGroup, _fn_net
-from .spec import TILE_LIBRARY, PinDef, TileDef, register_tile
+from .spec import TILE_LIBRARY, PinDef, TileDef, clean_pin_label, register_tile
 
 __all__ = ["ProjectTileRecord", "planned_tile_id", "project_tile_def", "build_sheet", "register_project_tile",
-           "check_project_tile", "loop_gains", "port_names", "TEST_R_OHMS", "DEFAULT_TOL"]
+           "check_project_tile", "loop_gains", "port_names", "set_pin_labels", "TEST_R_OHMS", "DEFAULT_TOL"]
 
 #: Test resistor in front of a virtual-ground input pin (from an RC bank).
 TEST_R_OHMS = 100e3
@@ -75,7 +75,7 @@ class ProjectTileRecord:
     board: str  # preset_cell | blade
     topology: str
     parts: List[dict]  # {ref, kind, value, tolerance, layer}
-    pins: Dict[str, dict]  # bay pin -> {net, role, name}
+    pins: Dict[str, dict]  # bay pin -> {net, role, name, label?}; label is the user's name for the pin
     height_mm: float
     footprint_u: int = 1
     expected: List[dict] = field(default_factory=list)  # {from, to, gain, tol}
@@ -332,7 +332,8 @@ def project_tile_def(dmap: Optional[DesignMap], g: LoopGroup, record: Optional[P
             continue
         role = "ANALOG_OUT" if info["role"] == "out" else "ANALOG_IN"
         pins[n] = PinDef(n, re.sub(r"[^A-Za-z0-9_+-]", "_", info["name"]), role, max_v=15.0, min_v=-15.0,  # type: ignore[arg-type]
-                         est_current_ma=10.0 if role == "ANALOG_OUT" else 0.1, notes=f"net {info['net']}")
+                         est_current_ma=10.0 if role == "ANALOG_OUT" else 0.1, notes=f"net {info['net']}",
+                         label=str(info.get("label", "")))
     pid = record.id if record is not None else planned_tile_id(g.key)
     board = record.board if record is not None else g.board
     status = "registered" if record is not None else "planned (not assembled or registered yet)"
@@ -348,6 +349,26 @@ def project_tile_def(dmap: Optional[DesignMap], g: LoopGroup, record: Optional[P
         description=f"ADR-003 project tile, {status}. Loop parts stay on the tile; only its pins reach the matrix.",
     )
     return register_tile(tile)
+
+
+def set_pin_labels(record: ProjectTileRecord, labels: Dict[str, str]) -> ProjectTileRecord:
+    """Write user pin labels to ``record`` (what the ID chip stores); a blank label clears one.
+
+    Labels are display only, so this keeps the tile ID: nothing electrical changed and old results
+    still describe the same tile. Only the tile's connected pins can carry a label."""
+    cleaned: Dict[str, str] = {}
+    for k, v in labels.items():
+        pin = str(int(k))
+        if pin not in record.pins:
+            raise ValueError(f"{record.id}: pin P{pin} is not connected on this project tile.")
+        cleaned[pin] = clean_pin_label(v)
+    for pin, text in cleaned.items():
+        info = record.pins[pin]
+        if text and text != info.get("name"):
+            info["label"] = text
+        else:
+            info.pop("label", None)
+    return record
 
 
 def record_matches(record: ProjectTileRecord, g: LoopGroup) -> bool:

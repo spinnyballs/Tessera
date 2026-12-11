@@ -44,6 +44,7 @@ from virtual_bench.spec import (  # noqa: E402
     TILE_LIBRARY,
     ZONE_ALLOWED_RAILS,
     ZONE_VOLTAGE_LIMITS,
+    clean_pin_label,
 )
 from virtual_bench.spice_sim import (  # noqa: E402
     sim_i2c_switch_comparison,
@@ -61,6 +62,7 @@ from .schemas import (
     DesignRecombineRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
+    PinLabelsRequest,
     ProjectTileRegisterRequest,
     DesignSettingsRequest,
     BackendMode,
@@ -422,6 +424,7 @@ class SimulatedBackend(BenchBackend):
             sim_active_job=self._sim_active_job,
             sim_job=self._sim_job.payload() if self._sim_job else None,
             seated_tiles=raw["seated_tiles"],
+            pin_labels=raw.get("pin_labels", {}),
             bay_rails=raw["bay_rails"],
             bay_ocp_limits=raw["bay_ocp_limits"],
             nets=raw["nets"],
@@ -596,6 +599,31 @@ class SimulatedBackend(BenchBackend):
             )
             snap = await self._broadcast_snapshot()
         return {"result": res, "state": snap.model_dump()}
+
+    async def set_pin_labels(self, bay_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
+        """Display-only pin aliases for this design. Allowed while energized: no route or ERC reads them."""
+        async with self._state_lock:
+            tile = self._bench.seated_tiles.get(bay_id)
+            if tile is None:
+                raise ValueError(f"Bay '{bay_id}' has no tile; seat one before renaming its pins.")
+            # Check every pin first so a bad entry changes nothing.
+            for k, v in req.labels.items():
+                if int(k) not in tile.pins:
+                    raise ValueError(f"'{tile.part_id}' in '{bay_id}' has no pin P{k}.")
+                clean_pin_label(v)
+            changed = []
+            for k, v in sorted(req.labels.items(), key=lambda kv: int(kv[0])):
+                before = self._bench.pin_label(bay_id, int(k))
+                res = self._bench.set_pin_label(bay_id, int(k), v)
+                if res["label"] != before:
+                    changed.append(f"P{k} {before} → {res['label']}")
+            if changed:
+                await self._log_and_broadcast_event(
+                    "INFO", "board", f"Renamed pins on {bay_id} ({tile.part_id}): {', '.join(changed)}.",
+                    {"bay_id": bay_id, "labels": dict(req.labels)},
+                )
+            snap = await self._broadcast_snapshot()
+        return {"bay_id": bay_id, "pin_labels": snap.pin_labels.get(bay_id, {}), "state": snap.model_dump()}
 
     async def set_rail(self, req: SetRailRequest) -> Dict[str, Any]:
         async with self._state_lock:
@@ -1497,6 +1525,21 @@ class SimulatedBackend(BenchBackend):
                 + ("." if ok else ". Its values do not match the design: ENERGIZE will be blocked until it does."),
                 {"design": ws.name, "tile": rec.id, "group": req.group},
             )
+        return {"record": rec.to_dict(), "design": await asyncio.to_thread(ws.view)}
+
+    async def set_project_tile_pin_labels(self, tile_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
+        """Write pin labels to a registered project tile's record (its ID chip). The ID stays: labels
+        are not electrical. Allowed while energized; seated copies of the tile pick the labels up."""
+        ws = self._require_design()
+        async with self._state_lock:
+            rec = await asyncio.to_thread(ws.set_project_tile_pin_labels, tile_id, dict(req.labels))
+            for bay, t in list(self._bench.seated_tiles.items()):
+                if t.part_id == tile_id and tile_id in TILE_LIBRARY:
+                    self._bench.seated_tiles[bay] = TILE_LIBRARY[tile_id]
+            await self._log_and_broadcast_event(
+                "INFO", "design", f"Saved pin labels on project tile {tile_id}.", {"design": ws.name, "tile": tile_id},
+            )
+            await self._broadcast_snapshot()
         return {"record": rec.to_dict(), "design": await asyncio.to_thread(ws.view)}
 
     async def remove_project_tile(self, tile_id: str) -> Dict[str, Any]:

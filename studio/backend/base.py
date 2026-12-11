@@ -21,6 +21,7 @@ from .schemas import (
     FuzzerRequest,
     LogicAnalyzerRequest,
     PlaceTileRequest,
+    PinLabelsRequest,
     ProjectTileRegisterRequest,
     ScopeCaptureRequest,
     SetRailRequest,
@@ -60,6 +61,10 @@ class BenchBackend(ABC):
     @abstractmethod
     async def remove_tile(self, bay_id: str) -> Dict[str, Any]:
         """Remove a tile from a bay (requires de-energized bench)."""
+
+    async def set_pin_labels(self, bay_id: str, req: PinLabelsRequest) -> Dict[str, Any]:  # pragma: no cover
+        """Rename a seated tile's pins for this design (display only; allowed while energized)."""
+        raise NotImplementedError("This backend does not support pin labels.")
 
     @abstractmethod
     async def set_rail(self, req: SetRailRequest) -> Dict[str, Any]:
@@ -191,6 +196,9 @@ class BenchBackend(ABC):
         raise NotImplementedError("This backend does not support project tiles.")
 
     async def register_project_tile(self, req: ProjectTileRegisterRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support project tiles.")
+
+    async def set_project_tile_pin_labels(self, tile_id: str, req: PinLabelsRequest) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support project tiles.")
 
     async def remove_project_tile(self, tile_id: str) -> Dict[str, Any]:  # pragma: no cover
