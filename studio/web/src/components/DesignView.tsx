@@ -195,7 +195,7 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
                       : site.type === 'pair'
                         ? `${site.bay} P${site.pins?.join('-')}`
                         : site.type === 'ptile'
-                          ? `${site.bay} ${site.part_id?.replace('_', '-')} #${site.position}`
+                          ? `${site.bay} ${site.part_id?.replace('_', '-')} #${site.position}${site.jumper === 'VPOS' || site.jumper === 'VNEG' ? ` (to ${site.jumper} pad)` : ''}`
                           : site.type === 'project'
                             ? `${site.bay} ${site.part_id}`
                             : site.type === 'loop'

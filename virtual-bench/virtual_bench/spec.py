@@ -438,7 +438,7 @@ def _passive_tile(part_id: str, name: str, tag: int, positions: Tuple[Tuple[int,
     for k, (a, b) in enumerate(positions, start=1):
         if strap:
             pins[a] = PinDef(a, f"X{k}_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0,
-                             notes=f"B end of position {k} (jumper: this pin or the GND pad)")
+                             notes=f"B end of position {k} (jumper: this pin, the GND pad or the VPOS/VNEG rail pad)")
             continue
         pins[a] = PinDef(a, f"X{k}_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0)
         if b:
@@ -448,9 +448,12 @@ def _passive_tile(part_id: str, name: str, tag: int, positions: Tuple[Tuple[int,
     for n in range(1, 9):
         pins.setdefault(n, PinDef(n, f"NC{n}", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0))
     grounded = strap or any(b == 0 for _a, b in positions)
+    # PT-S4 can also jumper a B end to the bay's VPOS/VNEG rail pad: a divider fed from a supply rail
+    # then takes it from the backplane instead of a ~130 Ohm matrix route (dual-fan INA reference)
+    pads = ("GND", "VPOS", "VNEG") if strap else (("GND",) if grounded else ())
     return TileDef(
         part_id=part_id, tile_type="1U-Passive", part_name=name, preferred_zone="ANALOG", v_supply_min=0.0,
-        v_supply_max=15.0, pins=dict(sorted(pins.items())), apriltag_id=tag, power_pads=("GND",) if grounded else (),
+        v_supply_max=15.0, pins=dict(sorted(pins.items())), apriltag_id=tag, power_pads=pads,
         est_supply_ma=0.0, footprint_u=1, positions=positions,
         description=desc + " (ADR-003 §2; +/-15 V rated for HV_ABUS lanes)",
     )
@@ -754,7 +757,7 @@ def _make_tile_library() -> Dict[str, TileDef]:
             "PT_S4", "Passive tile PT-S4 Strap (4 positions around a common node M)", 208,
             ((1, 6), (7, 6), (3, 6), (2, 6)),
             "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered "
-            "to its own pin or the bay GND pad. Dividers with their filter caps, RC low-pass to ground, star "
+            "to its own pin, the bay GND pad or the bay VPOS/VNEG rail pad. Dividers with their filter caps, RC low-pass to ground, star "
             "networks: the common node stays on the tile and needs no route of its own unless something "
             "else uses it",
         ),

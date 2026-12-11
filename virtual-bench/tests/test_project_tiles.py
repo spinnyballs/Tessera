@@ -2,6 +2,7 @@
 
 from __future__ import annotations
 
+import os
 from pathlib import Path
 
 import pytest
@@ -126,6 +127,13 @@ def test_placer_seats_loops_and_passive_tiles(dual_fan):
     s4 = {pl.sites[r]["bay"] for r in ("XREF.R1", "XREF.R2", "XREF.C1")}
     assert len(s4) == 1 and pl.tiles[s4.pop()] == "PT_S4"
     assert pl.sites["XREF.R2"]["pins"] == [6, 0]  # M to the GND pad
+    # the dividers' top ends take 3.3 V from the bay's VPOS pad, not over ~130 Ohm of matrix switches
+    # (that route read the INA reference 1 % low)
+    for top in ("XREF.R1", "XREF.R3"):
+        site = pl.sites[top]
+        assert site["jumper"] == "VPOS" and 0 in site["pins"] and 6 in site["pins"], top
+        assert pl.rails[site["bay"]]["VPOS"] == 3.3
+    assert "v3v3" not in routed
     assert "PASSIVE_RC_PAIR" not in pl.tiles.values()
 
 
@@ -180,3 +188,19 @@ def test_pin_labels_on_records_and_the_bench(dual_fan):
     assert bench.pin_label("A0", int(out_pin)) == "Photo V"
     set_pin_labels(rec, {out_pin: ""})
     assert "label" not in rec.pins[out_pin]
+
+
+@pytest.mark.skipif(os.environ.get("TESSERA_SLOW_SPICE") != "1", reason="~7 min; set TESSERA_SLOW_SPICE=1")
+def test_dual_fan_ina_reads_within_1pct_on_the_board(dual_fan):
+    """ADR-003 exit criterion: with the reference dividers on the bay's VPOS pad, every INA reading
+    on the board is within 1 % of the whole design (segment 1 read -1.2 % over a 130 Ohm route)."""
+    from virtual_bench.partitioner import partition_design
+    from virtual_bench.subcct_eval import evaluate_partition
+
+    spec = build_board_spec("tessera-24")
+    part = partition_design(dual_fan, spec)
+    sc = next(s for s in part.subccts if any(r.startswith("XINA") for r in s.refs))
+    ev = evaluate_partition(dual_fan, spec, part, subccts=[sc.index], modes=("matrix",))
+    rows = {r["label"]: r for r in ev["subccts"][0]["rows"]}
+    for label in ("temp_s1", "temp_s2", "temp_s4", "code_t_s1", "code_t_s4"):
+        assert abs(rows[label]["delta_pct"]) < 1.0, rows[label]

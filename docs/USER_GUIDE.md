@@ -388,7 +388,7 @@ Before project tiles, the INA's gain resistor `RG = 150 Ω` sat on the matrix:
 - **It read low:** 150 Ω + 2 × 65 Ω = 280 Ω instead of 150 Ω, so the gain dropped from 666 to about 357, about **46 % low**. The temperature read 55 to 71 % low, the fan curve thought the room was cool, and fan 2 never started.
 - **It oscillated:** the switch resistance together with about 110 pF of bus capacitance added a delay inside the INA's feedback loop, and the loop rang.
 
-**The fix** ([ADR-003](ADR-003-passive-tiles.md), step 4b above): the INA and its seven resistors are one project tile, so only its inputs, reference and output cross the matrix. Its gain is now within 0.8 % of the reference. The lowest reading (segment 1) is 3 mV low, which is 1.2 % because the output sits near the 0.25 V reference there. The 2.4 mV of ripple that is left comes from the analog supply rail, not from the loop (see Finding 2).
+**The fix** ([ADR-003](ADR-003-passive-tiles.md), step 4b above): the INA and its seven resistors are one project tile, so only its inputs, reference and output cross the matrix. Its gain is now within 0.8 % of the reference, and every reading is within 1 %. The lowest reading (segment 1) used to be 3 mV (1.2 %) low because the 3.3 V feed to the reference divider crossed 130 Ω of switches; the divider now takes 3.3 V from its bay's own VPOS pad, and segment 1 reads within 0.2 %. The 2.3 mV of ripple that is left comes from the analog supply rail, not from the loop (see Finding 2).
 
 ### Finding 2: supply ripple on the board (12 V and the analog rail)
 

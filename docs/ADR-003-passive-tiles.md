@@ -458,6 +458,12 @@ Differences from the plan above:
 - **`PT-S4` strap wiring.** Every position's `A` end is strapped to the common node `M` (on `P6`) and its `B` end
   is jumpered to its own pin or the bay `GND` pad. That covers dividers with their filter caps (the dual-fan
   references) without routing the tap twice; §2 described the jumper on the `B` end only.
+- **`PT-S4` rail pad.** The `B` jumper has a third position: the bay's `VPOS` (or `VNEG`) rail pad. When a divider
+  resistor's far end is a supply rail of `±15 V` or less (the dual-fan `v3v3`), the placer jumpers it there and sets
+  that bay's rail to the net's voltage, as it already does for IC supply pins, so the divider current never
+  crosses the matrix. Through a `130 Ω` route the dual-fan INA reference read `1 %` low. On the bench the bay rail
+  is a backplane supply, not the design's own regulator; that is the same trade the bench makes for every other
+  load on that rail.
 - **Quad op-amp tile is 1U.** `OPA4172_QUAD` has 14 IC pins and 8 bay pins. Without a top board it behaves like a
   dual (channels A and B on the bay); with a loop cell or blade, the top board decides what the bay pins carry. A
   3-op-amp INA needs only four.
@@ -478,17 +484,19 @@ reference dividers are on `PT-S4` tiles, and one `PT-Q4` takes the filter parts 
 
 | Measurement | Reference | Before (matrix) | Now (on the board) |
 | :-- | --: | --: | --: |
-| Temperature, segment 1 (`temp_s1`) | 0.2510 V | 55–71 % low | 0.2479 V (`−1.2 %`) |
-| Temperature, segment 4 (`temp_s4`) | 1.3437 V | 0.384 V (`−71 %`) | 1.3495 V (`+0.4 %`) |
-| INA gain (`temp_s4 − temp_s1`) | 1.0927 V | | 1.1016 V (`+0.8 %`) |
-| INA output ripple (`temp_amp_pp_s1`) | 1.6 mV | **856 mV** (oscillating) | 2.4 mV |
+| Temperature, segment 1 (`temp_s1`) | 0.2510 V | 55–71 % low | 0.2513 V (`+0.1 %`; `−1.2 %` before the rail-pad fix) |
+| Temperature, segment 4 (`temp_s4`) | 1.3437 V | 0.384 V (`−71 %`) | 1.3525 V (`+0.7 %`) |
+| INA gain (`temp_s4 − temp_s1`) | 1.0927 V | | 1.1011 V (`+0.8 %`) |
+| INA output ripple (`temp_amp_pp_s1`) | 1.6 mV | **856 mV** (oscillating) | 2.3 mV |
 | Fan 2 duty, segment 4 (`duty2_s4`) | 40.0 % | 0 % (never starts) | 40.0 % |
-| ADC temperature code, segment 4 | 10749 | | 10795 (`+0.4 %`) |
+| ADC temperature code, segment 4 | 10749 | | 10819 (`+0.7 %`) |
 
-The INA no longer oscillates and its gain is within `1 %` of the reference. Segment 1 reads `3 mV` low; at that
-point the output sits near the `0.25 V` reference, so a few millivolts of offset show as `1.2 %`. Still open, and
-not caused by loop parts: `avdd` ripple on the board (1 mV → 14 mV, which is the extra ripple on the temperature
-line) and the 12 V ripple doubling in S2.
+The INA no longer oscillates and every reading is within `1 %` of the reference. At first segment 1 read `3 mV`
+(`1.2 %`) low: the 3.3 V feed to the reference divider (`12.1 kΩ` over `1 kΩ`, about `250 µA`) crossed two
+CH446Q switches, and `130 Ω` in series with the top resistor pulls the `0.25 V` INA reference down by `1 %`. The
+divider's top resistor is now jumpered to the bay's `VPOS` pad, set to 3.3 V (see *`PT-S4` rail pad* above), and
+segment 1 reads `+0.14 %`. The `avdd` and 12 V ripple seen in the first runs were simulation artifacts, fixed for
+#66 (ADR-002 §8).
 
 On **Rev-1** the dual-fan design now fits (5 Sub-CCTs); with loop parts on the matrix it did not.
 
