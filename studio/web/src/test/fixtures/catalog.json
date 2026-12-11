@@ -1,0 +1,3518 @@
+{
+ "backend_mode": "SIMULATED",
+ "board_spec": {
+  "adg1414_ic_count": 36,
+  "awg_channels": [
+   "AWG1",
+   "AWG2",
+   "AWG3",
+   "AWG4",
+   "AWG5",
+   "AWG6"
+  ],
+  "bays": {
+   "A0": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A0",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 68,
+    "module": 0,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 15.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A1": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A1",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 69,
+    "module": 0,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 40.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A2": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A2",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 70,
+    "module": 0,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 65.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A3": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A3",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 68,
+    "module": 1,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 115.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A4": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A4",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 69,
+    "module": 1,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 140.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A5": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A5",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 70,
+    "module": 1,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 165.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A6": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A6",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 68,
+    "module": 2,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 215.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A7": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A7",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 69,
+    "module": 2,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 240.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "A8": {
+    "allowed_rails": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "analog_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "bay_id": "A8",
+    "bridge_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": true,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": false,
+    "hv_abus_pins": [
+     1,
+     6,
+     7
+    ],
+    "ina219_addr": 70,
+    "module": 2,
+    "num_pins": 8,
+    "od_pins": [],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VPOS",
+     "VNEG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -15.0,
+     15.0
+    ],
+    "x_mm": 265.0,
+    "y_mm": 55.0,
+    "zone": "ANALOG"
+   },
+   "D0": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D0",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 64,
+    "module": 0,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 15.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D1": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D1",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 65,
+    "module": 0,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 40.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D2": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D2",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 66,
+    "module": 0,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 65.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D3": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D3",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 64,
+    "module": 1,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 115.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D4": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D4",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 65,
+    "module": 1,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 140.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D5": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D5",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 66,
+    "module": 1,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 165.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D6": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D6",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 64,
+    "module": 2,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 215.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D7": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D7",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 65,
+    "module": 2,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 240.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "D8": {
+    "allowed_rails": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "analog_pins": [],
+    "bay_id": "D8",
+    "bridge_pins": [
+     6,
+     7,
+     8
+    ],
+    "fpga_pins": [
+     1,
+     2,
+     3,
+     4,
+     5,
+     6,
+     7,
+     8
+    ],
+    "has_analog_matrix": false,
+    "has_fpga": true,
+    "has_od_bus": true,
+    "has_power_relays": false,
+    "hv_abus_pins": [],
+    "ina219_addr": 66,
+    "module": 2,
+    "num_pins": 8,
+    "od_pins": [
+     1,
+     2
+    ],
+    "power_ctrl_pins": [],
+    "power_pads": [
+     "VDD_DIG",
+     "GND"
+    ],
+    "power_relay_pins": [],
+    "voltage_limits": [
+     -0.3,
+     3.6
+    ],
+    "x_mm": 265.0,
+    "y_mm": 20.0,
+    "zone": "DIGITAL"
+   },
+   "P0": {
+    "allowed_rails": [
+     "VIN_PWR",
+     "VOUT_PWR",
+     "PGND",
+     "LOAD_BUS"
+    ],
+    "analog_pins": [],
+    "bay_id": "P0",
+    "bridge_pins": [
+     5,
+     6
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": false,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": true,
+    "hv_abus_pins": [],
+    "ina219_addr": 72,
+    "module": 0,
+    "num_pins": 6,
+    "od_pins": [],
+    "power_ctrl_pins": [
+     5,
+     6
+    ],
+    "power_pads": [
+     "VIN_PWR",
+     "PGND"
+    ],
+    "power_relay_pins": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "voltage_limits": [
+     -40.0,
+     40.0
+    ],
+    "x_mm": 15.0,
+    "y_mm": 90.0,
+    "zone": "POWER"
+   },
+   "P1": {
+    "allowed_rails": [
+     "VIN_PWR",
+     "VOUT_PWR",
+     "PGND",
+     "LOAD_BUS"
+    ],
+    "analog_pins": [],
+    "bay_id": "P1",
+    "bridge_pins": [
+     5,
+     6
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": false,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": true,
+    "hv_abus_pins": [],
+    "ina219_addr": 73,
+    "module": 0,
+    "num_pins": 6,
+    "od_pins": [],
+    "power_ctrl_pins": [
+     5,
+     6
+    ],
+    "power_pads": [
+     "VIN_PWR",
+     "PGND"
+    ],
+    "power_relay_pins": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "voltage_limits": [
+     -40.0,
+     40.0
+    ],
+    "x_mm": 50.0,
+    "y_mm": 90.0,
+    "zone": "POWER"
+   },
+   "P2": {
+    "allowed_rails": [
+     "VIN_PWR",
+     "VOUT_PWR",
+     "PGND",
+     "LOAD_BUS"
+    ],
+    "analog_pins": [],
+    "bay_id": "P2",
+    "bridge_pins": [
+     5,
+     6
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": false,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": true,
+    "hv_abus_pins": [],
+    "ina219_addr": 72,
+    "module": 1,
+    "num_pins": 6,
+    "od_pins": [],
+    "power_ctrl_pins": [
+     5,
+     6
+    ],
+    "power_pads": [
+     "VIN_PWR",
+     "PGND"
+    ],
+    "power_relay_pins": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "voltage_limits": [
+     -40.0,
+     40.0
+    ],
+    "x_mm": 115.0,
+    "y_mm": 90.0,
+    "zone": "POWER"
+   },
+   "P3": {
+    "allowed_rails": [
+     "VIN_PWR",
+     "VOUT_PWR",
+     "PGND",
+     "LOAD_BUS"
+    ],
+    "analog_pins": [],
+    "bay_id": "P3",
+    "bridge_pins": [
+     5,
+     6
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": false,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": true,
+    "hv_abus_pins": [],
+    "ina219_addr": 73,
+    "module": 1,
+    "num_pins": 6,
+    "od_pins": [],
+    "power_ctrl_pins": [
+     5,
+     6
+    ],
+    "power_pads": [
+     "VIN_PWR",
+     "PGND"
+    ],
+    "power_relay_pins": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "voltage_limits": [
+     -40.0,
+     40.0
+    ],
+    "x_mm": 150.0,
+    "y_mm": 90.0,
+    "zone": "POWER"
+   },
+   "P4": {
+    "allowed_rails": [
+     "VIN_PWR",
+     "VOUT_PWR",
+     "PGND",
+     "LOAD_BUS"
+    ],
+    "analog_pins": [],
+    "bay_id": "P4",
+    "bridge_pins": [
+     5,
+     6
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": false,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": true,
+    "hv_abus_pins": [],
+    "ina219_addr": 72,
+    "module": 2,
+    "num_pins": 6,
+    "od_pins": [],
+    "power_ctrl_pins": [
+     5,
+     6
+    ],
+    "power_pads": [
+     "VIN_PWR",
+     "PGND"
+    ],
+    "power_relay_pins": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "voltage_limits": [
+     -40.0,
+     40.0
+    ],
+    "x_mm": 215.0,
+    "y_mm": 90.0,
+    "zone": "POWER"
+   },
+   "P5": {
+    "allowed_rails": [
+     "VIN_PWR",
+     "VOUT_PWR",
+     "PGND",
+     "LOAD_BUS"
+    ],
+    "analog_pins": [],
+    "bay_id": "P5",
+    "bridge_pins": [
+     5,
+     6
+    ],
+    "fpga_pins": [],
+    "has_analog_matrix": false,
+    "has_fpga": false,
+    "has_od_bus": false,
+    "has_power_relays": true,
+    "hv_abus_pins": [],
+    "ina219_addr": 73,
+    "module": 2,
+    "num_pins": 6,
+    "od_pins": [],
+    "power_ctrl_pins": [
+     5,
+     6
+    ],
+    "power_pads": [
+     "VIN_PWR",
+     "PGND"
+    ],
+    "power_relay_pins": [
+     1,
+     2,
+     3,
+     4
+    ],
+    "voltage_limits": [
+     -40.0,
+     40.0
+    ],
+    "x_mm": 250.0,
+    "y_mm": 90.0,
+    "zone": "POWER"
+   }
+  },
+  "bridge_pins_per_digital_bay": 3,
+  "ch446q_ic_count": 44,
+  "hv_abus_taps": [
+   "A0.P1",
+   "A0.P6",
+   "A0.P7",
+   "A1.P1",
+   "A1.P6",
+   "A1.P7",
+   "A2.P1",
+   "A2.P6",
+   "A2.P7",
+   "A3.P1",
+   "A3.P6",
+   "A3.P7",
+   "A4.P1",
+   "A4.P6",
+   "A4.P7",
+   "A5.P1",
+   "A5.P6",
+   "A5.P7",
+   "A6.P1",
+   "A6.P6",
+   "A6.P7",
+   "A7.P1",
+   "A7.P6",
+   "A7.P7",
+   "A8.P1",
+   "A8.P6",
+   "A8.P7",
+   "RC0.T1",
+   "RC0.T2",
+   "RC1.T1",
+   "RC1.T2",
+   "RC2.T1",
+   "RC2.T2",
+   "RC3.T1",
+   "RC3.T2",
+   "RC4.T1",
+   "RC4.T2",
+   "RC5.T1",
+   "RC5.T2",
+   "SCOPE_CH1",
+   "SCOPE_CH2",
+   "SCOPE_CH5",
+   "SCOPE_CH6",
+   "SCOPE_CH9",
+   "SCOPE_CH10",
+   "AWG1",
+   "AWG3",
+   "AWG5"
+  ],
+  "instruments": [
+   "SCOPE_CH1",
+   "SCOPE_CH2",
+   "SCOPE_CH3",
+   "SCOPE_CH4",
+   "SCOPE_CH5",
+   "SCOPE_CH6",
+   "SCOPE_CH7",
+   "SCOPE_CH8",
+   "SCOPE_CH9",
+   "SCOPE_CH10",
+   "SCOPE_CH11",
+   "SCOPE_CH12",
+   "AWG1",
+   "AWG2",
+   "AWG3",
+   "AWG4",
+   "AWG5",
+   "AWG6",
+   "DMM_SMU",
+   "ELOAD",
+   "LOGIC_ANALYZER"
+  ],
+  "name": "Tessera 24-Bay Zoned Matrix (provisional fabric)",
+  "num_analog_buses": 36,
+  "num_bridge_lines": 12,
+  "num_hv_abus": 6,
+  "num_modules": 3,
+  "num_od_buses": 6,
+  "profile_id": "tessera-24",
+  "profiles": [
+   {
+    "id": "rev1",
+    "name": "Rev-1 8-bay proof board (3D + 3A + 2P)"
+   },
+   {
+    "id": "tessera-24",
+    "name": "Tessera 24-bay board (9D + 9A + 6P)"
+   }
+  ],
+  "rc_blocks": [
+   "RC0",
+   "RC1",
+   "RC2",
+   "RC3",
+   "RC4",
+   "RC5"
+  ],
+  "scope_channels": [
+   "SCOPE_CH1",
+   "SCOPE_CH2",
+   "SCOPE_CH3",
+   "SCOPE_CH4",
+   "SCOPE_CH5",
+   "SCOPE_CH6",
+   "SCOPE_CH7",
+   "SCOPE_CH8",
+   "SCOPE_CH9",
+   "SCOPE_CH10",
+   "SCOPE_CH11",
+   "SCOPE_CH12"
+  ],
+  "total_crosspoint_switches": 5364,
+  "zone_bays": {
+   "ANALOG": [
+    "A0",
+    "A1",
+    "A2",
+    "A3",
+    "A4",
+    "A5",
+    "A6",
+    "A7",
+    "A8"
+   ],
+   "DIGITAL": [
+    "D0",
+    "D1",
+    "D2",
+    "D3",
+    "D4",
+    "D5",
+    "D6",
+    "D7",
+    "D8"
+   ],
+   "POWER": [
+    "P0",
+    "P1",
+    "P2",
+    "P3",
+    "P4",
+    "P5"
+   ]
+  }
+ },
+ "net_classes": [
+  "ANALOG_SIGNAL",
+  "AUTO",
+  "DIGITAL_PUSH_PULL",
+  "HV_ANALOG",
+  "MIXED_BRIDGE",
+  "OPEN_DRAIN",
+  "POWER_HIGH_I",
+  "RAIL"
+ ],
+ "presets": [
+  {
+   "description": "Canonical Issue #10 walkthrough: RP2040 + BME280 + OPA172 + RC pair with an intentional 12.0V fault on D1 (3.6V max BME280). Try ENERGIZE to see ERC block it, fix D1 to 3.3V, then energize.",
+   "has_intentional_fault": true,
+   "id": "erc_fault_demo",
+   "name": "Demo: 12V ERC Fault \u2192 Fix \u2192 Energize"
+  },
+  {
+   "description": "Clean OPA172 + PASSIVE_RC_PAIR + AWG1 + SCOPE_CH1: \u00b16V summing/input nodes on CH446Q ABUS, \u00b110V output node auto-routed over an ADG1414 HV_ABUS lane.",
+   "has_intentional_fault": false,
+   "id": "opamp_feedback_lab",
+   "name": "Op-Amp 10\u00d7 Feedback Lab (Analog Zone)"
+  },
+  {
+   "description": "RP2040 + BME280 + SHT40 routed over dedicated SN74CB3Q OD_BUS0/OD_BUS1 plus SPI clock tapped on Logic Analyzer.",
+   "has_intentional_fault": false,
+   "id": "i2c_multi_sensor",
+   "name": "3-Bay I\u00b2C Multi-Sensor Bus (Digital Zone)"
+  },
+  {
+   "description": "Exercises all 3 zones simultaneously: RP2040 + BME280 (Digital), OPA172 + INA180-topology CSA tile INA219_CSA (Analog), TPS5430 Buck + 100m\u03a9 Shunt + ELOAD (Power).",
+   "has_intentional_fault": false,
+   "id": "mixed_signal_buck",
+   "name": "Full 3-Zone Mixed-Signal + 5V Buck Stage"
+  },
+  {
+   "description": "Reference design for the 0.10 import pipeline: 24 V in, 12 V + 5 V bucks, thermocouple (mV path) through a 3-op-amp instrumentation amp, photodiode TIA, ADS1115 + RP2040 fan curve, 25 kHz PWM, and a 1.8 V SHT40 cold-junction sensor. Uses 20 of 24 bays (D5-D8 free). Expected ERC warnings are explained in docs/designs/dual-fan-demo/README.md.",
+   "has_intentional_fault": false,
+   "id": "dual_fan_demo",
+   "name": "Demo: Dual-Fan Thermal + Light PWM Controller (24-bay)"
+  }
+ ],
+ "tiles": [
+  {
+   "amp_channels": 0,
+   "apriltag_id": 101,
+   "description": "Dual-core MCU 2U carrier (primary 8 signal pins + dedicated VDD_DIG/GND pads): I2C on P1-P2, SPI on P3-P5, bridge/GPIO/ADC/PWM on P6-P8",
+   "est_supply_ma": 45.0,
+   "footprint_u": 2,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "RP2040_XIAO",
+   "part_name": "Seeed XIAO RP2040 Carrier",
+   "pins": {
+    "1": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IO",
+      "DIG_OUT",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IO",
+      "DIG_OUT",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCK",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_OUT"
+    },
+    "4": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO",
+      "DIG_IN"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "MOSI",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_OUT"
+    },
+    "5": {
+     "allowed_roles": [
+      "DIG_IN",
+      "DIG_IO",
+      "DIG_OUT"
+     ],
+     "est_current_ma": 1.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "MISO",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "DIG_IN"
+    },
+    "6": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO",
+      "ANALOG_IO"
+     ],
+     "est_current_ma": 2.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "CS_GPIO",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "DIG_OUT"
+    },
+    "7": {
+     "allowed_roles": [
+      "ANALOG_IN",
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 0.5,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "ADC0",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IN"
+    },
+    "8": {
+     "allowed_roles": [
+      "ANALOG_IO",
+      "DIG_OUT",
+      "DIG_IO"
+     ],
+     "est_current_ma": 2.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "PWM_CTRL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IO"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "2U-Proto",
+   "v_supply_max": 3.6,
+   "v_supply_min": 1.8
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 102,
+   "description": "RISC-V Wi-Fi/BLE MCU 2U carrier with dedicated VDD_DIG/GND pads and pure signal P1-P8",
+   "est_supply_ma": 80.0,
+   "footprint_u": 2,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "ESP32C3_MINI",
+   "part_name": "ESP32-C3 Mini Carrier",
+   "pins": {
+    "1": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO"
+     ],
+     "est_current_ma": 4.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "UART_TX",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_OUT"
+    },
+    "4": {
+     "allowed_roles": [
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 1.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "UART_RX",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_IN"
+    },
+    "5": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "DIG_IO"
+     ],
+     "est_current_ma": 2.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SPI_CS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "DIG_OUT"
+    },
+    "6": {
+     "allowed_roles": [
+      "ANALOG_IN",
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 0.5,
+     "max_v": 3.3,
+     "min_v": -0.3,
+     "name": "ADC0",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [
+      "ANALOG_IN",
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 0.5,
+     "max_v": 3.3,
+     "min_v": -0.3,
+     "name": "ADC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IN"
+    },
+    "8": {
+     "allowed_roles": [
+      "ANALOG_IO",
+      "DIG_OUT",
+      "DIG_IO"
+     ],
+     "est_current_ma": 2.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "GPIO_DAC",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IO"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "2U-Proto",
+   "v_supply_max": 3.6,
+   "v_supply_min": 3.0
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 103,
+   "description": "3.3V max I2C/SPI environmental sensor on 1U-Small-IC carrier (dedicated VDD_DIG/GND pads)",
+   "est_supply_ma": 2.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "BME280_I2C",
+   "part_name": "Bosch BME280 Env Sensor",
+   "pins": {
+    "1": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IN",
+      "DIG_IO"
+     ],
+     "est_current_ma": 3.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "I2C SDA or SPI SDI",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [
+      "OPEN_DRAIN",
+      "DIG_IN"
+     ],
+     "est_current_ma": 3.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "I2C SCL or SPI SCK",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "CSB",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_IN"
+    },
+    "4": {
+     "allowed_roles": [
+      "DIG_IN",
+      "DIG_OUT"
+     ],
+     "est_current_ma": 0.1,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDO_ADDR",
+     "notes": "I2C address strap or SPI SDO",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_IN"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "NC"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC3",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "NC"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 3.6,
+   "v_supply_min": 1.8
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 104,
+   "description": "I2C precision temp/humidity sensor with dedicated VDD_DIG/GND pads",
+   "est_supply_ma": 1.5,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "SHT40_I2C",
+   "part_name": "Sensirion SHT40 Temp/Humidity",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 3.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 3.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "NC"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC3",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "NC"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC5",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "NC"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 3.6,
+     "min_v": -0.3,
+     "name": "NC6",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 3.6,
+   "v_supply_min": 1.1
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 105,
+   "description": "Mixed-signal SPI ADC with digital bus on P1-P4 and analog VREF/CH0/CH1 on bridge pins P6-P8",
+   "est_supply_ma": 2.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "MCP3202_SPI_ADC",
+   "part_name": "MCP3202 12-bit SPI ADC",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 0.5,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "CS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "DIG_IN"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.5,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "CLK",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "DIG_IN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.5,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "DIN",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 2.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "DOUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_OUT"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "VREF",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "CH0",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IN"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "CH1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IN"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 5.5,
+   "v_supply_min": 2.7
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 106,
+   "description": "16-bit I2C ADC with analog inputs AIN2/AIN0/AIN1 on Digital bridge pins P6-P8",
+   "est_supply_ma": 1.0,
+   "footprint_u": 2,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "ADS1115_ADC",
+   "part_name": "TI ADS1115 16-bit I2C ADC",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 3.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "SDA",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "OPEN_DRAIN"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 3.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "SCL",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "OPEN_DRAIN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "ADDR",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "DIG_IN"
+    },
+    "4": {
+     "allowed_roles": [
+      "DIG_OUT",
+      "OPEN_DRAIN"
+     ],
+     "est_current_ma": 1.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "ALRT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "DIG_OUT"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "AIN2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "AIN0",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IN"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "AIN1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IN"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VDD_DIG",
+    "GND"
+   ],
+   "preferred_zone": "DIGITAL",
+   "project_tile": "",
+   "tile_type": "2U-Med-IC",
+   "v_supply_max": 5.5,
+   "v_supply_min": 2.0
+  },
+  {
+   "amp_channels": 1,
+   "apriltag_id": 201,
+   "description": "Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads; universal IC tile with an OPAMP1 top header for a loop cell or blade (ADR-003 \u00a74b)",
+   "est_supply_ma": 5.0,
+   "footprint_u": 1,
+   "header_class": "OPAMP1",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "OPA172_OPAMP",
+   "part_name": "TI OPA172 36V 10MHz Op-Amp",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "NC"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "IN_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "IN_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC3",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_OUT"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "NC"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC5",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VPOS",
+    "VNEG",
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 36.0,
+   "v_supply_min": 4.5
+  },
+  {
+   "amp_channels": 2,
+   "apriltag_id": 202,
+   "description": "Single-supply dual general-purpose op-amp with dedicated VPOS/GND pads; OPAMP2 top header",
+   "est_supply_ma": 15.0,
+   "footprint_u": 1,
+   "header_class": "OPAMP2",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "LM358_DUAL_OPAMP",
+   "part_name": "LM358 Dual Op-Amp",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "OUT_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_OUT"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "INA_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "INA_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "INB_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "ANALOG_IN"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "INB_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "OUT_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_OUT"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VPOS",
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 12.0,
+   "v_supply_min": 3.0
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 203,
+   "description": "Analog high-side current sense amplifier (INA180 topology; key INA219_CSA retained for backwards compatibility \u2014 distinct from baseboard I2C INA219 bay telemetry monitors)",
+   "est_supply_ma": 2.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "INA219_CSA",
+   "part_name": "TI INA180 Analog Current Sense Amp (Tile Key: INA219_CSA)",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_OUT"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "NC"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "IN_POS",
+     "notes": "High-CMVR sense input",
+     "overvoltage_tolerant": true,
+     "pin_num": 3,
+     "role": "ANALOG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "IN_NEG",
+     "notes": "High-CMVR sense input",
+     "overvoltage_tolerant": true,
+     "pin_num": 4,
+     "role": "ANALOG_IN"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "REF",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "NC3",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "NC"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VPOS",
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 5.5,
+   "v_supply_min": 2.7
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 204,
+   "description": "2 independent resistors + 2 capacitors on 1U-Passive breakout (+/-15 V rated for HV_ABUS lanes)",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "PASSIVE_RC_PAIR",
+   "part_name": "Dual Discrete R/C Network Tile",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R1_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_IO"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R1_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IO"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R2_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IO"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "R2_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "ANALOG_IO"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C1_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "ANALOG_IO"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C1_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IO"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C2_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IO"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "C2_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IO"
+    }
+   },
+   "positions": [],
+   "power_pads": [],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Passive",
+   "v_supply_max": 15.0,
+   "v_supply_min": 0.0
+  },
+  {
+   "amp_channels": 2,
+   "apriltag_id": 205,
+   "description": "Dual OPA172-class op-amp. Without a top board, channels A and B reach bay pins like the LM358 tile; with a loop cell or blade on its OPAMP2 header, the top board picks what the bay pins carry",
+   "est_supply_ma": 8.0,
+   "footprint_u": 1,
+   "header_class": "OPAMP2",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "OPA2172_DUAL",
+   "part_name": "TI OPA2172 Dual 36V 10MHz Op-Amp (universal, OPAMP2 header)",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "OUT_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_OUT"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INA_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INA_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INB_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "ANALOG_IN"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INB_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "OUT_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_OUT"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VPOS",
+    "VNEG",
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 36.0,
+   "v_supply_min": 4.5
+  },
+  {
+   "amp_channels": 4,
+   "apriltag_id": 206,
+   "description": "Quad OPA172-class op-amp (SOIC-14 fits 18 x 18 mm). All 14 IC pins go up to the OPAMP4 header; the 8 bay pins carry channels A and B without a top board, or whatever the loop cell or blade routes down (a 3-op-amp INA needs only IN+, IN-, REF, OUT)",
+   "est_supply_ma": 12.0,
+   "footprint_u": 1,
+   "header_class": "OPAMP4",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "OPA4172_QUAD",
+   "part_name": "TI OPA4172 Quad 36V 10MHz Op-Amp (universal, OPAMP4 header)",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "OUT_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_OUT"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INA_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IN"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INA_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IN"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INB_POS",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "ANALOG_IN"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.1,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "INB_NEG",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IN"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 10.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "OUT_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_OUT"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VPOS",
+    "VNEG",
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Small-IC",
+   "v_supply_max": 36.0,
+   "v_supply_min": 4.5
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 207,
+   "description": "Four independent two-terminal THT positions in machined-pin sockets; any mix of R, C, L. Supersedes PASSIVE_RC_PAIR (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "PT_Q4",
+   "part_name": "Passive tile PT-Q4 Quad (4 independent socketed positions)",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X1_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_IO"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X1_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IO"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X4_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IO"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X4_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "ANALOG_IO"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X2_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "ANALOG_IO"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X2_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IO"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X3_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IO"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X3_B",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "ANALOG_IO"
+    }
+   },
+   "positions": [
+    [
+     1,
+     2
+    ],
+    [
+     6,
+     5
+    ],
+    [
+     7,
+     8
+    ],
+    [
+     3,
+     4
+    ]
+   ],
+   "power_pads": [],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Passive",
+   "v_supply_max": 15.0,
+   "v_supply_min": 0.0
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 208,
+   "description": "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered to its own pin or the bay GND pad. Dividers with their filter caps, RC low-pass to ground, star networks: the common node stays on the tile and needs no route of its own unless something else uses it (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "PT_S4",
+   "part_name": "Passive tile PT-S4 Strap (4 positions around a common node M)",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X1_B",
+     "notes": "B end of position 1 (jumper: this pin or the GND pad)",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_IO"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X4_B",
+     "notes": "B end of position 4 (jumper: this pin or the GND pad)",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "ANALOG_IO"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X3_B",
+     "notes": "B end of position 3 (jumper: this pin or the GND pad)",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IO"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC5",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "M",
+     "notes": "common node",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IO"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X2_B",
+     "notes": "B end of position 2 (jumper: this pin or the GND pad)",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IO"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC8",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [
+    [
+     1,
+     6
+    ],
+    [
+     7,
+     6
+    ],
+    [
+     3,
+     6
+    ],
+    [
+     2,
+     6
+    ]
+   ],
+   "power_pads": [
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Passive",
+   "v_supply_max": 15.0,
+   "v_supply_min": 0.0
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 209,
+   "description": "Four THT positions, each from a pin to the bay GND pad: filter caps, pull-downs, divider bottoms (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "PT_G4",
+   "part_name": "Passive tile PT-G4 Ground (4 positions to the GND pad)",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X1_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "ANALOG_IO"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC2",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "NC"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X4_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "ANALOG_IO"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC4",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "NC"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC5",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X2_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "ANALOG_IO"
+    },
+    "7": {
+     "allowed_roles": [],
+     "est_current_ma": 5.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "X3_A",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 7,
+     "role": "ANALOG_IO"
+    },
+    "8": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 15.0,
+     "min_v": -15.0,
+     "name": "NC8",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 8,
+     "role": "NC"
+    }
+   },
+   "positions": [
+    [
+     1,
+     0
+    ],
+    [
+     6,
+     0
+    ],
+    [
+     7,
+     0
+    ],
+    [
+     3,
+     0
+    ]
+   ],
+   "power_pads": [
+    "GND"
+   ],
+   "preferred_zone": "ANALOG",
+   "project_tile": "",
+   "tile_type": "1U-Passive",
+   "v_supply_max": 15.0,
+   "v_supply_min": 0.0
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 301,
+   "description": "High-current buck converter IC + diode + bootstrap on 1U-Power carrier (5A/40V contacts on P1-P4); 50 uF bulk + 10 uF ceramic input capacitance",
+   "est_supply_ma": 3000.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 60.0,
+   "part_id": "TPS5430_BUCK",
+   "part_name": "TI TPS5430 3A Buck Converter Stage",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 3000.0,
+     "max_v": 36.0,
+     "min_v": -0.3,
+     "name": "VIN",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "PWR_HIGH_I"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 3000.0,
+     "max_v": 36.0,
+     "min_v": -0.3,
+     "name": "SW_OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "PWR_HIGH_I"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 3000.0,
+     "max_v": 0.3,
+     "min_v": -0.3,
+     "name": "PGND",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "PWR_GND"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 1.0,
+     "max_v": 24.0,
+     "min_v": -0.3,
+     "name": "VOUT_SENSE",
+     "notes": "Output voltage sense for the FB divider (carries no load current)",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "PWR_HIGH_I"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.5,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "ENA",
+     "notes": "",
+     "overvoltage_tolerant": true,
+     "pin_num": 5,
+     "role": "CTRL_FB"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "FB",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "CTRL_FB"
+    }
+   },
+   "positions": [],
+   "power_pads": [
+    "VIN_PWR",
+    "PGND"
+   ],
+   "preferred_zone": "POWER",
+   "project_tile": "",
+   "tile_type": "1U-Power",
+   "v_supply_max": 36.0,
+   "v_supply_min": 5.5
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 302,
+   "description": "Power inductor + output cap carrier for Power Zone (5A/40V contacts on P1-P4)",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "INDUCTOR_10UH",
+   "part_name": "10uH 4A Shielded Power Inductor",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 4000.0,
+     "max_v": 40.0,
+     "min_v": -0.3,
+     "name": "L_IN",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "PWR_HIGH_I"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 4000.0,
+     "max_v": 40.0,
+     "min_v": -0.3,
+     "name": "L_OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "PWR_HIGH_I"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 4000.0,
+     "max_v": 0.3,
+     "min_v": -0.3,
+     "name": "PGND",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "PWR_GND"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 4000.0,
+     "max_v": 40.0,
+     "min_v": -0.3,
+     "name": "C_OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "PWR_HIGH_I"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.0,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "NC1",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 5,
+     "role": "NC"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.5,
+     "max_v": 5.5,
+     "min_v": -0.3,
+     "name": "TEMP_NTC",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 6,
+     "role": "CTRL_FB"
+    }
+   },
+   "positions": [],
+   "power_pads": [],
+   "preferred_zone": "POWER",
+   "project_tile": "",
+   "tile_type": "1U-Power",
+   "v_supply_max": 40.0,
+   "v_supply_min": 0.0
+  },
+  {
+   "amp_channels": 0,
+   "apriltag_id": 303,
+   "description": "Power shunt & load switch carrier with Kelvin sense taps on CTRL_FB P5-P6",
+   "est_supply_ma": 0.0,
+   "footprint_u": 1,
+   "header_class": "",
+   "height_mm": 0.0,
+   "input_cap_uf": 0.0,
+   "part_id": "SHUNT_100MOHM",
+   "part_name": "0.1 Ohm 2W Current Shunt + High-Side FET",
+   "pins": {
+    "1": {
+     "allowed_roles": [],
+     "est_current_ma": 3500.0,
+     "max_v": 36.0,
+     "min_v": -0.3,
+     "name": "I_IN",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 1,
+     "role": "PWR_HIGH_I"
+    },
+    "2": {
+     "allowed_roles": [],
+     "est_current_ma": 3500.0,
+     "max_v": 36.0,
+     "min_v": -0.3,
+     "name": "I_OUT",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 2,
+     "role": "PWR_HIGH_I"
+    },
+    "3": {
+     "allowed_roles": [],
+     "est_current_ma": 3500.0,
+     "max_v": 0.3,
+     "min_v": -0.3,
+     "name": "PGND",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 3,
+     "role": "PWR_GND"
+    },
+    "4": {
+     "allowed_roles": [],
+     "est_current_ma": 3500.0,
+     "max_v": 36.0,
+     "min_v": -0.3,
+     "name": "LOAD_RET",
+     "notes": "",
+     "overvoltage_tolerant": false,
+     "pin_num": 4,
+     "role": "PWR_HIGH_I"
+    },
+    "5": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "KELVIN_P",
+     "notes": "",
+     "overvoltage_tolerant": true,
+     "pin_num": 5,
+     "role": "CTRL_FB"
+    },
+    "6": {
+     "allowed_roles": [],
+     "est_current_ma": 0.2,
+     "max_v": 12.0,
+     "min_v": -0.3,
+     "name": "KELVIN_N",
+     "notes": "",
+     "overvoltage_tolerant": true,
+     "pin_num": 6,
+     "role": "CTRL_FB"
+    }
+   },
+   "positions": [],
+   "power_pads": [],
+   "preferred_zone": "POWER",
+   "project_tile": "",
+   "tile_type": "1U-Power",
+   "v_supply_max": 36.0,
+   "v_supply_min": 0.0
+  }
+ ],
+ "zone_allowed_rails": {
+  "ANALOG": [
+   "VPOS",
+   "VNEG",
+   "GND"
+  ],
+  "DIGITAL": [
+   "VDD_DIG",
+   "GND"
+  ],
+  "POWER": [
+   "VIN_PWR",
+   "VOUT_PWR",
+   "PGND",
+   "LOAD_BUS"
+  ]
+ },
+ "zone_default_ocp_a": {
+  "ANALOG": 0.25,
+  "DIGITAL": 0.5,
+  "POWER": 3.0
+ },
+ "zone_max_ocp_a": {
+  "ANALOG": 0.5,
+  "DIGITAL": 1.0,
+  "POWER": 5.0
+ },
+ "zone_voltage_limits": {
+  "ANALOG": [
+   -15.0,
+   15.0
+  ],
+  "DIGITAL": [
+   -0.3,
+   3.6
+  ],
+  "POWER": [
+   -40.0,
+   40.0
+  ]
+ }
+}
