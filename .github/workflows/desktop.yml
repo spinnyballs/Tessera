@@ -1,0 +1,125 @@
+name: Studio desktop app
+
+# Builds the Tessera Studio desktop installers (issue #69): a Tauri shell around the Studio
+# daemon frozen with PyInstaller, with ngspice bundled on Windows. Each build is smoke-tested
+# end to end (dual-fan preset, ngspice scope lab, import, split, evaluate) before and after
+# installing, on a runner with no ngspice of its own on Windows.
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+    branches: [main]
+    paths:
+      - "studio/**"
+      - "virtual-bench/virtual_bench/**"
+      - "virtual-bench/rtl/*.v"
+      - "docs/designs/dual-fan-demo/**"
+      - ".github/workflows/desktop.yml"
+  workflow_dispatch:
+
+concurrency:
+  group: desktop-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  package:
+    name: package (${{ matrix.name }})
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - name: windows
+            os: windows-latest
+            bundles: nsis
+            backend: studio/desktop/build/backend/tessera-backend/tessera-backend.exe
+            smoke_flags: --require-bundled-ngspice
+          - name: linux
+            os: ubuntu-24.04
+            bundles: deb,appimage
+            backend: studio/desktop/build/backend/tessera-backend/tessera-backend
+            smoke_flags: ""
+    runs-on: ${{ matrix.os }}
+    timeout-minutes: 60
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Set up Node.js 22
+        uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: |
+            studio/web/package-lock.json
+            studio/desktop/package-lock.json
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+
+      - name: Cache Rust build
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: studio/desktop/src-tauri
+
+      - name: Install Linux build deps (WebKitGTK) and ngspice
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y libwebkit2gtk-4.1-dev librsvg2-dev patchelf libayatana-appindicator3-dev libxdo-dev ngspice
+
+      - name: Install Python build deps
+        run: pip install -r studio/backend/requirements.txt numpy networkx "pyinstaller>=6.10" py7zr
+
+      - name: Install web and desktop npm deps
+        run: |
+          npm ci --prefix studio/web
+          npm ci --prefix studio/desktop
+
+      - name: Build web UI, fetch ngspice (Windows), freeze the daemon
+        run: python studio/desktop/scripts/build_backend.py
+
+      - name: Smoke test the frozen daemon
+        run: python studio/desktop/scripts/smoke_test.py ${{ matrix.backend }} ${{ matrix.smoke_flags }}
+
+      - name: Build installers (Tauri)
+        working-directory: studio/desktop
+        # The daemon is already built above: this config merge skips beforeBuildCommand.
+        run: npx tauri build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.prebuilt.conf.json
+
+      - name: Install the Windows installer and smoke test the installed app
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $setup = Get-ChildItem studio/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe | Select-Object -First 1
+          Write-Host "Installing $($setup.Name)"
+          Start-Process -FilePath $setup.FullName -ArgumentList '/S' -Wait
+          if (Get-Command ngspice_con -ErrorAction SilentlyContinue) { throw "runner has its own ngspice; the test would not prove the bundled one" }
+          $exe = Get-ChildItem -Path $env:LOCALAPPDATA -Recurse -Filter tessera-backend.exe -ErrorAction SilentlyContinue |
+            Where-Object { $_.FullName -notlike '*\build\*' } | Select-Object -First 1
+          if (-not $exe) { throw "tessera-backend.exe not found after install" }
+          Write-Host "Installed daemon: $($exe.FullName)"
+          Get-ChildItem (Split-Path (Split-Path $exe.FullName)) | Format-Table Name, Length
+          python studio/desktop/scripts/smoke_test.py $exe.FullName --require-bundled-ngspice
+
+      - name: Install the .deb and smoke test the installed app
+        if: runner.os == 'Linux'
+        run: |
+          sudo apt-get install -y ./studio/desktop/src-tauri/target/release/bundle/deb/*.deb
+          python studio/desktop/scripts/smoke_test.py "/usr/lib/Tessera Studio/backend/tessera-backend"
+
+      - name: Upload installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: tessera-studio-${{ matrix.name }}
+          path: |
+            studio/desktop/src-tauri/target/release/bundle/nsis/*-setup.exe
+            studio/desktop/src-tauri/target/release/bundle/deb/*.deb
+            studio/desktop/src-tauri/target/release/bundle/appimage/*.AppImage
+          if-no-files-found: error

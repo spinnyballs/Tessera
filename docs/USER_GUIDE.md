@@ -113,6 +113,12 @@ These are bench settings. They are saved with the project but never change the c
 
 ## 3. Starting Studio
 
+### The desktop app
+
+Install Tessera Studio from the `tessera-studio-windows` artifact of the latest **Studio desktop app** run on GitHub Actions (run `Tessera Studio_<version>_x64-setup.exe`; SmartScreen asks once because the installer is not signed yet: **More info → Run anyway**). Then start it from the Start menu like any app. It brings its own Python and ngspice, so nothing else needs installing, and closing the window stops everything. Saved projects and reports go to your Downloads folder. Details, Linux packages and how to build it: [`studio/desktop/README.md`](../studio/desktop/README.md).
+
+### From the repository (the launcher)
+
 From the repository folder (on your Windows machine, `C:\Users\spinn\Desktop\Tessera`):
 
 ```bat

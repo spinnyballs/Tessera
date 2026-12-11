@@ -1,0 +1,15 @@
+{
+  "name": "tessera-studio-desktop",
+  "private": true,
+  "version": "0.11.0",
+  "description": "Tessera Studio desktop app: Tauri shell + bundled daemon (issue #69)",
+  "scripts": {
+    "tauri": "tauri",
+    "build": "tauri build",
+    "build:backend": "python scripts/build_backend.py",
+    "dev": "tauri dev"
+  },
+  "devDependencies": {
+    "@tauri-apps/cli": "^2.13.0"
+  }
+}
