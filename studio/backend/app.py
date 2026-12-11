@@ -31,14 +31,18 @@ from .schemas import (
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
+    SimCancelRequest,
     SpiceRunRequest,
     SupplySettingsRequest,
 )
-from .simulated import DeckRunError, SimBusyError, SimulatedBackend
+from .simulated import DeckRunError, SimBusyError, SimCancelledError, SimulatedBackend
 from .ws_hub import WebSocketHub
 
 
 def _translate_error(exc: Exception) -> HTTPException:
+    if isinstance(exc, SimCancelledError):
+        # 409 with a "... cancelled ..." detail; Studio shows it as a note, not an error
+        return HTTPException(status_code=409, detail=str(exc), headers={"X-Tessera-Cancelled": "1"})
     if isinstance(exc, SimBusyError):
         return HTTPException(status_code=409, detail=str(exc))
     if isinstance(exc, RuntimeError) and "interlock" in str(exc).lower():
@@ -233,6 +237,13 @@ def create_app(
     async def export_spice(req: Optional[SpiceExportRequest] = None) -> Dict[str, Any]:
         try:
             return await active_backend.export_spice(req or SpiceExportRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/sim/cancel")
+    async def cancel_sim(req: Optional[SimCancelRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.cancel_sim((req or SimCancelRequest()).job_id)
         except Exception as exc:
             raise _translate_error(exc) from exc
 

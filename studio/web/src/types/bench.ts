@@ -247,6 +247,8 @@ export interface BoardStateSnapshot {
   active_design?: string | null
   sim_busy: boolean
   sim_active_job: string | null
+  /** Long ngspice job in progress (simulate as-is, Δ audit by Sub-CCT, recombine), if any. */
+  sim_job?: SimJob | null
   seated_tiles: Record<string, TileDef>
   bay_rails: Record<string, Record<string, number>>
   bay_ocp_limits: Record<string, Record<string, number>>
@@ -498,4 +500,20 @@ export interface SpiceRunResponse {
   warnings: string[]
   log_tail: string
   captured_at?: string
+}
+
+/** A long ngspice job with live progress and a cancel (issue #67). `done`/`total` count ngspice runs. */
+export interface SimJob {
+  id: string
+  kind: 'deck' | 'evaluate' | 'recombine' | string
+  title: string
+  state: 'running' | 'cancelling' | 'done' | 'cancelled' | 'failed'
+  /** The run in progress, e.g. "whole design" or "S1 matrix". */
+  label: string
+  done: number
+  total: number
+  started_at: string
+  elapsed_s: number
+  step_elapsed_s: number
+  message: string | null
 }

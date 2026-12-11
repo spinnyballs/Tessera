@@ -754,3 +754,75 @@ def test_design_recombine_and_report(board_profile):
     other = _make_client()
     assert other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["recombination"]["verdict"] == rc["verdict"]
     assert client.post("/api/design/partition", json={}).json()["design"]["recombination"] is None
+
+
+# ---------------------------------------------------------------------------
+# Issue #67: progress and cancel for long ngspice jobs
+# ---------------------------------------------------------------------------
+
+SLOW_DECK = "slow rc\nV1 in 0 SIN(0 1 1meg)\nR1 in out 1k\nC1 out 0 1n\n.tran 1n 50m 0 1n\n.end\n"
+
+
+def test_long_run_shows_progress_and_cancels(board_profile):
+    import threading
+    import time
+
+    client = _make_client()
+    assert client.post("/api/sim/cancel", json={}).json()["cancelled"] is False  # nothing running
+    out = {}
+
+    def run():
+        out["res"] = client.post("/api/spice/run", json={"deck_name": "slow.cir", "files": {"slow.cir": SLOW_DECK}})
+
+    th = threading.Thread(target=run)
+    th.start()
+    job = None
+    for _ in range(100):
+        job = client.get("/api/state").json().get("sim_job")
+        if job:
+            break
+        time.sleep(0.05)
+    assert job and job["kind"] == "deck" and job["state"] == "running" and job["total"] == 1
+    assert client.post("/api/sim/cancel", json={"job_id": "someoneelse"}).json()["cancelled"] is False
+    t0 = time.perf_counter()
+    r = client.post("/api/sim/cancel", json={"job_id": job["id"]})
+    assert r.status_code == 200 and r.json()["cancelled"] is True
+    th.join(timeout=15)
+    assert not th.is_alive() and time.perf_counter() - t0 < 5.0
+    res = out["res"]
+    assert res.status_code == 409 and res.headers.get("x-tessera-cancelled") == "1"
+    assert "cancelled" in res.json()["detail"] and "Nothing was changed" in res.json()["detail"]
+    st = client.get("/api/state").json()
+    assert st["sim_busy"] is False and st["sim_job"] is None
+    # the lock is free again: a normal run goes through
+    assert client.post("/api/spice/run", json=_deck_payload()).status_code == 200
+
+
+def test_cancelled_evaluation_keeps_the_previous_result(board_profile):
+    import threading
+    import time
+
+    client = _make_client()
+    client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+                                            "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
+    client.post("/api/design/partition", json={})
+    first = client.post("/api/design/evaluate", json={"analyses": [".tran 1u 1m"]})
+    assert first.status_code == 200, first.text
+    verdict = first.json()["evaluation"]["verdict"]
+    out = {}
+    th = threading.Thread(target=lambda: out.update(
+        res=client.post("/api/design/evaluate", json={"analyses": [".tran 1n 50m 0 1n"]})))
+    th.start()
+    job = None
+    for _ in range(200):
+        job = client.get("/api/state").json().get("sim_job")
+        if job and job["total"] > 1:
+            break
+        time.sleep(0.05)
+    assert job and job["kind"] == "evaluate" and job["label"] == "whole design" and job["done"] == 0
+    client.post("/api/sim/cancel", json={})
+    th.join(timeout=20)
+    assert not th.is_alive() and out["res"].status_code == 409
+    d = client.get("/api/design").json()["design"]
+    assert d["evaluation"]["verdict"] == verdict
+    assert d["evaluation"]["analyses"] == [".tran 1u 1m"]

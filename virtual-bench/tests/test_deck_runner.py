@@ -270,3 +270,36 @@ def test_dual_fan_deck_runs_as_is():
     tran = res["results"][0]
     assert tran["analysis"] == "tran" and tran["points_total"] > 100_000
     assert {"v(v12)", "v(v5)"} <= {v["name"] for v in tran["vectors"]}
+
+
+# ---------------------------------------------------------------------------
+# Issue #67: cancel a long run
+# ---------------------------------------------------------------------------
+
+CANCEL_DECK = "slow rc\nV1 in 0 SIN(0 1 1meg)\nR1 in out 1k\nC1 out 0 1n\n.tran 1n 50m 0 1n\n.end\n"
+
+
+@needs_ngspice
+def test_cancel_stops_ngspice_quickly():
+    import threading
+    import time
+
+    from virtual_bench.deck_runner import DeckCancelled
+
+    flag = threading.Event()
+    threading.Timer(1.0, flag.set).start()
+    t0 = time.perf_counter()
+    with pytest.raises(DeckCancelled):
+        run_deck("slow.cir", {"slow.cir": CANCEL_DECK}, cancel=flag)
+    assert time.perf_counter() - t0 < 4.0  # well within "a few seconds"
+
+
+def test_cancel_before_start_runs_nothing():
+    import threading
+
+    from virtual_bench.deck_runner import DeckCancelled
+
+    flag = threading.Event()
+    flag.set()
+    with pytest.raises(DeckCancelled):
+        run_deck("slow.cir", {"slow.cir": CANCEL_DECK}, cancel=flag)

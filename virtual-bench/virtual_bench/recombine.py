@@ -21,9 +21,9 @@ from __future__ import annotations
 import re
 import time
 from dataclasses import dataclass, field
-from typing import Dict, List, Optional, Sequence, Set, Tuple
+from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
-from .deck_runner import DeckRejected, DeckRunError, run_deck
+from .deck_runner import CancelFlag, DeckRejected, DeckRunError, check_cancel, run_deck
 from .design_ir import _VEC_IN_EXPR, _wrap
 from .design_map import DesignMap
 from .partitioner import Partition
@@ -264,19 +264,29 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
 def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
               whole_measurements: Optional[Dict[str, Optional[float]]] = None,
               analyses: Optional[Sequence[str]] = None, timeout_s: Optional[float] = None,
-              mode: str = "matrix") -> dict:
-    """Run the recombined design and score every ``.meas`` it keeps against the whole design."""
+              mode: str = "matrix", progress: Optional[Callable[[str, int, int], None]] = None,
+              cancel: Optional[CancelFlag] = None) -> dict:
+    """Run the recombined design and score every ``.meas`` it keeps against the whole design.
+
+    ``progress(label, done, total)`` and ``cancel`` work as in ``evaluate_partition``.
+    """
     t0 = time.perf_counter()
     rec = build_recombined_deck(dmap, spec, part, analyses=analyses, mode=mode)
     whole = whole_measurements
     whole_s = None
+    total = 1 if whole is not None else 2
+    say = progress or (lambda _l, _d, _t: None)
     if whole is None:
+        check_cancel(cancel)
+        say("whole design", 0, total)
         text = dmap.design.to_spice() if analyses is None else _with_analyses(dmap, analyses)
-        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s)
+        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s, cancel=cancel)
         whole, whole_s = dict(wres["measurements"]), wres["elapsed_s"]  # type: ignore[arg-type]
     solver_note = None
+    check_cancel(cancel)
+    say("recombined design", total - 1, total)
     try:
-        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s)
+        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s, cancel=cancel)
     except DeckRunError as e:
         if "breakpoint in the past" not in str(e):
             raise DeckRunError(f"The recombined design did not run: {e}") from e
@@ -285,12 +295,14 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         # with project tiles hits this; the same deck runs in ideal mode)
         text = rec.text.replace("\n.end\n", "\n.options trtol=1\n.end\n")
         try:
-            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s)
+            say("recombined design (retry, trtol=1)", total - 1, total)
+            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s, cancel=cancel)
         except (DeckRejected, DeckRunError) as e2:
             raise DeckRunError(f"The recombined design did not run: {e2}") from e2
         solver_note = "ngspice stopped with 'breakpoint in the past'; ran again with .options trtol=1"
     except DeckRejected as e:
         raise DeckRunError(f"The recombined design did not run: {e}") from e
+    say("done", total, total)
     got: Dict[str, Optional[float]] = dict(res["measurements"])  # type: ignore[arg-type]
     rows = []
     for name in rec.meas:

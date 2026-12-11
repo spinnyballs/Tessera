@@ -24,7 +24,7 @@ import sys
 import tempfile
 import time
 from dataclasses import dataclass, field
-from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
+from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tuple
 
 import numpy as np
 
@@ -66,6 +66,22 @@ class DeckRejected(ValueError):
 
 class DeckRunError(RuntimeError):
     """ngspice failed, timed out or hit a resource cap."""
+
+
+class DeckCancelled(Exception):
+    """The user cancelled the run; ngspice was stopped. Deliberately not a DeckRunError, so callers
+    that skip one failed run and carry on (the Sub-CCT evaluation) stop the whole job instead."""
+
+
+class CancelFlag(Protocol):
+    """Anything with ``is_set()``, e.g. ``threading.Event``. Checked between and during ngspice runs."""
+
+    def is_set(self) -> bool: ...
+
+
+def check_cancel(cancel: Optional[CancelFlag]) -> None:
+    if cancel is not None and cancel.is_set():
+        raise DeckCancelled("Cancelled.")
 
 
 @dataclass
@@ -748,13 +764,16 @@ def run_deck(
     interp: bool = False,
     capture: Sequence[str] = (),
     capture_tol: float = 1e-3,
+    cancel: Optional[CancelFlag] = None,
 ) -> Dict[str, object]:
     """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError.
 
     ``capture``: vectors to return at full resolution as compressed PWL points (``captures``:
     name -> ``{"t", "y", "points_total"}`` for a transient, ``{"value"}`` for an operating point).
     ``capture_tol`` is the PWL error allowed, relative to each vector's peak-to-peak swing.
+    ``cancel``: when it is set, ngspice is killed within about half a second and DeckCancelled is raised.
     """
+    check_cancel(cancel)
     validate_bundle(main_name, files)
     info = analyse_deck(main_name, files)
     if not info.analyses:
@@ -811,8 +830,12 @@ def run_deck(
                 **kwargs,  # type: ignore[arg-type]
             )
             reason: Optional[str] = None
+            cancelled = False
             try:
                 while proc.poll() is None:
+                    if cancel is not None and cancel.is_set():
+                        cancelled = True
+                        break
                     elapsed = time.perf_counter() - t0
                     if elapsed > timeout:
                         reason = f"timed out after {timeout:.0f} s (limit TESSERA_SPICE_TIMEOUT_S)"
@@ -829,12 +852,18 @@ def run_deck(
                         if mem is not None and mem > mem_cap:
                             reason = f"used more than {mem_cap / 1048576:.0f} MB of memory (limit TESSERA_SPICE_MAX_MEMORY_MB)"
                             break
-                    time.sleep(0.1 if elapsed < 2 else 0.5)
+                    dt = 0.1 if elapsed < 2 else 0.5
+                    wait = getattr(cancel, "wait", None)
+                    if callable(wait):
+                        wait(dt)  # a threading.Event wakes at once on cancel
+                    else:
+                        time.sleep(dt)
             finally:
                 if proc.poll() is None:
-                    proc.kill()
-                    proc.wait(timeout=10)
+                    _kill(proc)
         elapsed_s = time.perf_counter() - t0
+        if cancelled:
+            raise DeckCancelled(f"Cancelled after {elapsed_s:.0f} s; ngspice was stopped.")
         log = _read_tail(log_path, 2_000_000)
 
         if reason:
@@ -892,6 +921,27 @@ def run_deck(
         "warnings": warnings,
         "log_tail": "\n".join(_clean_log(log).splitlines()[-40:]),
     }
+
+
+def _kill(proc: subprocess.Popen) -> None:
+    """Stop ngspice and wait for it, so the temp folder can be removed (Windows keeps open files locked).
+    On POSIX the run has its own session, so the whole process group goes."""
+    try:
+        if os.name != "nt":
+            import signal
+
+            os.killpg(proc.pid, signal.SIGKILL)
+        else:  # pragma: no cover - Windows: TerminateProcess
+            proc.kill()
+    except (ProcessLookupError, PermissionError, OSError):
+        try:
+            proc.kill()
+        except OSError:
+            pass
+    try:
+        proc.wait(timeout=10)
+    except subprocess.TimeoutExpired:  # pragma: no cover
+        pass
 
 
 def _size(path: str) -> int:

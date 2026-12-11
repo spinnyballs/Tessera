@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { AlertCircle, X } from 'lucide-react'
-import { benchApi, getWebSocketUrl } from './api/client'
+import { benchApi, getWebSocketUrl, isCancelled } from './api/client'
 import { BoardCanvas } from './components/BoardCanvas'
 import { SchematicView } from './components/SchematicView'
 import { EventConsole } from './components/EventConsole'
@@ -22,7 +22,7 @@ import { PARTITIONS_EVENT } from './hooks/usePartitions'
 import { applyProject, buildProject, downloadText, parseProject, partitionsKey } from './lib/project'
 import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
-import type { BoardStateSnapshot, CatalogResponse, EventRecord } from './types/bench'
+import type { BoardStateSnapshot, CatalogResponse, EventRecord, SimJob } from './types/bench'
 import type { DesignView as DesignData } from './types/design'
 
 export default function App() {
@@ -123,6 +123,10 @@ export default function App() {
               if (prev.some((p) => p.id === ev.id)) return prev
               return [...prev, ev].slice(-250)
             })
+          } else if (msg.type === 'sim_job') {
+            const job = msg.payload as SimJob
+            const live = job.state === 'running' || job.state === 'cancelling'
+            setState((prev) => (prev ? { ...prev, sim_job: live ? job : null } : prev))
           } else if (msg.type === 'sim_status') {
             const st = msg.payload as { sim_busy?: boolean; sim_active_job?: string | null }
             if (typeof st.sim_busy === 'boolean') {
@@ -167,7 +171,8 @@ export default function App() {
     try {
       await fn()
     } catch (err) {
-      setErrorBanner(err instanceof Error ? err.message : String(err))
+      // a run the user cancelled is not an error: the event console says it stopped and nothing changed
+      if (!isCancelled(err)) setErrorBanner(err instanceof Error ? err.message : String(err))
     } finally {
       setBusyAction(null)
     }
@@ -531,6 +536,9 @@ export default function App() {
         }
         onRunAudit={runAudit}
         auditRunning={audit.running}
+        onCancelSim={(jobId) => {
+          benchApi.cancelSim(jobId).catch((err) => setErrorBanner(err instanceof Error ? err.message : String(err)))
+        }}
       />
 
       <EventConsole events={events} onClearLocal={() => setEvents([])} />
