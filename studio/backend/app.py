@@ -27,6 +27,7 @@ from .schemas import (
     FuzzerRequest,
     LogicAnalyzerRequest,
     PlaceTileRequest,
+    ProjectTileRegisterRequest,
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
@@ -341,6 +342,35 @@ def create_app(
     async def restore_design(req: DesignRestoreRequest) -> Dict[str, Any]:
         try:
             return await active_backend.restore_design(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    # ADR-003 project tiles: build sheet, registration, check before power
+    @app.get("/api/design/project-tiles")
+    async def project_tiles() -> Dict[str, Any]:
+        try:
+            return await active_backend.project_tiles()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/design/project-tiles/build-sheet")
+    async def build_sheet() -> Dict[str, Any]:
+        try:
+            return await active_backend.build_sheet()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/project-tiles")
+    async def register_project_tile(req: ProjectTileRegisterRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.register_project_tile(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.delete("/api/design/project-tiles/{tile_id}")
+    async def remove_project_tile(tile_id: str) -> Dict[str, Any]:
+        try:
+            return await active_backend.remove_project_tile(tile_id)
         except Exception as exc:
             raise _translate_error(exc) from exc
 

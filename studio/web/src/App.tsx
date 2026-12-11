@@ -369,6 +369,28 @@ export default function App() {
               setDesign((await benchApi.partitionDesign(assign)).design)
             })
           }
+          onProjectTiles={(enabled) =>
+            runAction('project tiles', async () => {
+              setDesign((await benchApi.partitionDesign(undefined, true, enabled)).design)
+            })
+          }
+          onRegisterProjectTile={(group, values, height_mm, board) =>
+            runAction('register project tile', async () => {
+              setDesign((await benchApi.registerProjectTile({ group, values, height_mm, board })).design)
+              setCatalog(await benchApi.getCatalog())
+            })
+          }
+          onRemoveProjectTile={(id) =>
+            runAction('remove project tile', async () => {
+              setDesign((await benchApi.removeProjectTile(id)).design)
+            })
+          }
+          onDownloadBuildSheet={() =>
+            runAction('build sheet', async () => {
+              const r = await benchApi.getBuildSheet()
+              downloadText(r.name, r.markdown)
+            })
+          }
         >
           {design?.partition && (
             <EvaluationPanel

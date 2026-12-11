@@ -32,6 +32,7 @@ from .bench_api import VirtualBench
 from .design_ir import _VEC_IN_EXPR as _VEC
 from .design_ir import ImportIssue
 from .design_map import DesignMap, MappedPart
+from .loop_local import find_loop_groups
 from .pin_maps import TILE_PIN_MAPS
 from .placer import BoundaryPort, Placement, apply_placement, place_parts
 from .spec import BoardSpec
@@ -67,6 +68,8 @@ class SubCct:
     routing: Optional[dict] = None
     erc: Optional[dict] = None
     placement: Optional[Placement] = None
+    #: ADR-003 project tiles on (loops ride on their IC tile) or off (loop parts go through the matrix)
+    loop_local: bool = True
 
     @property
     def name(self) -> str:
@@ -81,6 +84,7 @@ class SubCct:
             "index": self.index, "name": self.name, "refs": list(self.refs), "attached": list(self.attached),
             "bays": dict(self.bays), "ports": [dict(p) for p in self.ports], "fits": self.fits,
             "unplaced": list(self.unplaced), "upstream": list(self.upstream), "routing": self.routing, "erc": self.erc,
+            "loop_local": self.loop_local,
         }
         if placement and self.placement is not None:
             d["placement"] = self.placement.to_dict()
@@ -91,7 +95,7 @@ class SubCct:
         sc = cls(index=int(d["index"]), refs=list(d.get("refs", [])), attached=list(d.get("attached", [])),
                  bays=dict(d.get("bays", {})), ports=[dict(p) for p in d.get("ports", [])], fits=bool(d.get("fits", True)),
                  unplaced=list(d.get("unplaced", [])), upstream=list(d.get("upstream", [])),
-                 routing=d.get("routing"), erc=d.get("erc"))
+                 routing=d.get("routing"), erc=d.get("erc"), loop_local=bool(d.get("loop_local", True)))
         if d.get("placement"):
             sc.placement = Placement.from_dict(d["placement"])
         return sc
@@ -111,6 +115,10 @@ class Partition:
     budget: Dict[str, int] = field(default_factory=dict)
     issues: List[ImportIssue] = field(default_factory=list)
 
+    @property
+    def loop_local(self) -> bool:
+        return all(s.loop_local for s in self.subccts) if self.subccts else True
+
     def subcct(self, index: int) -> Optional[SubCct]:
         return next((s for s in self.subccts if s.index == index), None)
 
@@ -121,6 +129,7 @@ class Partition:
             "boundary_nets": len(self.cut_nets), "ports": len(ports),
             "sim_only_ports": sum(1 for p in ports if p.get("sim_only")),
             "loops": len(self.loops), "cost": round(self.cost, 2), "feasible": self.feasible, "verified": self.verified,
+            "project_tiles": self.loop_local,
         }
 
     def to_dict(self, *, placement: bool = False) -> dict:
@@ -153,8 +162,9 @@ class Partition:
 class _Flow:
     """Units, nets and signal flow of one design map."""
 
-    def __init__(self, dmap: DesignMap) -> None:
+    def __init__(self, dmap: DesignMap, *, loop_local: bool = True) -> None:
         self.dmap = dmap
+        self.loop_local = loop_local
         by_ref = {p.ref: p for p in dmap.parts}
         self.by_ref = by_ref
         # part -> owning placeable part (absorbed parts follow their tile)
@@ -255,6 +265,11 @@ class _Flow:
                 on = {dmap.node_net[nd] for j, nd in enumerate(q.nodes) if j < len(q.directions) and q.directions[j] == "in"}
                 if ends and ends <= on:
                     self.ties.append(([p.ref, q.ref], "Kelvin sense"))
+        # ADR-003: an amplifier loop and its loop-local passives become one project tile
+        for lg in (find_loop_groups(dmap) if loop_local else []):
+            refs = [r for r in lg.amps + lg.passives if r in owner]
+            if len(refs) > 1:
+                self.ties.append((refs, "loop-local (project tile)"))
         for refs, _why in self.ties:
             heads = sorted({self.unit_of[r] for r in refs})
             for h in heads[1:]:
@@ -324,11 +339,12 @@ class _Flow:
 # ---------------------------------------------------------------------------
 
 
-def _fit(dmap: DesignMap, spec: BoardSpec, refs: Sequence[str], cache: Dict[frozenset, Tuple[bool, list]]) -> Tuple[bool, list]:
+def _fit(dmap: DesignMap, spec: BoardSpec, refs: Sequence[str], cache: Dict[frozenset, Tuple[bool, list]], *,
+         loop_local: bool = True) -> Tuple[bool, list]:
     key = frozenset(refs)
     hit = cache.get(key)
     if hit is None:
-        pl = place_parts(dmap, spec, refs)
+        pl = place_parts(dmap, spec, refs, loop_local=loop_local)
         hit = (not pl.unplaced, pl.unplaced)
         cache[key] = hit
     return hit
@@ -404,7 +420,7 @@ def _agglomerate(flow: _Flow, dmap: DesignMap, spec: BoardSpec, cache) -> Tuple[
     members: Dict[int, List[str]] = {i: [h] for i, h in enumerate(heads)}
     refs: Dict[int, List[str]] = {i: list(flow.units[h]) for i, h in enumerate(heads)}
     nets: Dict[int, Set[str]] = {i: flow.unit_nets(h) for i, h in enumerate(heads)}
-    unfit = [h for h in heads if not _fit(dmap, spec, flow.units[h], cache)[0]]
+    unfit = [h for h in heads if not _fit(dmap, spec, flow.units[h], cache, loop_local=flow.loop_local)[0]]
     frozen = {i for i, h in enumerate(heads) if h in unfit}
     blocked: Set[Tuple[int, int]] = set()
     while True:
@@ -424,7 +440,7 @@ def _agglomerate(flow: _Flow, dmap: DesignMap, spec: BoardSpec, cache) -> Tuple[
         cands.sort()
         merged = False
         for _, _, a, b in cands:
-            if _fit(dmap, spec, refs[a] + refs[b], cache)[0]:
+            if _fit(dmap, spec, refs[a] + refs[b], cache, loop_local=flow.loop_local)[0]:
                 members[a] += members.pop(b)
                 refs[a] += refs.pop(b)
                 nets[a] |= nets.pop(b)
@@ -451,7 +467,7 @@ def _refine(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, i
                 if a >= b or a not in group_of.values() or b not in group_of.values():
                     continue
                 trial = {h: (a if gg == b else gg) for h, gg in group_of.items()}
-                if not _fit(dmap, spec, refs_of(a, trial), cache)[0]:
+                if not _fit(dmap, spec, refs_of(a, trial), cache, loop_local=flow.loop_local)[0]:
                     continue
                 c = _cost(flow, spec, trial)
                 if c < best - 1e-9:
@@ -464,7 +480,7 @@ def _refine(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, i
                     continue
                 trial = dict(group_of)
                 trial[h] = dst
-                if not _fit(dmap, spec, refs_of(dst, trial), cache)[0]:
+                if not _fit(dmap, spec, refs_of(dst, trial), cache, loop_local=flow.loop_local)[0]:
                     continue
                 c = _cost(flow, spec, trial)
                 if c < best - 1e-9:
@@ -591,8 +607,8 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
     for g in sorted(renum.values()):
         refs = sorted(r for r, gg in assign.items() if gg == g)
         placeable = [r for r in refs if flow.by_ref[r].cls in PLACEABLE]
-        sc = SubCct(index=g, refs=refs, attached=sorted(attached[g]), ports=ports.get(g, []))
-        pl = place_parts(dmap, spec, placeable + sc.attached, boundary=sc.boundary())
+        sc = SubCct(index=g, refs=refs, attached=sorted(attached[g]), ports=ports.get(g, []), loop_local=flow.loop_local)
+        pl = place_parts(dmap, spec, placeable + sc.attached, boundary=sc.boundary(), loop_local=flow.loop_local)
         sc.placement = pl
         sc.unplaced = list(pl.unplaced)
         sc.fits = not pl.unplaced
@@ -669,9 +685,10 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
                      loops=loops, cost=round(total, 3), feasible=feasible, verified=verify, budget=budget, issues=issues)
 
 
-def partition_design(dmap: DesignMap, spec: BoardSpec, *, verify: bool = True, refine: bool = True) -> Partition:
+def partition_design(dmap: DesignMap, spec: BoardSpec, *, verify: bool = True, refine: bool = True,
+                     loop_local: bool = True) -> Partition:
     """Propose Sub-CCTs for the whole design on the board profile ``spec``."""
-    flow = _Flow(dmap)
+    flow = _Flow(dmap, loop_local=loop_local)
     cache: Dict[frozenset, Tuple[bool, list]] = {}
     issues: List[ImportIssue] = []
     if not flow.placeable:
@@ -680,7 +697,7 @@ def partition_design(dmap: DesignMap, spec: BoardSpec, *, verify: bool = True, r
     group_of, unfit = _agglomerate(flow, dmap, spec, cache)
     for head in unfit:
         refs = flow.units[head]
-        _, why = _fit(dmap, spec, refs, cache)
+        _, why = _fit(dmap, spec, refs, cache, loop_local=flow.loop_local)
         what = "Feedback loop" if len(refs) > 1 else "Part"
         issues.append(ImportIssue(
             "error", f"{what} {', '.join(refs[:8])} does not fit one {spec.profile_id} board on its own: "
@@ -691,13 +708,13 @@ def partition_design(dmap: DesignMap, spec: BoardSpec, *, verify: bool = True, r
 
 
 def check_partition(dmap: DesignMap, spec: BoardSpec, assign: Dict[str, int], *, verify: bool = True,
-                    moved: Iterable[str] = ()) -> Partition:
+                    moved: Iterable[str] = (), loop_local: bool = True) -> Partition:
     """Re-check a manual (per-part) assignment against the same constraints.
 
     A feedback loop, Kelvin pair or RC filter moves as one: if ``moved`` names a part of it, the
     whole group follows that part; otherwise it stays where its first part is.
     """
-    flow = _Flow(dmap)
+    flow = _Flow(dmap, loop_local=loop_local)
     issues: List[ImportIssue] = []
     group_of: Dict[str, int] = {}
     unassigned: List[str] = []

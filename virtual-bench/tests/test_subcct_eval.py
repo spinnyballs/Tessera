@@ -20,6 +20,10 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
 
 
+# The two-stage fixture exercises cutting a design: with ADR-003 project tiles it fits on one Rev-1
+# board, so these tests route its loops through the matrix (project tiles off) to keep the split.
+_MATRIX_LOOPS = {"two_stage_buck.cir": False}
+
 def _has_ngspice() -> bool:
     try:
         _ensure_ngspice()
@@ -34,7 +38,7 @@ needs_ngspice = pytest.mark.skipif(not _has_ngspice(), reason="ngspice not found
 def _setup(path: Path, profile: str):
     dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
     spec = build_board_spec(profile)
-    return dmap, spec, partition_design(dmap, spec)
+    return dmap, spec, partition_design(dmap, spec, loop_local=_MATRIX_LOOPS.get(path.name, True))
 
 
 def test_compressed_pwl_stays_within_tolerance():
@@ -81,7 +85,7 @@ def test_rails_from_another_subcct_are_held_by_the_bench():
     assert rails2 == {"v3v3": "DC 3.3", "v1v8": "DC 1.8"}
     assert not [s for s in build_subcct_deck(dmap, spec, s1, mode="ideal").sources if s["kind"] == "rail"]
     # the 24 V input and the LDO rails feed both halves, so evaluation replays them from the whole run
-    assert set(coupled_rails(dmap, part)) == {"vin24", "v3v3", "v1v8", "avdd"}
+    assert set(coupled_rails(dmap, part)) == {"vin24", "v3v3", "v1v8"}
     replay = build_subcct_deck(dmap, spec, s2, mode="ideal", rails={"v3v3": "PWL(0 0 1m 3.3)"})
     assert "V_RAIL_v3v3 v3v3 0 PWL(0 0 1m 3.3)" in replay.text
 

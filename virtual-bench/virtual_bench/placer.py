@@ -21,13 +21,17 @@ from typing import Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
 from .design_ir import ImportIssue
 from .design_map import DesignMap, ENet, MappedPart
+from .loop_local import LoopGroup, find_loop_groups, matrix_sensitive
 from .pin_maps import TILE_PIN_MAPS
+from .project_tiles import ProjectTileRecord, latest_record, project_tile_def
 from .spec import TILE_LIBRARY, BoardSpec
 
 __all__ = ["Placement", "place_parts", "BoundaryPort", "apply_placement"]
 
-_PAIR_SLOTS = {"R": [(1, 2), (3, 4)], "C": [(5, 6), (7, 8)]}
-_PAIR_TILE = "PASSIVE_RC_PAIR"
+#: THT passive tile range (ADR-003 §2); outside it Studio suggests an SMT tile.
+_THT_RANGE = {"R": (10.0, 10e6), "C": (100e-12, 100e-6)}
+#: Most parts on one PT-S4 strap tile.
+_S4_POSITIONS = 4
 
 
 @dataclass
@@ -52,6 +56,8 @@ class Placement:
     unplaced: List[dict] = field(default_factory=list)
     sim_links: List[dict] = field(default_factory=list)
     issues: List[ImportIssue] = field(default_factory=list)
+    #: ADR-003 project tiles: group key -> {part_id, bay, status, pins: {net: bay pin}, amps, passives}
+    project_tiles: Dict[str, dict] = field(default_factory=dict)
 
     def bays_used(self) -> Dict[str, int]:
         out = {"DIGITAL": 0, "ANALOG": 0, "POWER": 0}
@@ -70,6 +76,7 @@ class Placement:
             "unplaced": list(self.unplaced),
             "sim_links": list(self.sim_links),
             "issues": [i.to_dict() for i in self.issues],
+            "project_tiles": {k: dict(v) for k, v in self.project_tiles.items()},
         }
 
     @classmethod
@@ -86,6 +93,7 @@ class Placement:
             unplaced=list(d.get("unplaced", [])),
             sim_links=list(d.get("sim_links", [])),
             issues=[ImportIssue(**i) for i in d.get("issues", [])],
+            project_tiles={k: dict(v) for k, v in d.get("project_tiles", {}).items()},
         )
 
 
@@ -133,8 +141,16 @@ def place_parts(
     *,
     boundary: Sequence[BoundaryPort] = (),
     use_rc_banks: bool = True,
+    loop_local: bool = True,
+    project_tiles: Optional[Dict[str, ProjectTileRecord]] = None,
 ) -> Placement:
-    """Place the parts ``refs`` (default: every part that needs a bay) and wire their nets."""
+    """Place the parts ``refs`` (default: every part that needs a bay) and wire their nets.
+
+    ``loop_local`` (ADR-003): each amplifier loop becomes one project tile (the universal IC tile
+    plus a loop cell or blade carrying its loop-local passives), so no loop part crosses the matrix.
+    ``project_tiles``: registered records by tile ID (default: the open project's, see
+    :func:`virtual_bench.project_tiles.set_records`); a loop without one gets a *planned* tile.
+    """
     parts = dmap.parts
     by_ref = {p.ref: p for p in parts}
     selected: List[MappedPart] = (
@@ -145,10 +161,33 @@ def place_parts(
     pl = Placement(profile=spec.profile_id, parts=sorted(sel_refs))
     bays = _Bays(spec)
 
+    # ------------------------------------------------------------------ loop groups (ADR-003)
+    loop_groups: List[LoopGroup] = []
+    in_loop: Set[str] = set()
+    if loop_local:
+        for g in find_loop_groups(dmap, sorted(sel_refs)):
+            if not g.feasible:
+                for r in g.passives:
+                    pl.issues.append(ImportIssue(
+                        "warning", f"LOOP_PASSIVE_ROUTED: {r} is inside the {g.key} feedback loop but goes through the "
+                        f"matrix ({g.reason}); expect gain error and possible oscillation on the board.", r))
+                continue
+            loop_groups.append(g)
+            in_loop.update(g.amps)
+            in_loop.update(g.passives)
+    else:
+        for g in find_loop_groups(dmap, sorted(sel_refs)):
+            for r in g.passives:
+                pl.issues.append(ImportIssue(
+                    "warning", f"LOOP_PASSIVE_ROUTED: {r} is inside the {g.key} feedback loop but goes through the "
+                    "matrix (project tiles are off); expect gain error and possible oscillation on the board.", r))
+
     # ------------------------------------------------------------------ tiles
     tiles = [p for p in selected if p.cls == "TILE" and p.tile]
     groups: Dict[str, List[MappedPart]] = {}
     for p in tiles:
+        if p.ref in in_loop:
+            continue
         groups.setdefault(p.tile, []).append(p)  # type: ignore[arg-type]
     instances: List[Tuple[str, List[MappedPart]]] = []
     for pid, ps in groups.items():
@@ -156,6 +195,13 @@ def place_parts(
         ps = sorted(ps, key=lambda p: (p.top_ref, p.ref))
         for i in range(0, len(ps), nch):
             instances.append((pid, ps[i:i + nch]))
+    project_ids: Dict[str, str] = {}
+    for g in loop_groups:
+        rec = latest_record(g, project_tiles)
+        tdef = project_tile_def(dmap, g, rec)
+        project_ids[g.key] = tdef.part_id
+        instances.append((tdef.part_id, [by_ref[a] for a in g.amps]))
+    group_of_pid = {pid: g for g in loop_groups for pid in [project_ids[g.key]]}
     instances.sort(key=lambda it: (-TILE_LIBRARY[it[0]].footprint_u, it[1][0].ref))
     for pid, ps in instances:
         tile = TILE_LIBRARY[pid]
@@ -170,13 +216,32 @@ def place_parts(
         pl.tiles[bay] = pid
         if partner:
             pl.spans[partner] = bay
+        g = group_of_pid.get(pid)
+        if g is not None:
+            rec_status = "registered" if TILE_LIBRARY[pid].project_tile != "planned" else "planned"
+            pl.project_tiles[g.key] = {
+                "part_id": pid, "bay": bay, "status": rec_status, "pins": dict(g.pins), "amps": list(g.amps),
+                "passives": list(g.passives), "base_tile": g.base_tile, "board": g.board, "topology": g.topology,
+            }
+            for k, p in enumerate(ps):
+                pl.sites[p.ref] = {"type": "project", "bay": bay, "channel": 0, "amp": k, "part_id": pid,
+                                   "group": g.key}
+            for r in g.passives:
+                pl.sites[r] = {"type": "loop", "bay": bay, "part_id": pid, "group": g.key,
+                               "layer": g.layers.get(r, 0), "value": by_ref[r].value}
+            pl.issues.append(ImportIssue(
+                "info", f"{g.key}: loop-local parts {', '.join(g.passives)} ride on project tile {pid} in bay {bay} "
+                f"({g.base_tile} + {'blade' if g.board == 'blade' else 'preset loop cell'}); "
+                + ("registered." if rec_status == "registered" else "assemble it from the build sheet and register it."),
+                g.key))
+            continue
         for ch, p in enumerate(ps):
             pl.sites[p.ref] = {"type": "tile", "bay": bay, "channel": ch, "part_id": pid}
 
     # MCU general-purpose pins: signals that leave the digital zone need bridge-capable pins
     for p in tiles:
         site = pl.sites.get(p.ref)
-        if not site or not p.assignment or not p.tile:
+        if not site or not p.assignment or not p.tile or site.get("type") != "tile":
             continue
         pm = TILE_PIN_MAPS[p.tile]
         pool_fns = [f for f in pm.functions(site["channel"]) if f.pool]
@@ -247,13 +312,58 @@ def place_parts(
         pl.sim_links.append({"ref": p.ref, "reason": f"{p.label}: bay {b} reserved for a blank tile (P1.2); "
                                                      "simulated with its model, not wired on the bench"})
 
-    # ------------------------------------------------------------------ passives
-    passives = sorted((p for p in selected if p.cls == "PASSIVE"), key=lambda p: (p.top_ref, p.ref))
+    # ------------------------------------------------------------------ passives (ADR-003 §1-§3)
+    passives = sorted((p for p in selected if p.cls == "PASSIVE" and p.ref not in in_loop),
+                      key=lambda p: (p.top_ref, p.ref))
+    ground_nets = {n.name for n in dmap.nets.values() if n.kind == "ground"}
+    ptile_bays: Dict[str, Dict[str, object]] = {}  # part_id -> list of {"bay", "free": [positions]}
+
+    def ends(p: MappedPart) -> Tuple[str, str]:
+        return dmap.node_net[p.nodes[0]], dmap.node_net[p.nodes[1]]
+
+    def new_ptile(pid: str) -> Optional[str]:
+        b = bays.take_single_prefer_unpaired("ANALOG")
+        if b is None:
+            return None
+        pl.tiles[b] = pid
+        if TILE_LIBRARY[pid].power_pads:
+            pl.rails.setdefault(b, {})["GND"] = 0.0
+        return b
+
+    # 1. dividers: resistors that set a ratio and are small next to a matrix route go on a PT-S4
+    #    strap tile with everything else on their tap node, so the tap stays on the tile
+    sens = matrix_sensitive(dmap, [p.ref for p in passives], in_loop)
+    taken: Set[str] = set()
+    for tap in sorted(set(sens.values())):
+        on_tap = [p for p in passives if p.ref not in taken and len(p.nodes) == 2 and tap in ends(p)
+                  and p.kind in ("R", "C", "L")]
+        if len(on_tap) < 2 or len(on_tap) > _S4_POSITIONS:
+            for p in on_tap:
+                if p.ref in sens:
+                    pl.issues.append(ImportIssue(
+                        "warning", f"PASSIVE_MATRIX_RATIO: {p.ref} ({p.value:g} Ohm) sets a ratio at '{tap}' and is "
+                        f"under 100x the matrix route resistance; expect a few % error.", p.ref))
+            continue
+        b = new_ptile("PT_S4")
+        if b is None:
+            break
+        positions = TILE_LIBRARY["PT_S4"].positions
+        for k, p in enumerate(on_tap):
+            own = positions[k][0]
+            other = [n for n in ends(p) if n != tap][0] if ends(p)[0] != ends(p)[1] else tap
+            pins = [6 if n == tap else (0 if n in ground_nets else own) for n in ends(p)]
+            pl.sites[p.ref] = {"type": "ptile", "bay": b, "part_id": "PT_S4", "position": k + 1, "pins": pins,
+                               "value": p.value, "jumper": "GND" if other in ground_nets else "PIN"}
+            taken.add(p.ref)
+
+    # 2. decade values that tolerate the matrix stay on the RC banks
     free_rc = list(spec.rc_blocks) if use_rc_banks else []
     pending: List[MappedPart] = []
     for p in passives:
+        if p.ref in taken:
+            continue
         placed = False
-        if p.value is not None and p.kind in ("R", "C"):
+        if p.value is not None and p.kind in ("R", "C") and p.ref not in sens:
             for rc in list(free_rc):
                 vals = spec.rc_block_values.get(rc, {})
                 options = vals.get("r_ohms", []) if p.kind == "R" else vals.get("c_farads", [])
@@ -264,27 +374,41 @@ def place_parts(
                     break
         if not placed:
             pending.append(p)
-    pair_bays: List[Dict[str, object]] = []  # {"bay":..., "R": [slots], "C": [slots]}
+
+    # 3. the rest on THT passive tiles: grounded parts on PT-G4, the others on PT-Q4
+    open_tiles: Dict[str, List[Tuple[str, List[int]]]] = {"PT_G4": [], "PT_Q4": []}
     for p in pending:
-        if p.kind not in ("R", "C"):
-            pl.unplaced.append({"ref": p.ref, "reason": "only R and C fit the passive pair tile"})
+        if p.kind not in ("R", "C", "L") or len(p.nodes) != 2:
+            pl.unplaced.append({"ref": p.ref, "reason": "only two-terminal R, C and L fit a passive tile"})
             continue
+        e = ends(p)
+        grounded = [i for i, n in enumerate(e) if n in ground_nets]
+        pid = "PT_G4" if len(grounded) == 1 else "PT_Q4"
         slot = None
-        for pb in pair_bays:
-            free = pb[p.kind]  # type: ignore[index]
+        for bay_id, free in open_tiles[pid]:
             if free:
-                slot = (pb["bay"], free.pop(0))  # type: ignore[union-attr]
+                slot = (bay_id, free.pop(0))
                 break
         if slot is None:
-            b = bays.take_single_prefer_unpaired("ANALOG")
+            b = new_ptile(pid)
             if b is None:
-                pl.unplaced.append({"ref": p.ref, "reason": "no free analog bay for a passive pair tile"})
+                pl.unplaced.append({"ref": p.ref, "reason": "no free analog bay for a passive tile"})
                 continue
-            pl.tiles[b] = _PAIR_TILE
-            pb = {"bay": b, "R": list(_PAIR_SLOTS["R"]), "C": list(_PAIR_SLOTS["C"])}
-            pair_bays.append(pb)
-            slot = (b, pb[p.kind].pop(0))  # type: ignore[union-attr]
-        pl.sites[p.ref] = {"type": "pair", "bay": slot[0], "pins": list(slot[1]), "value": p.value}
+            free = list(range(len(TILE_LIBRARY[pid].positions)))
+            open_tiles[pid].append((b, free))
+            slot = (b, free.pop(0))
+        a_pin, b_pin = TILE_LIBRARY[pid].positions[slot[1]]
+        if pid == "PT_G4":
+            pins = [0 if i in grounded else a_pin for i in range(2)]
+        else:
+            pins = [a_pin, b_pin]
+        pl.sites[p.ref] = {"type": "ptile", "bay": slot[0], "part_id": pid, "position": slot[1] + 1, "pins": pins,
+                           "value": p.value}
+        lo_hi = _THT_RANGE.get(p.kind)
+        if lo_hi and p.value is not None and not (lo_hi[0] <= p.value <= lo_hi[1]):
+            pl.issues.append(ImportIssue(
+                "warning", f"PASSIVE_VALUE_RANGE: {p.ref} = {p.value:g} is outside the socketed THT range "
+                f"({lo_hi[0]:g}-{lo_hi[1]:g}); use an SMT passive tile.", p.ref))
 
     # ------------------------------------------------------------------ rails
     for p in tiles:
@@ -339,10 +463,27 @@ def _pin_endpoint(dmap: DesignMap, pl: Placement, p: MappedPart, i: int) -> Tupl
         if f.target[0] == "pad":
             return None, "pad"
         return (site["bay"], int(f.target[1])), "pin"  # type: ignore[arg-type]
+    if site["type"] in ("project", "loop"):
+        net = dmap.node_net[p.nodes[i]]
+        pt = pl.project_tiles.get(site["group"], {})
+        pin = pt.get("pins", {}).get(net)
+        if pin is not None:
+            return (site["bay"], int(pin)), "pin"
+        if dmap.nets[net].kind in ("ground", "rail"):
+            return None, "pad"
+        if site["type"] == "project" and p.assignment and p.tile:
+            fn = p.assignment.functions[i] if i < len(p.assignment.functions) else None
+            f = TILE_PIN_MAPS[p.tile].fn(fn) if fn else None
+            if f is not None and f.target[0] == "pad":
+                return None, "pad"
+        return None, "internal"
     if site["type"] == "rc_bank":
         return (site["rc"], "T1" if i == 0 else "T2"), "pin"
-    if site["type"] == "pair":
-        return (site["bay"], int(site["pins"][i])), "pin"
+    if site["type"] in ("pair", "ptile"):
+        pin = int(site["pins"][i])
+        if pin == 0:
+            return None, "pad"
+        return (site["bay"], pin), "pin"
     return None, "none"
 
 
@@ -404,7 +545,7 @@ def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[Mapped
                     pass
                 continue
             if p.cls == "TILE" and p.tile:
-                tdef = TILE_LIBRARY[p.tile]
+                tdef = TILE_LIBRARY[pl.sites[p.ref].get("part_id") or p.tile]
                 pin = tdef.pins.get(int(ep[1]))
                 if pin is not None:
                     roles.add(pin.role)
@@ -501,8 +642,11 @@ def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[Mapped
                         pl.issues.append(ImportIssue("warning", f"{e[0]}.P{e[1]} is tied to '{net.name}' ({v:g} V) in the design; "
                                                      "not wired on the bench.", str(e[0])))
                     continue
+        eps = list(dict.fromkeys(tuple(e) for e in eps))
         if len(eps) < 2:
-            if len(eps) == 1:
+            on_one_tile = len({pl.sites.get(p.ref, {}).get("bay") for p, _i in pins_here}) == 1 and all(
+                pl.sites.get(p.ref, {}).get("type") in ("ptile", "loop", "project") for p, _i in pins_here)
+            if len(eps) == 1 and not on_one_tile:
                 pl.sim_links.append({"net": net.name, "reason": "only one bench endpoint (the rest is simulation-only or a blank tile)"})
             continue
         nclass = "OPEN_DRAIN" if roles and roles <= {"OPEN_DRAIN"} else "AUTO"
@@ -545,7 +689,7 @@ def _vmax(dmap: DesignMap, net: ENet, pl: Placement) -> float:
                 if sup:
                     hi = max(hi, max(sup))
             continue
-        if site.get("type") == "tile":
+        if site.get("type") in ("tile", "project"):
             pid = site["part_id"]
             if TILE_LIBRARY[pid].preferred_zone == "POWER":
                 ep, _ = _pin_endpoint(dmap, pl, next(p for p in dmap.parts if p.ref == r), i)

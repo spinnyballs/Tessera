@@ -215,6 +215,23 @@ class DesignPartitionRequest(BaseModel):
 
     assign: Optional[Dict[str, int]] = None
     verify: bool = Field(default=True, description="Route and ERC-check every Sub-CCT")
+    project_tiles: Optional[bool] = Field(
+        default=None,
+        description="ADR-003: put each amplifier loop on one project tile (true, the default) or route its loop "
+        "parts through the matrix (false). Omitted: keep the design's current setting.",
+    )
+
+
+class ProjectTileRegisterRequest(BaseModel):
+    """Register an assembled project tile (ADR-003 §4b): the IC tile and its loop board, latched together."""
+
+    group: str = Field(description="Loop group key from the build sheet (e.g. XINA)")
+    values: Optional[Dict[str, float]] = Field(
+        default=None, description="Part values the tile was built with (ref -> value); omitted parts use the build sheet's"
+    )
+    height_mm: Optional[float] = Field(default=None, ge=0.0, le=300.0)
+    board: Optional[Literal["preset_cell", "blade"]] = None
+    note: str = Field(default="", max_length=500)
 
 
 class DesignEvaluateRequest(BaseModel):

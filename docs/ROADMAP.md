@@ -2,7 +2,7 @@
 
 This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **23 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
 
-Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md). Passive tiles and loop-local passives are proposed in [ADR-003](ADR-003-passive-tiles.md).
+Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md). Passive tiles, loop-local passives and project tiles are decided in [ADR-003](ADR-003-passive-tiles.md) and built in the twin and Studio (0.11).
 
 ADR-001 baseline:
 - **Hardware Baseline (Rev-1.1, proof hardware):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
@@ -110,6 +110,11 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
   - **Bench supply & expected transients (done, outside the staged list):** VIN_PWR is a CV/CC bench supply with a settable current limit (default 5 A, max 10 A) and an optional 1–20 ms soft-start ramp, saved with the project (`POST /api/supply`, Studio **Bench Supply** instrument); it never edits the imported circuit. ENERGIZE runs a power-up model over the Power tiles' input capacitance. A current-limit stretch inside an **expected-transient rule** (target SUPPLY, a net or a bay; max time in CC; time window after energize) is a warning in the Δ audit and event log; anything else trips (`SUPPLY_OCP_TRIP` / `EFUSE_TRIP`) and the bench stays off. E-STOP and the energized interlock are unchanged.
   - **Goal / Exit Criteria:** A fixture design (2-stage analog + buck) imports from SPICE, simulates as-is, splits into Sub-CCTs that each route and pass ERC, and recombines within the Δ audit limits of the original deck, all in SIMULATED mode. The same project drives hardware in P2.4.
   - **Reference design:** [`docs/designs/dual-fan-demo`](designs/dual-fan-demo/README.md), a full-capability demo (24 V → 12 V/5 V bucks, mV thermocouple INA, photodiode TIA, ADS1115 + RP2040 fan curve, 25 kHz PWM, 1.8 V I2C domain). Ships as a self-contained ngspice deck with Δ-audit reference values and as the 24-bay Studio preset `dual_fan_demo`.
+
+- **0.11 — Passive Tiles, Loop-Local Rule & Project Tiles** *(Done — #65; decisions in [ADR-003](ADR-003-passive-tiles.md), PRs #62 and #64)*
+  - **Deliverables:** loop finder (`virtual_bench/loop_local.py`); `PT-Q4`/`PT-S4`/`PT-G4` passive tiles and universal `OPA2172_DUAL`/`OPA4172_QUAD` IC tiles; the placer seats each amplifier loop as one project tile and its loop parts never cross the matrix; project-tile build sheet, registration and the check before ENERGIZE (`virtual_bench/project_tiles.py`, `/api/design/project-tiles`, Studio Design tab **Project tiles** panel).
+  - **Goal / Exit Criteria:** the dual-fan INA reads within 1 % of ideal in matrix mode. *(Met for gain: `+0.8 %`; readings `−1.2 %` to `+0.4 %`, no oscillation, fan 2 runs. Analog bays 11 → 7 on `tessera-24`; the design now fits Rev-1.)*
+  - **Still open:** `avdd` and 12 V ripple on the board, the DC-only loop check (a wrong `Cf` is not caught), passive-tile load sheet and DMM check (ADR-003 §5), switch-selected values (§4a).
 
 ---
 

@@ -70,7 +70,8 @@ def subcct_placement(dmap: DesignMap, spec: BoardSpec, sc: SubCct) -> Placement:
     """The Sub-CCT's placement (from the partition, or placed again after a project reload)."""
     if sc.placement is None:
         placeable = [r for r in sc.refs if dmap.part(r) is not None and dmap.part(r).cls in PLACEABLE]  # type: ignore[union-attr]
-        sc.placement = place_parts(dmap, spec, placeable + list(sc.attached), boundary=sc.boundary())
+        sc.placement = place_parts(dmap, spec, placeable + list(sc.attached), boundary=sc.boundary(),
+                                   loop_local=sc.loop_local)
     return sc.placement
 
 

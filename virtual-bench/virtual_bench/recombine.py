@@ -274,9 +274,22 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         text = dmap.design.to_spice() if analyses is None else _with_analyses(dmap, analyses)
         wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s)
         whole, whole_s = dict(wres["measurements"]), wres["elapsed_s"]  # type: ignore[arg-type]
+    solver_note = None
     try:
         res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s)
-    except (DeckRejected, DeckRunError) as e:
+    except DeckRunError as e:
+        if "breakpoint in the past" not in str(e):
+            raise DeckRunError(f"The recombined design did not run: {e}") from e
+        # ngspice-42 can abort right after the operating point with "breakpoint in the past" on a
+        # large stitched deck; a tighter truncation-error factor gets it through (the dual-fan split
+        # with project tiles hits this; the same deck runs in ideal mode)
+        text = rec.text.replace("\n.end\n", "\n.options trtol=1\n.end\n")
+        try:
+            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s)
+        except (DeckRejected, DeckRunError) as e2:
+            raise DeckRunError(f"The recombined design did not run: {e2}") from e2
+        solver_note = "ngspice stopped with 'breakpoint in the past'; ran again with .options trtol=1"
+    except DeckRejected as e:
         raise DeckRunError(f"The recombined design did not run: {e}") from e
     got: Dict[str, Optional[float]] = dict(res["measurements"])  # type: ignore[arg-type]
     rows = []
@@ -291,7 +304,7 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         "rows": rows, "dropped": rec.dropped, "verdict": _worst([r["verdict"] for r in rows]),
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "elapsed_s": round(time.perf_counter() - t0, 2), "recombined_s": res["elapsed_s"], "whole_s": whole_s,
-        "deck_lines": rec.text.count("\n"),
+        "deck_lines": rec.text.count("\n"), "solver_note": solver_note,
     }
 
 

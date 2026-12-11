@@ -5,6 +5,7 @@ import { PART_CLASSES, PART_CLASS_INFO, type DesignView as Design, type MappedPa
 import { downloadText } from '../lib/project'
 import { profileLabel } from '../lib/board'
 import { PartitionPanel } from './PartitionPanel'
+import { ProjectTilesPanel } from './ProjectTilesPanel'
 
 interface DesignViewProps {
   catalog: CatalogResponse
@@ -21,6 +22,11 @@ interface DesignViewProps {
   onLoadSubcct: (index: number) => void
   onSimulateSubcct: (index: number, mode: 'matrix' | 'ideal') => void
   onDownloadSubcctDeck: (index: number, mode: 'matrix' | 'ideal') => void
+  /** ADR-003 project tiles */
+  onRegisterProjectTile: (group: string, values: Record<string, number>, heightMm: number | undefined, board: 'preset_cell' | 'blade') => void
+  onRemoveProjectTile: (id: string) => void
+  onDownloadBuildSheet: () => void
+  onProjectTiles: (enabled: boolean) => void
   /** Stage 3+ panels (partition, Sub-CCTs, evaluation) render here. */
   children?: React.ReactNode
 }
@@ -57,7 +63,7 @@ function fmtValue(p: MappedPart): string {
  * can be overridden, rail levels can be set, and the whole design (or, from stage 3 on, one
  * Sub-CCT) is placed and wired on the board through the tile pin maps.
  */
-export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, onPartition, onLoadSubcct, onSimulateSubcct, onDownloadSubcctDeck, children }: DesignViewProps) {
+export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, onPartition, onLoadSubcct, onSimulateSubcct, onDownloadSubcctDeck, onRegisterProjectTile, onRemoveProjectTile, onDownloadBuildSheet, onProjectTiles, children }: DesignViewProps) {
   const [filter, setFilter] = useState<PartClass | 'ALL' | 'BENCH'>('BENCH')
   const locked = state.power_enabled || state.estop_latched
 
@@ -188,9 +194,15 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
                       ? site.rc
                       : site.type === 'pair'
                         ? `${site.bay} P${site.pins?.join('-')}`
-                        : site.type === 'blank'
-                          ? `${site.bay} (reserved)`
-                          : ''
+                        : site.type === 'ptile'
+                          ? `${site.bay} ${site.part_id?.replace('_', '-')} #${site.position}`
+                          : site.type === 'project'
+                            ? `${site.bay} ${site.part_id}`
+                            : site.type === 'loop'
+                              ? `${site.bay} on ${site.part_id} (loop board)`
+                              : site.type === 'blank'
+                                ? `${site.bay} (reserved)`
+                                : ''
                   : pl?.unplaced.find((u) => u.ref === p.ref)
                     ? 'did not fit'
                     : ''
@@ -269,6 +281,15 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
           onSimulate={onSimulateSubcct}
           onDownloadDeck={onDownloadSubcctDeck}
           activeIndex={activeSubcct(state.active_design, design.name)}
+        />
+        <ProjectTilesPanel
+          view={design.project_tiles}
+          busy={busy}
+          locked={locked}
+          onRegister={onRegisterProjectTile}
+          onRemove={onRemoveProjectTile}
+          onDownloadSheet={onDownloadBuildSheet}
+          onToggle={onProjectTiles}
         />
         {children}
 

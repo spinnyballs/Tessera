@@ -29,6 +29,13 @@ export interface TileDef {
   est_supply_ma: number
   footprint_u: number
   input_cap_uf?: number
+  /** ADR-003: header class of a universal IC tile (OPAMP1/2/4, INA) */
+  header_class?: string
+  height_mm?: number
+  /** ADR-003 passive tiles: (A pin, B pin) per position, B pin 0 = GND pad */
+  positions?: Array<[number, number]>
+  /** ADR-003 project tiles: the registered ID, or 'planned' before registration; empty for catalog tiles */
+  project_tile?: string
 }
 
 export interface BaySpecInfo {

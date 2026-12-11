@@ -223,6 +223,21 @@ TILE_PIN_MAPS: Dict[str, TilePinMap] = {
         ),
         positional=("IN_POS", "IN_NEG", "V+", "V-", "OUT"),
     ),
+    "OPA2172_DUAL": TilePinMap(
+        part_id="OPA2172_DUAL",
+        match=("opa2172", "opa2171", "opa2192"),
+        channels=(_opamp_channel(3, 2, 1, "a"), _opamp_channel(5, 6, 7, "b")),
+        common=_ANALOG_SUPPLY,
+        positional=("IN_POS", "IN_NEG", "V+", "V-", "OUT"),
+    ),
+    "OPA4172_QUAD": TilePinMap(
+        part_id="OPA4172_QUAD",
+        match=("opa4172", "opa4171", "opa4192"),
+        # standalone, channels A and B reach the bay; C and D only through a loop cell or blade
+        channels=(_opamp_channel(3, 2, 1, "a"), _opamp_channel(5, 6, 7, "b")),
+        common=_ANALOG_SUPPLY,
+        positional=("IN_POS", "IN_NEG", "V+", "V-", "OUT"),
+    ),
     "INA219_CSA": TilePinMap(
         part_id="INA219_CSA",
         match=("ina180", "ina219", "ina181", "ina240"),

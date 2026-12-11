@@ -18,6 +18,10 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
 
 
+# The two-stage fixture exercises cutting a design: with ADR-003 project tiles it fits on one Rev-1
+# board, so these tests route its loops through the matrix (project tiles off) to keep the split.
+_MATRIX_LOOPS = {"two_stage_buck.cir": False}
+
 def _has_ngspice() -> bool:
     try:
         _ensure_ngspice()
@@ -33,7 +37,7 @@ def _setup(path: Path, profile: str):
     design = parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")})
     dmap = map_design(design)
     spec = build_board_spec(profile)
-    return design, dmap, spec, partition_design(dmap, spec)
+    return design, dmap, spec, partition_design(dmap, spec, loop_local=_MATRIX_LOOPS.get(path.name, True))
 
 
 def test_recombined_deck_wires_subccts_at_their_ports():
@@ -56,14 +60,18 @@ def test_off_board_model_outputs_cross_to_the_subccts_that_read_them():
     rec = build_recombined_deck(dmap, spec, part)
     # the fan model lives in S1; its tach output is cabled to the MCU in S2
     assert "tach2" in rec.ports[1] and "tach2" in rec.ports[2]
-    assert {"pwm2", "temp_amp", "v5", "v12", "vin24", "v3v3"} <= set(rec.ports[1]) & set(rec.ports[2])
+    assert {"pwm2", "v5", "v12", "vin24", "v3v3"} <= set(rec.ports[1]) & set(rec.ports[2])
     # one 24 V bench supply model for the stack
-    assert {"Bsup", "VIIN", "RSRC", "RAF"} <= set(rec.deduped[2])
+    assert {"Bsup", "VIIN", "RSRC"} <= set(rec.deduped[2])
     assert rec.text.count("Bsup ") == 1
 
 
 def test_unfit_partition_cannot_be_recombined():
-    _, dmap, spec, part = _setup(DUAL_FAN, "rev1")
+    # with its loops routed through the matrix (project tiles off) the dual-fan does not fit Rev-1
+    design = parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")})
+    dmap = map_design(design)
+    spec = build_board_spec("rev1")
+    part = partition_design(dmap, spec, loop_local=False)
     assert not part.feasible
     with pytest.raises(ValueError, match="does not fit|do\\(es\\) not fit"):
         build_recombined_deck(dmap, spec, part)
