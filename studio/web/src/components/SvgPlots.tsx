@@ -1,5 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { LogicAnalyzerSample } from '../types/bench'
+import { fmtSI, formatTicks, niceTicks } from '../lib/axis'
 
 export interface PlotSeries {
   id: string
@@ -29,18 +30,14 @@ interface LinePlotProps {
   yDomain?: [number, number]
 }
 
-function fmtTick(v: number, logX = false): string {
-  if (logX) {
-    if (v >= 1e6) return `${(v / 1e6).toFixed(v % 1e6 === 0 ? 0 : 1)}M`
-    if (v >= 1e3) return `${(v / 1e3).toFixed(v % 1e3 === 0 ? 0 : 1)}k`
-    return v.toFixed(0)
-  }
-  const av = Math.abs(v)
-  if (av >= 1000) return v.toFixed(0)
-  if (av >= 10) return v.toFixed(1)
-  if (av >= 0.1) return v.toFixed(2)
-  return v.toFixed(3)
+function fmtLogTick(v: number): string {
+  if (v >= 1e6) return `${(v / 1e6).toFixed(v % 1e6 === 0 ? 0 : 1)}M`
+  if (v >= 1e3) return `${(v / 1e3).toFixed(v % 1e3 === 0 ? 0 : 1)}k`
+  return v >= 1 ? v.toFixed(0) : fmtSI(v, 2)
 }
+
+const TICK_FILL = '#a7aba0'
+const AXIS_FILL = '#c4c7bd'
 
 export function LinePlot({
   title,
@@ -55,7 +52,7 @@ export function LinePlot({
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const W = 560
   const H = height
-  const pad = { l: 54, r: 16, t: 18, b: 34 }
+  const pad = { l: 58, r: 16, t: 14, b: 36 }
   const pw = W - pad.l - pad.r
   const ph = H - pad.t - pad.b
 
@@ -74,13 +71,14 @@ export function LinePlot({
     const xMax = Math.max(...allX)
     let yMin = yDomain ? yDomain[0] : Math.min(...allY)
     let yMax = yDomain ? yDomain[1] : Math.max(...allY)
-    if (Math.abs(yMax - yMin) < 1e-9) {
+    if (!yDomain) {
+      // Snap the y range out to round tick values so the top and bottom grid lines carry a label.
+      const t = niceTicks(yMin, yMax, 5)
+      yMin = t.lo
+      yMax = t.hi
+    } else if (yMax - yMin <= 0) {
       yMin -= 1
       yMax += 1
-    } else if (!yDomain) {
-      const m = (yMax - yMin) * 0.08
-      yMin -= m
-      yMax += m
     }
     return { xMin, xMax: xMax === xMin ? xMin + 1 : xMax, yMin, yMax }
   }, [series, refLines, logX, yDomain])
@@ -98,20 +96,27 @@ export function LinePlot({
   const mapY = (y: number): number =>
     pad.t + (1 - (y - bounds.yMin) / Math.max(1e-9, bounds.yMax - bounds.yMin)) * ph
 
-  const yTicks = [0, 0.25, 0.5, 0.75, 1].map(
-    (f) => bounds.yMin + f * (bounds.yMax - bounds.yMin),
-  )
+  const yTicks = useMemo(() => {
+    const t = niceTicks(bounds.yMin, bounds.yMax, 5)
+    const eps = (bounds.yMax - bounds.yMin) * 1e-6
+    const values = t.values.filter((v) => v >= bounds.yMin - eps && v <= bounds.yMax + eps)
+    const labels = formatTicks(values, t.step)
+    return values.map((v, i) => ({ v, label: labels[i] }))
+  }, [bounds])
   const xTicks = useMemo(() => {
     if (logX) {
       const eMin = Math.ceil(Math.log10(Math.max(1e-9, bounds.xMin)))
       const eMax = Math.floor(Math.log10(Math.max(1e-9, bounds.xMax)))
       const arr: number[] = []
       for (let e = eMin; e <= eMax; e++) arr.push(10 ** e)
-      return arr.length > 0 ? arr : [bounds.xMin, bounds.xMax]
+      const vals = arr.length > 0 ? arr : [bounds.xMin, bounds.xMax]
+      return vals.map((v) => ({ v, label: fmtLogTick(v) }))
     }
-    return [0, 0.25, 0.5, 0.75, 1].map(
-      (f) => bounds.xMin + f * (bounds.xMax - bounds.xMin),
-    )
+    const t = niceTicks(bounds.xMin, bounds.xMax, 6)
+    const eps = (bounds.xMax - bounds.xMin) * 1e-6
+    const values = t.values.filter((v) => v >= bounds.xMin - eps && v <= bounds.xMax + eps)
+    const labels = formatTicks(values, t.step)
+    return values.map((v, i) => ({ v, label: labels[i] }))
   }, [bounds, logX])
 
   const primary = series[0]
@@ -157,7 +162,7 @@ export function LinePlot({
       >
         {/* Grid */}
         {yTicks.map((yt, idx) => {
-          const py = mapY(yt)
+          const py = mapY(yt.v)
           return (
             <g key={`yt-${idx}`}>
               <line x1={pad.l} x2={W - pad.r} y1={py} y2={py} stroke="#2a2d28" strokeWidth="1" />
@@ -165,17 +170,18 @@ export function LinePlot({
                 x={pad.l - 6}
                 y={py + 3}
                 textAnchor="end"
-                fill="#696d63"
-                fontSize="9"
+                fill={TICK_FILL}
+                fontSize="10"
                 fontFamily="monospace"
+                data-testid="y-tick"
               >
-                {fmtTick(yt)}
+                {yt.label}
               </text>
             </g>
           )
         })}
         {xTicks.map((xt, idx) => {
-          const px = mapX(xt)
+          const px = mapX(xt.v)
           return (
             <g key={`xt-${idx}`}>
               <line x1={px} x2={px} y1={pad.t} y2={H - pad.b} stroke="#2a2d28" strokeWidth="1" />
@@ -183,11 +189,12 @@ export function LinePlot({
                 x={px}
                 y={H - pad.b + 13}
                 textAnchor="middle"
-                fill="#696d63"
-                fontSize="9"
+                fill={TICK_FILL}
+                fontSize="10"
                 fontFamily="monospace"
+                data-testid="x-tick"
               >
-                {fmtTick(xt, logX)}
+                {xt.label}
               </text>
             </g>
           )
@@ -207,7 +214,7 @@ export function LinePlot({
           x={pad.l + pw / 2}
           y={H - 4}
           textAnchor="middle"
-          fill="#878b80"
+          fill={AXIS_FILL}
           fontSize="10"
           fontFamily="monospace"
         >
@@ -217,8 +224,8 @@ export function LinePlot({
           x={12}
           y={pad.t + ph / 2}
           textAnchor="middle"
-          fill="#878b80"
-          fontSize="9"
+          fill={AXIS_FILL}
+          fontSize="10"
           fontFamily="monospace"
           transform={`rotate(-90 12 ${pad.t + ph / 2})`}
         >
@@ -307,14 +314,14 @@ export function LinePlot({
         {hoverIdx !== null && hoverXVal !== null ? (
           <>
             <span>
-              X = <strong className="text-panel-200">{fmtTick(hoverXVal, logX)}</strong>
+              X = <strong className="text-panel-200">{fmtSI(hoverXVal)}</strong>
             </span>
             <div className="flex items-center gap-3 overflow-hidden">
               {series
                 .filter((s) => hoverIdx < s.ys.length)
                 .map((s) => (
                   <span key={s.id} style={{ color: s.color }}>
-                    {s.label}: {s.ys[hoverIdx].toFixed(3)}
+                    {s.label}: {fmtSI(s.ys[hoverIdx])}
                   </span>
                 ))}
             </div>

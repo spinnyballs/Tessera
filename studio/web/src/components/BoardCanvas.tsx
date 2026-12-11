@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { NumberInput } from './NumberInput'
 import {
   AlertTriangle,
   Cable,
@@ -595,20 +596,18 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                   </option>
                 ))}
               </select>
-              <input
-                type="number"
+              <NumberInput
                 step="0.5"
                 value={draftMaxV}
-                onChange={(e) => setDraftMaxV(Number(e.target.value))}
+                onChange={setDraftMaxV}
                 title="Max Voltage (V)"
                 className="w-16 bg-panel-900 border border-panel-700 rounded px-1.5 py-1 text-[11px] font-mono text-panel-200"
               />
               <span className="text-[11px] text-panel-400">V</span>
-              <input
-                type="number"
+              <NumberInput
                 step="1"
                 value={draftCurrentMa}
-                onChange={(e) => setDraftCurrentMa(Number(e.target.value))}
+                onChange={setDraftCurrentMa}
                 title="Est Current (mA)"
                 className="w-16 bg-panel-900 border border-panel-700 rounded px-1.5 py-1 text-[11px] font-mono text-panel-200"
               />
@@ -1143,16 +1142,15 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                               className="flex-1 accent-signal-400"
                             />
                           )}
-                          <input
-                            type="number"
+                          <NumberInput
                             step="0.1"
                             data-testid={`rail-input-${selectedBay}-${rname}`}
                             disabled={state.power_enabled}
                             value={draft.v}
-                            onChange={(e) =>
+                            onChange={(v) =>
                               setRailDrafts((prev) => ({
                                 ...prev,
-                                [key]: { ...draft, v: Number(e.target.value) },
+                                [key]: { ...draft, v },
                               }))
                             }
                             className="w-20 bg-panel-950 border border-panel-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-panel-100"
@@ -1164,17 +1162,16 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                           {!isGnd ? (
                             <label className="flex items-center gap-1 text-[10px] font-mono text-panel-400">
                               OCP:
-                              <input
-                                type="number"
+                              <NumberInput
                                 min={0.01}
                                 max={maxOcp}
                                 step={0.05}
                                 disabled={state.power_enabled}
                                 value={draft.ocp}
-                                onChange={(e) =>
+                                onChange={(v) =>
                                   setRailDrafts((prev) => ({
                                     ...prev,
-                                    [key]: { ...draft, ocp: Number(e.target.value) },
+                                    [key]: { ...draft, ocp: v },
                                   }))
                                 }
                                 className="w-16 bg-panel-950 border border-panel-700 rounded px-1 py-0.5 text-[11px] text-panel-200"

@@ -2,7 +2,7 @@
 # One-command launcher for Tessera Studio (macOS / Linux).
 # Finds Python 3.10+, then hands off to studio/launch.py, which checks Node.js and
 # ngspice, installs/builds what is missing, starts the daemon and opens the browser.
-# Usage: ./tessera-studio.sh [--port 8000] [--no-browser] [--rebuild] [--check]
+# Usage: ./tessera-studio.sh [--port 8000] [--no-browser] [--rebuild] [--check] [--slow-sim [SECONDS]]
 set -eu
 cd "$(dirname "$0")"
 
