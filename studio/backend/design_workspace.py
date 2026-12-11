@@ -128,7 +128,8 @@ class DesignWorkspace:
         return build_subcct_deck(self.dmap, spec, self._subcct(index), mode=mode, **kw)
 
     def evaluate(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None, subccts: Optional[List[int]] = None,
-                 timeout_s: Optional[float] = None, progress: Optional[Callable[[str], None]] = None) -> Dict[str, Any]:
+                 timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
+                 cancel: Any = None) -> Dict[str, Any]:
         """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5)."""
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
@@ -139,12 +140,13 @@ class DesignWorkspace:
         for i in subccts or []:
             self._subcct(i)
         report = evaluate_partition(self.dmap, spec, self.partition, analyses=analyses, subccts=subccts,
-                                    timeout_s=timeout_s, progress=progress)
+                                    timeout_s=timeout_s, progress=progress, cancel=cancel)
         self.evaluation = report
         return report
 
     def recombine(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None,
-                  timeout_s: Optional[float] = None) -> Dict[str, Any]:
+                  timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
+                  cancel: Any = None) -> Dict[str, Any]:
         """Stitch every Sub-CCT, on its own routed board, back into the whole design and score it (stage 6)."""
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
@@ -157,7 +159,7 @@ class DesignWorkspace:
         if ev and (analyses is None or list(analyses) == list(ev.get("analyses") or [])):
             whole = (ev.get("whole") or {}).get("measurements")
         self.recombination = recombine(self.dmap, spec, self.partition, whole_measurements=whole,
-                                       analyses=analyses, timeout_s=timeout_s)
+                                       analyses=analyses, timeout_s=timeout_s, progress=progress, cancel=cancel)
         return self.recombination
 
     def report(self, spec: BoardSpec) -> str:

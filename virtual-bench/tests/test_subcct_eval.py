@@ -139,3 +139,32 @@ def test_sensor_mcu_replays_simulation_only_data():
     duty = next(r for r in s2["rows"] if r["label"] == "duty_s2")
     assert abs(duty["iso_delta_pct"]) < 3.0
     assert "matrix" not in s2["runs"]
+
+
+@needs_ngspice
+def test_evaluation_reports_progress_and_can_be_cancelled():
+    """Issue #67: one progress call per ngspice run, and a cancel stops the whole job."""
+    import threading
+
+    from virtual_bench.deck_runner import DeckCancelled
+
+    dmap, spec, part = _setup(FIXTURES / "two_stage_buck.cir", "rev1")
+    fits = sum(1 for sc in part.subccts if sc.fits)
+    calls = []
+    evaluate_partition(dmap, spec, part, analyses=[".tran 1u 1m"], progress=lambda *a: calls.append(a))
+    total = 1 + 2 * fits
+    assert [c[1] for c in calls] == list(range(total + 1))
+    assert all(c[2] == total for c in calls)
+    assert calls[0][0] == "whole design" and calls[-1][0] == "done"
+
+    flag = threading.Event()
+    seen = []
+
+    def progress(label, done, total):
+        seen.append(label)
+        if done == 1:  # whole design finished: cancel during the first Sub-CCT run
+            flag.set()
+
+    with pytest.raises(DeckCancelled):
+        evaluate_partition(dmap, spec, part, analyses=[".tran 1u 1m"], progress=progress, cancel=flag)
+    assert len(seen) == 2  # never started a third run

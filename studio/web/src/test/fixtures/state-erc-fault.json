@@ -214,7 +214,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-11T05:38:41.509+00:00"
+   "timestamp": "2026-12-11T05:55:26.542+00:00"
   },
   {
    "data": {
@@ -225,7 +225,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-11T05:38:41.565+00:00"
+   "timestamp": "2026-12-11T05:55:26.654+00:00"
   }
  ],
  "routing": {
@@ -1066,6 +1066,7 @@
  },
  "sim_active_job": null,
  "sim_busy": false,
+ "sim_job": null,
  "supply": {
   "mode": "OFF",
   "power_up": null,

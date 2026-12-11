@@ -34,7 +34,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
-from .deck_runner import DeckRejected, DeckRunError, run_deck
+from .deck_runner import CancelFlag, DeckRejected, DeckRunError, check_cancel, run_deck
 from .design_ir import _VEC_IN_EXPR, Directive, flat_deck
 from .design_map import DesignMap
 from .partitioner import Partition, SubCct
@@ -365,16 +365,31 @@ def evaluate_partition(
     subccts: Optional[Sequence[int]] = None,
     modes: Sequence[str] = ("ideal", "matrix"),
     timeout_s: Optional[float] = None,
-    progress: Optional[Callable[[str], None]] = None,
+    progress: Optional[Callable[[str, int, int], None]] = None,
+    cancel: Optional[CancelFlag] = None,
 ) -> dict:
-    """Run the whole design and every Sub-CCT (isolated and on the board) and score the differences."""
-    say = progress or (lambda _m: None)
+    """Run the whole design and every Sub-CCT (isolated and on the board) and score the differences.
+
+    ``progress(label, done, total)`` is called before each ngspice run (``done`` runs finished so far)
+    and once more with ``done == total`` at the end. ``cancel``: see ``run_deck``; a cancelled
+    evaluation raises DeckCancelled and returns nothing.
+    """
+    wanted = set(subccts) if subccts else None
+    total = 1 + sum(len(modes) for sc in part.subccts if sc.fits and (wanted is None or sc.index in wanted))
+    done = [0]
+
+    def say(label: str) -> None:
+        check_cancel(cancel)
+        if progress is not None:
+            progress(label, done[0], total)
+        done[0] += 1
+
     t_start = time.perf_counter()
     whole = build_whole_deck(dmap, part, analyses=analyses)
     say("whole design")
     try:
         wres = run_deck("whole.cir", {"whole.cir": whole.text}, capture=whole.captures(), signals=whole.captures()[:1] or None,
-                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL)
+                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel)
     except (DeckRejected, DeckRunError) as e:
         raise DeckRunError(f"The whole design did not run with boundary ammeters: {e}") from e
     caps: Dict[str, dict] = wres.get("captures", {})  # type: ignore[assignment]
@@ -387,7 +402,6 @@ def evaluate_partition(
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "subccts": [],
     }
-    wanted = set(subccts) if subccts else None
     reads = _meas_reads(dmap)
     count: Dict[str, int] = {}
     for sc in part.subccts:
@@ -399,8 +413,10 @@ def evaluate_partition(
         if wanted is not None and sc.index not in wanted:
             continue
         report["subccts"].append(_evaluate_one(dmap, spec, sc, whole, caps, wmeas, analyses, modes, timeout_s, say,
-                                               reads, shared, rails))
+                                               reads, shared, rails, cancel))
     report["verdict"] = _worst([s["verdict"] for s in report["subccts"]])
+    if progress is not None:
+        progress("done", total, total)
     report["elapsed_s"] = round(time.perf_counter() - t_start, 2)
     return report
 
@@ -431,7 +447,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                   wmeas: Dict[str, Optional[float]], analyses: Optional[Sequence[str]], modes: Sequence[str],
                   timeout_s: Optional[float], say: Callable[[str], None],
                   reads: Optional[Dict[str, Tuple[Set[str], Set[str]]]] = None, shared: Set[str] = frozenset(),
-                  rails: Optional[Dict[str, List[int]]] = None) -> dict:
+                  rails: Optional[Dict[str, List[int]]] = None, cancel: Optional[CancelFlag] = None) -> dict:
     out: dict = {"index": sc.index, "name": sc.name, "rows": [], "ports": [], "notes": [], "runs": {}}
     if not sc.fits:
         out["verdict"] = "N/A"
@@ -494,7 +510,8 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 probes[p["net"]] = f"v({deck.probe[p['net']].lower()})"
         try:
             res = run_deck(f"{sc.name}_{mode}.cir", {f"{sc.name}_{mode}.cir": deck.text},
-                           capture=list(probes.values()), signals=list(probes.values())[:1] or None, timeout_s=timeout_s)
+                           capture=list(probes.values()), signals=list(probes.values())[:1] or None, timeout_s=timeout_s,
+                           cancel=cancel)
         except (DeckRejected, DeckRunError) as e:
             out["notes"].append(f"{mode} run failed: {str(e).splitlines()[0]}")
             out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}

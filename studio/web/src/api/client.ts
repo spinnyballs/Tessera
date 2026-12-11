@@ -9,6 +9,7 @@ import type {
   OpAmpCaptureResponse,
   PsrrCaptureResponse,
   ScopeMode,
+  SimJob,
   SpiceExportResponse,
   SpiceRunResponse,
   SupplySettings,
@@ -17,6 +18,21 @@ import type { DesignPlaceResponse, DesignView, EvaluationInfo, ProjectTileRecord
 
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
 const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
+
+/** A failed API call. `cancelled` is set when the user cancelled the simulation it was waiting for. */
+export class ApiError extends Error {
+  status: number
+  cancelled: boolean
+  constructor(message: string, status: number, cancelled = false) {
+    super(message)
+    this.status = status
+    this.cancelled = cancelled
+  }
+}
+
+export function isCancelled(err: unknown): boolean {
+  return err instanceof ApiError && err.cancelled
+}
 
 async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const headers: Record<string, string> = {
@@ -33,7 +49,7 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
     } catch {
       // ignore json parse failure
     }
-    throw new Error(detail)
+    throw new ApiError(detail, res.status, res.headers.get('X-Tessera-Cancelled') === '1')
   }
   return (await res.json()) as T
 }
@@ -190,6 +206,11 @@ export const benchApi = {
     apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', {
       method: 'POST',
       body: JSON.stringify({ analyses: analyses ?? null }),
+    }),
+  cancelSim: (jobId?: string) =>
+    apiFetch<{ cancelled: boolean; detail?: string; job?: SimJob }>('/api/sim/cancel', {
+      method: 'POST',
+      body: JSON.stringify({ job_id: jobId ?? null }),
     }),
   getDesignReport: () => apiFetch<{ name: string; markdown: string }>('/api/design/report'),
   loadSubcct: (index: number) => apiFetch<SubCctLoadResponse>(`/api/design/subcct/${index}/load`, { method: 'POST' }),

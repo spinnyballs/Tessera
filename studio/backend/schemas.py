@@ -136,6 +136,8 @@ class BoardStateSnapshot(BaseModel):
     active_design: Optional[str] = None
     sim_busy: bool = False
     sim_active_job: Optional[str] = None
+    #: Long ngspice job in progress: id, kind, title, state, label, done/total runs, elapsed (issue #67)
+    sim_job: Optional[Dict[str, Any]] = None
     seated_tiles: Dict[str, Dict[str, Any]] = Field(default_factory=dict)
     bay_rails: Dict[str, Dict[str, float]] = Field(default_factory=dict)
     bay_ocp_limits: Dict[str, Dict[str, float]] = Field(default_factory=dict)
@@ -267,3 +269,9 @@ class DesignRecombineRequest(BaseModel):
 
 class DesignRestoreRequest(BaseModel):
     workspace: Dict[str, Any]
+
+
+class SimCancelRequest(BaseModel):
+    """Cancel the running simulation job (issue #67)."""
+
+    job_id: Optional[str] = Field(default=None, max_length=32, description="Only cancel this job; default: whatever runs")

@@ -12,8 +12,10 @@ import shutil
 import subprocess
 import sys
 import tempfile
+import threading
 import time
-from typing import Any, Deque, Dict, List, Optional
+import uuid
+from typing import Any, Callable, Deque, Dict, List, Optional, TypeVar
 
 # Ensure virtual-bench package is importable when running from repo root
 _REPO_ROOT = Path(__file__).resolve().parents[2]
@@ -37,7 +39,7 @@ from virtual_bench.fuzzer import (  # noqa: E402
 )
 from virtual_bench.router import LogicalNet, VALID_NET_CLASSES  # noqa: E402
 from virtual_bench.supply import SupplySettings  # noqa: E402
-from virtual_bench.deck_runner import DeckRejected, DeckRunError, run_deck  # noqa: E402,F401
+from virtual_bench.deck_runner import DeckCancelled, DeckRejected, DeckRunError, run_deck  # noqa: E402,F401
 from virtual_bench.spec import (  # noqa: E402
     TILE_LIBRARY,
     ZONE_ALLOWED_RAILS,
@@ -181,6 +183,50 @@ class SimBusyError(RuntimeError):
     """Another simulation holds the sim lock."""
 
 
+class SimCancelledError(RuntimeError):
+    """The user cancelled the running simulation job; nothing was changed."""
+
+
+_T = TypeVar("_T")
+
+
+class SimJob:
+    """One long ngspice job (simulate as-is, evaluation, recombination) with live progress and a cancel flag.
+
+    ``done``/``total`` count ngspice runs; the label names the run in progress. The cancel flag is a
+    ``threading.Event`` the deck runner polls, so ngspice is killed within about half a second.
+    """
+
+    def __init__(self, kind: str, title: str) -> None:
+        self.id = uuid.uuid4().hex[:10]
+        self.kind = kind
+        self.title = title
+        self.state = "running"  # running | cancelling | done | cancelled | failed
+        self.label = "starting"
+        self.done = 0
+        self.total = 1
+        self.started = time.time()
+        self.step_started = self.started
+        self.cancel = threading.Event()
+        self.message: Optional[str] = None
+
+    def payload(self) -> Dict[str, Any]:
+        now = time.time()
+        return {
+            "id": self.id,
+            "kind": self.kind,
+            "title": self.title,
+            "state": self.state,
+            "label": self.label,
+            "done": self.done,
+            "total": self.total,
+            "started_at": datetime.fromtimestamp(self.started, timezone.utc).isoformat(timespec="milliseconds"),
+            "elapsed_s": round(now - self.started, 1),
+            "step_elapsed_s": round(now - self.step_started, 1),
+            "message": self.message,
+        }
+
+
 def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat(timespec="milliseconds")
 
@@ -292,6 +338,8 @@ class SimulatedBackend(BenchBackend):
         self._active_preset: Optional[str] = None
         self._sim_busy: bool = False
         self._sim_active_job: Optional[str] = None
+        #: Long ngspice job in progress (progress + cancel, issue #67), if any.
+        self._sim_job: Optional[SimJob] = None
         #: Imported design pipeline workspace (ADR-002) and what of it is on the board now.
         self._design: Optional[DesignWorkspace] = None
         self._active_design: Optional[str] = None
@@ -357,6 +405,7 @@ class SimulatedBackend(BenchBackend):
             active_design=self._active_design,
             sim_busy=self._sim_busy,
             sim_active_job=self._sim_active_job,
+            sim_job=self._sim_job.payload() if self._sim_job else None,
             seated_tiles=raw["seated_tiles"],
             bay_rails=raw["bay_rails"],
             bay_ocp_limits=raw["bay_ocp_limits"],
@@ -886,6 +935,68 @@ class SimulatedBackend(BenchBackend):
         self._sim_active_job = job
         await self._emit("sim_status", {"sim_busy": busy, "sim_active_job": job})
 
+    async def _run_job(self, kind: str, title: str, job_prefix: str,
+                       fn: Callable[[Callable[[str, int, int], None], threading.Event], _T]) -> _T:
+        """Run ``fn(progress, cancel)`` in a worker thread as a cancellable job. The caller holds the sim lock.
+
+        Progress goes out as ``sim_job`` WebSocket messages (and in the state snapshot, so a page that
+        reloads mid-run picks it up). A cancelled job raises SimCancelledError; ``fn`` must leave the
+        project unchanged in that case (the workspace only stores a result once a run finishes).
+        """
+        job = SimJob(kind, title)
+        self._sim_job = job
+        loop = asyncio.get_running_loop()
+
+        def progress(label: str, done: int, total: int) -> None:
+            job.label, job.done, job.total = label, done, max(total, 1)
+            job.step_started = time.time()
+            status = f"{job_prefix}:{label}" if done < total else job_prefix
+            asyncio.run_coroutine_threadsafe(self._job_progress(job, status), loop)
+
+        await self._set_sim_status(True, job_prefix)
+        await self._emit("sim_job", job.payload())
+        try:
+            result = await asyncio.to_thread(fn, progress, job.cancel)
+        except DeckCancelled as exc:
+            job.state = "cancelled"
+            job.message = f"{title} cancelled after {time.time() - job.started:.0f} s. Nothing was changed."
+            await self._emit("sim_job", job.payload())
+            await self._log_and_broadcast_event("WARN", "ngspice", job.message, {"job": job.id, "kind": kind})
+            raise SimCancelledError(job.message) from exc
+        except Exception as exc:
+            job.state = "failed"
+            job.message = str(exc).splitlines()[0] if str(exc) else type(exc).__name__
+            await self._emit("sim_job", job.payload())
+            raise
+        finally:
+            self._sim_job = None
+            await self._set_sim_status(False, None)
+        job.state, job.done = "done", job.total
+        await self._emit("sim_job", job.payload())
+        return result
+
+    async def _job_progress(self, job: SimJob, status: str) -> None:
+        if self._sim_job is not job or job.state not in ("running", "cancelling"):
+            return
+        self._sim_active_job = status
+        await self._emit("sim_status", {"sim_busy": True, "sim_active_job": status})
+        await self._emit("sim_job", job.payload())
+
+    async def cancel_sim(self, job_id: Optional[str] = None) -> Dict[str, Any]:
+        """Ask the running job to stop. ngspice is killed within about half a second; the request that
+        started the job then fails with SimCancelledError and the project keeps its previous results."""
+        job = self._sim_job
+        if job is None:
+            return {"cancelled": False, "detail": "No simulation is running."}
+        if job_id and job_id != job.id:
+            return {"cancelled": False, "detail": "That simulation has already finished.", "job": job.payload()}
+        if job.state == "running":
+            job.state = "cancelling"
+            job.cancel.set()
+            await self._emit("sim_job", job.payload())
+            await self._log_and_broadcast_event("INFO", "ngspice", f"Cancelling: {job.title}...", {"job": job.id})
+        return {"cancelled": True, "job": job.payload()}
+
     async def capture_scope(self, req: ScopeCaptureRequest) -> Dict[str, Any]:
         async with self._state_lock:
             live_ctx = {
@@ -966,27 +1077,26 @@ class SimulatedBackend(BenchBackend):
             )
         async with self._sim_lock:
             job = f"ngspice:deck:{req.deck_name}"
-            await self._set_sim_status(True, job)
             await self._log_and_broadcast_event(
                 "SIM", "ngspice", f"Simulating imported deck '{req.deck_name}' as it is...", {"deck": req.deck_name}
             )
+
+            def work(progress: Callable[[str, int, int], None], cancel: threading.Event) -> Dict[str, Any]:
+                progress(req.deck_name, 0, 1)
+                out = run_deck(req.deck_name, dict(req.files), signals=req.signals, max_points=req.max_points,
+                               timeout_s=req.timeout_s, cancel=cancel)
+                return out
+
             try:
-                data = await asyncio.to_thread(
-                    run_deck,
-                    req.deck_name,
-                    dict(req.files),
-                    signals=req.signals,
-                    max_points=req.max_points,
-                    timeout_s=req.timeout_s,
-                )
+                data = await self._run_job("deck", f"Simulate as-is: {req.deck_name}", job, work)
+            except SimCancelledError:
+                raise
             except Exception as exc:
                 await self._log_and_broadcast_event(
                     "ERROR", "ngspice", f"Imported deck '{req.deck_name}' did not run: {str(exc).splitlines()[0]}",
                     {"deck": req.deck_name},
                 )
                 raise
-            finally:
-                await self._set_sim_status(False, None)
             data["captured_at"] = _now_iso()
             n_meas = sum(1 for v in data["measurements"].values() if v is not None)
             await self._log_and_broadcast_event(
@@ -1217,28 +1327,24 @@ class SimulatedBackend(BenchBackend):
             raise SimBusyError(
                 f"A simulation is already running ({self._sim_active_job or 'ngspice'}). Wait for it to finish."
             )
-        loop = asyncio.get_running_loop()
-
-        def progress(step: str) -> None:
-            asyncio.run_coroutine_threadsafe(self._set_sim_status(True, f"ngspice:evaluate:{step}"), loop)
-
         async with self._sim_lock:
-            await self._set_sim_status(True, "ngspice:evaluate")
             await self._log_and_broadcast_event(
                 "SIM", "design", f"Evaluating the Sub-CCTs of '{ws.name}' against the whole design...", {"design": ws.name}
             )
             try:
-                report = await asyncio.to_thread(
-                    ws.evaluate, spec, analyses=req.analyses, subccts=req.subccts, timeout_s=req.timeout_s, progress=progress
+                report = await self._run_job(
+                    "evaluate", f"Δ audit of {ws.name}", "ngspice:evaluate",
+                    lambda progress, cancel: ws.evaluate(spec, analyses=req.analyses, subccts=req.subccts,
+                                                         timeout_s=req.timeout_s, progress=progress, cancel=cancel),
                 )
+            except SimCancelledError:
+                raise
             except Exception as exc:
                 await self._log_and_broadcast_event(
                     "ERROR", "design", f"Sub-CCT evaluation of '{ws.name}' failed: {str(exc).splitlines()[0]}",
                     {"design": ws.name},
                 )
                 raise
-            finally:
-                await self._set_sim_status(False, None)
             verdicts = ", ".join(f"{s['name']} {s['verdict']}" for s in report["subccts"])
             await self._log_and_broadcast_event(
                 {"FAIL": "WARN"}.get(report["verdict"], "INFO"),
@@ -1257,19 +1363,22 @@ class SimulatedBackend(BenchBackend):
                 f"A simulation is already running ({self._sim_active_job or 'ngspice'}). Wait for it to finish."
             )
         async with self._sim_lock:
-            await self._set_sim_status(True, "ngspice:recombine")
             await self._log_and_broadcast_event(
                 "SIM", "design", f"Recombining the Sub-CCTs of '{ws.name}' on their boards...", {"design": ws.name}
             )
             try:
-                rc = await asyncio.to_thread(ws.recombine, spec, analyses=req.analyses, timeout_s=req.timeout_s)
+                rc = await self._run_job(
+                    "recombine", f"Recombination of {ws.name}", "ngspice:recombine",
+                    lambda progress, cancel: ws.recombine(spec, analyses=req.analyses, timeout_s=req.timeout_s,
+                                                          progress=progress, cancel=cancel),
+                )
+            except SimCancelledError:
+                raise
             except Exception as exc:
                 await self._log_and_broadcast_event(
                     "ERROR", "design", f"Recombining '{ws.name}' failed: {str(exc).splitlines()[0]}", {"design": ws.name}
                 )
                 raise
-            finally:
-                await self._set_sim_status(False, None)
             await self._log_and_broadcast_event(
                 {"FAIL": "WARN"}.get(rc["verdict"], "INFO"),
                 "design",

@@ -156,6 +156,10 @@ class BenchBackend(ABC):
     async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
+    async def cancel_sim(self, job_id: Optional[str] = None) -> Dict[str, Any]:  # pragma: no cover
+        """Stop the running long simulation job (simulate as-is, evaluation, recombination)."""
+        raise NotImplementedError("This backend cannot cancel simulations.")
+
     async def evaluate_design(self, req: DesignEvaluateRequest) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 

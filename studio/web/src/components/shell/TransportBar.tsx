@@ -1,5 +1,6 @@
 import { Activity, Check, Lock, Power, PowerOff, Route, X } from 'lucide-react'
 import type { BoardStateSnapshot } from '../../types/bench'
+import { SimJobProgress } from './SimJobProgress'
 import { bringUpSteps, energizeBlockReason, isCircuitLocked, type StepState } from '../../lib/safety'
 
 interface TransportBarProps {
@@ -10,6 +11,8 @@ interface TransportBarProps {
   onDeEnergize: () => void
   onRunAudit: () => void
   auditRunning: boolean
+  /** Stop the running ngspice job (simulate as-is, Δ audit by Sub-CCT, recombine). */
+  onCancelSim?: (jobId: string) => void
 }
 
 const STEP_STYLE: Record<StepState, string> = {
@@ -27,7 +30,16 @@ function StepIcon({ state }: { state: StepState }) {
 }
 
 /** Bottom transport: the bring-up sequence plus the controls that advance it. */
-export function TransportBar({ state, busyAction, onRoute, onEnergize, onDeEnergize, onRunAudit, auditRunning }: TransportBarProps) {
+export function TransportBar({
+  state,
+  busyAction,
+  onRoute,
+  onEnergize,
+  onDeEnergize,
+  onRunAudit,
+  auditRunning,
+  onCancelSim,
+}: TransportBarProps) {
   const steps = bringUpSteps(state)
   const live = state?.power_enabled ?? false
   const blockReason = energizeBlockReason(state)
@@ -107,7 +119,9 @@ export function TransportBar({ state, busyAction, onRoute, onEnergize, onDeEnerg
         </button>
       )}
 
-      {state?.sim_busy && (
+      {state?.sim_job && onCancelSim ? (
+        <SimJobProgress job={state.sim_job} onCancel={onCancelSim} />
+      ) : state?.sim_busy && (
         <span className="font-mono text-[11px] text-panel-300 border-l border-panel-800 pl-2.5 whitespace-nowrap">
           {state.sim_active_job ?? 'simulation'} running
         </span>
