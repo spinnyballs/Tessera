@@ -120,4 +120,18 @@ describe('BoardCanvas (floorplan)', () => {
     expect(onDesign).toHaveBeenCalledWith(design)
     expect(be.called('PUT /api/tiles/A0/pin-labels')).toHaveLength(0)
   })
+
+  it('rail voltage field can be cleared and retyped without a stuck 0', async () => {
+    const { be } = setup(fx.empty())
+    be.on('POST /api/rails', () => ({ state: fx.empty() }))
+    await userEvent.click(screen.getByTestId('bay-card-A2'))
+    const input = screen.getAllByTestId(/^rail-input-A2-/).find((el) => !/GND$/.test(el.getAttribute('data-testid')!)) as HTMLInputElement
+    const rail = input.getAttribute('data-testid')!.replace('rail-input-A2-', '')
+    await userEvent.clear(input)
+    expect(input.value).toBe('')
+    await userEvent.type(input, '5')
+    expect(input.value).toBe('5')
+    await userEvent.click(screen.getByTestId(`apply-rail-A2-${rail}`))
+    expect(be.called('POST /api/rails')[0].body).toMatchObject({ bay_id: 'A2', rail_name: rail, voltage_v: 5 })
+  })
 })

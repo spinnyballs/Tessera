@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { NumberInput } from './NumberInput'
 import {
   Activity,
   AlertOctagon,
@@ -305,22 +306,20 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
               <div className="flex items-center gap-2 flex-wrap">
                 <label className="text-xs font-mono text-panel-300 flex items-center gap-1">
                   R_pu:
-                  <input
-                    type="number"
+                  <NumberInput
                     value={i2cPullup}
                     step={100}
-                    onChange={(e) => setI2cPullup(Number(e.target.value))}
+                    onChange={setI2cPullup}
                     className="w-20 bg-panel-900 border border-panel-700 rounded px-2 py-1 text-[13px]"
                   />
                   Ω
                 </label>
                 <label className="text-xs font-mono text-panel-300 flex items-center gap-1">
                   Speed:
-                  <input
-                    type="number"
+                  <NumberInput
                     value={i2cFreqKhz}
                     step={100}
-                    onChange={(e) => setI2cFreqKhz(Number(e.target.value))}
+                    onChange={setI2cFreqKhz}
                     className="w-20 bg-panel-900 border border-panel-700 rounded px-2 py-1 text-[13px]"
                   />
                   kHz
@@ -799,11 +798,10 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                 ].map((f) => (
                   <label key={f.label} className="flex flex-col gap-0.5 text-panel-400">
                     <span>{f.label}</span>
-                    <input
-                      type="number"
+                    <NumberInput
                       step={f.step}
                       value={f.val}
-                      onChange={(e) => f.set(Number(e.target.value))}
+                      onChange={f.set}
                       className="bg-panel-900 border border-panel-700 rounded px-2 py-1 text-panel-100"
                     />
                   </label>

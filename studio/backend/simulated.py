@@ -322,6 +322,19 @@ def _run_iverilog_crossbar_sync(include_yosys: bool = False) -> Dict[str, Any]:
     return result
 
 
+def sim_delay_from_env() -> float:
+    """Seconds to wait before each ngspice run of a long job (``TESSERA_SIM_DELAY_S``, default 0).
+
+    A test aid: on a fast machine a whole evaluation finishes before you can press Cancel, so the
+    launcher's ``--slow-sim`` sets this to stretch every job out. The wait itself is cancellable.
+    """
+    raw = os.environ.get("TESSERA_SIM_DELAY_S", "").strip()
+    try:
+        return min(max(float(raw), 0.0), 60.0) if raw else 0.0
+    except ValueError:
+        return 0.0
+
+
 class SimulatedBackend(BenchBackend):
     """Phase 0 SimulatedBackend wrapping VirtualBench + async ngspice/iverilog execution."""
 
@@ -342,6 +355,8 @@ class SimulatedBackend(BenchBackend):
         self._sim_active_job: Optional[str] = None
         #: Long ngspice job in progress (progress + cancel, issue #67), if any.
         self._sim_job: Optional[SimJob] = None
+        #: Test aid: extra wait before each ngspice run of a long job, so Cancel can be tried (--slow-sim).
+        self.sim_delay_s: float = sim_delay_from_env()
         #: Imported design pipeline workspace (ADR-002) and what of it is on the board now.
         self._design: Optional[DesignWorkspace] = None
         self._active_design: Optional[str] = None
@@ -974,12 +989,23 @@ class SimulatedBackend(BenchBackend):
         job = SimJob(kind, title)
         self._sim_job = job
         loop = asyncio.get_running_loop()
+        delay = self.sim_delay_s
 
         def progress(label: str, done: int, total: int) -> None:
             job.label, job.done, job.total = label, done, max(total, 1)
             job.step_started = time.time()
             status = f"{job_prefix}:{label}" if done < total else job_prefix
             asyncio.run_coroutine_threadsafe(self._job_progress(job, status), loop)
+            # Slow-sim test mode: hold each run back; a cancel during the wait stops the job at once.
+            if delay > 0 and done < total and job.cancel.wait(delay):
+                raise DeckCancelled("Cancelled.")
+
+        if delay > 0:
+            await self._log_and_broadcast_event(
+                "WARN", "ngspice",
+                f"Slow-sim test mode: waiting {delay:g} s before each ngspice run of '{title}'.",
+                {"job": job.id, "sim_delay_s": delay},
+            )
 
         await self._set_sim_status(True, job_prefix)
         await self._emit("sim_job", job.payload())
