@@ -98,6 +98,7 @@ def create_app(
             "status": "ok",
             "backend_mode": active_backend.backend_mode,
             "ws_clients": hub.client_count,
+            "sim_delay_s": getattr(active_backend, "sim_delay_s", 0.0),
             "security": describe(sec),
         }
 

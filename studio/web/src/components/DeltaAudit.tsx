@@ -3,6 +3,7 @@ import { ExternalLink, PanelBottomClose, Play } from 'lucide-react'
 import type { BoardStateSnapshot } from '../types/bench'
 import { scoreAudit, type AuditResult, type Verdict } from '../hooks/useDeltaAudit'
 import { waveformSeconds, type Waveform } from '../lib/importers'
+import { formatTicks, niceTicks } from '../lib/axis'
 
 interface DeltaAuditProps {
   state: BoardStateSnapshot
@@ -24,7 +25,12 @@ const VERDICT_TONE: Record<Verdict, string> = {
 }
 
 const W = 480
-const H = 190
+const H = 200
+/** Plot frame inside the SVG: room on the left for the volt ticks and below for the time ticks. */
+const PAD = { l: 46, r: 16, t: 8, b: 30 }
+const PW = W - PAD.l - PAD.r
+const PH = H - PAD.t - PAD.b
+const TICK = { fill: '#a7aba0', fontSize: 10, fontFamily: 'JetBrains Mono Variable, monospace' }
 
 /** Three-curve comparison (ideal or imported reference, matrix prediction, live silicon) with a Δ scorecard. */
 export function DeltaAudit({ state, result, running, onRun, reference, floating, onToggleFloat }: DeltaAuditProps) {
@@ -40,17 +46,25 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
     if (!c) return null
     const tMax = Math.max(...c.matrix.time_ns, 1)
     const all = [...c.ideal.v_step, ...c.matrix.v_step]
-    const vMin = Math.min(0, ...all)
-    const vMax = Math.max(...all, 1e-9) * 1.08
-    const X = (t: number) => (t / tMax) * W
-    const Y = (v: number) => H - ((v - vMin) / (vMax - vMin)) * H
+    const vt = niceTicks(Math.min(0, ...all), Math.max(...all, 1e-9), 5)
+    const vMin = vt.lo
+    const vMax = vt.hi
+    // Time ticks in seconds so they get an SI prefix (500n, 1.0µ, ...).
+    const tt = niceTicks(0, tMax * 1e-9, 6)
+    const tVals = tt.values.filter((s) => s <= tMax * 1e-9 * (1 + 1e-6))
+    const X = (t: number) => PAD.l + (t / tMax) * PW
+    const Y = (v: number) => PAD.t + PH - ((v - vMin) / (vMax - vMin)) * PH
+    const vLabels = formatTicks(vt.values, vt.step)
+    const tLabels = formatTicks(tVals, tt.step)
+    const yTicks = vt.values.map((v, i) => ({ y: Y(v), label: vLabels[i] }))
+    const xTicks = tVals.map((s, i) => ({ x: X(s * 1e9), label: tLabels[i] }))
     const line = (t: number[], v: number[]) => t.map((ti, i) => `${i ? 'L' : 'M'}${X(ti).toFixed(1)} ${Y(v[i]).toFixed(1)}`).join(' ')
     let ref: string | null = null
     if (reference) {
       const ts = waveformSeconds(reference).map((s) => s * 1e9)
       ref = line(ts, reference.v)
     }
-    return { ideal: line(c.ideal.time_ns, c.ideal.v_step), pred: line(c.matrix.time_ns, c.matrix.v_step), ref, tMax, vMax }
+    return { ideal: line(c.ideal.time_ns, c.ideal.v_step), pred: line(c.matrix.time_ns, c.matrix.v_step), ref, yTicks, xTicks }
   }, [c, reference])
 
   const curveButton = (id: CurveId, label: string, color: string, dash?: string, disabled = false) => (
@@ -124,13 +138,45 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
             {curveButton('live', 'Live silicon', '#f2f3ef', undefined, !liveAvailable)}
           </div>
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto readout rounded" role="img" aria-label="Step response comparison">
-            {[0.25, 0.5, 0.75].map((f) => (
-              <line key={f} x1={0} x2={W} y1={H * f} y2={H * f} stroke="#222420" />
+            <defs>
+              <clipPath id="delta-plot-frame">
+                <rect x={PAD.l} y={PAD.t} width={PW} height={PH} />
+              </clipPath>
+            </defs>
+            {paths.yTicks.map((t) => (
+              <g key={`y${t.label}`}>
+                <line x1={PAD.l} x2={W - PAD.r} y1={t.y} y2={t.y} stroke="#2a2d28" />
+                <text x={PAD.l - 5} y={t.y + 3} textAnchor="end" data-testid="delta-y-tick" {...TICK}>
+                  {t.label}
+                </text>
+              </g>
             ))}
-            {!hidden.ideal && <path d={paths.ref ?? paths.ideal} fill="none" stroke="#a7aba0" strokeWidth="1.5" strokeDasharray="4 3" />}
-            {!hidden.pred && <path d={paths.pred} fill="none" stroke="#4fb3da" strokeWidth="2" />}
-            <text x={4} y={12} fill="#878b80" fontSize="9" fontFamily="JetBrains Mono Variable, monospace">{paths.vMax.toFixed(2)} V</text>
-            <text x={W - 4} y={H - 4} fill="#878b80" fontSize="9" textAnchor="end" fontFamily="JetBrains Mono Variable, monospace">{paths.tMax.toFixed(0)} ns</text>
+            {paths.xTicks.map((t) => (
+              <g key={`x${t.label}`}>
+                <line x1={t.x} x2={t.x} y1={PAD.t} y2={PAD.t + PH} stroke="#2a2d28" />
+                <text x={t.x} y={PAD.t + PH + 12} textAnchor="middle" {...TICK}>
+                  {t.label}
+                </text>
+              </g>
+            ))}
+            <rect x={PAD.l} y={PAD.t} width={PW} height={PH} fill="none" stroke="#3b3e38" />
+            <text x={PAD.l + PW / 2} y={H - 3} textAnchor="middle" {...TICK} fill="#c4c7bd">
+              time (s)
+            </text>
+            <text
+              x={10}
+              y={PAD.t + PH / 2}
+              textAnchor="middle"
+              {...TICK}
+              fill="#c4c7bd"
+              transform={`rotate(-90 10 ${PAD.t + PH / 2})`}
+            >
+              V_out (V)
+            </text>
+            <g clipPath="url(#delta-plot-frame)">
+              {!hidden.ideal && <path d={paths.ref ?? paths.ideal} fill="none" stroke="#a7aba0" strokeWidth="1.5" strokeDasharray="4 3" />}
+              {!hidden.pred && <path d={paths.pred} fill="none" stroke="#4fb3da" strokeWidth="2" />}
+            </g>
           </svg>
           <table className="w-full font-mono text-[11.5px]" data-testid="delta-scorecard">
             <thead>

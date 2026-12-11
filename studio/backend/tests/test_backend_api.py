@@ -826,3 +826,39 @@ def test_cancelled_evaluation_keeps_the_previous_result(board_profile):
     d = client.get("/api/design").json()["design"]
     assert d["evaluation"]["verdict"] == verdict
     assert d["evaluation"]["analyses"] == [".tran 1u 1m"]
+
+
+def test_slow_sim_mode_lets_a_quick_run_be_cancelled(board_profile, monkeypatch):
+    """--slow-sim (TESSERA_SIM_DELAY_S) holds each run back so Cancel can be tried on a fast machine."""
+    import threading
+    import time
+
+    from studio.backend.simulated import sim_delay_from_env
+
+    for raw, want in (("", 0.0), ("abc", 0.0), ("-2", 0.0), ("2.5", 2.5), ("999", 60.0)):
+        monkeypatch.setenv("TESSERA_SIM_DELAY_S", raw)
+        assert sim_delay_from_env() == want
+    monkeypatch.setenv("TESSERA_SIM_DELAY_S", "30")
+    client = _make_client()
+    assert client.get("/api/health").json()["sim_delay_s"] == 30.0
+    out = {}
+    th = threading.Thread(target=lambda: out.update(res=client.post("/api/spice/run", json=_deck_payload())))
+    th.start()
+    job = None
+    for _ in range(100):
+        job = client.get("/api/state").json().get("sim_job")
+        if job:
+            break
+        time.sleep(0.05)
+    assert job and job["state"] == "running"
+    time.sleep(0.3)
+    assert th.is_alive()  # a deck that normally takes well under a second is still waiting
+    t0 = time.perf_counter()
+    assert client.post("/api/sim/cancel", json={}).json()["cancelled"] is True
+    th.join(timeout=10)
+    assert not th.is_alive() and time.perf_counter() - t0 < 3.0
+    assert out["res"].status_code == 409 and out["res"].headers.get("x-tessera-cancelled") == "1"
+    events = [e["message"] for e in client.get("/api/events").json()["events"]]
+    assert any("Slow-sim test mode" in m for m in events)
+    monkeypatch.delenv("TESSERA_SIM_DELAY_S")
+    assert _make_client().get("/api/health").json()["sim_delay_s"] == 0.0

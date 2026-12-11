@@ -90,7 +90,7 @@ cd ..
 ./tessera-studio.sh          # Windows: tessera-studio.bat (or double-click it)
 ```
 
-The launcher checks for Python 3.10+, Node.js 20+ and ngspice (a missing ngspice or iverilog only warns, since only the instruments need them), creates `.venv` and installs the backend dependencies on first run, runs `npm ci` and rebuilds the web UI whenever `studio/web` sources are newer than the build, starts the daemon on port 8000, and opens Studio in your browser. Press Ctrl+C to stop it. Options: `--port N`, `--no-browser`, `--rebuild` (force a web build) and `--check` (set up only). Running it again while Studio is up just opens the browser. Manual steps and dev mode (hot reload) are in [studio/README.md](studio/README.md).
+The launcher checks for Python 3.10+, Node.js 20+ and ngspice (a missing ngspice or iverilog only warns, since only the instruments need them), creates `.venv` and installs the backend dependencies on first run, runs `npm ci` and rebuilds the web UI whenever `studio/web` sources are newer than the build, starts the daemon on port 8000, and opens Studio in your browser. Press Ctrl+C to stop it. Options: `--port N`, `--no-browser`, `--rebuild` (force a web build) and `--check` (set up only), plus `--slow-sim` (a test aid that slows long simulations down so Cancel can be tried). Running it again while Studio is up just opens the browser. Manual steps and dev mode (hot reload) are in [studio/README.md](studio/README.md).
 
 New to Studio? Start with the plain-language **[Studio user guide](docs/USER_GUIDE.md)** (concepts, step-by-step walkthroughs, glossary) and its [demo video](docs/user-guide/tessera-studio-demo.mp4).
 

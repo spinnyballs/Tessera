@@ -2,7 +2,7 @@
 rem One-command launcher for Tessera Studio (Windows).
 rem Finds Python 3.10+, then hands off to studio\launch.py, which checks Node.js and
 rem ngspice, installs/builds what is missing, starts the daemon and opens the browser.
-rem Usage: tessera-studio.bat [--port 8000] [--no-browser] [--rebuild] [--check]
+rem Usage: tessera-studio.bat [--port 8000] [--no-browser] [--rebuild] [--check] [--slow-sim [SECONDS]]
 setlocal
 cd /d "%~dp0"
 

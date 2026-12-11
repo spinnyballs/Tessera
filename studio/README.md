@@ -38,7 +38,7 @@ Both wrappers find Python 3.10+ and run [`studio/launch.py`](launch.py), which:
 - starts the daemon on `http://127.0.0.1:8000`, which serves the built UI on the same origin, so the locked CORS allowlist needs no change,
 - opens the browser, and stops the daemon cleanly on Ctrl+C or when the terminal closes.
 
-Options: `--port N` (adds that port to `TESSERA_ALLOWED_ORIGINS` unless you set it yourself), `--no-browser`, `--rebuild`, `--check` (set up only, don't start). `TESSERA_BOARD_PROFILE` and the other daemon env vars pass straight through. If Studio is already running on the port, the launcher just opens the browser; if another program holds the port, it says so and exits. On Windows, cmd may ask "Terminate batch job (Y/N)?" after Ctrl+C; either answer is fine, the daemon is already stopped.
+Options: `--port N` (adds that port to `TESSERA_ALLOWED_ORIGINS` unless you set it yourself), `--no-browser`, `--rebuild`, `--check` (set up only, don't start). `--slow-sim [SECONDS]` is a test aid: every ngspice run of a long job (simulate as-is, evaluate, recombine) waits SECONDS first (default 3, max 60; env `TESSERA_SIM_DELAY_S`), so you can try Cancel on a fast machine; the event log says when it is on. `TESSERA_BOARD_PROFILE` and the other daemon env vars pass straight through. If Studio is already running on the port, the launcher just opens the browser; if another program holds the port, it says so and exits. On Windows, cmd may ask "Terminate batch job (Y/N)?" after Ctrl+C; either answer is fine, the daemon is already stopped.
 
 The manual steps below are what the launcher automates.
 

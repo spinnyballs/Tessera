@@ -214,12 +214,14 @@ def _interrupt(signum: int, _frame: object) -> None:
     raise KeyboardInterrupt
 
 
-def run_daemon(py: Path, port: int, browser: bool) -> int:
+def run_daemon(py: Path, port: int, browser: bool, slow_sim: Optional[float] = None) -> int:
     url = f"http://{HOST}:{port}"
     if port_in_use(port):
         info = health(port)
         if info and info.get("status") == "ok":
             say(f"Studio is already running on port {port}.")
+            if slow_sim:
+                say("--slow-sim only applies to a fresh start: stop the running Studio (Ctrl+C) and launch again.")
             open_browser(url, browser)
             return 0
         fail(f"Port {port} is in use by another program. Close it, or pick another port with --port.")
@@ -230,6 +232,9 @@ def run_daemon(py: Path, port: int, browser: bool) -> int:
         env["TESSERA_ALLOWED_ORIGINS"] = ",".join(
             [f"http://127.0.0.1:{port}", f"http://localhost:{port}", "http://127.0.0.1:5173", "http://localhost:5173"]
         )
+    if slow_sim:
+        env["TESSERA_SIM_DELAY_S"] = f"{slow_sim:g}"
+        say(f"Slow-sim test mode: every ngspice run in a long job waits {slow_sim:g} s first (for trying Cancel).")
     cmd: List[str] = [str(py), "-m", "uvicorn", "studio.backend.app:app", "--host", HOST, "--port", str(port)]
     say(f"Starting the Studio daemon on {url} ...")
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env)
@@ -261,6 +266,10 @@ def main(argv: Optional[List[str]] = None) -> int:
     ap.add_argument("--no-browser", action="store_true", help="don't open a browser tab")
     ap.add_argument("--rebuild", action="store_true", help="force a fresh web UI build")
     ap.add_argument("--check", action="store_true", help="only check prerequisites and set up, don't start")
+    ap.add_argument(
+        "--slow-sim", type=float, nargs="?", const=3.0, default=None, metavar="SECONDS",
+        help="test aid: wait SECONDS (default 3) before each ngspice run of a long job, so Cancel can be tried",
+    )
     args = ap.parse_args(argv)
 
     check_python()
@@ -274,7 +283,7 @@ def main(argv: Optional[List[str]] = None) -> int:
     if args.check:
         say("Setup OK.")
         return 0
-    return run_daemon(py, args.port, not args.no_browser)
+    return run_daemon(py, args.port, not args.no_browser, args.slow_sim)
 
 
 if __name__ == "__main__":

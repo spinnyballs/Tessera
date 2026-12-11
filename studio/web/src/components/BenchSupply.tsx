@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { NumberInput } from './NumberInput'
 import { AlertTriangle, Loader2, Plus, Power, Save, Trash2, XCircle } from 'lucide-react'
 import { benchApi } from '../api/client'
 import type { BoardStateSnapshot, ExpectedTransient, SupplySettings } from '../types/bench'
@@ -57,8 +58,7 @@ function NumField({
       <span>
         {label} <span className="text-panel-500">({unit})</span>
       </span>
-      <input
-        type="number"
+      <NumberInput
         data-testid={testId}
         className={inputCls}
         value={value}
@@ -66,7 +66,7 @@ function NumField({
         min={min}
         max={max}
         disabled={disabled}
-        onChange={(e) => onChange(Number(e.target.value))}
+        onChange={onChange}
       />
     </label>
   )
