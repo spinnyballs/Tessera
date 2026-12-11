@@ -1,3 +1,4 @@
+import { pinLabel } from './pinLabels'
 import type { BoardStateSnapshot, EndpointTuple, ZoneType } from '../types/bench'
 
 export interface SchPin {
@@ -66,9 +67,9 @@ export function layoutSchematic(state: BoardStateSnapshot): SchematicLayout {
     const y = colY[zone]
     const h = HEAD + rows * ROW + 10
     const schPins: SchPin[] = []
-    left.forEach((p, i) => schPins.push({ key: `${bayId}:${p.pin_num}`, label: p.name, x, y: y + HEAD + i * ROW + 10, side: 'L' }))
+    left.forEach((p, i) => schPins.push({ key: `${bayId}:${p.pin_num}`, label: pinLabel(state, bayId, p.pin_num), x, y: y + HEAD + i * ROW + 10, side: 'L' }))
     right.forEach((p, i) =>
-      schPins.push({ key: `${bayId}:${p.pin_num}`, label: p.name, x: x + PART_W, y: y + HEAD + i * ROW + 10, side: 'R' }),
+      schPins.push({ key: `${bayId}:${p.pin_num}`, label: pinLabel(state, bayId, p.pin_num), x: x + PART_W, y: y + HEAD + i * ROW + 10, side: 'R' }),
     )
     for (const p of schPins) pinPos[p.key] = { x: p.x, y: p.y, partId: bayId, side: p.side }
     parts.push({ id: bayId, kind: 'tile', title: tile.part_id, subtitle: bayId, zone, x, y, w: PART_W, h, pins: schPins })

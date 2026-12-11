@@ -638,6 +638,87 @@ def test_project_tile_workflow_gates_energize():
     assert {g["group"]: g["status"] for g in restored["groups"]} == {"XINA": "ok", "XTIA": "ok"}
 
 
+def test_pin_labels_are_display_only(board_profile):
+    """Renamed pins show in the snapshot, survive energize, and never touch nets, routes or ERC."""
+    client = _make_client()
+    assert client.post("/api/presets/opamp_feedback_lab").status_code == 200
+    before = client.get("/api/state").json()
+    assert before["pin_labels"] == {}
+    canon = before["seated_tiles"]["A0"]["pins"]["6"]["name"]
+
+    r = client.put("/api/tiles/A0/pin-labels", json={"labels": {"6": "  Vout  amp ", "3": "Vin"}})
+    assert r.status_code == 200, r.text
+    st = r.json()["state"]
+    assert st["pin_labels"] == {"A0": {"3": "Vin", "6": "Vout amp"}}
+    assert st["seated_tiles"]["A0"]["pins"]["6"]["name"] == canon  # the canonical name stays
+    assert st["nets"] == before["nets"] and st["erc"] == before["erc"]
+    assert st["routing"]["allocations"] == before["routing"]["allocations"]
+    assert any("Renamed pins on A0" in e["message"] for e in st["recent_events"])
+
+    # cosmetic, so allowed while energized
+    assert client.post("/api/energize").json()["result"]["energized"] is True
+    r = client.put("/api/tiles/A0/pin-labels", json={"labels": {"3": ""}})
+    assert r.status_code == 200 and r.json()["state"]["pin_labels"] == {"A0": {"6": "Vout amp"}}
+    assert client.post("/api/de-energize").status_code == 200
+
+    # a label equal to the canonical name is no alias
+    r = client.put("/api/tiles/A0/pin-labels", json={"labels": {"6": canon}})
+    assert r.json()["state"]["pin_labels"] == {}
+
+    # bad input changes nothing
+    client.put("/api/tiles/A0/pin-labels", json={"labels": {"6": "OUT1"}})
+    assert client.put("/api/tiles/A0/pin-labels", json={"labels": {"3": "ok", "99": "x"}}).status_code == 400
+    assert client.put("/api/tiles/A0/pin-labels", json={"labels": {"3": "x" * 25}}).status_code == 400
+    assert client.put("/api/tiles/A0/pin-labels", json={"labels": {"IN": "x"}}).status_code == 422
+    assert client.put("/api/tiles/A5/pin-labels", json={"labels": {"1": "x"}}).status_code == 400  # empty bay
+    assert client.get("/api/state").json()["pin_labels"] == {"A0": {"6": "OUT1"}}
+
+    # re-seating the same part keeps the labels; another part or removal drops them
+    assert client.post("/api/tiles", json={"bay_id": "A0", "part_id": "OPA172_OPAMP"}).status_code == 200
+    assert client.get("/api/state").json()["pin_labels"] == {"A0": {"6": "OUT1"}}
+    assert client.delete("/api/tiles/A0").status_code == 200
+    assert client.get("/api/state").json()["pin_labels"] == {}
+
+
+def test_project_tile_pin_labels_live_on_the_record():
+    """Labels written to a registered project tile keep its ID, show wherever it is seated,
+    carry over to a re-registration and survive save / reload."""
+    client = _make_client()
+    _import_dual_fan(client)
+    rec = client.post("/api/design/project-tiles", json={"group": "XINA"}).json()["record"]
+    assert client.post("/api/design/project-tiles", json={"group": "XTIA"}).status_code == 200
+    pin_in = next(k for k, v in rec["pins"].items() if v["name"] == "IN+")
+    pin_nc = next(str(n) for n in range(1, 9) if str(n) not in rec["pins"])
+
+    part = client.post("/api/design/partition", json={}).json()["design"]["partition"]
+    s_idx = next(s["index"] for s in part["subccts"] if "XINA.XU1" in s["refs"])
+    st = client.post(f"/api/design/subcct/{s_idx}/load").json()["state"]
+    bay = next(b for b, t in st["seated_tiles"].items() if t["part_id"] == rec["id"])
+
+    r = client.put(f"/api/design/project-tiles/{rec['id']}/pin-labels", json={"labels": {pin_in: "Thermistor+"}})
+    assert r.status_code == 200, r.text
+    assert r.json()["record"]["id"] == rec["id"] and r.json()["record"]["pins"][pin_in]["label"] == "Thermistor+"
+    st = client.get("/api/state").json()
+    assert st["seated_tiles"][bay]["pins"][pin_in]["label"] == "Thermistor+"
+    assert st["seated_tiles"][bay]["pins"][pin_in]["name"] == "IN+"
+    cat = {t["part_id"]: t for t in client.get("/api/catalog").json()["tiles"]}
+    assert cat[rec["id"]]["pins"][pin_in]["label"] == "Thermistor+"
+    assert client.put(f"/api/design/project-tiles/{rec['id']}/pin-labels", json={"labels": {pin_nc: "x"}}).status_code == 400
+    assert client.put("/api/design/project-tiles/PRJ-NOPE/pin-labels", json={"labels": {pin_in: "x"}}).status_code == 400
+
+    # the record still passes the pre-power check, and a re-registration keeps the label
+    view = client.get("/api/design/project-tiles").json()["project_tiles"]
+    assert next(g for g in view["groups"] if g["group"] == "XINA")["status"] == "ok"
+    again = client.post("/api/design/project-tiles", json={"group": "XINA"}).json()["record"]
+    assert again["id"] != rec["id"] and again["pins"][pin_in]["label"] == "Thermistor+"
+
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    other = _make_client()
+    restored = other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["project_tiles"]
+    xina = next(g for g in restored["groups"] if g["group"] == "XINA")
+    assert xina["record"]["pins"][pin_in]["label"] == "Thermistor+"
+
+
 def test_design_partition_api_and_persistence(board_profile):
     client = _make_client()
     assert client.post("/api/design/partition", json={}).status_code == 400  # nothing imported

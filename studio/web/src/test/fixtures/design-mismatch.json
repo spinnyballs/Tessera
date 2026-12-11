@@ -5103,11 +5103,11 @@
      "group": "XINA",
      "ok": false,
      "problems": [
-      "XINA (PRJ-BE40C1): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-BE40C1): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-BE40C1): XINA.RG was built as 330, the design has 150."
+      "XINA (PRJ-683D14): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-683D14): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-683D14): XINA.RG was built as 330, the design has 150."
      ],
-     "tile": "PRJ-BE40C1"
+     "tile": "PRJ-683D14"
     },
     "expected": [
      {
@@ -5287,7 +5287,7 @@
      "group": "XINA",
      "header_class": "OPAMP4",
      "height_mm": 12.0,
-     "id": "PRJ-BE40C1",
+     "id": "PRJ-683D14",
      "note": "",
      "parts": [
       {
@@ -5362,7 +5362,7 @@
        "role": "out"
       }
      },
-     "registered_at": "2026-12-11T05:38:41Z",
+     "registered_at": "2026-12-11T22:36:24Z",
      "supersedes": null,
      "topology": "ina_3oa"
     },
@@ -5480,7 +5480,7 @@
     "group": "XINA",
     "header_class": "OPAMP4",
     "height_mm": 12.0,
-    "id": "PRJ-BE40C1",
+    "id": "PRJ-683D14",
     "note": "",
     "parts": [
      {
@@ -5555,7 +5555,7 @@
       "role": "out"
      }
     },
-    "registered_at": "2026-12-11T05:38:41Z",
+    "registered_at": "2026-12-11T22:36:24Z",
     "supersedes": null,
     "topology": "ina_3oa"
    }

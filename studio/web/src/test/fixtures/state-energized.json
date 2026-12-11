@@ -84,6 +84,7 @@
    "net_class": "AUTO"
   }
  ],
+ "pin_labels": {},
  "power_enabled": true,
  "recent_events": [
   {
@@ -95,7 +96,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-11T05:55:26.542+00:00"
+   "timestamp": "2026-12-11T22:36:24.016+00:00"
   },
   {
    "data": {
@@ -106,7 +107,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-11T05:55:26.654+00:00"
+   "timestamp": "2026-12-11T22:36:24.067+00:00"
   },
   {
    "data": {
@@ -117,7 +118,7 @@
    "message": "Loaded preset 'Op-Amp 10\u00d7 Feedback Lab (Analog Zone)'.",
    "severity": "INFO",
    "source": "preset",
-   "timestamp": "2026-12-11T05:55:26.664+00:00"
+   "timestamp": "2026-12-11T22:36:24.076+00:00"
   },
   {
    "data": {
@@ -130,7 +131,7 @@
    "message": "Bench ENERGIZED safely (3 routed net(s), 0 warning(s)).",
    "severity": "INFO",
    "source": "safety",
-   "timestamp": "2026-12-11T05:55:26.674+00:00"
+   "timestamp": "2026-12-11T22:36:24.087+00:00"
   }
  ],
  "routing": {
@@ -372,6 +373,7 @@
     "1": {
      "allowed_roles": [],
      "est_current_ma": 0.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "NC1",
@@ -383,6 +385,7 @@
     "2": {
      "allowed_roles": [],
      "est_current_ma": 0.1,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "IN_NEG",
@@ -394,6 +397,7 @@
     "3": {
      "allowed_roles": [],
      "est_current_ma": 0.1,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "IN_POS",
@@ -405,6 +409,7 @@
     "4": {
      "allowed_roles": [],
      "est_current_ma": 0.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "NC2",
@@ -416,6 +421,7 @@
     "5": {
      "allowed_roles": [],
      "est_current_ma": 0.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "NC3",
@@ -427,6 +433,7 @@
     "6": {
      "allowed_roles": [],
      "est_current_ma": 10.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "OUT",
@@ -438,6 +445,7 @@
     "7": {
      "allowed_roles": [],
      "est_current_ma": 0.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "NC4",
@@ -449,6 +457,7 @@
     "8": {
      "allowed_roles": [],
      "est_current_ma": 0.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "NC5",
@@ -485,6 +494,7 @@
     "1": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "R1_A",
@@ -496,6 +506,7 @@
     "2": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "R1_B",
@@ -507,6 +518,7 @@
     "3": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "R2_A",
@@ -518,6 +530,7 @@
     "4": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "R2_B",
@@ -529,6 +542,7 @@
     "5": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "C1_A",
@@ -540,6 +554,7 @@
     "6": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "C1_B",
@@ -551,6 +566,7 @@
     "7": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "C2_A",
@@ -562,6 +578,7 @@
     "8": {
      "allowed_roles": [],
      "est_current_ma": 5.0,
+     "label": "",
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "C2_B",

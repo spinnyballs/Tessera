@@ -100,7 +100,10 @@ function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGr
           <p className="text-[12px] text-panel-400 font-mono">
             Bay pins:{' '}
             {Object.entries(g.pins)
-              .map(([pin, i]) => `P${pin} ${i.name} (${i.net})`)
+              .map(([pin, i]) => {
+                const label = g.record?.pins[pin]?.label
+                return `P${pin} ${label ? `${label} [${i.name}]` : i.name} (${i.net})`
+              })
               .join(' · ')}
           </p>
           <table className="w-full font-mono text-[12px]">

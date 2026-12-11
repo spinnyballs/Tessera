@@ -204,7 +204,7 @@ export interface ProjectTileRecord {
   board: 'preset_cell' | 'blade'
   topology: string
   parts: ProjectTilePart[]
-  pins: Record<string, { net: string; role: string; name: string }>
+  pins: Record<string, { net: string; role: string; name: string; label?: string }>
   height_mm: number
   footprint_u: number
   expected: ProjectTileGain[]
@@ -225,7 +225,7 @@ export interface ProjectTileGroup {
   topology: string
   topology_name: string
   parts: ProjectTilePart[]
-  pins: Record<string, { net: string; role: string; name: string }>
+  pins: Record<string, { net: string; role: string; name: string; label?: string }>
   internal_nets: string[]
   height_mm: number
   expected: ProjectTileGain[]

@@ -15,6 +15,7 @@ from .spec import (
     TILE_LIBRARY,
     TileDef,
     build_default_board_spec,
+    clean_pin_label,
     normalize_rail_name,
 )
 from .spice_backannotate import SpiceBoardExport, export_routing_to_spice
@@ -45,6 +46,9 @@ class VirtualBench:
         self.bay_rails: Dict[str, Dict[str, float]] = {}
         self.bay_ocp_limits: Dict[str, Dict[str, float]] = {}
         self.nets: List[LogicalNet] = []
+        #: Per-design pin aliases: bay -> pin number -> label. Display only; nets, routing and ERC
+        #: keep using pin numbers. Cleared when the bay's tile changes.
+        self.pin_labels: Dict[str, Dict[int, str]] = {}
         self.last_routing: Optional[RoutingResult] = None
         self.power_enabled: bool = False
         #: Bench supply feeding VIN_PWR (CV/CC, soft start, expected transients).
@@ -66,6 +70,9 @@ class VirtualBench:
         if part_id not in TILE_LIBRARY:
             raise ValueError(f"Unknown part_id '{part_id}'.")
         tile = TILE_LIBRARY[part_id]
+        prev = self.seated_tiles.get(bay_id)
+        if prev is None or prev.part_id != part_id:
+            self.pin_labels.pop(bay_id, None)
         self.seated_tiles[bay_id] = tile
         # Invalidate stale routing cache and clear any prior bay rails from previous tile
         self.bay_rails.pop(bay_id, None)
@@ -86,6 +93,7 @@ class VirtualBench:
         if bay_id not in self.spec.bays:
             raise ValueError(f"Unknown bay '{bay_id}'.")
         removed = self.seated_tiles.pop(bay_id, None)
+        self.pin_labels.pop(bay_id, None)
         self.bay_rails.pop(bay_id, None)
         self.bay_ocp_limits.pop(bay_id, None)
         self.last_routing = None
@@ -94,6 +102,39 @@ class VirtualBench:
             "removed": removed is not None,
             "part_id": removed.part_id if removed is not None else None,
         }
+
+    def set_pin_label(self, bay_id: str, pin_num: int, label: str) -> dict:
+        """Give ``bay_id``'s pin ``pin_num`` a display label for this design (blank clears it).
+
+        Labels are display only, so this is allowed while energized: nets, routes and ERC never
+        read them."""
+        tile = self.seated_tiles.get(bay_id)
+        if tile is None:
+            raise ValueError(f"Bay '{bay_id}' has no tile; seat one before renaming its pins.")
+        pin_num = int(pin_num)
+        if pin_num not in tile.pins:
+            raise ValueError(f"'{tile.part_id}' in '{bay_id}' has no pin P{pin_num}.")
+        text = clean_pin_label(label)
+        bay = self.pin_labels.setdefault(bay_id, {})
+        if text and text != tile.pins[pin_num].name:
+            bay[pin_num] = text
+        else:
+            bay.pop(pin_num, None)
+        if not bay:
+            self.pin_labels.pop(bay_id, None)
+        return {"bay_id": bay_id, "pin_num": pin_num, "label": self.pin_label(bay_id, pin_num),
+                "alias": self.pin_labels.get(bay_id, {}).get(pin_num)}
+
+    def pin_label(self, bay_id: str, pin_num: int) -> str:
+        """What a pin is called on screen: the design alias, else the tile's own label, else its name."""
+        tile = self.seated_tiles.get(bay_id)
+        alias = self.pin_labels.get(bay_id, {}).get(int(pin_num))
+        if alias:
+            return alias
+        if tile is None or int(pin_num) not in tile.pins:
+            return f"P{pin_num}"
+        pin = tile.pins[int(pin_num)]
+        return pin.label or pin.name
 
     def set_rail(
         self,
@@ -189,6 +230,7 @@ class VirtualBench:
         """Reset all seated tiles, bay rails, OCP limits, nets, and routes (must be de-energized)."""
         self._require_de_energized("clear_board")
         self.seated_tiles.clear()
+        self.pin_labels.clear()
         self.bay_rails.clear()
         self.bay_ocp_limits.clear()
         self.nets.clear()
@@ -352,6 +394,7 @@ class VirtualBench:
             "supply": supply_payload,
             "power_enabled": self.power_enabled,
             "seated_tiles": {bid: tile.to_dict() for bid, tile in self.seated_tiles.items()},
+            "pin_labels": {bid: {str(k): v for k, v in sorted(m.items())} for bid, m in self.pin_labels.items() if m},
             "bay_rails": {bid: dict(rails) for bid, rails in self.bay_rails.items()},
             "bay_ocp_limits": {bid: dict(ocps) for bid, ocps in self.bay_ocp_limits.items()},
             "nets": [

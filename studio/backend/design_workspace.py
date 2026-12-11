@@ -28,6 +28,7 @@ from virtual_bench.project_tiles import (
     planned_tile_id,
     project_tile_def,
     register_project_tile,
+    set_pin_labels,
     set_records,
 )
 from virtual_bench.spec import BoardSpec
@@ -213,10 +214,23 @@ class DesignWorkspace:
         prev = latest_record(g, {r.id: r for r in self.project_tiles})
         rec = register_project_tile(self.dmap, g, values=values, height_mm=height_mm, board=board, note=note,
                                     supersedes=prev.id if prev else None, design=self.name)
+        if prev is not None:  # a re-registration keeps the pin labels the old tile carried
+            for pin, info in prev.pins.items():
+                if info.get("label") and pin in rec.pins:
+                    rec.pins[pin]["label"] = info["label"]
         while any(r.id == rec.id for r in self.project_tiles):  # same second, same parts: keep IDs unique
             rec.id = rec.id[:-1] + "0123456789ABCDEF"[(int(rec.id[-1], 16) + 1) % 16]
         self.project_tiles.append(rec)
         self._replace_after_registration()
+        return rec
+
+    def set_project_tile_pin_labels(self, tile_id: str, labels: Dict[str, str]) -> ProjectTileRecord:
+        """Store pin labels on a registered tile's record (its ID chip); the ID does not change."""
+        rec = next((r for r in self.project_tiles if r.id == tile_id), None)
+        if rec is None:
+            raise ValueError(f"No registered project tile '{tile_id}' in this project.")
+        set_pin_labels(rec, labels)
+        self.sync_project_tiles()
         return rec
 
     def remove_project_tile(self, tile_id: str) -> None:

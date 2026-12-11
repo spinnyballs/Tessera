@@ -71,4 +71,53 @@ describe('BoardCanvas (floorplan)', () => {
     setup(fx.ready())
     expect(screen.getByTestId('erc-status-card')).toHaveTextContent('ERC passed, safe to energize')
   })
+
+  it('renames pins: shows the new name on the bay card, sends only changed pins, works while energized', async () => {
+    const s = fx.energized()
+    const { be } = setup(s)
+    be.on('PUT /api/tiles/*', (body) => ({ state: { ...s, pin_labels: { A0: (body as { labels: Record<string, string> }).labels } } }))
+    await userEvent.click(screen.getByTestId('bay-card-A0'))
+    const editor = screen.getByTestId('pin-label-editor')
+    const out = within(editor).getByLabelText('Name for A0 pin 6')
+    expect(out).toHaveAttribute('placeholder', 'OUT')
+    await userEvent.type(out, '  Vout ')
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save names' }))
+    expect(be.called('PUT /api/tiles/A0/pin-labels').map((c) => c.body)).toEqual([{ labels: { '6': 'Vout' } }])
+    // no ID-chip option for a catalog tile
+    expect(within(editor).queryByRole('group', { name: 'Where to store pin names' })).toBeNull()
+  })
+
+  it('shows renamed pins on the bay card and in the net list, canonical name in the tooltip', () => {
+    const s = fx.ready()
+    s.pin_labels = { A0: { '6': 'Vout' } }
+    setup(s)
+    const card = screen.getByTestId('bay-card-A0')
+    const pin = within(card).getByTitle(/^A0\.P6 Vout \(pin OUT,/)
+    expect(pin).toHaveTextContent('Vout')
+    expect(within(card).queryByText('OUT')).toBeNull()
+  })
+
+  it('stores names on a registered project tile when asked, and hands back the design', async () => {
+    const s = fx.ready()
+    const t = s.seated_tiles.A0
+    s.seated_tiles.A0 = { ...t, part_id: 'PRJ-ABC123', project_tile: 'PRJ-ABC123', pins: { ...t.pins, '6': { ...t.pins['6'], label: 'Photo V' } } }
+    const be = installFakeBackend({ state: s })
+    const design = fx.designImported()
+    be.on('PUT /api/design/project-tiles/*', () => ({ record: {}, design }))
+    const onDesign = vi.fn()
+    render(<BoardCanvas catalog={fx.catalog()} state={s} onAction={async (_l, fn) => fn()} onDesign={onDesign} />)
+    await userEvent.click(screen.getByTestId('bay-card-A0'))
+    const editor = screen.getByTestId('pin-label-editor')
+    expect(within(screen.getByTestId('bay-card-A0')).getByTitle(/^A0\.P6 Photo V/)).toBeInTheDocument()
+    await userEvent.click(within(editor).getByRole('button', { name: 'On tile PRJ-ABC123' }))
+    const out = within(editor).getByLabelText('Name for A0 pin 6')
+    expect(out).toHaveValue('Photo V')
+    expect(within(editor).getByLabelText('Name for A0 pin 1')).toBeDisabled() // NC pins are not on the record
+    await userEvent.clear(out)
+    await userEvent.type(out, 'Detector')
+    await userEvent.click(within(editor).getByRole('button', { name: 'Save names' }))
+    expect(be.called('PUT /api/design/project-tiles/PRJ-ABC123/pin-labels').map((c) => c.body)).toEqual([{ labels: { '6': 'Detector' } }])
+    expect(onDesign).toHaveBeenCalledWith(design)
+    expect(be.called('PUT /api/tiles/A0/pin-labels')).toHaveLength(0)
+  })
 })

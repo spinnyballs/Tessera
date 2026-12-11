@@ -13,6 +13,7 @@
  "estop_latched": false,
  "estop_reason": null,
  "nets": [],
+ "pin_labels": {},
  "power_enabled": false,
  "recent_events": [
   {
@@ -24,7 +25,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-11T05:55:26.542+00:00"
+   "timestamp": "2026-12-11T22:36:24.016+00:00"
   }
  ],
  "routing": null,

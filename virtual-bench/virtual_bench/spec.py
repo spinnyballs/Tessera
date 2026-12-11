@@ -262,6 +262,22 @@ SWITCH_MODELS: Dict[str, SwitchModel] = {
 }
 
 
+#: Longest pin label (board alias or tile label) the bench accepts.
+PIN_LABEL_MAX_LEN = 24
+
+
+def clean_pin_label(label: str) -> str:
+    """Normalise a user pin label: trimmed, single-spaced, printable, at most ``PIN_LABEL_MAX_LEN``.
+
+    Returns ``""`` for a blank label (which means "no label"). Raises ``ValueError`` otherwise."""
+    text = " ".join(str(label).split())
+    if len(text) > PIN_LABEL_MAX_LEN:
+        raise ValueError(f"Pin label '{text}' is longer than {PIN_LABEL_MAX_LEN} characters.")
+    if any(not ch.isprintable() for ch in text):
+        raise ValueError("Pin labels must be printable text.")
+    return text
+
+
 # ---------------------------------------------------------------------------
 # Standardized 1U/2U Carrier Tile Schema
 # ---------------------------------------------------------------------------
@@ -279,6 +295,9 @@ class PinDef:
     notes: str = ""
     allowed_roles: Tuple[PinRole, ...] = ()
     overvoltage_tolerant: bool = False
+    #: Display label stored with the tile itself (project tiles: written to the ID chip). Cosmetic:
+    #: routing, ERC and nets always use ``pin_num``, and ``name`` stays the canonical pin name.
+    label: str = ""
 
     def effective_roles(self) -> Tuple[PinRole, ...]:
         """Return all valid roles for this pin (primary role first, deduplicated)."""
@@ -307,6 +326,7 @@ class PinDef:
             notes=str(data.get("notes", "")),
             allowed_roles=tuple(data.get("allowed_roles", ())),
             overvoltage_tolerant=bool(data.get("overvoltage_tolerant", False)),
+            label=str(data.get("label", "")),
         )
 
 

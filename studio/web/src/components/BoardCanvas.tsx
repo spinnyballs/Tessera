@@ -17,6 +17,9 @@ import {
 import { benchApi } from '../api/client'
 import { ABUS_LIMIT_V, FABRIC_ORDER, FABRIC_STYLES, fabricClass, type FabricClass } from '../lib/fabric'
 import { bayRange, fabricSummary, profileLabel, zoneBays } from '../lib/board'
+import { endpointText, isRenamed, pinLabel } from '../lib/pinLabels'
+import { PinLabelEditor } from './PinLabelEditor'
+import type { DesignView } from '../types/design'
 import type {
   BaySpecInfo,
   BoardStateSnapshot,
@@ -33,6 +36,8 @@ interface BoardCanvasProps {
   catalog: CatalogResponse
   state: BoardStateSnapshot
   onAction: (label: string, fn: () => Promise<void>) => void
+  /** Saving pin names on a project tile refreshes the design view. */
+  onDesign?: (d: DesignView) => void
 }
 
 const ZONE_STYLE: Record<
@@ -77,7 +82,7 @@ function endpointKey(ep: EndpointTuple): string {
   return target.toUpperCase()
 }
 
-export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
+export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasProps) {
   const [zoneFilter, setZoneFilter] = useState<'ALL' | ZoneType>('ALL')
   const [pickedTile, setPickedTile] = useState<string | null>(null)
   const [selectedBay, setSelectedBay] = useState<string>('D1')
@@ -425,6 +430,8 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
             const inDraft = draftEndpoints.some((d) => endpointKey(d) === eKey)
             const isBridge = bay.bridge_pins.includes(pnum) && bay.zone === 'DIGITAL'
             const isOd = bay.od_pins.includes(pnum)
+            const shown = pinDef ? pinLabel(state, bayId, pnum) : '—'
+            const renamed = !!pinDef && isRenamed(state, bayId, pnum)
             return (
               <button
                 key={pnum}
@@ -437,7 +444,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 }}
                 title={
                   pinDef
-                    ? `${bayId}.P${pnum} ${pinDef.name} (${pinDef.role}, max ${pinDef.max_v}V)`
+                    ? `${bayId}.P${pnum} ${renamed ? `${shown} (pin ${pinDef.name}, ` : `${pinDef.name} (`}${pinDef.role}, max ${pinDef.max_v}V)`
                     : `${bayId}.P${pnum}`
                 }
                 className={`px-1.5 py-[3px] rounded-sm border text-left text-[10px] font-mono flex items-center justify-between gap-1 transition-colors cursor-pointer ${
@@ -447,7 +454,9 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                 }`}
               >
                 <span className="text-panel-600 shrink-0">{pnum}</span>
-                <span className="truncate">{pinDef ? pinDef.name : '—'}</span>
+                <span className={`truncate ${renamed ? 'italic text-signal-200' : ''}`} data-renamed={renamed || undefined}>
+                  {shown}
+                </span>
                 {isOd && <span className="text-[8px] text-emerald-400">OD</span>}
                 {isBridge && <span className="text-[8px] text-purple-400">BR</span>}
               </button>
@@ -1217,6 +1226,10 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                   })}
                 </div>
               )}
+
+              {selTile && (
+                <PinLabelEditor state={state} bay={selectedBay} onAction={onAction} onDesign={onDesign} />
+              )}
             </>
           )}
 
@@ -1279,7 +1292,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
                       </div>
 
                       <div className="text-[10px] font-mono text-panel-400">
-                        {n.endpoints.map(endpointKey).join(' ↔ ')}
+                        {n.endpoints.map((ep) => endpointText(state, ep)).join(' ↔ ')}
                       </div>
 
                       {alloc ? (

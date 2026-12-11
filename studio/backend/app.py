@@ -27,6 +27,7 @@ from .schemas import (
     FuzzerRequest,
     LogicAnalyzerRequest,
     PlaceTileRequest,
+    PinLabelsRequest,
     ProjectTileRegisterRequest,
     ScopeCaptureRequest,
     SetRailRequest,
@@ -129,6 +130,13 @@ def create_app(
     async def remove_tile(bay_id: str) -> Dict[str, Any]:
         try:
             return await active_backend.remove_tile(bay_id)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.put("/api/tiles/{bay_id}/pin-labels")
+    async def set_pin_labels(bay_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_pin_labels(bay_id, req)
         except Exception as exc:
             raise _translate_error(exc) from exc
 
@@ -375,6 +383,13 @@ def create_app(
     async def register_project_tile(req: ProjectTileRegisterRequest) -> Dict[str, Any]:
         try:
             return await active_backend.register_project_tile(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.put("/api/design/project-tiles/{tile_id}/pin-labels")
+    async def set_project_tile_pin_labels(tile_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_project_tile_pin_labels(tile_id, req)
         except Exception as exc:
             raise _translate_error(exc) from exc
 
