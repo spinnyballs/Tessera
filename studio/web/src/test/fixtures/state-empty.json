@@ -1,0 +1,193 @@
+{
+ "active_design": null,
+ "active_preset": null,
+ "backend_mode": "SIMULATED",
+ "bay_ocp_limits": {},
+ "bay_rails": {},
+ "board_profile": "tessera-24",
+ "erc": {
+  "errors": [],
+  "passed": true,
+  "warnings": []
+ },
+ "estop_latched": false,
+ "estop_reason": null,
+ "nets": [],
+ "power_enabled": false,
+ "recent_events": [
+  {
+   "data": {
+    "backend_mode": "SIMULATED",
+    "board_profile": "tessera-24"
+   },
+   "id": 1,
+   "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
+   "severity": "INFO",
+   "source": "backend",
+   "timestamp": "2026-12-11T05:38:41.509+00:00"
+  }
+ ],
+ "routing": null,
+ "seated_tiles": {},
+ "sim_active_job": null,
+ "sim_busy": false,
+ "supply": {
+  "mode": "OFF",
+  "power_up": null,
+  "settings": {
+   "bulk_cap_uf": 0.0,
+   "current_limit_a": 5.0,
+   "expected_transients": [],
+   "hard_ramp_ms": 0.5,
+   "ramp_ms": 5.0,
+   "soft_start": false,
+   "steady_load_a": 0.2
+  }
+ },
+ "telemetry": {
+  "A0": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A1": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A2": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A3": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A4": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A5": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A6": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A7": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "A8": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "ANALOG"
+  },
+  "D0": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D1": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D2": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D3": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D4": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D5": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D6": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D7": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "D8": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "DIGITAL"
+  },
+  "P0": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P1": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P2": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P3": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P4": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  },
+  "P5": {
+   "energized": false,
+   "rails": {},
+   "total_power_mw": 0.0,
+   "zone": "POWER"
+  }
+ }
+}

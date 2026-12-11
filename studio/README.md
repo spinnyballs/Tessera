@@ -122,3 +122,11 @@ cross-site WebSocket upgrades, and DNS-rebinding hosts get `403`. Non-browser cl
 ```bash
 pytest -v studio/backend/tests/test_backend_api.py
 ```
+
+### 5. Run Frontend Tests
+```bash
+cd studio/web
+npm test            # once (what CI runs)
+npm run test:watch  # re-run on save
+```
+Vitest + React Testing Library in jsdom (Node 22.12+). Tests sit next to the code they cover (`*.test.ts(x)`): the safety and ENERGIZE gating, the floorplan, the Design tab and import wizard, the Project tiles panel, project files, and whole-app flows in `src/App.test.tsx`. They run the real App and API client against a fake daemon (`src/test/fakeBackend.ts`) that answers with responses captured from the simulated backend (`src/test/fixtures/`). After a backend change to a response shape, refresh them with `python studio/web/scripts/capture_fixtures.py`; CI runs it with `--check` and fails when the shapes drift.
