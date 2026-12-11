@@ -90,8 +90,8 @@ jobs:
 
       - name: Build installers (Tauri)
         working-directory: studio/desktop
-        # The daemon is already built above, so skip beforeBuildCommand.
-        run: npx tauri build --bundles ${{ matrix.bundles }} --config "{\"build\":{\"beforeBuildCommand\":\"\"}}"
+        # The daemon is already built above: this config merge skips beforeBuildCommand.
+        run: npx tauri build --bundles ${{ matrix.bundles }} --config src-tauri/tauri.prebuilt.conf.json
 
       - name: Install the Windows installer and smoke test the installed app
         if: runner.os == 'Windows'

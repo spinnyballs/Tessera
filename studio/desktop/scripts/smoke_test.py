@@ -115,8 +115,8 @@ def main() -> int:
         step(f"dual-fan preset: {len(state['seated_tiles'])} tiles, all nets routed")
 
         scope = d.call("POST", "/api/instruments/scope", {"mode": "opamp_parasitics"}, timeout=300)
-        assert scope, "empty scope result"
-        step("ngspice scope lab ran")
+        assert scope.get("cases"), f"scope lab returned no cases: {str(scope)[:300]}"
+        step(f"ngspice scope lab ran ({len(scope['cases'])} cases)")
 
         view = d.call(
             "POST", "/api/design/import",
