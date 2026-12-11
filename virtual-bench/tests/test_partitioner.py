@@ -61,8 +61,18 @@ def test_fixtures_partition_within_constraints_on_both_profiles(fixture, request
     assert len(results["tessera-24"].subccts) <= len(results["rev1"].subccts)
 
 
-def test_two_stage_cut_lands_on_the_driven_stage_output(two_stage):
+def test_two_stage_fits_one_rev1_board_with_project_tiles(two_stage):
+    """ADR-003: each op-amp stage and its gain resistors become one project tile, so the two
+    stages and the RC between them fit Rev-1's three analog bays without a cut."""
     p = partition_design(two_stage, build_board_spec("rev1"))
+    assert p.feasible and len(p.subccts) == 1 and not p.cut_nets
+    pts = p.subccts[0].placement.project_tiles
+    assert {k: sorted(v["passives"]) for k, v in pts.items()} == {"XU1": ["R1F", "R1G"], "XU2": ["R2F", "R2G"]}
+    assert all(v["topology"] == "non_inverting" for v in pts.values())
+
+
+def test_two_stage_cut_lands_on_the_driven_stage_output(two_stage):
+    p = partition_design(two_stage, build_board_spec("rev1"), loop_local=False)
     assert len(p.subccts) == 2
     assert [c["net"] for c in p.cut_nets] == ["s1"]  # op-amp output, not the summing nodes n1/n2
     s1, s2 = p.subccts
@@ -93,13 +103,41 @@ def test_dual_fan_24_bay_fits_and_rev1_reports_why_not(dual_fan):
     _assert_valid(big, dual_fan)
     assert len(big.subccts) <= 3
 
-    small = partition_design(dual_fan, build_board_spec("rev1"))
+    # with the loops routed through the matrix (project tiles off) the INA does not fit Rev-1
+    small = partition_design(dual_fan, build_board_spec("rev1"), loop_local=False)
     assert not small.feasible
     msgs = " ".join(i.message for i in small.issues if i.severity == "error")
     assert "XINA.XU1" in msgs and "does not fit" in msgs  # the INA input stage loop needs more than 3 analog bays
     assert len(big.cut_nets) <= len(small.cut_nets)
     # the I2C bus between the MCU and the level shifter can only be cut as SIM-ONLY
     assert any(c["bus"] for c in small.cut_nets)
+
+
+def test_dual_fan_project_tiles_shrink_the_analog_zone(dual_fan):
+    """ADR-003 on the dual-fan: the INA and the TIA ride on project tiles, the reference dividers on
+    PT-S4 strap tiles; analog bays drop to 7 on tessera-24 (11 before ADR-003) and the design now fits Rev-1."""
+    def analog(p):
+        return sum(s.bays.get("ANALOG", 0) for s in p.subccts)
+
+    spec = build_board_spec("tessera-24")
+    old = partition_design(dual_fan, spec, loop_local=False)
+    new = partition_design(dual_fan, spec)
+    assert analog(new) == 7 and analog(old) > analog(new)
+    pts = {k: v for s in new.subccts for k, v in (s.placement.project_tiles or {}).items()}
+    assert set(pts) == {"XINA", "XTIA"}
+    assert pts["XINA"]["base_tile"] == "OPA4172_QUAD" and pts["XINA"]["topology"] == "ina_3oa"
+    assert sorted(pts["XINA"]["pins"]) == ["tcf_n", "tcf_p", "temp_amp", "vref_ina"]
+    assert pts["XTIA"]["topology"] == "tia"
+    tiles = [pid for s in new.subccts for pid in s.placement.tiles.values()]
+    assert tiles.count("PT_S4") == 2 and "PASSIVE_RC_PAIR" not in tiles
+    # no loop part, and no PASSIVE_MATRIX_RATIO divider, crosses the matrix
+    msgs = [i.message for s in new.subccts for i in s.placement.issues]
+    assert not [m for m in msgs if m.startswith(("LOOP_PASSIVE_ROUTED", "PASSIVE_MATRIX_RATIO"))]
+    old_msgs = [i.message for s in old.subccts for i in s.placement.issues]
+    assert sum(m.startswith("LOOP_PASSIVE_ROUTED") for m in old_msgs) == 9
+    rev1 = partition_design(dual_fan, build_board_spec("rev1"))
+    assert rev1.feasible
+    _assert_valid(rev1, dual_fan)
 
 
 def test_manual_assignment_is_rechecked_and_split_loops_are_refused(two_stage):

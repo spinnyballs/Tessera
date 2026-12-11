@@ -88,13 +88,18 @@ export interface Placement {
   parts: string[]
   tiles: Record<string, string>
   spans: Record<string, string>
-  sites: Record<string, { type: string; bay?: string; channel?: number; rc?: string; pins?: number[]; part_id?: string; zone?: string }>
+  sites: Record<
+    string,
+    { type: string; bay?: string; channel?: number; rc?: string; pins?: number[]; part_id?: string; zone?: string; group?: string; layer?: number; position?: number; jumper?: string }
+  >
   rails: Record<string, Record<string, number>>
   nets: PlacementNet[]
   taps: Array<{ net: string; role: string; instrument: string | null; sim_only: boolean; reason: string }>
   unplaced: Array<{ ref: string; reason: string }>
   sim_links: Array<{ ref?: string; net?: string; reason: string }>
   issues: ImportIssue[]
+  /** ADR-003 project tiles in this placement, by loop group. */
+  project_tiles?: Record<string, { part_id: string; bay: string; status: 'planned' | 'registered'; pins: Record<string, number>; amps: string[]; passives: string[]; base_tile: string; board: string; topology: string }>
 }
 
 /** A net where a Sub-CCT meets another one (ADR-002 §5, #45). */
@@ -169,6 +174,73 @@ export interface DesignView {
   evaluation?: EvaluationInfo | null
   /** Last recombined run (stage 6). */
   recombination?: RecombinationInfo | null
+  /** ADR-003 §4b: loop ICs that need a project tile, their build sheet and registration. */
+  project_tiles?: ProjectTilesView
+}
+
+export interface ProjectTilePart {
+  ref: string
+  kind: string
+  value: number | null
+  tolerance: number
+  layer: number
+  between?: string[]
+  label?: string
+}
+
+export interface ProjectTileGain {
+  from: string
+  to: string
+  gain: number
+  tol: number
+  via_test_r?: boolean
+}
+
+export interface ProjectTileRecord {
+  id: string
+  group: string
+  base_tile: string
+  header_class: string
+  board: 'preset_cell' | 'blade'
+  topology: string
+  parts: ProjectTilePart[]
+  pins: Record<string, { net: string; role: string; name: string }>
+  height_mm: number
+  footprint_u: number
+  expected: ProjectTileGain[]
+  registered_at: string
+  design: string
+  supersedes: string | null
+  note: string
+}
+
+export interface ProjectTileGroup {
+  group: string
+  planned_id: string
+  amps: string[]
+  base_tile: string | null
+  base_tile_name: string | null
+  header_class: string
+  board: 'preset_cell' | 'blade'
+  topology: string
+  topology_name: string
+  parts: ProjectTilePart[]
+  pins: Record<string, { net: string; role: string; name: string }>
+  internal_nets: string[]
+  height_mm: number
+  expected: ProjectTileGain[]
+  feasible: boolean
+  reason: string
+  /** planned: not registered yet · ok: registered and matches the design · mismatch: registered but its check fails */
+  status: 'planned' | 'ok' | 'mismatch' | 'unavailable'
+  record: ProjectTileRecord | null
+  check: { ok: boolean; problems: string[]; gains: Array<{ from: string; to: string; design: number; measured: number; error: number; tol: number; ok: boolean }> } | null
+}
+
+export interface ProjectTilesView {
+  enabled: boolean
+  groups: ProjectTileGroup[]
+  records: ProjectTileRecord[]
 }
 
 /** The whole design rebuilt from its Sub-CCTs, each on its own routed board (ADR-002 §8, #48). */

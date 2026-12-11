@@ -18,6 +18,18 @@ from virtual_bench.subcct_deck import SubCctDeck, build_subcct_deck, subcct_plac
 from virtual_bench.subcct_eval import evaluate_partition
 from virtual_bench.recombine import recombine
 from virtual_bench.design_report import design_report
+from virtual_bench.loop_local import LoopGroup, find_loop_groups
+from virtual_bench.project_tiles import (
+    ProjectTileRecord,
+    build_sheet,
+    build_sheet_markdown,
+    check_project_tile,
+    latest_record,
+    planned_tile_id,
+    project_tile_def,
+    register_project_tile,
+    set_records,
+)
 from virtual_bench.spec import BoardSpec
 
 WORKSPACE_FORMAT = "tessera.design_workspace"
@@ -34,6 +46,10 @@ class DesignWorkspace:
         self.partition: Optional[Partition] = None
         self.evaluation: Optional[Dict[str, Any]] = None  # last Sub-CCT evaluation (stage 5)
         self.recombination: Optional[Dict[str, Any]] = None  # last recombined run (stage 6)
+        #: ADR-003: loops ride on project tiles (True) or go through the matrix (False)
+        self.loop_local: bool = True
+        #: ADR-003 §4b: registered project tiles (what their ID chips hold), oldest first
+        self.project_tiles: List[ProjectTileRecord] = []
         self._map: Optional[DesignMap] = None
 
     # ------------------------------------------------------------------ build
@@ -72,15 +88,19 @@ class DesignWorkspace:
         self.evaluation = None
         self.recombination = None
 
-    def split(self, spec: BoardSpec, assign: Optional[Dict[str, int]] = None, *, verify: bool = True) -> Partition:
+    def split(self, spec: BoardSpec, assign: Optional[Dict[str, int]] = None, *, verify: bool = True,
+              loop_local: Optional[bool] = None) -> Partition:
         """Auto-partition (``assign`` None) or re-check a manual assignment on the board profile ``spec``."""
+        if loop_local is not None:
+            self.loop_local = bool(loop_local)
+        self.sync_project_tiles()
         if assign:
             before = self.partition.assign if self.partition else {}
             moved = [k for k, v in assign.items() if before.get(k) != int(v)]
             self.partition = check_partition(self.dmap, spec, {k: int(v) for k, v in assign.items()}, verify=verify,
-                                             moved=moved)
+                                             moved=moved, loop_local=self.loop_local)
         else:
-            self.partition = partition_design(self.dmap, spec, verify=verify)
+            self.partition = partition_design(self.dmap, spec, verify=verify, loop_local=self.loop_local)
         self.evaluation = None
         self.recombination = None
         return self.partition
@@ -145,8 +165,105 @@ class DesignWorkspace:
                              self.recombination)
 
     def place(self, spec: BoardSpec, refs: Optional[List[str]] = None) -> Placement:
-        self.placement = place_parts(self.dmap, spec, refs)
+        self.sync_project_tiles()
+        self.placement = place_parts(self.dmap, spec, refs, loop_local=self.loop_local)
         return self.placement
+
+    # ------------------------------------------------------------------ project tiles (ADR-003 §4b)
+    def loop_groups(self) -> List[LoopGroup]:
+        return find_loop_groups(self.dmap)
+
+    def sync_project_tiles(self) -> None:
+        """Put this project's registered tiles in the catalog (the bench reads them like any tile)
+        and add a planned catalog entry for every loop that has none yet."""
+        set_records(self.project_tiles)
+        records = {r.id: r for r in self.project_tiles}
+        for r in self.project_tiles:
+            g = next((g for g in self.loop_groups() if g.key == r.group), None)
+            if g is not None and g.feasible:
+                project_tile_def(self.dmap, g, r)
+        for g in self.loop_groups():
+            if g.feasible and latest_record(g, records) is None:
+                project_tile_def(self.dmap, g, None)
+
+    def project_tile_view(self) -> Dict[str, Any]:
+        """Build sheet, registration state and pre-power check for every loop that needs a project tile."""
+        records = {r.id: r for r in self.project_tiles}
+        out = []
+        for g in self.loop_groups():
+            sheet = build_sheet(self.dmap, g)
+            rec = latest_record(g, records) if g.feasible else None
+            check = check_project_tile(self.dmap, g, rec) if g.feasible else None
+            status = "unavailable" if not g.feasible else ("planned" if rec is None else ("ok" if check and check["ok"] else "mismatch"))
+            out.append({**sheet, "status": status, "record": rec.to_dict() if rec else None, "check": check})
+        return {"enabled": self.loop_local, "groups": out, "records": [r.to_dict() for r in self.project_tiles]}
+
+    def build_sheet_markdown(self) -> str:
+        sheets = [build_sheet(self.dmap, g) for g in self.loop_groups()]
+        return build_sheet_markdown(self.name, sheets)
+
+    def register_project_tile(self, group: str, *, values: Optional[Dict[str, float]] = None,
+                              height_mm: Optional[float] = None, board: Optional[str] = None,
+                              note: str = "") -> ProjectTileRecord:
+        g = next((g for g in self.loop_groups() if g.key == group), None)
+        if g is None:
+            raise ValueError(f"No loop '{group}' in this design needs a project tile.")
+        prev = latest_record(g, {r.id: r for r in self.project_tiles})
+        rec = register_project_tile(self.dmap, g, values=values, height_mm=height_mm, board=board, note=note,
+                                    supersedes=prev.id if prev else None, design=self.name)
+        while any(r.id == rec.id for r in self.project_tiles):  # same second, same parts: keep IDs unique
+            rec.id = rec.id[:-1] + "0123456789ABCDEF"[(int(rec.id[-1], 16) + 1) % 16]
+        self.project_tiles.append(rec)
+        self._replace_after_registration()
+        return rec
+
+    def remove_project_tile(self, tile_id: str) -> None:
+        before = len(self.project_tiles)
+        self.project_tiles = [r for r in self.project_tiles if r.id != tile_id]
+        if len(self.project_tiles) == before:
+            raise ValueError(f"No registered project tile '{tile_id}' in this project.")
+        self._replace_after_registration()
+
+    def _replace_after_registration(self) -> None:
+        """Placements name the project tile's ID: place again so the board seats the registered tile."""
+        self.sync_project_tiles()
+        self.placement = None
+        if self.partition is not None:
+            for sc in self.partition.subccts:
+                sc.placement = None
+
+    def check_seated(self, seated: Dict[str, str]) -> List[dict]:
+        """Pre-energize check of the project tiles seated on the board (bay -> part ID)."""
+        from virtual_bench.spec import TILE_LIBRARY
+
+        records = {r.id: r for r in self.project_tiles}
+        groups = {g.key: g for g in self.loop_groups()}
+        results = []
+        for bay, pid in sorted(seated.items()):
+            tdef = TILE_LIBRARY.get(pid)
+            if tdef is None or not tdef.project_tile:
+                continue
+            if tdef.project_tile == "planned":
+                key = next((k for k in groups if planned_tile_id(k) == pid), pid)
+                results.append({"bay": bay, "tile": pid, "group": key, "ok": False, "code": "PROJECT_TILE_UNREGISTERED",
+                                "problems": [f"Bay {bay}: the {key} project tile is planned but not registered. Assemble "
+                                             "it from the build sheet, latch it and register it (Design tab, Project tiles)."],
+                                "gains": []})
+                continue
+            rec = records.get(pid)
+            if rec is None:
+                results.append({"bay": bay, "tile": pid, "group": None, "ok": False, "code": "PROJECT_TILE_UNKNOWN",
+                                "problems": [f"Bay {bay}: the ID chip reads {pid}, which is not registered in this project."],
+                                "gains": []})
+                continue
+            g = groups.get(rec.group)
+            if g is None:
+                results.append({"bay": bay, "tile": pid, "group": rec.group, "ok": True, "code": None, "problems": [],
+                                "gains": [], "note": "not part of the open design; checked against its own record only"})
+                continue
+            res = check_project_tile(self.dmap, g, rec)
+            results.append({"bay": bay, **res, "code": None if res["ok"] else "PROJECT_TILE_MISMATCH"})
+        return results
 
     # ------------------------------------------------------------------ views
     def view(self) -> Dict[str, Any]:
@@ -162,6 +279,7 @@ class DesignWorkspace:
             "partition": self.partition.to_dict() if self.partition else None,
             "evaluation": self.evaluation,
             "recombination": self.recombination,
+            "project_tiles": self.project_tile_view(),
         }
 
     def deck(self) -> str:
@@ -180,6 +298,8 @@ class DesignWorkspace:
             "partition": self.partition.to_dict() if self.partition else None,
             "evaluation": self.evaluation,
             "recombination": self.recombination,
+            "loop_local": self.loop_local,
+            "project_tiles": [r.to_dict() for r in self.project_tiles],
         }
 
     @classmethod
@@ -191,6 +311,9 @@ class DesignWorkspace:
         ws = cls(str(d.get("name", "design")), Design.from_dict(d["design"]))
         ws.overrides = {k: str(v) for k, v in (d.get("overrides") or {}).items()}
         ws.rail_voltages = {k: float(v) for k, v in (d.get("rail_voltages") or {}).items()}
+        ws.loop_local = bool(d.get("loop_local", True))
+        ws.project_tiles = [ProjectTileRecord.from_dict(r) for r in d.get("project_tiles") or []]
+        ws.sync_project_tiles()
         if d.get("placement"):
             ws.placement = Placement.from_dict(d["placement"])
         if d.get("partition"):

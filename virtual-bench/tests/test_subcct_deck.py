@@ -20,6 +20,10 @@ FIXTURES = Path(__file__).resolve().parent / "fixtures"
 DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
 
 
+# The two-stage fixture exercises cutting a design: with ADR-003 project tiles it fits on one Rev-1
+# board, so these tests route its loops through the matrix (project tiles off) to keep the split.
+_MATRIX_LOOPS = {"two_stage_buck.cir": False}
+
 def _has_ngspice() -> bool:
     try:
         _ensure_ngspice()
@@ -35,7 +39,7 @@ def _setup(name: str, profile: str):
     path = FIXTURES / name if not name.startswith("/") else Path(name)
     dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
     spec = build_board_spec(profile)
-    return dmap, spec, partition_design(dmap, spec)
+    return dmap, spec, partition_design(dmap, spec, loop_local=_MATRIX_LOOPS.get(path.name, True))
 
 
 @pytest.mark.parametrize("fixture", ["two_stage_buck.cir", "sensor_mcu_adc.cir"])

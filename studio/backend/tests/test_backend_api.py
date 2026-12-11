@@ -77,7 +77,7 @@ def test_health_and_catalog_contract(board_profile):
         assert len(bs["scope_channels"]) == 12 and len(bs["awg_channels"]) == 6
     assert data["zone_voltage_limits"]["ANALOG"] == [-15.0, 15.0]
     assert "HV_ANALOG" in data["net_classes"]
-    assert len(data["tiles"]) == 13
+    assert len([t for t in data["tiles"] if not t.get("project_tile")]) == 18
     assert any(p["id"] == "erc_fault_demo" for p in data["presets"])
 
 
@@ -576,11 +576,66 @@ def test_design_settings_overrides(board_profile):
 def test_design_place_refused_while_energized(board_profile):
     client = _make_client()
     _import_dual_fan(client)
-    assert client.post("/api/design/place", json={}).status_code == 200
+    for group in ("XINA", "XTIA"):  # the loop ICs ride on project tiles: assemble and register them first
+        assert client.post("/api/design/project-tiles", json={"group": group}).status_code == 200
+    assert client.post("/api/design/place", json={"apply": True}).status_code == 200
     # Hard power-up of the placed design hits the 5 A supply limit (bulk caps); soft start avoids the trip.
     assert client.post("/api/supply", json={"soft_start": True, "ramp_ms": 5.0}).status_code == 200
     assert client.post("/api/energize").json()["result"]["energized"] is True
     assert client.post("/api/design/place", json={}).status_code == 409
+
+
+def test_project_tile_workflow_gates_energize():
+    """ADR-003 §4b: build sheet -> register -> the bench checks the tile before power-up."""
+    client = _make_client()
+    _import_dual_fan(client)
+    view = client.get("/api/design/project-tiles").json()["project_tiles"]
+    groups = {g["group"]: g for g in view["groups"]}
+    assert set(groups) == {"XINA", "XTIA"} and view["enabled"] is True
+    ina = groups["XINA"]
+    assert ina["status"] == "planned" and ina["base_tile"] == "OPA4172_QUAD" and ina["board"] == "preset_cell"
+    assert {p["name"] for p in ina["pins"].values()} == {"IN+", "IN-", "REF", "OUT"}
+    gain = next(x["gain"] for x in ina["expected"] if x["from"] == "IN+")
+    assert gain == pytest.approx(1 + 2 * 49.9e3 / 150, rel=1e-3)
+    sheet = client.get("/api/design/project-tiles/build-sheet").json()
+    assert sheet["name"].endswith("_build_sheet.md") and "XINA.RG" in sheet["markdown"]
+
+    # S1 of the split holds both loop ICs; seat it before anything is registered
+    part = client.post("/api/design/partition", json={}).json()["design"]["partition"]
+    s_idx = next(s["index"] for s in part["subccts"] if "XINA.XU1" in s["refs"])
+    assert client.post(f"/api/design/subcct/{s_idx}/load").status_code == 200
+    assert client.post("/api/supply", json={"soft_start": True, "ramp_ms": 5.0}).status_code == 200
+    res = client.post("/api/energize").json()["result"]
+    assert res["energized"] is False
+    assert {e["code"] for e in res["erc_errors"]} == {"PROJECT_TILE_UNREGISTERED"}
+
+    # registered with a wrong gain resistor: the tile seats, but the loop check blocks power-up
+    r = client.post("/api/design/project-tiles", json={"group": "XINA", "values": {"XINA.RG": 330.0}, "height_mm": 12})
+    assert r.status_code == 200, r.text
+    bad = r.json()["record"]
+    assert bad["id"].startswith("PRJ-") and bad["height_mm"] == 12
+    assert client.post("/api/design/project-tiles", json={"group": "XTIA"}).status_code == 200
+    assert client.post(f"/api/design/subcct/{s_idx}/load").status_code == 200
+    res = client.post("/api/energize").json()["result"]
+    assert res["energized"] is False
+    msgs = " ".join(e["message"] for e in res["erc_errors"])
+    assert {e["code"] for e in res["erc_errors"]} == {"PROJECT_TILE_MISMATCH"} and "XINA.RG" in msgs
+
+    # rebuilt with the right part and registered again: a new ID, and the bench powers up
+    good = client.post("/api/design/project-tiles", json={"group": "XINA"}).json()["record"]
+    assert good["id"] != bad["id"] and good["supersedes"] == bad["id"]
+    assert client.post(f"/api/design/subcct/{s_idx}/load").status_code == 200
+    res = client.post("/api/energize").json()["result"]
+    assert res["energized"] is True, res.get("erc_errors")
+    assert {c["tile"] for c in res["project_tile_check"]} >= {good["id"]}
+    assert client.post("/api/de-energize").status_code == 200
+
+    # the records survive save / reload
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    assert [r["id"] for r in ws["project_tiles"]][-1] == good["id"]
+    other = _make_client()
+    restored = other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["project_tiles"]
+    assert {g["group"]: g["status"] for g in restored["groups"]} == {"XINA": "ok", "XTIA": "ok"}
 
 
 def test_design_partition_api_and_persistence(board_profile):
@@ -592,10 +647,13 @@ def test_design_partition_api_and_persistence(board_profile):
     part = r.json()["design"]["partition"]
     assert part["profile"] == board_profile and part["method"] == "auto"
     assert part["subccts"] and part["assign"]
-    if board_profile == "tessera-24":
-        assert part["feasible"], part["issues"]
-    else:
-        assert not part["feasible"]  # the INA input stage needs more than 3 analog bays
+    # ADR-003 project tiles keep the INA loop on one tile, so it fits both profiles
+    assert part["feasible"], part["issues"]
+    if board_profile == "rev1":
+        r = client.post("/api/design/partition", json={"project_tiles": False})
+        assert not r.json()["design"]["partition"]["feasible"]  # loops through the matrix need more than 3 analog bays
+        r = client.post("/api/design/partition", json={"project_tiles": True})
+        part = r.json()["design"]["partition"]
 
     # manual move: re-checked, method becomes manual
     ref = next(iter(sorted(part["assign"])))

@@ -13,7 +13,7 @@ import type {
   SpiceRunResponse,
   SupplySettings,
 } from '../types/bench'
-import type { DesignPlaceResponse, DesignView, EvaluationInfo, RecombinationInfo, SubCctDeckInfo, SubCctLoadResponse } from '../types/design'
+import type { DesignPlaceResponse, DesignView, EvaluationInfo, ProjectTileRecord, RecombinationInfo, SubCctDeckInfo, SubCctLoadResponse } from '../types/design'
 
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
 const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
@@ -170,11 +170,17 @@ export const benchApi = {
     apiFetch<{ design: DesignView }>('/api/design/settings', { method: 'POST', body: JSON.stringify(payload) }),
   placeDesign: (refs?: string[]) =>
     apiFetch<DesignPlaceResponse>('/api/design/place', { method: 'POST', body: JSON.stringify({ refs: refs ?? null, apply: true }) }),
-  partitionDesign: (assign?: Record<string, number>, verify = true) =>
+  partitionDesign: (assign?: Record<string, number>, verify = true, project_tiles?: boolean) =>
     apiFetch<{ design: DesignView }>('/api/design/partition', {
       method: 'POST',
-      body: JSON.stringify({ assign: assign ?? null, verify }),
+      body: JSON.stringify({ assign: assign ?? null, verify, project_tiles: project_tiles ?? null }),
     }),
+  // ---- ADR-003 project tiles ----
+  getBuildSheet: () => apiFetch<{ name: string; markdown: string }>('/api/design/project-tiles/build-sheet'),
+  registerProjectTile: (payload: { group: string; values?: Record<string, number>; height_mm?: number; board?: 'preset_cell' | 'blade'; note?: string }) =>
+    apiFetch<{ record: ProjectTileRecord; design: DesignView }>('/api/design/project-tiles', { method: 'POST', body: JSON.stringify(payload) }),
+  removeProjectTile: (id: string) =>
+    apiFetch<{ design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   evaluateDesign: (opts: { subccts?: number[]; analyses?: string[] } = {}) =>
     apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', {
       method: 'POST',

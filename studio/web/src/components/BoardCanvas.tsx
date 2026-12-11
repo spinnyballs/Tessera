@@ -195,9 +195,8 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
 
   const filteredTiles = useMemo(
     () =>
-      zoneFilter === 'ALL'
-        ? catalog.tiles
-        : catalog.tiles.filter((t) => t.preferred_zone === zoneFilter),
+      // planned project tiles exist only on a placement until they are assembled and registered
+      catalog.tiles.filter((t) => t.project_tile !== 'planned' && (zoneFilter === 'ALL' || t.preferred_zone === zoneFilter)),
     [catalog.tiles, zoneFilter],
   )
 
@@ -478,7 +477,7 @@ export function BoardCanvas({ catalog, state, onAction }: BoardCanvasProps) {
           <div className="text-[13px] font-semibold text-panel-200 flex items-center gap-1.5 mb-2">
             <Cpu className="h-3.5 w-3.5 text-signal-400" />
             Tile library
-            <span className="ml-auto font-mono text-[11px] font-normal text-panel-500">{catalog.tiles.length}</span>
+            <span className="ml-auto font-mono text-[11px] font-normal text-panel-500">{catalog.tiles.filter((t) => t.project_tile !== 'planned').length}</span>
           </div>
           <div className="readout rounded-md p-[3px] grid grid-cols-4 gap-0.5" role="group" aria-label="Filter tiles by zone">
             {(['ALL', 'DIGITAL', 'ANALOG', 'POWER'] as const).map((z) => (

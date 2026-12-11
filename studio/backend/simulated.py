@@ -59,6 +59,7 @@ from .schemas import (
     DesignRecombineRequest,
     DesignPartitionRequest,
     DesignRestoreRequest,
+    ProjectTileRegisterRequest,
     DesignSettingsRequest,
     BackendMode,
     BoardStateSnapshot,
@@ -673,7 +674,37 @@ class SimulatedBackend(BenchBackend):
                 snap = await self._broadcast_snapshot()
                 return {"result": res, "state": snap.model_dump()}
 
+            checks = await asyncio.to_thread(self._project_tile_gate_sync)
+            failed_checks = [c for c in checks if not c["ok"]]
+            if failed_checks:
+                res = {
+                    "energized": False,
+                    "erc_passed": False,
+                    "project_tile_check": checks,
+                    "erc_errors": [
+                        {"code": c["code"] or "PROJECT_TILE_MISMATCH", "severity": "ERROR", "bay_id": c["bay"],
+                         "net_name": None, "message": msg}
+                        for c in failed_checks for msg in c["problems"]
+                    ],
+                }
+                await self._log_and_broadcast_event(
+                    "ERC_BLOCK",
+                    "safety",
+                    "ENERGIZE BLOCKED by the project tile check: "
+                    + "; ".join(c["problems"][0] for c in failed_checks if c["problems"]),
+                    res,
+                )
+                snap = await self._broadcast_snapshot()
+                return {"result": res, "state": snap.model_dump()}
+            for c in checks:
+                g = ", ".join(f"{x['from']}->{x['to']} {x['measured']:.4g} (design {x['design']:.4g})" for x in c.get("gains", []))
+                await self._log_and_broadcast_event(
+                    "INFO", "safety", f"Project tile {c['tile']} in {c['bay']}: ID chip and loop check OK" + (f" ({g})." if g else "."), c
+                )
+
             res = self._bench.energize()
+            if checks:
+                res["project_tile_check"] = checks
             if res["energized"]:
                 await self._log_and_broadcast_event(
                     "INFO",
@@ -1109,6 +1140,7 @@ class SimulatedBackend(BenchBackend):
         if total > 8 * 1024 * 1024:
             raise ValueError(f"Upload is {total / 1e6:.1f} MB; the limit is 8 MB.")
         ws = await asyncio.to_thread(DesignWorkspace.from_files, req.main, dict(req.files), req.kind)
+        await asyncio.to_thread(ws.sync_project_tiles)
         view = await asyncio.to_thread(ws.view)
         async with self._state_lock:
             self._design = ws
@@ -1164,7 +1196,7 @@ class SimulatedBackend(BenchBackend):
     async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:
         ws = self._require_design()
         spec = self._bench.spec
-        part = await asyncio.to_thread(ws.split, spec, req.assign, verify=req.verify)
+        part = await asyncio.to_thread(ws.split, spec, req.assign, verify=req.verify, loop_local=req.project_tiles)
         s = part.summary()
         await self._log_and_broadcast_event(
             "INFO" if part.feasible else "WARN",
@@ -1303,7 +1335,66 @@ class SimulatedBackend(BenchBackend):
         await self._log_and_broadcast_event("INFO", "design", f"Restored design '{ws.name}' from the project.", {"design": ws.name})
         return {"design": await asyncio.to_thread(ws.view)}
 
+    async def project_tiles(self) -> Dict[str, Any]:
+        ws = self._require_design()
+        return {"project_tiles": await asyncio.to_thread(ws.project_tile_view)}
+
+    async def build_sheet(self) -> Dict[str, Any]:
+        ws = self._require_design()
+        return {"name": f"{ws.name}_build_sheet.md", "markdown": await asyncio.to_thread(ws.build_sheet_markdown)}
+
+    async def register_project_tile(self, req: ProjectTileRegisterRequest) -> Dict[str, Any]:
+        ws = self._require_design()
+        async with self._state_lock:
+            if self._bench.power_enabled:
+                raise RuntimeError("Hardware interlock active: de-energize before registering a project tile.")
+            rec = await asyncio.to_thread(ws.register_project_tile, req.group, values=req.values,
+                                          height_mm=req.height_mm, board=req.board, note=req.note)
+            view = await asyncio.to_thread(ws.project_tile_view)
+            entry = next((g for g in view["groups"] if g["group"] == req.group), None)
+            ok = bool(entry and entry["check"] and entry["check"]["ok"])
+            await self._log_and_broadcast_event(
+                "INFO" if ok else "WARN",
+                "design",
+                f"Registered project tile {rec.id} for {req.group} ({rec.base_tile} + "
+                f"{'blade' if rec.board == 'blade' else 'preset loop cell'}, {rec.height_mm:g} mm)"
+                + ("" if not rec.supersedes else f"; it replaces {rec.supersedes}")
+                + ("." if ok else ". Its values do not match the design: ENERGIZE will be blocked until it does."),
+                {"design": ws.name, "tile": rec.id, "group": req.group},
+            )
+        return {"record": rec.to_dict(), "design": await asyncio.to_thread(ws.view)}
+
+    async def remove_project_tile(self, tile_id: str) -> Dict[str, Any]:
+        ws = self._require_design()
+        async with self._state_lock:
+            if self._bench.power_enabled:
+                raise RuntimeError("Hardware interlock active: de-energize before removing a project tile.")
+            await asyncio.to_thread(ws.remove_project_tile, tile_id)
+            await self._log_and_broadcast_event("INFO", "design", f"Removed project tile {tile_id} from the project.",
+                                                {"design": ws.name, "tile": tile_id})
+        return {"design": await asyncio.to_thread(ws.view)}
+
+    def _project_tile_gate_sync(self) -> List[Dict[str, Any]]:
+        """ADR-003 §4b step 5: read each seated project tile's ID chip and measure its loop gain."""
+        seated = {b: t.part_id for b, t in self._bench.seated_tiles.items()}
+        if not any(TILE_LIBRARY.get(pid) is not None and TILE_LIBRARY[pid].project_tile for pid in seated.values()):
+            return []
+        if self._design is None:
+            from virtual_bench.project_tiles import registered_records
+
+            recs = registered_records()
+            return [
+                {"bay": b, "tile": pid, "group": None, "ok": pid in recs,
+                 "code": None if pid in recs else "PROJECT_TILE_UNREGISTERED",
+                 "problems": [] if pid in recs else [f"Bay {b}: project tile {pid} is not registered."], "gains": []}
+                for b, pid in seated.items() if TILE_LIBRARY.get(pid) is not None and TILE_LIBRARY[pid].project_tile
+            ]
+        return self._design.check_seated(seated)
+
     async def clear_design(self) -> Dict[str, Any]:
+        from virtual_bench.project_tiles import set_records
+
+        set_records([])
         self._design = None
         async with self._state_lock:
             self._active_design = None

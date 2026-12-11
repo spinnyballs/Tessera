@@ -21,6 +21,7 @@ from .schemas import (
     FuzzerRequest,
     LogicAnalyzerRequest,
     PlaceTileRequest,
+    ProjectTileRegisterRequest,
     ScopeCaptureRequest,
     SetRailRequest,
     SpiceExportRequest,
@@ -181,4 +182,16 @@ class BenchBackend(ABC):
 
     async def clear_design(self) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def project_tiles(self) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support project tiles.")
+
+    async def register_project_tile(self, req: ProjectTileRegisterRequest) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support project tiles.")
+
+    async def remove_project_tile(self, tile_id: str) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support project tiles.")
+
+    async def build_sheet(self) -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend does not support project tiles.")
 

@@ -169,6 +169,18 @@ SWITCH_MODELS: Dict[str, SwitchModel] = {
         c_oss=0.0,
         description="Gold-plated spring leaf / pogo signal contact between baseboard and tile",
     ),
+    "SOCKET_THT": SwitchModel(
+        name="SOCKET_THT",
+        r_on=0.01,
+        c_gnd=1e-12,
+        i_max=1.0,
+        v_min=-36.0,
+        v_max=36.0,
+        t_pd_ns=0.0,
+        l_nh=7.0,
+        c_oss=0.0,
+        description="Machined-pin THT socket (Mill-Max 0305-style sleeve + ~5 mm lead) on a passive tile position (ADR-003 §2)",
+    ),
     "POWER_CONTACT": SwitchModel(
         name="POWER_CONTACT",
         r_on=0.012,
@@ -321,6 +333,17 @@ class TileDef:
     footprint_u: int = 1
     #: Capacitance the tile puts across its supply input (inrush seen by the bench supply).
     input_cap_uf: float = 0.0
+    #: Universal IC tiles (ADR-003 §4b): class of the top stack header a loop cell or blade plugs
+    #: into (``OPAMP1``, ``OPAMP2``, ``OPAMP4``, ``INA``); empty for tiles without one.
+    header_class: str = ""
+    #: Op-amp channels the IC on this tile holds (universal IC tiles).
+    amp_channels: int = 0
+    #: Height above the bay surface, for the robot's Z axis (ADR-003 §6); 0 = standard tile.
+    height_mm: float = 0.0
+    #: Passive tiles (ADR-003 §2): position -> (A pin, B pin); a B pin of 0 is the bay GND pad.
+    positions: Tuple[Tuple[int, int], ...] = ()
+    #: Project tiles (ADR-003 §4b): the registered record's ID; empty for catalog tiles.
+    project_tile: str = ""
 
     @property
     def required_rails(self) -> Tuple[str, ...]:
@@ -336,6 +359,7 @@ class TileDef:
         d = asdict(self)
         d["pins"] = {str(k): v.to_dict() for k, v in self.pins.items()}
         d["power_pads"] = list(self.power_pads)
+        d["positions"] = [list(p) for p in self.positions]
         return d
 
     @classmethod
@@ -367,7 +391,49 @@ class TileDef:
             est_supply_ma=float(data.get("est_supply_ma", 0.0)),
             footprint_u=int(data.get("footprint_u", default_u)),
             input_cap_uf=float(data.get("input_cap_uf", 0.0)),
+            header_class=str(data.get("header_class", "")),
+            amp_channels=int(data.get("amp_channels", 0)),
+            height_mm=float(data.get("height_mm", 0.0)),
+            positions=tuple(tuple(int(x) for x in pos) for pos in data.get("positions", ())),  # type: ignore[misc]
+            project_tile=str(data.get("project_tile", "")),
         )
+
+
+def _opamp_tile_pins() -> Dict[int, PinDef]:
+    """Bay pins of a dual-layout op-amp tile (LM358 order, +/-15 V analog pins)."""
+    names = {1: ("OUT_A", "ANALOG_OUT"), 2: ("INA_NEG", "ANALOG_IN"), 3: ("INA_POS", "ANALOG_IN"), 4: ("NC1", "NC"),
+             5: ("INB_POS", "ANALOG_IN"), 6: ("INB_NEG", "ANALOG_IN"), 7: ("OUT_B", "ANALOG_OUT"), 8: ("NC2", "NC")}
+    return {n: PinDef(n, nm, role, max_v=15.0, min_v=-15.0,  # type: ignore[arg-type]
+                      est_current_ma=10.0 if role == "ANALOG_OUT" else (0.0 if role == "NC" else 0.1))
+            for n, (nm, role) in names.items()}
+
+
+def _passive_tile(part_id: str, name: str, tag: int, positions: Tuple[Tuple[int, int], ...], desc: str) -> "TileDef":
+    """A 1U-Passive tile (ADR-003 §2): ``positions`` = (A pin, B pin); B pin 0 = bay GND pad.
+
+    On PT-S4 every position's A end is the common node ``M`` (P6) and the tuple is (B pin, 6).
+    """
+    strap = part_id == "PT_S4"
+    pins: Dict[int, PinDef] = {}
+    for k, (a, b) in enumerate(positions, start=1):
+        if strap:
+            pins[a] = PinDef(a, f"X{k}_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0,
+                             notes=f"B end of position {k} (jumper: this pin or the GND pad)")
+            continue
+        pins[a] = PinDef(a, f"X{k}_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0)
+        if b:
+            pins[b] = PinDef(b, f"X{k}_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0)
+    if strap:
+        pins[6] = PinDef(6, "M", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0, notes="common node")
+    for n in range(1, 9):
+        pins.setdefault(n, PinDef(n, f"NC{n}", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0))
+    grounded = strap or any(b == 0 for _a, b in positions)
+    return TileDef(
+        part_id=part_id, tile_type="1U-Passive", part_name=name, preferred_zone="ANALOG", v_supply_min=0.0,
+        v_supply_max=15.0, pins=dict(sorted(pins.items())), apriltag_id=tag, power_pads=("GND",) if grounded else (),
+        est_supply_ma=0.0, footprint_u=1, positions=positions,
+        description=desc + " (ADR-003 §2; +/-15 V rated for HV_ABUS lanes)",
+    )
 
 
 def _make_tile_library() -> Dict[str, TileDef]:
@@ -526,7 +592,12 @@ def _make_tile_library() -> Dict[str, TileDef]:
             power_pads=("VPOS", "VNEG", "GND"),
             est_supply_ma=5.0,
             footprint_u=1,
-            description="Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads",
+            header_class="OPAMP1",
+            amp_channels=1,
+            description=(
+                "Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads; "
+                "universal IC tile with an OPAMP1 top header for a loop cell or blade (ADR-003 §4b)"
+            ),
             pins={
                 1: PinDef(1, "NC1", "NC", max_v=15.0, min_v=-15.0, est_current_ma=0.0),
                 2: PinDef(2, "IN_NEG", "ANALOG_IN", max_v=15.0, min_v=-15.0, est_current_ma=0.1),
@@ -549,7 +620,9 @@ def _make_tile_library() -> Dict[str, TileDef]:
             power_pads=("VPOS", "GND"),
             est_supply_ma=15.0,
             footprint_u=1,
-            description="Single-supply dual general-purpose op-amp with dedicated VPOS/GND pads",
+            header_class="OPAMP2",
+            amp_channels=2,
+            description="Single-supply dual general-purpose op-amp with dedicated VPOS/GND pads; OPAMP2 top header",
             pins={
                 1: PinDef(1, "OUT_A", "ANALOG_OUT", max_v=12.0, min_v=-0.3, est_current_ma=10.0),
                 2: PinDef(2, "INA_NEG", "ANALOG_IN", max_v=12.0, min_v=-0.3, est_current_ma=0.1),
@@ -609,6 +682,66 @@ def _make_tile_library() -> Dict[str, TileDef]:
                 7: PinDef(7, "C2_A", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
                 8: PinDef(8, "C2_B", "ANALOG_IO", max_v=15.0, min_v=-15.0, est_current_ma=5.0),
             },
+        ),
+        # ADR-003: universal op-amp tiles for loops with more than one amplifier
+        "OPA2172_DUAL": TileDef(
+            part_id="OPA2172_DUAL",
+            tile_type="1U-Small-IC",
+            part_name="TI OPA2172 Dual 36V 10MHz Op-Amp (universal, OPAMP2 header)",
+            preferred_zone="ANALOG",
+            v_supply_min=4.5,
+            v_supply_max=36.0,
+            apriltag_id=205,
+            power_pads=("VPOS", "VNEG", "GND"),
+            est_supply_ma=8.0,
+            footprint_u=1,
+            header_class="OPAMP2",
+            amp_channels=2,
+            description=(
+                "Dual OPA172-class op-amp. Without a top board, channels A and B reach bay pins like the LM358 "
+                "tile; with a loop cell or blade on its OPAMP2 header, the top board picks what the bay pins carry"
+            ),
+            pins=_opamp_tile_pins(),
+        ),
+        "OPA4172_QUAD": TileDef(
+            part_id="OPA4172_QUAD",
+            tile_type="1U-Small-IC",
+            part_name="TI OPA4172 Quad 36V 10MHz Op-Amp (universal, OPAMP4 header)",
+            preferred_zone="ANALOG",
+            v_supply_min=4.5,
+            v_supply_max=36.0,
+            apriltag_id=206,
+            power_pads=("VPOS", "VNEG", "GND"),
+            est_supply_ma=12.0,
+            footprint_u=1,
+            header_class="OPAMP4",
+            amp_channels=4,
+            description=(
+                "Quad OPA172-class op-amp (SOIC-14 fits 18 x 18 mm). All 14 IC pins go up to the OPAMP4 header; "
+                "the 8 bay pins carry channels A and B without a top board, or whatever the loop cell or blade "
+                "routes down (a 3-op-amp INA needs only IN+, IN-, REF, OUT)"
+            ),
+            pins=_opamp_tile_pins(),
+        ),
+        # ADR-003 §2: through-hole socketed passive tiles (four positions, analog bays only)
+        "PT_Q4": _passive_tile(
+            "PT_Q4", "Passive tile PT-Q4 Quad (4 independent socketed positions)", 207,
+            ((1, 2), (6, 5), (7, 8), (3, 4)),
+            "Four independent two-terminal THT positions in machined-pin sockets; any mix of R, C, L. "
+            "Supersedes PASSIVE_RC_PAIR",
+        ),
+        "PT_S4": _passive_tile(
+            "PT_S4", "Passive tile PT-S4 Strap (4 positions around a common node M)", 208,
+            ((1, 6), (7, 6), (3, 6), (2, 6)),
+            "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered "
+            "to its own pin or the bay GND pad. Dividers with their filter caps, RC low-pass to ground, star "
+            "networks: the common node stays on the tile and needs no route of its own unless something "
+            "else uses it",
+        ),
+        "PT_G4": _passive_tile(
+            "PT_G4", "Passive tile PT-G4 Ground (4 positions to the GND pad)", 209,
+            ((1, 0), (6, 0), (7, 0), (3, 0)),
+            "Four THT positions, each from a pin to the bay GND pad: filter caps, pull-downs, divider bottoms",
         ),
         # ---------------------- POWER ZONE TILES ----------------------
         "TPS5430_BUCK": TileDef(
@@ -682,6 +815,18 @@ def _make_tile_library() -> Dict[str, TileDef]:
 
 
 TILE_LIBRARY: Dict[str, TileDef] = _make_tile_library()
+
+
+def register_tile(tile: TileDef) -> TileDef:
+    """Add a tile to the catalog at run time (ADR-003 project tiles); an existing ID is replaced."""
+    TILE_LIBRARY[tile.part_id] = tile
+    return tile
+
+
+def unregister_tile(part_id: str) -> None:
+    """Drop a run-time tile (project tile); catalog tiles cannot be removed."""
+    if part_id in TILE_LIBRARY and TILE_LIBRARY[part_id].project_tile:
+        del TILE_LIBRARY[part_id]
 
 
 def export_tile_library_json() -> str:

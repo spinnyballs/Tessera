@@ -1,6 +1,7 @@
 # ADR-003: Passive Tiles and Loop-Local Passives
 
-- **Status:** Accepted (PR #62); §4b loop-part options and project tiles added in PR #64
+- **Status:** Accepted (PR #62); §4b loop-part options and project tiles added in PR #64; **implemented in the
+  twin and Studio** (sub-phase 0.11, issue #65, see [Implementation](#implementation-011-issue-65))
 - **Date:** 2026-12-10
 - **Scope:** Tile library (Phase 1.2 hardware), virtual-bench twin (`spec.py`, `design_map.py`, `partitioner.py`, `placer.py`, `subcct_deck.py`, `erc.py`), Studio Design tab, Phase 3 swapper
 - **Related:** [ADR-001](ADR-001-architecture-baseline.md) (tile schema, fabric), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (import pipeline, dual-fan findings), check deck in [`designs/passive-tiles/`](designs/passive-tiles/README.md)
@@ -383,7 +384,8 @@ or a small lid so parts and stacked cells do not hide it.
 
 ### 7. How the twin models passive tiles
 
-Code changes are follow-up work, not part of this ADR.
+This was the plan when the ADR was written; [Implementation](#implementation-011-issue-65) below says what
+was built and where it differs.
 
 - **`spec.py`:** `PT_Q4`, `PT_S4`, `PT_G4` `TileDef`s (`1U-Passive`, `±15 V` pins), a `header_class`
   on IC tiles, `LoopCellDef`s for preset cells, general cells, blades and carriers (§4b) with their
@@ -436,6 +438,59 @@ With combined loop tiles or carriers analog bays drop from 11 to 8; with preset 
 anti-alias filters to move from banks to two PT-S4 tiles if bank values turn out too coarse. The
 PASSIVE_RC_PAIR tiles today are mostly half-empty because their R and C slots are fixed; any-part
 positions and `GND`-pad returns account for most of the saving.
+
+## Implementation (0.11, issue #65)
+
+What the twin and Studio do now:
+
+| Piece | Where | What it does |
+| :-- | :-- | :-- |
+| Loop finder | `virtual_bench/loop_local.py` | Groups each amplifier with its loop-local passives (§1): every passive on an op-amp's `IN-`; a passive from a group amplifier's output or `IN-` to another group amplifier pin (an INA's `RD3`); a passive on a node where every other part is already in the group (`RD4`). Passives that join two amplifiers' loop nodes put both in one group. Filters between two `IN+` pins and after an output stay out. Also finds matrix-sensitive dividers (§1). |
+| New tiles | `spec.py`, `pin_maps.py` | `PT_Q4`, `PT_S4`, `PT_G4` (§2), `SOCKET_THT` model, universal `OPA2172_DUAL` and `OPA4172_QUAD` tiles, `header_class` on op-amp tiles (`OPAMP1`/`2`/`4`). `PASSIVE_RC_PAIR` stays in the catalog for presets but the placer no longer uses it. |
+| Placer | `placer.py` | Each loop group becomes **one project tile** in one analog bay: the universal IC tile for its op-amp count, with its loop passives on the loop board. Only the nets the loop shares with the rest of the design get bay pins (outputs on `P6`, `P1`, `P7` first). Then: matrix-sensitive dividers with everything on their tap node go on a `PT-S4`; decade values that tolerate the matrix stay on the RC banks; the rest go on `PT-G4` (one end on ground) or `PT-Q4`. Warnings `LOOP_PASSIVE_ROUTED`, `PASSIVE_MATRIX_RATIO`, `PASSIVE_VALUE_RANGE`. `loop_local=False` keeps the old behaviour for comparison. |
+| Partitioner | `partitioner.py` | A loop group moves as one unit; `partition_design(..., loop_local=...)`. |
+| Matrix decks | `subcct_deck.py` | Nodes inside a project tile are plain nodes; only its pins go through the back-annotated matrix. |
+| Project tiles | `virtual_bench/project_tiles.py` | Build sheet (§4b step 2), registration with a new ID per build (step 4, `PRJ-xxxxxx`, `supersedes` the last one), catalog entry so the bench and router see one tile, and the check before power (step 5). |
+| Studio | Design tab, **Project tiles** panel | Lists the loop ICs, prints the build sheet (`GET /api/design/project-tiles/build-sheet`), registers the assembled tile with its as-built values and height (`POST /api/design/project-tiles`), and saves the records in the project. ENERGIZE is blocked (`PROJECT_TILE_UNREGISTERED`, `PROJECT_TILE_UNKNOWN`, `PROJECT_TILE_MISMATCH`) while a seated project tile is not registered or its loop gain is off. A "keep loops on the tile" switch splits again with project tiles off. |
+
+Differences from the plan above:
+
+- **`PT-S4` strap wiring.** Every position's `A` end is strapped to the common node `M` (on `P6`) and its `B` end
+  is jumpered to its own pin or the bay `GND` pad. That covers dividers with their filter caps (the dual-fan
+  references) without routing the tap twice; §2 described the jumper on the `B` end only.
+- **Quad op-amp tile is 1U.** `OPA4172_QUAD` has 14 IC pins and 8 bay pins. Without a top board it behaves like a
+  dual (channels A and B on the bay); with a loop cell or blade, the top board decides what the bay pins carry. A
+  3-op-amp INA needs only four.
+- **The check measures DC gain only.** It solves the loop alone with ideal op-amps (capacitors open), from each
+  input pin to the output; an input that is an `IN-` (a TIA's) is driven through a `100 kΩ` test resistor from an RC
+  bank. A wrong `Cf` is not caught yet. Limit: part tolerance plus `2 %` (§5). In SIMULATED mode the bench
+  "measures" the gains of the as-built values entered at registration.
+- **Contacts inside a project tile are not modelled** (§4b showed `0.00 %` for one healthy header). Passive tile
+  sockets are not added to decks either.
+- **Not built yet:** `CAP_POLARITY` (SPICE capacitors carry no polarity), the §4a switch-selected values, stacks
+  and carriers (fallbacks), the passive-tile load sheet and DMM check of §5 (the project-tile check covers loops).
+
+### Dual-fan result (`tessera-24`, evaluated with `evaluate_partition`)
+
+The placer now puts the whole analog side and the MCU in S2 (6 D + **7 A** + 4 P) and the 5 V buck, LDOs and
+fan-2 driver in S1 (6 P). Analog bays: **7** (11 before). The INA and TIA are one project tile each, the two
+reference dividers are on `PT-S4` tiles, and one `PT-Q4` takes the filter parts the six RC banks could not.
+
+| Measurement | Reference | Before (matrix) | Now (on the board) |
+| :-- | --: | --: | --: |
+| Temperature, segment 1 (`temp_s1`) | 0.2510 V | 55–71 % low | 0.2479 V (`−1.2 %`) |
+| Temperature, segment 4 (`temp_s4`) | 1.3437 V | 0.384 V (`−71 %`) | 1.3495 V (`+0.4 %`) |
+| INA gain (`temp_s4 − temp_s1`) | 1.0927 V | | 1.1016 V (`+0.8 %`) |
+| INA output ripple (`temp_amp_pp_s1`) | 1.6 mV | **856 mV** (oscillating) | 2.4 mV |
+| Fan 2 duty, segment 4 (`duty2_s4`) | 40.0 % | 0 % (never starts) | 40.0 % |
+| ADC temperature code, segment 4 | 10749 | | 10795 (`+0.4 %`) |
+
+The INA no longer oscillates and its gain is within `1 %` of the reference. Segment 1 reads `3 mV` low; at that
+point the output sits near the `0.25 V` reference, so a few millivolts of offset show as `1.2 %`. Still open, and
+not caused by loop parts: `avdd` ripple on the board (1 mV → 14 mV, which is the extra ripple on the temperature
+line) and the 12 V ripple doubling in S2.
+
+On **Rev-1** the dual-fan design now fits (5 Sub-CCTs); with loop parts on the matrix it did not.
 
 ## Consequences
 

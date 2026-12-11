@@ -257,8 +257,10 @@ The right side shows the split. For the dual-fan design on the 24-bay board:
 
 | Sub-CCT | Contents | Bays used |
 | :-- | :-- | :-- |
-| **S1** | the analog side: thermocouple INA, light sensor, references, the 5 V buck | 0 digital, 8 of 9 analog, 6 of 6 power |
-| **S2** | the MCU side: RP2040, ADC, SHT40, the 12 V buck, fan 2 | 6 of 9 digital, 3 of 9 analog, 4 of 6 power |
+| **S1** | the 5 V buck, the 3.3 V and 1.8 V regulators, fan 2's driver | 0 digital, 0 analog, 6 of 6 power |
+| **S2** | everything else: thermocouple INA, light sensor, references, RP2040, ADC, SHT40, the 12 V buck, fan 1 | 6 of 9 digital, 7 of 9 analog, 4 of 6 power |
+
+(Before project tiles, step 4b, the analog side needed 11 analog bays and had to be spread over both pieces.)
 
 How Studio decides:
 
@@ -270,12 +272,48 @@ Each wire that crosses between pieces is a **cut net**, and each end of it is a 
 
 | Port in S1 | Direction | Stand-in | Meaning |
 | :-- | :-- | :-- | :-- |
-| `pwm2` | in | `AWG2 ← S2` | A function generator replays the PWM signal that S2 would send |
-| `temp_amp` | out | `SCOPE_CH1 → S2` | A scope captures what S1 sends to S2 |
+| `pwm2` | in | `AWG1 ← S2` | A function generator replays the PWM signal that S2 would send |
 | `v12` | supply in | `VOUT_PWR ← S2` | The bench supply provides the 12 V rail that S2's buck would make |
 | `v5` | load out | `SIM-ONLY → S2` | No free instrument; this one is only simulated |
 
 Orange **SIM-ONLY** warnings mean a port has no free tap, so on real hardware it could not be replayed; in the twin it is simulated.
+
+### Step 4b: build and register the project tiles
+
+Some amplifiers need their feedback parts right next to them. If those parts went through the matrix, every
+switch would add about 65 Ω and 110 pF inside the loop, which pulls the gain and can make the loop oscillate
+(see section 7). Studio finds these amplifiers for you and keeps each one, with its loop parts, on **one project
+tile**: a standard IC tile with a small loop board (a *preset loop cell*, or a *blade* for bigger loops) latched on
+top. Only the amplifier's inputs, reference and output reach the matrix.
+
+The **Project tiles** panel in the Design tab lists them. For the dual-fan design:
+
+| Tile | What it is | IC tile | Bay pins |
+| :-- | :-- | :-- | :-- |
+| `XINA` | the thermocouple instrumentation amplifier (7 resistors) | `OPA4172_QUAD` + INA preset cell | `IN+`, `IN-`, `REF`, `OUT` |
+| `XTIA` | the photodiode transimpedance amplifier (`Rf`, `Cf`) | `OPA172_OPAMP` + TIA preset cell | `IN-`, `OUT` |
+
+![Project tiles panel before registration](user-guide/img/16-project-tiles.png)
+
+1. Press **Build sheet** to download what to assemble: the IC tile, the loop board, every part value and tolerance,
+   which layer it goes on (small values nearest the IC), and what each bay pin carries.
+2. Assemble each tile once and latch the loop board to the IC tile.
+3. Press **Register assembled tile**. If a part differs from the sheet (you only had a 330 Ω for `RG`, say), type
+   the value you actually fitted, and the height if you measured it. Studio gives the tile a new ID (`PRJ-…`) and
+   stores it in the project.
+4. Before every ENERGIZE, the bench reads each project tile's ID and checks its loop gain (for the INA: 666 from
+   `IN+` to `OUT`). A tile that is not registered, or whose gain is more than about 4 % off, **blocks ENERGIZE**
+   and the panel says which part is wrong:
+
+![A registered tile whose gain resistor is wrong](user-guide/img/17-project-tile-mismatch.png)
+
+Changing any part later means **Register again**; the new ID replaces the old one, so old results never point at a
+changed tile. The **keep loops on the tile** switch splits the design again with loop parts on the matrix, for
+comparison.
+
+Other passives go on four-position **passive tiles**: `PT-S4` for a divider and its filter cap (the divider's middle
+stays on the tile), `PT-G4` for parts to ground, `PT-Q4` for the rest. Decade values that the matrix does not hurt
+stay on the RC banks.
 
 ### Step 5: look at one Sub-CCT on the board
 
@@ -335,25 +373,26 @@ The **System Macro Sheet** tab shows the same story on one page: each Sub-CCT as
 
 The dual-fan design **fails** on the board. That is a useful result: it found a real weakness in how designs are placed, before any hardware was built. Here is what each finding means.
 
-### Finding 1: the thermocouple amplifier (INA) reads low and oscillates
+### Finding 1 (fixed by project tiles): the thermocouple amplifier (INA) read low and oscillated
 
-| Measurement | Reference | S1 isolated | S1 on board | Recombined |
-| :-- | :-- | :-- | :-- | :-- |
-| INA output ripple, segment 1 (`temp_amp_pp_s1`) | 1.6 mV | 1.6 mV | **856 mV** | 876 mV |
-| Temperature signal, segment 4 (`temp_s4`) | 1.344 V | | | **0.384 V (−71 %)** |
-| Fan 2 duty, segment 4 (`duty2_s4`) | 40 % | | | **0 %** |
+Before project tiles, the INA's gain resistor `RG = 150 Ω` sat on the matrix:
 
-**What happens:** the thermocouple gives only 41 µV per °C, so it goes through a 3-op-amp instrumentation amplifier with a gain of 666. That gain is set by a small resistor, `RG = 150 Ω`. On the board, `RG` sits on the analog matrix, so the signal passes through two switches of about 65 Ω each on its way through `RG`.
+| Measurement | Reference | Loop parts on the matrix | On a project tile (now) |
+| :-- | :-- | :-- | :-- |
+| INA output ripple, segment 1 (`temp_amp_pp_s1`) | 1.6 mV | **856 mV** (oscillating) | 2.4 mV |
+| Temperature signal, segment 4 (`temp_s4`) | 1.344 V | **0.384 V (−71 %)** | 1.350 V (+0.4 %) |
+| Fan 2 duty, segment 4 (`duty2_s4`) | 40 % | **0 %** | 40 % |
 
-- **It reads low:** 150 Ω + 2 × 65 Ω = 280 Ω instead of 150 Ω, so the gain drops from 666 to about 357, which is about **46 % low**. The temperature reads 55 to 71 % low (the exact figure moves with the operating point), the fan curve thinks the room is cool, and fan 2 never starts.
-- **It oscillates:** the switch resistance together with about 110 pF of bus capacitance adds a delay inside the INA's feedback loop, and the loop rings. Either effect alone does not oscillate; both together do.
-- **How we know it is the matrix:** S1 *isolated* matches the reference to 0.1 %. Only the *board* run is wrong.
+**What happened:** the thermocouple gives only 41 µV per °C, so it goes through a 3-op-amp instrumentation amplifier with a gain of 666. That gain is set by the small resistor `RG`. On the matrix the signal passed through two switches of about 65 Ω each on its way through `RG`.
 
-**The fix** (proposed in [ADR-003](ADR-003-passive-tiles.md), not yet in Studio): keep a loop's gain-setting passives on the amplifier's own tile, so only the INA's inputs, reference and output cross the matrix. A reduced test deck ([`designs/passive-tiles/ina_matrix_check.cir`](designs/passive-tiles/ina_matrix_check.cir)) puts that within 1 % of ideal, with no oscillation. This is the same rule the op-amp lab in section 5 showed.
+- **It read low:** 150 Ω + 2 × 65 Ω = 280 Ω instead of 150 Ω, so the gain dropped from 666 to about 357, about **46 % low**. The temperature read 55 to 71 % low, the fan curve thought the room was cool, and fan 2 never started.
+- **It oscillated:** the switch resistance together with about 110 pF of bus capacitance added a delay inside the INA's feedback loop, and the loop rang.
 
-### Finding 2: 12 V ripple doubles in S2
+**The fix** ([ADR-003](ADR-003-passive-tiles.md), step 4b above): the INA and its seven resistors are one project tile, so only its inputs, reference and output cross the matrix. Its gain is now within 0.8 % of the reference. The lowest reading (segment 1) is 3 mV low, which is 1.2 % because the output sits near the 0.25 V reference there. The 2.4 mV of ripple that is left comes from the analog supply rail, not from the loop (see Finding 2).
 
-`v12_pp` is 49 mV in the reference and 96 mV with S2 on the board (+94 %, FAIL). Isolated it is fine (46 mV), so again it is the matrix, probably the extra resistance in the 12 V buck's output path. **This one has not been investigated yet.** In the recombined run the 12 V ripple is within 6 % (WARN), so it may be partly a side effect of how the rail is replayed into S2.
+### Finding 2: supply ripple on the board (12 V and the analog rail)
+
+`v12_pp` is 49 mV in the reference and 96 mV with S2 on the board (+94 %, FAIL), and the analog rail `avdd` goes from 1 mV to 14 mV of ripple. Isolated it is fine (46 mV), so again it is the matrix, probably the extra resistance in the 12 V buck's output path. **This one has not been investigated yet.** In the recombined run the 12 V ripple is within 6 % (WARN), so it may be partly a side effect of how the rail is replayed into S2.
 
 ### Finding 3: fan 2 inrush peak
 
@@ -425,8 +464,8 @@ The rails themselves are fine: 5 V, 3.3 V and 1.8 V averages, start-up times and
 
 ## 10. What is not in Studio yet
 
-- **Passive tiles and loop-local passives ([ADR-003](ADR-003-passive-tiles.md)), proposed, not built.** A 1U tile with four socketed through-hole passives (with SMT versions for precision), and the rule that an amplifier's gain-setting parts live on the amplifier's tile. That is the fix for the INA finding above. The placer still puts those parts on the matrix today, so the dual-fan design still fails until this is coded.
-- **Not investigated yet:** the 12 V ripple doubling in S2.
+- **Project tiles are checked at DC only.** The check before power measures loop gain, so a wrong capacitor in a loop (a TIA's `Cf`) is not caught yet. Passive tiles have no load sheet or DMM check yet ([ADR-003](ADR-003-passive-tiles.md) §5).
+- **Not investigated yet:** the 12 V and analog-rail ripple on the board.
 - **Usability gaps:** no cancel button for long runs (the Sub-CCT Δ audit takes about 11 minutes); Simulate-as-is results are not saved with the project.
 - **Not a schematic editor:** designs are drawn in another tool (any SPICE editor or KiCad) and imported.
 - **Live column:** the Δ audit's **Live** column fills in only once real hardware (Phase 1) is connected through the `HYBRID` or `HARDWARE` backend.
