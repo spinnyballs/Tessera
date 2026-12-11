@@ -12,7 +12,7 @@ ADR-002 board profiles (decided 2026-12-09):
 - **8 bays is proof-of-concept only.** The Rev-1 board (`rev1` profile) proves the contacts, fabric and safety chain, and stays the frozen spec behind the P0.1–P0.7 results.
 - **Target board: 24 bays, `9D + 9A + 6P`** (`tessera-24` profile, Studio default), roughly two breadboards' worth. The long-term goal is 2–4 breadboards' worth.
 - **Board size is a profile, never hard-coded.** Bays, pins, fabric, taps and rails come from `BoardSpec` (`spec.py` `build_board_spec()`), served by the backend and saved in each project.
-- **Open:** one 24-bay board (about A4) or three Rev-1 modules on a backplane (about `180 × 400 mm` stacked). Until that is chosen, the `tessera-24` matrix and tap counts are placeholders (Rev-1 × 3).
+- **Open:** one 24-bay board (about A4) or three Rev-1 modules on a backplane (about `180 × 400 mm` stacked). Until that is chosen, the `tessera-24` matrix and tap counts are placeholders (Rev-1 × 3). [ADR-004](ADR-004-24-bay-board-build.md) (proposed, #70) compares the builds and recommends three Rev-1 modules on a backplane with a hierarchical fabric; Roshan decides.
 - Taps (`2` AWG + `4` scope per module) probably limit partitioning before bay count does.
 
 Workflow: one PR per stage, based directly on `main` (no stacked PRs).
