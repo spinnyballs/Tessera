@@ -185,6 +185,7 @@ def build_subcct_deck(
     # the series resistor joins it to the net, so output ripple keeps its ESR term
     member_set = set(members)
     inner: Set[str] = set()
+    parasitic_host: Dict[str, Tuple[str, List[str]]] = {}  # ESR/DCR ref -> (host ref, shared inner nodes)
     for ref in members:
         p = by_ref.get(ref)
         lf = leaves.get(ref)
@@ -196,6 +197,7 @@ def build_subcct_deck(
             continue
         shared_nodes = [n for n in lf.nodes if n in hl.nodes and n not in _RAILS_GROUND and n != "0"]
         inner.update(shared_nodes)
+        parasitic_host[ref] = (host, shared_nodes)
 
     # ---------------------------------------------------------------- leaves
     lines: List[str] = []
@@ -203,6 +205,38 @@ def build_subcct_deck(
     elements: Set[str] = set()
     nodes_used: Set[str] = {"0"}
     inst_src = 0
+    def placed_target(p, i: int, node: str) -> Optional[str]:
+        """Where pin ``i`` of a placed (or carrier-absorbed) part lands on the board, if it does."""
+        net = dmap.node_net.get(node)
+        if p.cls in PLACEABLE:
+            ep, _kind = _pin_endpoint(dmap, pl, p, i)
+            if ep is not None:
+                return node_of_key.get(_key(ep, spec))
+        elif p.cls == "ABSORBED" and p.absorbed_by and net in net_eps:
+            host = pl.sites.get(p.absorbed_by, {})
+            bays = {host.get("bay")} | {b for b, prim in pl.spans.items() if prim == host.get("bay")}
+            mine = [k for k in net_eps[net] if k.split(".")[0] in bays]
+            if mine:
+                return node_of_key.get(mine[0])
+        return None
+
+    def host_side(ref: str, node: str) -> Optional[str]:
+        """The outer end of an ESR/DCR sits where its host's pin is: an inductor's DCR ends at the
+        inductor tile's output pin (whose carrier also holds the output caps), not at whatever node
+        anchors the routed net. Without this the switch current reaches the load node directly and
+        the output caps sit behind the matrix switches."""
+        hp = parasitic_host.get(ref)
+        if hp is None or dmap.node_net.get(node) in ground or node in ("0", *_RAILS_GROUND):
+            return None
+        host, shared = hp
+        hpart, hleaf = by_ref.get(host), leaves.get(host)
+        if hpart is None or hleaf is None:
+            return None
+        for j, hn in enumerate(hleaf.nodes):
+            if hn in shared and dmap.node_net.get(hn) == dmap.node_net.get(node):
+                return placed_target(hpart, j, hn)
+        return None
+
     for ref in members:
         lf = leaves.get(ref)
         p = by_ref.get(ref)
@@ -215,16 +249,10 @@ def build_subcct_deck(
             if node in inner:
                 new_nodes.append(node)
                 continue
-            if p.cls in PLACEABLE:
-                ep, kind = _pin_endpoint(dmap, pl, p, i)
-                if ep is not None:
-                    target = node_of_key.get(_key(ep, spec), target)
-            elif p.cls == "ABSORBED" and p.absorbed_by and net in net_eps:
-                host = pl.sites.get(p.absorbed_by, {})
-                bays = {host.get("bay")} | {b for b, prim in pl.spans.items() if prim == host.get("bay")}
-                mine = [k for k in net_eps[net] if k.split(".")[0] in bays]
-                if mine:
-                    target = node_of_key.get(mine[0], target)
+            if p.cls in PLACEABLE or p.cls == "ABSORBED":
+                target = placed_target(p, i, node) or target
+            elif ref in parasitic_host and host_side(ref, node) is not None:
+                target = host_side(ref, node)  # type: ignore[assignment]
             elif net is not None and (ref, net) in tap_of_part:
                 k = tap_of_part[(ref, net)]
                 inst_node = node_of_key.get(k, collapse(node))
@@ -331,7 +359,7 @@ def build_subcct_deck(
         deck.routing, deck.erc = res.get("routing"), res.get("erc")
         if not (deck.routing or {}).get("success", True):
             raise ValueError(f"S{sc.index} does not route: {deck.routing['failed'] if deck.routing else ''}")
-        ex = b.export_spice_netlist(allow_partial=False, include_inductance=False)
+        ex = b.export_spice_netlist(allow_partial=False, include_inductance=False, delay_model="lumped")
         port_nodes: List[str] = []
         for k in ex.port_map:
             node = node_of_key.get(k)

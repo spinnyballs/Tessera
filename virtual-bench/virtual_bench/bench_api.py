@@ -458,6 +458,7 @@ class VirtualBench:
         include_instrument_loads: bool = True,
         allow_partial: bool = False,
         top_subckt_name: str = "tessera_board_interconnect",
+        delay_model: str = "tline",
     ) -> SpiceBoardExport:
         """Export the current routed board topology as back-annotated ngspice subcircuits."""
         if self.last_routing is None:
@@ -471,6 +472,7 @@ class VirtualBench:
             include_instrument_loads=include_instrument_loads,
             allow_partial=allow_partial,
             top_subckt_name=top_subckt_name,
+            delay_model=delay_model,
         )
 
 

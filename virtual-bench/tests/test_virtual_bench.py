@@ -1227,6 +1227,13 @@ def test_p05_route_to_spice_subckt_topologies():
     assert "T_xbar_pd" in exp_spi.spice_text and "TD=5n" in exp_spi.spice_text
     assert "E_la_" in exp_spi.spice_text and "E_iob_" in exp_spi.spice_text
 
+    # Lumped delay (Sub-CCT decks, issue #66): an RC with tau = t_pd in place of the T line
+    exp_rc = export_route_subckt(by_name["SPI_SCK"], bench.spec, seated_tiles=bench.seated_tiles, delay_model="lumped")
+    assert "T_xbar_pd" not in exp_rc.spice_text
+    assert "R_xbar_pd n_xbar_src n_xbar_core 1k" in exp_rc.spice_text and "C_xbar_pd n_xbar_core gnd_ref 5p" in exp_rc.spice_text
+    with pytest.raises(ValueError):
+        export_route_subckt(by_name["SPI_SCK"], bench.spec, delay_model="pade")
+
     # Explicit tuple driver_endpoint override works cleanly
     exp_spi_override = export_route_subckt(by_name["SPI_SCK"], bench.spec, driver_endpoint=("D1", 2))
     assert exp_spi_override.driver_endpoint == "D1.P2"
