@@ -26,6 +26,8 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 
 ## Quick Start
 
+> Just want to run it? Install the desktop app instead: see [`desktop/README.md`](desktop/README.md). The steps below are for working from a checkout.
+
 ### One command
 ```bash
 ./tessera-studio.sh          # macOS / Linux, from the repo root

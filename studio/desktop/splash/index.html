@@ -1,0 +1,52 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Tessera Studio</title>
+    <style>
+      :root { color-scheme: dark; }
+      html, body { height: 100%; margin: 0; }
+      body {
+        display: grid; place-items: center;
+        background: #111210; color: #c8cbc2;
+        font: 15px/1.5 "Segoe UI", system-ui, sans-serif;
+      }
+      .card { width: min(560px, 90vw); text-align: center; }
+      .grid { display: inline-grid; grid-template-columns: repeat(3, 18px); gap: 6px; margin-bottom: 22px; }
+      .grid i { width: 18px; height: 18px; border-radius: 4px; border: 3px solid; box-sizing: border-box; animation: pulse 1.2s infinite; }
+      .grid i:nth-child(-n+3) { border-color: #4fb3da; }
+      .grid i:nth-child(n+4):nth-child(-n+6) { border-color: #b49cff; }
+      .grid i:nth-child(n+7) { border-color: #f0839a; }
+      .grid i:nth-child(2n) { animation-delay: .3s; }
+      .grid i:nth-child(3n) { animation-delay: .6s; }
+      @keyframes pulse { 50% { opacity: .35; } }
+      h1 { font-size: 20px; font-weight: 600; color: #f2f3ef; margin: 0 0 6px; letter-spacing: .02em; }
+      #status { color: #878b80; }
+      #error { display: none; text-align: left; margin-top: 20px; padding: 14px 16px; border: 1px solid #c4242b;
+               border-radius: 6px; background: #1d1f1c; color: #e3e5df; }
+      #error pre { white-space: pre-wrap; word-break: break-all; font: 12px/1.45 Consolas, "JetBrains Mono", monospace;
+                   color: #a7aba0; margin: 8px 0 0; max-height: 40vh; overflow: auto; }
+      body.failed .grid i { animation: none; opacity: .3; }
+    </style>
+  </head>
+  <body>
+    <div class="card">
+      <div class="grid"><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i><i></i></div>
+      <h1>Tessera Studio</h1>
+      <div id="status">Starting the simulation daemon…</div>
+      <div id="error"><strong id="error-title"></strong><pre id="error-detail"></pre></div>
+    </div>
+    <script>
+      // The desktop shell calls these through eval (no IPC, so this page needs no permissions).
+      window.tesseraStatus = (text) => { document.getElementById('status').textContent = text }
+      window.tesseraError = (title, detail) => {
+        document.body.classList.add('failed')
+        document.getElementById('status').textContent = 'Studio could not start.'
+        document.getElementById('error').style.display = 'block'
+        document.getElementById('error-title').textContent = title
+        document.getElementById('error-detail').textContent = detail
+      }
+    </script>
+  </body>
+</html>
