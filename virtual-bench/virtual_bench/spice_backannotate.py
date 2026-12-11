@@ -201,8 +201,16 @@ def export_route_subckt(
     subckt_prefix: str = "tessera_net",
     subckt_name: Optional[str] = None,
     ref_port: str = "gnd_ref",
+    delay_model: str = "tline",
 ) -> SpiceSubcktExport:
-    """Generate an ``ngspice`` ``.subckt`` netlist for a single routed ``RouteAllocation``."""
+    """Generate an ``ngspice`` ``.subckt`` netlist for a single routed ``RouteAllocation``.
+
+    ``delay_model``: how an FPGA crossbar route's propagation delay is modelled: ``tline`` (a matched
+    50 Ohm transmission line, exact) or ``lumped`` (an RC with time constant ``t_pd``, for long
+    mixed-signal transients where the line's breakpoints cost more than its accuracy gives).
+    """
+    if delay_model not in ("tline", "lumped"):
+        raise ValueError("delay_model must be 'tline' or 'lumped'")
     if not allocation.branches:
         raise ValueError(
             f"RouteAllocation '{allocation.net_name}' has no RouteBranch segments; "
@@ -275,8 +283,16 @@ def export_route_subckt(
             lines.append(f"C_pad_drv n_drv_pad {ref_ident} {_fmt_val(c_pad_drv, 'p')}")
         lines.append(f"R_drv_sense n_drv_pad {ref_ident} 10Meg")
 
+        if allocation.t_pd_ns > 0.0 and delay_model == "lumped":
+            # Lumped RC delay: the same group delay (t_pd) at the frequencies the Sub-CCT decks look
+            # at, without the transmission line. A T line fed by an ideal logic step (a behavioural
+            # MCU's B-source PWM) makes ngspice take femtosecond steps at every edge, and the
+            # badly conditioned matrix then glitches the large filter caps elsewhere in the deck.
+            lines.append(f"E_xbar_buf n_xbar_src {ref_ident} n_drv_pad {ref_ident} 1.0")
+            lines.append("R_xbar_pd n_xbar_src n_xbar_core 1k")
+            lines.append(f"C_xbar_pd n_xbar_core {ref_ident} {_fmt_val(allocation.t_pd_ns, 'p')}")
         # Matched 50 Ohm transmission-line propagation delay (DC/AC/Transient exact)
-        if allocation.t_pd_ns > 0.0:
+        elif allocation.t_pd_ns > 0.0:
             lines.append(f"E_xbar_drv n_xbar_tx {ref_ident} n_drv_pad {ref_ident} 2.0")
             lines.append("R_xbar_zs n_xbar_tx n_xbar_in 50")
             lines.append(
@@ -395,6 +411,7 @@ def export_routing_to_spice(
     top_subckt_name: str = "tessera_board_interconnect",
     subckt_prefix: str = "tessera_net",
     ref_port: str = "gnd_ref",
+    delay_model: str = "tline",
 ) -> SpiceBoardExport:
     """Export an entire ``RoutingResult`` as per-net subcircuits plus a top-level board interconnect ``.subckt``."""
     if not routing.success and not allow_partial:
@@ -423,6 +440,7 @@ def export_routing_to_spice(
             include_instrument_loads=include_instrument_loads,
             subckt_name=unique_sname,
             ref_port=ref_ident,
+            delay_model=delay_model,
         )
         net_exports.append(ne)
         for ep in ne.port_map:

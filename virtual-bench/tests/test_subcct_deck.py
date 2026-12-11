@@ -107,3 +107,37 @@ def test_dual_fan_subcct_decks_start_up():
         deck = build_subcct_deck(dmap, spec, sc, mode="matrix", analyses=[".tran 100n 1m 0 100n"], keep_meas=False)
         res = run_deck("s.cir", {"s.cir": deck.text})
         assert res["results"], sc.name
+
+
+def _dual_fan():
+    dmap = map_design(parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")}))
+    spec = build_board_spec("tessera-24")
+    return dmap, spec, partition_design(dmap, spec)
+
+
+def _nodes(text: str, name: str):
+    line = next(ln for ln in text.splitlines() if ln.split() and ln.split()[0] == name)
+    return line.split()[1:3]
+
+
+def test_inductor_dcr_ends_on_the_inductor_tile_pin():
+    """Issue #66: the 12 V buck's DCR must end where its output caps sit (the inductor carrier's
+    output pin), not on the E-load node, or the ripple current skips the caps on the board."""
+    dmap, spec, part = _dual_fan()
+    sc = next(s for s in part.subccts if "XB12.L1" in s.refs)
+    deck = build_subcct_deck(dmap, spec, sc, mode="matrix")
+    _lx, outer = _nodes(deck.text, "R.XB12.RL1")
+    cap, _ = _nodes(deck.text, "C.XB12.Co1")
+    bulk, _ = _nodes(deck.text, "CFB2")
+    assert outer == cap == bulk
+    assert outer != deck.probe["v12"]  # the E-load / measurement node is across the board
+    ideal = build_subcct_deck(dmap, spec, sc, mode="ideal")
+    assert _nodes(ideal.text, "R.XB12.RL1")[1] == _nodes(ideal.text, "C.XB12.Co1")[0] == "v12"
+
+
+def test_matrix_decks_use_the_lumped_crossbar_delay():
+    """Issue #66: no transmission lines in Sub-CCT decks (they make ngspice glitch at logic edges)."""
+    dmap, spec, part = _dual_fan()
+    for sc in part.subccts:
+        text = build_subcct_deck(dmap, spec, sc, mode="matrix").text
+        assert not any(ln.startswith("T_") for ln in text.splitlines())
