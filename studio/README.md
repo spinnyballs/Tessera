@@ -18,12 +18,15 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
   - **Instruments & Δ audit:** on-demand `ngspice` scope labs (Op-Amp Bode/step, I²C, PSRR replay, 2-port co-sim), adaptive fuzzer + SOA verifier, `iverilog` logic analyzer; dock two side by side or float one; shared event timeline; 3-curve Δ audit (ideal / matrix prediction / live) with a pass-warn-fail scorecard.
   - **Projects & import:** open/save `*.tessera.json`; import wizard for `.cir`/`.sp`/`.subckt`, KiCad `.net` and `.csv`/`.tsv` reference waveforms, with unmapped parts queued for the custom tile editor.
 
-### Known limits (as of PR #50)
+### Known limits (as of PR #89)
 - Sub-CCT assignments are stored in the browser (`localStorage`) until the project is saved to `*.tessera.json`.
 - The Δ audit **Live** column stays empty in SIMULATED mode; it needs a HYBRID or HARDWARE backend.
 - The System Macro Sheet is live for an imported, partitioned design (Sub-CCT blocks, boundary couplings, Δ and recombined verdicts); for hand-built benches it still shows the localStorage lasso plan.
 - Sub-CCT decks you download or run by hand drive their boundary inputs with `DC 0` (or the supply voltage); the **Evaluate** run replays them from the whole design. Replay is open loop (each side of a loop across a cut is evaluated alone); **Recombine** closes the loops ([ADR-002](../docs/ADR-002-design-import-subcct-pipeline.md) §7–8).
-- The `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3) until the one-board vs. three-module build is chosen.
+- The default `tessera-24` profile's fabric and tap counts are placeholders (Rev-1 × 3 on one matrix). ADR-004 dropped that flat fabric; the two builds still in the running are the `tessera-24-modular` (three modules on a backplane) and `tessera-24-a4` (one A4 board) profiles, both with 16 global analog lanes.
+- The dual-fan INA's settled lowest reading is `+3.2 %` high on every board (reference pin one `65 Ω` hop from its buffer's lane; ADR-004 §4). Not fixed yet.
+- Project tiles are checked at DC only (a wrong `Cf` is not caught). Simulate-as-is results are not saved with the project.
+- Cancel has not been tried on Windows yet (#67).
 
 ## Quick Start
 
@@ -71,7 +74,7 @@ cd studio/web && npm run dev
 ```
 
 ### Board Profile
-The daemon starts on the `tessera-24` profile (24 bays, `9D + 9A + 6P`). Set `TESSERA_BOARD_PROFILE=rev1` to start on the 8-bay Rev-1 proof board, or switch on the floorplan / `POST /api/board-profile` (blocked while energized; clears the board). `/api/catalog` serves the active profile (`profile_id`, `profiles`, `zone_bays`, `num_modules`, per-bay `module`/`x_mm`/`y_mm`), and the state snapshot carries `board_profile`.
+The daemon starts on the `tessera-24` profile (24 bays, `9D + 9A + 6P`). Set `TESSERA_BOARD_PROFILE=rev1` to start on the 8-bay Rev-1 proof board (or `tessera-24-modular` / `tessera-24-a4` for the two ADR-004 builds), or switch on the floorplan / `POST /api/board-profile` (blocked while energized; clears the board). `/api/catalog` serves the active profile (`profile_id`, `profiles`, `zone_bays`, `num_modules`, per-bay `module`/`x_mm`/`y_mm`), and the state snapshot carries `board_profile`.
 
 ### Bench Supply (CV/CC, soft start, expected transients)
 `GET /api/history`, `POST /api/history/undo`, `POST /api/history/redo` step through the last 100 board and design edits (tiles, rails, nets, pin labels, supply, presets, clear board, board profile, design import/settings/split/placement, Sub-CCT loads, project tiles). Undo answers `{undone, state, design}`; a step the bench interlock forbids answers 409 with the reason. `POST /api/history/group` `{action: begin|end, label}` folds the edits in between into one step. The state snapshot carries `history` (newest-first labels, `undo_blocked` / `redo_blocked` reasons).

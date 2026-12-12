@@ -2,7 +2,7 @@
 
 This document defines the end-to-end execution structure for **Tessera** (Automated Rapid Electronic Development Station), organized into **4 Phases** and **24 Sub-Phases** designed to map 1-to-1 onto **GitHub Milestones, Issues, and Projects v2**.
 
-Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md). Passive tiles, loop-local passives and project tiles are decided in [ADR-003](ADR-003-passive-tiles.md) and built in the twin and Studio (0.11).
+Architecture baseline locked in [ADR-001](ADR-001-architecture-baseline.md); the design import → Sub-CCT pipeline is defined in [ADR-002](ADR-002-design-import-subcct-pipeline.md). Passive tiles, loop-local passives and project tiles are decided in [ADR-003](ADR-003-passive-tiles.md) and built in the twin and Studio (0.11). How to build the 24-bay board is [ADR-004](ADR-004-24-bay-board-build.md) (#70).
 
 ADR-001 baseline:
 - **Hardware Baseline (Rev-1.1, proof hardware):** 8-Bay Zoned Baseboard (`3D + 3A + 2P`, `12 ABUS` on `±6 V` `CH446Q`, `2` `±15 V` `ADG1414` `HV_ABUS` lanes, `3 digital bridge pins/bay`, `2 OD buses`, `4 bridge lines`, `iCE40HX4K-TQ144` FPGA @ `48 MHz`).
@@ -12,7 +12,7 @@ ADR-002 board profiles (decided 2026-12-09):
 - **8 bays is proof-of-concept only.** The Rev-1 board (`rev1` profile) proves the contacts, fabric and safety chain, and stays the frozen spec behind the P0.1–P0.7 results.
 - **Target board: 24 bays, `9D + 9A + 6P`** (`tessera-24` profile, Studio default), roughly two breadboards' worth. The long-term goal is 2–4 breadboards' worth.
 - **Board size is a profile, never hard-coded.** Bays, pins, fabric, taps and rails come from `BoardSpec` (`spec.py` `build_board_spec()`), served by the backend and saved in each project.
-- **Open:** one 24-bay board (about A4) or three Rev-1 modules on a backplane (about `180 × 400 mm` stacked). Until that is chosen, the `tessera-24` matrix and tap counts are placeholders (Rev-1 × 3). [ADR-004](ADR-004-24-bay-board-build.md) (#70) drops the flat one-matrix fabric; both module-style builds (three modules on a backplane, or one board with module-style wiring) are being developed until Roshan picks. The twin models both (`tessera-24-modular` profile).
+- **24-bay build ([ADR-004](ADR-004-24-bay-board-build.md), #70, partly decided 2026-12-12):** the flat one-matrix fabric is dropped. Both module-style builds stay open until Roshan picks: **B**, three Rev-1 modules on a backplane (profile `tessera-24-modular`, backplane and connector #83), and **A′**, one A4 board with the same module-style wiring (profile `tessera-24-a4`, [design note](designs/one-board-24/README.md)). Both use **16 global analog lanes** (decided 2026-12-12): `35` `CH446Q` with the self-test ports, `19` `ADG1414`. The flat `tessera-24` profile stays Studio's default as a placeholder (Rev-1 × 3 on one matrix).
 - Taps (`2` AWG + `4` scope per module) probably limit partitioning before bay count does.
 
 Workflow: one PR per stage, based directly on `main` (no stacked PRs).
@@ -113,18 +113,24 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 
 - **0.11 — Passive Tiles, Loop-Local Rule & Project Tiles** *(Core done — #65, PR #71; decisions in [ADR-003](ADR-003-passive-tiles.md), PRs #62 and #64; open items below)*
   - **Deliverables:** loop finder (`virtual_bench/loop_local.py`); `PT-Q4`/`PT-S4`/`PT-G4` passive tiles and universal `OPA2172_DUAL`/`OPA4172_QUAD` IC tiles; the placer seats each amplifier loop as one project tile and its loop parts never cross the matrix; project-tile build sheet, registration and the check before ENERGIZE (`virtual_bench/project_tiles.py`, `/api/design/project-tiles`, Studio Design tab **Project tiles** panel).
-  - **Goal / Exit Criteria:** the dual-fan INA reads within 1 % of ideal in matrix mode. *(Met: gain `+0.8 %`, readings `+0.1 %` to `+0.7 %`, no oscillation, fan 2 runs. The step-1 reading was `−1.2 %` (accepted, #65 closed) until the reference dividers took 3.3 V from the bay's `VPOS` pad instead of a `130 Ω` matrix route. Analog bays 11 → 7 on `tessera-24`; the design now fits Rev-1.)*
-  - **Open 0.11 items:**
-    - **Supply ripple on the board (#66):** dual-fan S2 12 V ripple `+94 %` in matrix mode, and `avdd` ripple `1 → 14 mV` since the loop-local placement.
-    - **Progress and cancel for long runs (#67):** evaluate and recombine as background jobs with live progress and a cancel that stops ngspice; check long runs on Windows.
-    - **Frontend tests (#68):** Vitest component tests and a Playwright smoke test (dual-fan preset, ERC, energize, E-STOP) in CI.
+  - **Goal / Exit Criteria:** the dual-fan INA reads within 1 % of ideal in matrix mode. *(Met on the first reading: gain `+0.8 %`, readings `+0.1 %` to `+0.7 %`, no oscillation, fan 2 runs. The step-1 reading was `−1.2 %` (accepted, #65 closed) until the reference dividers took 3.3 V from the bay's `VPOS` pad instead of a `130 Ω` matrix route (PR 80). Analog bays 11 → 7 on `tessera-24`; the design now fits Rev-1.)*
+  - **Still open (found in the ADR-004 re-run, PR 89):** once the INA's `2.5 V` reference has settled, the lowest reading (`temp_s1`) is **`+3.2 %` high on every board**, flat and module builds alike. The INA reference pin is one `65 Ω` switch hop from the lane its buffer regulates, and the difference stage pulls current through it (ADR-004 §4). The flat board's `+0.14 %` first reading passes only because a settling error cancels it. Fix options: sense the reference at the pin (Kelvin tap) or put the reference buffer on the project tile; then re-check the exit criterion with settled readings.
+  - **Done since (all merged):**
+    - **Supply ripple on the board (#66, PR 75):** both ripples were model artifacts. The 12 V `+94 %` came from matrix decks that put the output caps behind the switches (now `−6 %`, WARN); the `avdd` `1 → 14 mV` was solver glitches at PWM edges (Sub-CCT decks now use a lumped FPGA delay).
+    - **Progress and cancel for long runs (#67, PR 74):** simulate as-is, evaluate and recombine show progress, elapsed time and a **Cancel** that stops ngspice and leaves the project as it was; `--slow-sim` slows runs down so Cancel can be tried. Open only for a check of Cancel on Windows.
+    - **Frontend tests (#68, PR 73):** Vitest component tests against a fake daemon with captured fixtures, in CI.
+    - **Studio fixes (PR 76):** number fields that accept typing (`NumberInput`), value ticks and units on every plot's y axis.
+    - **Pin labels (PR 77):** rename tile pins for display (per design, or on a registered project tile); nets, routes and ERC keep using pin numbers.
+    - **Undo / redo (PR 84):** history kept in the daemon, last 100 board and design edits, same interlocks as the edit it reverts.
+    - **Errors and right-click menus (PR 86):** every refusal comes back as a structured error with a hint, the affected bays/pins/nets and fix actions; a popup explains locked actions; bay, pin, net and board menus.
+    - **Desktop app (#69, PR 78):** see 0.9.
   - **Fabric rules from the research (done, [design note](designs/fabric-rules/README.md)):** ERC `FORCE_SENSE_SHARED` (current and a measurement/reference must not share crosspoint hops, with fix options), parallel path stacking (default: rails 3, DC feeds 2, signals 1; a stacked lane adds its whole capacitance), sticky re-routes (`?fresh=true` for the old behaviour), and a per-board calibration table (`~/.tessera/calibration/`) that the router and the twin route with. Hardware asks for #13/#14/#15 are listed in the note.
-  - **Not yet tracked:** the DC-only loop check (a wrong `Cf` is not caught), passive-tile load sheet and DMM check in the twin (ADR-003 §5; hardware check in 1.4), switch-selected values (§4a).
+  - **Not yet tracked:** the INA reference-pin fix (Kelvin tap or reference buffer on the project tile) and a router hint that keeps both nets of a differential pair on the same kind of lane (ADR-004 follow-ups); the RC-bank ground return (microvolt ripple after the INA filter); the DC-only loop check (a wrong `Cf` is not caught), passive-tile load sheet and DMM check in the twin (ADR-003 §5; hardware check in 1.4), switch-selected values (§4a).
 
 ---
 
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
-*Rev-1 is the 8-bay proof board. The 24-bay `9D + 9A + 6P` target board follows once Rev-1 is proven and the one-board vs. three-module build is chosen (ADR-002).*
+*Rev-1 is the 8-bay proof board and module 1 of the 24-bay `9D + 9A + 6P` board. Phase 1 starts once the Studio software is finished (Roshan, 2026-12-10). The 24-bay build (B or A′, [ADR-004](ADR-004-24-bay-board-build.md)) follows once Rev-1 is proven.*
 
 **Milestone Goal:** Fabricate, assemble, and bring up the physical manual-swap 8-bay proof station (zero robotics), proving low-resistance magnetic contacts, clean zoned signal integrity, hardware safety interlocks, and live telemetry inside Tessera OS.
 
@@ -160,6 +166,10 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 - **1.5 — Hardware Bring-Up, Sim-to-Real Calibration & OS Telemetry**
   - **Deliverables:** Bench measurements of real `R_on`, `C_gnd`, op-amp `Rf` stability, I²C `400 kHz`/`1 MHz` waveforms, and power-path drop; `HybridBackend` driver plugging real hardware telemetry (`INA219` mA/V, contact-resistance heatmap, eFuse/contention status) into **Tessera OS**.
   - **Goal / Exit Criteria:** Measured parasitics back-ported into `virtual_bench/spec.py` within `±15%` of Track A model; all 3 zones verified live from Tessera OS.
+
+- **1.6 — 24-Bay Build: Backplane & Module Connector (option B) or One A4 Board (option A′)** *([ADR-004](ADR-004-24-bay-board-build.md); #83 for B, #70 for the choice)*
+  - **Deliverables:** for B, a backplane carrying the 16 global analog lanes, the instruments, the Kelvin sense tap and a golden reference resistor, plus an about 92-pin module connector (Rev-1 is module 1 and must self-test alone); for A′, the Rev-1 sheet and layout copied three times onto one A4 board along a 240 mm lane spine ([design note](designs/one-board-24/README.md)).
+  - **Goal / Exit Criteria:** the chosen build carries the dual-fan design with the twin's lane numbers confirmed on hardware (lane idle C, cross-module path R and C) to within the 1.5 tolerance.
 
 ---
 

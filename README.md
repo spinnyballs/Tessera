@@ -18,8 +18,9 @@ Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relyin
   - **Power Zone (`P0`–`P1`, 6 pins/bay):** `2 oz` copper pours + milliohm relays/MOSFETs (`5 A` capable) + Kelvin shunts to PSU/e-load + 2 bridged `CTRL_FB` pins.
   - **Safety & Instrument Taps:** Dedicated fixed Power & GND pads per bay with per-bay `INA219` + eFuse load switches, SMA/BNC scope & AWG taps (`2` AWG + `4` scope per module), deterministic pre-energize ERC (`39/39` rules verified), and independent `85 °C` thermal auto-cutoff.
 - **24-Bay Target Board (`9D + 9A + 6P`, `tessera-24` profile)**:
-  - Same `3:3:2` zone mix as Rev-1. **Build method is undecided:** one board (about A4) or three Rev-1 modules on a backplane (about `180 × 400 mm` stacked).
-  - Its fabric and tap counts in `spec.py` are **placeholders** (Rev-1 module × 3 on one shared matrix) until the build is chosen.
+  - Same `3:3:2` zone mix as Rev-1. **Build ([ADR-004](docs/ADR-004-24-bay-board-build.md), #70):** the flat one-matrix fabric is dropped. Two module-style builds are developed in parallel until one is picked: **B**, three Rev-1 modules on a backplane (`tessera-24-modular` profile, backplane #83), and **A′**, one A4 board with the same module-style wiring (`tessera-24-a4` profile, [design note](docs/designs/one-board-24/README.md)).
+  - Both use a **hierarchical fabric**: each module keeps its own Rev-1 crossbar and local buses, joined by **16 global analog lanes** (decided 2026-12-12): `35` `CH446Q` (with the Kelvin-sense and golden-reference self-test ports) and `19` `ADG1414`, against `44` and `36` for a flat 24-bay matrix. Instruments sit on the global lanes.
+  - The `tessera-24` profile (Studio default) is still the flat Rev-1 × 3 placeholder; the two ADR-004 profiles are selectable on the floorplan.
   - Taps (`2` AWG + `4` scope per module) will probably limit how a design is partitioned before the bay count does, so taps should grow with bays.
 - **Five-Piece Standardized Blank Tile Library (`1U = 18×18 mm`, `2U = 36×18 mm`)**:
   - `1U-Passive`, `1U-Small-IC`, `2U-Med-IC`, `1U-Power`, `2U-Proto` (plus `Qwiic`/`Pmod`/`mikroBUS` adapters), with chamfered magnetic self-alignment (`±0.3 mm`), polarity keying, AprilTag optical ID, and declarative JSON pinouts.
@@ -30,14 +31,14 @@ Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relyin
 
 ## Project Roadmap & Status
 
-Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure live in [docs/ROADMAP.md](docs/ROADMAP.md). Key architecture decisions are recorded in [ADR-001](docs/ADR-001-architecture-baseline.md) (Rev-1 hardware + software stack, Rev-1.1 amendment from P0.7) and [ADR-002](docs/ADR-002-design-import-subcct-pipeline.md) (design import → Sub-CCT pipeline, board profiles).
+Full phase breakdown, sub-phase exit criteria, and GitHub Projects structure live in [docs/ROADMAP.md](docs/ROADMAP.md). Key architecture decisions are recorded in [ADR-001](docs/ADR-001-architecture-baseline.md) (Rev-1 hardware + software stack, Rev-1.1 amendment from P0.7), [ADR-002](docs/ADR-002-design-import-subcct-pipeline.md) (design import → Sub-CCT pipeline, board profiles), [ADR-003](docs/ADR-003-passive-tiles.md) (passive tiles, loop-local passives, project tiles) and [ADR-004](docs/ADR-004-24-bay-board-build.md) (how to build the 24-bay board, global lane count).
 
 Pull requests are based directly on `main`, one per stage; PRs are not stacked.
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.9 Done** · 0.10 design-import pipeline in progress (stages 1–6 done: simulate as-is, design IR + auto wiring, Sub-CCT partitioning, per-Sub-CCT load and decks, boundary replay + per-Sub-CCT Δ audit, recombination on the boards + live macro sheet + design report) |
-| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & 5 Blank Tiles | Ready to Start (FPGA logic-cell decision #31 due before P1.3) |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.10 Done** (0.10: design import → Sub-CCT split → Δ audit → recombine) · **0.11 core done** (passive and project tiles, fabric rules, progress/cancel, undo/redo, error popups, pin labels, desktop app); open: Windows cancel check (#67) |
+| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & Blank Tiles | Ready to start once Studio software is finished. Rev-1 is module 1 of the 24-bay board; build B vs A′ still open (#70); FPGA logic-cell decision #31 due before P1.3 |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
 
@@ -52,6 +53,8 @@ Pull requests are based directly on `main`, one per stage; PRs are not stacked.
 - **Target-Agnostic Adaptive Fuzzer:** Pure curvature/gradient acquisition (zero target leakage, verified under shifted `0.85 A` knee) concentrates `62.5%` of zoom samples around the saturation knee (`0.37 mA` `I_crit` error vs `2.13 mA` uniform) under hard SOA clamps.
 - **Synthesizable FPGA Soft Crossbar (P1.3 Package Locked):** Verified via `yosys synth_ice40` (`3,297` `SB_LUT4`, `6 × SB_RAM40_4K` `1024×24` circular pre-trigger BRAM LA, `24 × SB_IO`, `56` exact user IOs, `0` combinational loops, `0` latches — locking Rev-1 Digital Zone to `iCE40HX4K-TQ144` or ≥64-IO Gowin) with 8/8 `iverilog` tests passing (SPI at 8 system clocks per `SCLK`).
 - **FPGA Place-and-Route Timing Gate (P0.7):** `nextpnr-ice40 --hx4k --package tq144` + `icetime` in CI: `0` unrouted nets, post-route Fmax `~61.5 MHz`, `+4.5 ns` slack at the locked **`48 MHz`** clock (`100 MHz` does not close; SPI ceiling `~6 MHz`, BRAM LA `48 MS/s`). **Open for P1.3 (#31):** the packed design uses `4,484` logic cells vs. the `3,520`-LC HX4K datasheet figure.
+- **Loop-Local Passives (ADR-003, 0.11):** an instrumentation amplifier whose `150 Ω` gain resistor crosses the matrix reads `46 %` low and oscillates (dual-fan reference design). Keeping each amplifier's loop parts on one **project tile**, with only its inputs, reference and output on the matrix, brings the gain within `0.8 %`. **Still open:** once its reference has settled, the dual-fan INA's lowest reading is **`+3.2 %` high on every board**, because the INA reference pin is one `65 Ω` switch hop from the lane its buffer regulates (ADR-004 §4); the fix (a Kelvin tap or the reference on the tile) is not built yet.
+- **Hierarchical 24-Bay Fabric (ADR-004):** a flat 24-bay crossbar needs `5,364` crosspoints and `46 %` op-amp overshoot in the `Rf = 10 kΩ` check; three Rev-1 crossbars joined by `16` global lanes need `3,564` (`3,644–3,836` with the self-test ports), keep local loops at `22 %`, and scale linearly to 96 bays. Path stacking is for DC nets only (signals stacked: `48–79 %` overshoot).
 - **Hybrid Analog Fabric (P0.7):** `CH446Q` matrix limited to `±6 V` (datasheet `13.2 V` span), plus `2` `±15 V` `ADG1414` `HV_ABUS` lanes; the router promotes `> ±6 V` / `HV_ANALOG` nets onto them and ERC blocks `> ±6 V` on the matrix.
 
 ---
@@ -91,6 +94,8 @@ cd ..
 ```
 
 The launcher checks for Python 3.10+, Node.js 20+ and ngspice (a missing ngspice or iverilog only warns, since only the instruments need them), creates `.venv` and installs the backend dependencies on first run, runs `npm ci` and rebuilds the web UI whenever `studio/web` sources are newer than the build, starts the daemon on port 8000, and opens Studio in your browser. Press Ctrl+C to stop it. Options: `--port N`, `--no-browser`, `--rebuild` (force a web build) and `--check` (set up only), plus `--slow-sim` (a test aid that slows long simulations down so Cancel can be tried). Running it again while Studio is up just opens the browser. Manual steps and dev mode (hot reload) are in [studio/README.md](studio/README.md).
+
+Prefer an installer? The **Studio desktop app** (Windows `.exe`, Linux `.deb` / AppImage, with ngspice bundled on Windows) is built by CI; see [studio/desktop/README.md](studio/desktop/README.md).
 
 New to Studio? Start with the plain-language **[Studio user guide](docs/USER_GUIDE.md)** (concepts, step-by-step walkthroughs, glossary) and its [demo video](docs/user-guide/tessera-studio-demo.mp4).
 
