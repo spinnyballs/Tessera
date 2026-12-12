@@ -1,10 +1,14 @@
 # ADR-004: How to Build the 24-Bay Board (One Board vs. Three Modules on a Backplane)
 
-- **Status:** Proposed. **Decision owner: Roshan.** This ADR recommends an option; it becomes Accepted once Roshan picks one.
-- **Date:** 2026-12-11
+- **Status:** Partly decided (2026-12-12). The flat fabric (A) is dropped. **Both module-style builds stay open and are
+  being developed in parallel:** B (three modules on a backplane) and A′ (one board with module-style wiring). Roshan
+  picks between them later; see [Decision state](#decision-state).
+- **Date:** 2026-12-11 (updated 2026-12-12)
 - **Issue:** #70 (also touches #13, #14, #15, #20, #31)
 - **Related:** [ADR-001](ADR-001-architecture-baseline.md) (Rev-1 fabric, FPGA A2), [ADR-002 §4](ADR-002-design-import-subcct-pipeline.md#4-board-size-is-a-parameter-board-profile) (board profiles), [ADR-003](ADR-003-passive-tiles.md) (loop-local passives, open question 5)
 - **Numbers:** `python virtual-bench/scripts/adr004_board_build.py --fpga` reproduces every twin figure below.
+- **Twin:** the shared hierarchical fabric is implemented (`GlobalLaneModel`, `build_hierarchical_board_spec`,
+  profile `tessera-24-modular`); see [Twin implementation](#twin-implementation-2026-12-12).
 
 ---
 
@@ -46,8 +50,8 @@ From `BoardSpec` (crosspoint and IC packing, idle bus capacitance as modelled in
 The trace term is still Rev-1's `8 pF` at every size, so the flat numbers are **optimistic**. Real ABUS traces across an
 A4 board are 3–4× longer.
 
-A hierarchical 24-bay board needs about **30 CH446Q** (3 × (6 Rev-1 + ~4 for the global-lane taps)) and about **15
-ADG1414**. Every module keeps Rev-1's local bus capacitance. The fabric grows linearly: at 96 bays it needs about 120
+A hierarchical 24-bay board with 8 global lanes needs **25 CH446Q** and **19 ADG1414** (twin model,
+`tessera-24-modular`). Every module keeps its own short local buses. The fabric grows linearly: at 96 bays it needs 97
 CH446Q, against 672 for a flat board.
 
 ### 2. The FPGA crossbar does not scale flat
@@ -118,7 +122,7 @@ cross-module nets at all.
 
 | | **A. One board, flat fabric** | **A′. One board, hierarchical fabric** | **B. Three modules + backplane (hierarchical)** |
 | :-- | :-- | :-- | :-- |
-| Crosspoints / switch ICs (24 bays) | 5,364 / 44 CH446Q + 36 ADG1414 | ~870 per module, ~30 CH446Q + ~15 ADG1414 total | same as A′ |
+| Crosspoints / switch ICs (24 bays) | 5,364 / 44 CH446Q + 36 ADG1414 | 2,532 / 25 CH446Q + 19 ADG1414 (8 global lanes) | same as A′ |
 | FPGA | One ~17k-LUT, 152-IO part (ECP5 BGA) | 3 × Rev-1 crossbar (HX4K/HX8K, #31) | 3 × Rev-1 crossbar, one per module |
 | Analog SI | Every net gets the long-bus penalty; HV lanes 390 pF | Local nets at Rev-1 parasitics; global lanes about like flat | Same as A′, plus a few pF and mΩ per connector |
 | Power distribution | One board, simplest; one ground plane | One board; zones can be laid out freely | Backplane carries input power, 5 A relay buses and ground; local analog rails on each module |
@@ -137,6 +141,8 @@ whole A4 board.
 
 ## Recommendation
 
+*Original recommendation (2026-12-11). See [Decision state](#decision-state) for where it stands.*
+
 **Choose B: three Rev-1 modules on a backplane, with a hierarchical fabric. Design Rev-1 as module 1 from the
 start.**
 
@@ -149,7 +155,7 @@ start.**
 
 If B is chosen, the module and backplane look like this (to be confirmed in the twin, see Follow-ups):
 
-- **Global lanes on the backplane:** 8 analog `GBUS` lanes (CH446Q, `±6 V`, tapped directly by module pins so a
+- **Global lanes on the backplane:** 8 analog `GBUS` lanes (`ABUS_G*` in the twin) (CH446Q, `±6 V`, tapped directly by module pins so a
   cross-module path is still 2 switches, `130 Ω`), 2 `HV_GBUS` lanes (ADG1414, `±15 V`, instrument and output taps),
   2 open-drain lanes (CB3Q) for I2C/1-Wire across modules, and the 6 power relay buses at `5 A`.
 - **Instruments sit on the backplane, not per module.** The bench has one scope and one AWG; the provisional
@@ -179,16 +185,75 @@ If B is chosen, the module and backplane look like this (to be confirmed in the 
 | #15 bring-up | Bring up one module as now, then a 2-slot backplane with a loopback module to measure cross-module R, C and crosstalk and calibrate the twin's lane model. |
 | #20–23 robotics | Gantry travel covers about `400 mm` in X (one row of three) instead of A4. A one-row layout keeps 48 bays in one axis; 96 bays need two rows or a longer axis. Per-module fiducials make module-to-module placement error a calibration problem, not a tolerance stack. |
 
-## Follow-ups (if B is accepted)
+## Decision state
 
-1. **Twin: module-aware fabric** (`spec.py`, `router.py`): per-module ABUS/BRIDGE/HV/OD, a `GBUS` fabric class with
-   connector parasitics, and instruments on the global lanes. Then update the `tessera-24` profile to the real fabric
-   and taps (#70 exit criterion).
-2. **Placer and partitioner:** prefer keeping a Sub-CCT inside one module, and charge a cost per global lane. Re-run
-   the table in §4 and fix the lane count (8 is the current estimate).
-3. **New P1 issue: backplane and module connector** (pinout, lane count, E-stop chain, power entry, loopback test
-   module), after #13's schematic has the connector footprint.
-4. Update ROADMAP Phase 1/3 and #13/#20 text to the module build.
+- **2026-12-11:** proposed B (above).
+- **2026-12-12 (Roshan):** keep **both B and A′** and develop them in parallel; A (flat) is out. They share one
+  electrical design (the hierarchical fabric), so the twin models both with one builder and differs only in the
+  global-lane parameters. B's work (backplane, connector, module changes to #13) and A′'s work (A4 floorplan, on-board
+  lanes) go on side by side until Roshan picks.
+- **Still open for #70's exit criterion:** which build becomes the `tessera-24` profile. Until then `tessera-24`
+  stays the flat provisional profile (Studio default) so existing results stay comparable, and the module-style
+  builds are selectable profiles.
+
+## Twin implementation (2026-12-12)
+
+The hierarchical fabric is in `virtual-bench` and serves both builds:
+
+- **`GlobalLaneModel`** (`spec.py`): lane counts (`num_abus` = 8, `num_hv` = 2, `num_od` = 2), the lane trace inside
+  each module and between modules, and the connector R/C/L per module crossing (zero for one board). Presets
+  `BACKPLANE_LANES` (B) and `ONBOARD_LANES` (A′; its trace values are placeholders until the A4 floorplan sets them).
+- **`build_hierarchical_board_spec(num_modules, lanes, profile_id=...)`**: N Rev-1 modules, each with its own
+  12 ABUS, 4 BRIDGE, 2 HV_ABUS, 2 OD_BUS, FPGA crossbar and 2 RC banks, plus the global lanes `ABUS_G*`,
+  `HV_ABUS_G*` and `OD_BUS_G*`. One bench's instruments (4 scope, 2 AWG, DMM) sit on the global lanes only.
+  Profile **`tessera-24-modular`** is option B; option A′ adds its own profile with `ONBOARD_LANES`.
+- **Router:** a pin reaches only its module's local lanes and the global lanes. Local lanes are tried first. A
+  module's branch onto a global lane carries the connector. One FPGA per module: a digital net across modules rides a
+  global lane from bridge pins `P6`–`P8`, because there are no FPGA-to-FPGA links.
+- **Placer:** fills one module before the next, prefers the module that already holds a part's nets (also for RC
+  banks), then swaps 1U bays between modules while that cuts fewer signal nets.
+- **Studio:** the profile is selectable; the catalog serves `fabric`, `global_lanes` and `bay_modules`.
+
+Results on the reference designs (`tessera-24-modular`):
+
+| Design | Nets on local lanes | Nets on global lanes (instrument taps) | Fits with 6 / 8 / 12 lanes |
+| :-- | ---: | :-- | :-- |
+| dual-fan (2 Sub-CCTs) | 18 | 8 (3) | no / yes / yes |
+| sensor + MCU + ADC | 5 | 4 (2) | yes / yes / yes |
+| two-stage + buck | 6 | 1 (1) | yes / yes / yes |
+| buck + op-amp | 2 | 0 | yes / yes / yes |
+
+What this changes:
+
+- **8 global analog lanes is the minimum, with no spare for the dual-fan design.** Three of its eight are the bench
+  instruments, which can only reach the board through global lanes. 12 lanes (31 CH446Q instead of 25) would leave
+  headroom; decide with #15's lane measurements.
+- **A global lane is a long net.** It passes every module's switch banks: `199 pF` idle on the backplane model, more
+  than a flat board's ABUS in the optimistic flat model. Cross-module nets, and every instrument tap, pay this.
+  A module-local bus idles at `32 pF` in the same model.
+- **Beyond 48 bays the global lanes must be segmented.** With one lane set across 12 modules the idle capacitance
+  reaches `784 pF`. A 96-bay board needs lanes per row of modules plus a few row-to-row switches, the same hierarchy
+  one level up.
+- The op-amp check on `tessera-24-modular` (loop local, scope on a global lane): `22 %` overshoot at `Rf = 10 kΩ`,
+  against `28 %` on Rev-1 and `46 %` on the flat board.
+
+## Follow-ups
+
+Shared (both builds):
+
+1. ~~Twin: module-aware fabric~~ and ~~placer module preference~~: done (above).
+2. Measure a cross-module lane on hardware (#15: 2-slot backplane or on-board lane test) and replace the
+   `GlobalLaneModel` estimates.
+3. Decide the global lane count (8 minimum, 12 recommended for headroom) once real designs beyond the dual-fan run.
+
+Option B (three modules on a backplane):
+
+4. New P1 issue: backplane and module connector (pinout, lane count, E-stop chain, power entry, loopback test module).
+5. Update #13 so Rev-1 is designed as module 1 (connector footprint, global-lane taps, slot ID, E-stop chain).
+
+Option A′ (one board): the floorplan, on-board lane parasitics and its profile are developed in their own thread.
+
+After Roshan picks: point `tessera-24` at the chosen build and update ROADMAP Phase 1/3 and #20.
 
 ## Alternatives considered
 

@@ -27,7 +27,16 @@ if str(ROOT) not in sys.path:
 from virtual_bench.design_ir import parse_spice_design  # noqa: E402
 from virtual_bench.design_map import map_design  # noqa: E402
 from virtual_bench.partitioner import partition_design  # noqa: E402
-from virtual_bench.spec import BoardSpec, _build_bays, build_board_spec  # noqa: E402
+from dataclasses import replace  # noqa: E402
+
+from virtual_bench.spec import (  # noqa: E402
+    BACKPLANE_LANES,
+    PROFILE_TESSERA24_MODULAR,
+    BoardSpec,
+    _build_bays,
+    build_board_spec,
+    build_hierarchical_board_spec,
+)
 
 FIXTURES = ROOT / "tests" / "fixtures"
 DESIGNS = {
@@ -81,27 +90,60 @@ def _module_of(ep, spec: BoardSpec):
     return None
 
 
+def _load(name: str):
+    path, libs = DESIGNS[name]
+    files = {path.name: path.read_text(encoding="utf-8")}
+    for lib in libs:
+        files[lib.name] = lib.read_text(encoding="utf-8")
+    return map_design(parse_spice_design(path.name, files))
+
+
 def cross_module_nets() -> None:
-    print("\n== Reference designs: nets that cross modules ==")
-    for name, (path, libs) in DESIGNS.items():
-        files = {path.name: path.read_text(encoding="utf-8")}
-        for lib in libs:
-            files[lib.name] = lib.read_text(encoding="utf-8")
-        dmap = map_design(parse_spice_design(path.name, files))
-        big = build_board_spec("tessera-24")
-        p24 = partition_design(dmap, big)
+    from virtual_bench.bench_api import VirtualBench
+    from virtual_bench.placer import apply_placement
+
+    print("\n== Reference designs: flat placer vs. hierarchical (module-aware) board ==")
+    for name in DESIGNS:
+        dmap = _load(name)
+        flat = build_board_spec("tessera-24")
+        p24 = partition_design(dmap, flat)
         total = crossing = 0
         for sc in p24.subccts:
             for net in sc.placement.nets:
                 total += 1
-                mods = {_module_of(e, big) for e in net.get("endpoints", [])} - {None}
+                mods = {_module_of(e, flat) for e in net.get("endpoints", [])} - {None}
                 crossing += len(mods) > 1
-        p8 = partition_design(dmap, build_board_spec("rev1"))
-        kinds = Counter(c.get("kind") for c in p8.cut_nets)
-        print(
-            f"{name}: tessera-24 (module-unaware placer) {len(p24.subccts)} Sub-CCT(s), {crossing}/{total} routed nets "
-            f"cross modules | Rev-1-sized pieces: {len(p8.subccts)} Sub-CCT(s), {len(p8.cut_nets)} boundary nets {dict(kinds)}"
-        )
+        print(f"{name}: flat tessera-24 placer spreads parts: {crossing}/{total} nets would cross modules")
+        for n_lanes in (6, 8, 12):
+            spec = build_hierarchical_board_spec(3, replace(BACKPLANE_LANES, num_abus=n_lanes),
+                                                 profile_id=PROFILE_TESSERA24_MODULAR)
+            p = partition_design(dmap, spec)
+            local = glob = inst = 0
+            for sc in p.subccts:
+                bench = VirtualBench(spec)
+                apply_placement(bench, sc.placement)
+                for a in bench.route_all().allocations:
+                    if spec.is_global_lane(a.resource):
+                        glob += 1
+                        inst += any(b.endpoint in spec.scope_channels + spec.awg_channels + ["DMM_SMU"]
+                                    for b in a.branches)
+                    else:
+                        local += 1
+            print(f"    {n_lanes:2d} global ABUS lanes: feasible={p.feasible}, {len(p.subccts)} Sub-CCT(s), "
+                  f"{local} local nets, {glob} on global lanes ({inst} of them instrument taps)")
+
+
+def hierarchical_counts() -> None:
+    print("\n== Hierarchical 24-bay fabric vs. global lane count ==")
+    for n_lanes in (8, 12, 16):
+        s = build_hierarchical_board_spec(3, replace(BACKPLANE_LANES, num_abus=n_lanes))
+        print(f"{n_lanes:2d} lanes: {s.total_crosspoint_switches()} crosspoints, {s.ch446q_ic_count()} CH446Q, "
+              f"{s.adg1414_ic_count()} ADG1414, module ABUS idle {s.bus_shunt_capacitance_pf('ABUS0', []):.0f} pF, "
+              f"global lane idle {s.bus_shunt_capacitance_pf('ABUS_G0', []):.0f} pF (backplane)")
+    for n in (6, 12):
+        s = build_hierarchical_board_spec(n, BACKPLANE_LANES)
+        print(f"{8 * n} bays hierarchical (8 lanes): {s.ch446q_ic_count()} CH446Q, {s.adg1414_ic_count()} ADG1414, "
+              f"global lane idle {s.bus_shunt_capacitance_pf('ABUS_G0', []):.0f} pF")
 
 
 def opamp_parasitics() -> None:
@@ -114,6 +156,8 @@ def opamp_parasitics() -> None:
     xmod.bridge_trace_c_pf = 57.0
     print("\n== 10x op-amp with a matrix-routed loop (sim_opamp_matrix_parasitics) ==")
     for label, spec in (("rev1 module", build_board_spec("rev1")), ("flat tessera-24", build_board_spec("tessera-24")),
+                        ("tessera-24-modular (local loop, scope on a global lane)",
+                         build_board_spec(PROFILE_TESSERA24_MODULAR)),
                         ("cross-module lane (est.)", xmod)):
         r = sim_opamp_matrix_parasitics(spec=spec)
         sp = r["sourced_parasitics"]
@@ -172,6 +216,7 @@ def main() -> None:
     ap.add_argument("--no-spice", action="store_true", help="skip the ngspice op-amp section")
     args = ap.parse_args()
     fabric_scaling()
+    hierarchical_counts()
     cross_module_nets()
     if not args.no_spice:
         opamp_parasitics()
