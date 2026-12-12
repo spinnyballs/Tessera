@@ -181,3 +181,25 @@
     background-size: 10% 12.5%, 10% 12.5%, 100% 100%, 100% 100%;
   }
 }
+
+@layer components {
+  /* "Show on board": pulse the bay / pin an error is about, a few times, then settle. */
+  .issue-flash {
+    animation: issue-flash 0.9s ease-in-out 4;
+    border-color: var(--color-safety-warn) !important;
+    box-shadow: 0 0 0 3px rgb(245 165 36 / 0.55);
+  }
+  .issue-flash-pin {
+    animation: issue-flash 0.9s ease-in-out 4;
+    border-color: var(--color-safety-warn) !important;
+    background-color: rgb(245 165 36 / 0.22) !important;
+    color: #fff3dc !important;
+  }
+  @keyframes issue-flash {
+    0%, 100% { box-shadow: 0 0 0 2px rgb(245 165 36 / 0.35); }
+    50% { box-shadow: 0 0 0 5px rgb(245 165 36 / 0.85); }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    .issue-flash, .issue-flash-pin { animation: none; }
+  }
+}

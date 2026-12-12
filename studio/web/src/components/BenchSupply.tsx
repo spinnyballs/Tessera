@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { LockShield } from '../lib/lock'
 import { NumberInput } from './NumberInput'
 import { AlertTriangle, Loader2, Plus, Power, Save, Trash2, XCircle } from 'lucide-react'
 import { benchApi } from '../api/client'
@@ -129,8 +130,9 @@ export function BenchSupply({ state, onError }: BenchSupplyProps) {
       </div>
 
       <div className="grid grid-cols-1 xl:grid-cols-2 gap-3">
-        {/* Settings */}
-        <div className="bezel rounded-md border border-panel-800 p-3.5 space-y-3">
+        {/* Settings: locked while energized or E-STOP latched; a click explains why */}
+        <LockShield what="change the bench supply settings">
+        <div className="bezel rounded-md border border-panel-800 p-3.5 space-y-3 h-full">
           <div className="grid grid-cols-2 gap-3">
             <NumField
               label="Current limit"
@@ -313,6 +315,7 @@ export function BenchSupply({ state, onError }: BenchSupplyProps) {
             </button>
           </div>
         </div>
+        </LockShield>
 
         {/* Last power-up */}
         <div className="bezel rounded-md border border-panel-800 p-3.5 space-y-3">

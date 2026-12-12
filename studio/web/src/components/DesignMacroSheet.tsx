@@ -1,4 +1,5 @@
 import type { CatalogResponse } from '../types/bench'
+import { LockShield } from '../lib/lock'
 import type { DesignView, EvalVerdict } from '../types/design'
 import { profileLabel } from '../lib/board'
 
@@ -146,6 +147,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
                     ))}
                   </ul>
                   {sc.fits && (
+                    <LockShield inline locked={locked} what={`load ${sc.name} on the board`}>
                     <button
                       type="button"
                       disabled={locked}
@@ -154,6 +156,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
                     >
                       {active ? 'On the board' : 'Load on board'}
                     </button>
+                    </LockShield>
                   )}
                 </div>
               )

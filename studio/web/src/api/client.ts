@@ -20,14 +20,27 @@ import type { DesignPlaceResponse, DesignView, EvaluationInfo, ProjectTileRecord
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
 const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
 
+/** The daemon's structured error (studio/backend/errors.py): what was refused, why, and how to fix it. */
+export interface ApiErrorInfo {
+  code: string
+  title: string
+  message: string
+  hint?: string
+  refs?: { bays?: string[]; pins?: string[]; nets?: string[] }
+  actions?: Array<{ id: string; label: string }>
+  blocking?: boolean
+}
+
 /** A failed API call. `cancelled` is set when the user cancelled the simulation it was waiting for. */
 export class ApiError extends Error {
   status: number
   cancelled: boolean
-  constructor(message: string, status: number, cancelled = false) {
+  info?: ApiErrorInfo
+  constructor(message: string, status: number, cancelled = false, info?: ApiErrorInfo) {
     super(message)
     this.status = status
     this.cancelled = cancelled
+    this.info = info
   }
 }
 
@@ -44,13 +57,21 @@ async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
   const res = await fetch(path, { ...init, headers })
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
+    let info: ApiErrorInfo | undefined
     try {
-      const body = (await res.json()) as { detail?: string }
-      if (body?.detail) detail = body.detail
+      const body = (await res.json()) as { detail?: unknown; error?: ApiErrorInfo }
+      if (typeof body?.detail === 'string') detail = body.detail
+      else if (Array.isArray(body?.detail)) {
+        // FastAPI request validation: [{loc, msg}, ...]
+        detail = (body.detail as Array<{ loc?: unknown[]; msg?: string }>)
+          .map((d) => `${(d.loc ?? []).filter((x) => x !== 'body').join('.')}: ${d.msg ?? ''}`)
+          .join('; ')
+      }
+      if (body?.error && typeof body.error.code === 'string') info = body.error
     } catch {
       // ignore json parse failure
     }
-    throw new ApiError(detail, res.status, res.headers.get('X-Tessera-Cancelled') === '1')
+    throw new ApiError(detail, res.status, res.headers.get('X-Tessera-Cancelled') === '1', info)
   }
   return (await res.json()) as T
 }

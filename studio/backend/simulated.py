@@ -31,7 +31,7 @@ if os.name == "nt" and _WIN_SIM_BIN.is_dir():
     if str(_WIN_SIM_BIN) not in _cur_path:
         os.environ["PATH"] = f"{_WIN_SIM_BIN}{os.pathsep}{_cur_path}"
 
-from virtual_bench.bench_api import VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A  # noqa: E402
+from virtual_bench.bench_api import InterlockError, VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A  # noqa: E402
 from virtual_bench.spec import BOARD_PROFILES, DEFAULT_STUDIO_PROFILE, build_board_spec  # noqa: E402
 from virtual_bench.fuzzer import (  # noqa: E402
     _eval_power_stage_spice_batch,
@@ -555,7 +555,7 @@ class SimulatedBackend(BenchBackend):
                 # "interlock" -> HTTP 409, like the edit itself would get
                 if self._sim_lock.locked() and "design" in entry.domains:
                     raise SimBusyError(reason)
-                raise RuntimeError(f"Hardware interlock active: {reason}")
+                raise InterlockError(f"Hardware interlock active: {reason}")
             current = self._capture(entry.domains)
             self._restore(entry.snapshot)
             src.pop()
@@ -1075,7 +1075,7 @@ class SimulatedBackend(BenchBackend):
             if profile_id not in BOARD_PROFILES:
                 raise ValueError(f"Unknown board profile '{profile_id}'. Available: {list(BOARD_PROFILES)}")
             if self._bench.power_enabled:
-                raise RuntimeError(
+                raise InterlockError(
                     "Hardware interlock active: cannot change the board profile while the bench is energized."
                 )
             before = self._capture(ALL_DOMAINS)
@@ -1522,7 +1522,7 @@ class SimulatedBackend(BenchBackend):
         ws = self._require_design()
         async with self._state_lock:
             if req.apply and self._bench.power_enabled:
-                raise RuntimeError("Hardware interlock active: de-energize before placing a design on the board.")
+                raise InterlockError("Hardware interlock active: de-energize before placing a design on the board.")
             before = self._capture(ALL_DOMAINS if req.apply else {"design"})
             pl = ws.place(self._bench.spec, req.refs)
             result: Dict[str, Any] = {"placement": pl.to_dict()}
@@ -1656,7 +1656,7 @@ class SimulatedBackend(BenchBackend):
         ws = self._require_design()
         async with self._state_lock:
             if self._bench.power_enabled:
-                raise RuntimeError("Hardware interlock active: de-energize before loading a Sub-CCT.")
+                raise InterlockError("Hardware interlock active: de-energize before loading a Sub-CCT.")
             before = self._capture(ALL_DOMAINS)
             pl = await asyncio.to_thread(ws.subcct_placement, self._bench.spec, index)
             from virtual_bench.placer import apply_placement
@@ -1721,7 +1721,7 @@ class SimulatedBackend(BenchBackend):
         ws = self._require_design()
         async with self._state_lock:
             if self._bench.power_enabled:
-                raise RuntimeError("Hardware interlock active: de-energize before registering a project tile.")
+                raise InterlockError("Hardware interlock active: de-energize before registering a project tile.")
             before = self._capture({"design"})
             rec = await asyncio.to_thread(ws.register_project_tile, req.group, values=req.values,
                                           height_mm=req.height_mm, board=req.board, note=req.note)
@@ -1762,7 +1762,7 @@ class SimulatedBackend(BenchBackend):
         ws = self._require_design()
         async with self._state_lock:
             if self._bench.power_enabled:
-                raise RuntimeError("Hardware interlock active: de-energize before removing a project tile.")
+                raise InterlockError("Hardware interlock active: de-energize before removing a project tile.")
             before = self._capture({"design"})
             await asyncio.to_thread(ws.remove_project_tile, tile_id)
             self._record(f"Remove project tile {tile_id}", {"design"}, before)

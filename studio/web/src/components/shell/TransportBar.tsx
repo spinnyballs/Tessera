@@ -1,6 +1,7 @@
 import { Activity, Check, Lock, Power, PowerOff, Route, X } from 'lucide-react'
 import type { BoardStateSnapshot } from '../../types/bench'
 import { SimJobProgress } from './SimJobProgress'
+import { LockShield } from '../../lib/lock'
 import { bringUpSteps, energizeBlockReason, isCircuitLocked, type StepState } from '../../lib/safety'
 
 interface TransportBarProps {
@@ -8,6 +9,8 @@ interface TransportBarProps {
   busyAction: string | null
   onRoute: () => void
   onEnergize: () => void
+  /** Energize was pressed while something blocks it: explain what and how to fix it. */
+  onEnergizeBlocked?: (reason: string) => void
   onDeEnergize: () => void
   onRunAudit: () => void
   auditRunning: boolean
@@ -35,6 +38,7 @@ export function TransportBar({
   busyAction,
   onRoute,
   onEnergize,
+  onEnergizeBlocked,
   onDeEnergize,
   onRunAudit,
   auditRunning,
@@ -69,6 +73,7 @@ export function TransportBar({
 
       <div className="flex-1 min-w-2" />
 
+      <LockShield inline what="route the board">
       <button
         type="button"
         onClick={onRoute}
@@ -79,6 +84,7 @@ export function TransportBar({
         <Route className="h-3.5 w-3.5 text-signal-400" aria-hidden />
         Route all
       </button>
+      </LockShield>
 
       <button
         type="button"
@@ -106,10 +112,17 @@ export function TransportBar({
         <button
           type="button"
           data-testid="energize-btn"
-          onClick={onEnergize}
-          disabled={busy || blockReason !== null}
-          title={blockReason ?? 'Apply rail voltages to seated tiles'}
-          className="softkey h-8 px-3 rounded-md border border-safety-live/70 text-safety-live text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:border-panel-975 disabled:text-panel-300 disabled:cursor-not-allowed"
+          onClick={() => {
+            if (blockReason === null) onEnergize()
+            else onEnergizeBlocked?.(blockReason)
+          }}
+          // A blocked Energize stays clickable when it can explain itself, so the click says why.
+          disabled={busy || (blockReason !== null && !onEnergizeBlocked)}
+          aria-disabled={blockReason !== null || undefined}
+          title={blockReason ? `${blockReason}. Click for details.` : 'Apply rail voltages to seated tiles'}
+          className={`softkey h-8 px-3 rounded-md border text-[13px] font-semibold flex items-center gap-1.5 cursor-pointer disabled:opacity-45 disabled:border-panel-975 disabled:text-panel-300 disabled:cursor-not-allowed ${
+            blockReason !== null ? 'border-panel-975 text-panel-300 opacity-70' : 'border-safety-live/70 text-safety-live'
+          }`}
         >
           <Power className="h-3.5 w-3.5" aria-hidden />
           Energize

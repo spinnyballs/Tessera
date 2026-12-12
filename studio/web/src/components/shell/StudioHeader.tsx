@@ -1,6 +1,7 @@
 import type { ReactNode } from 'react'
 import { Activity, FileDown, FileUp, FolderOpen, OctagonX, RotateCcw } from 'lucide-react'
 import type { BackendMode, BoardStateSnapshot, PresetSummary } from '../../types/bench'
+import { LockShield } from '../../lib/lock'
 import { isCircuitLocked, systemStatus, type SystemStatus } from '../../lib/safety'
 
 export type StudioView = 'design' | 'macro' | 'schematic' | 'floorplan' | 'instruments'
@@ -159,6 +160,7 @@ export function StudioHeader({
 
         {historyControls}
 
+        <LockShield inline what="open a project">
         <label
           title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
           className={`softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 ${
@@ -180,6 +182,7 @@ export function StudioHeader({
             }}
           />
         </label>
+        </LockShield>
         <button
           type="button"
           onClick={onSaveProject}
@@ -200,6 +203,7 @@ export function StudioHeader({
           Import…
         </button>
 
+        <LockShield inline what="load a lab preset">
         <select
           aria-label="Load a lab preset"
           data-testid="preset-select"
@@ -219,7 +223,9 @@ export function StudioHeader({
             </option>
           ))}
         </select>
+        </LockShield>
 
+        <LockShield inline what="clear the board">
         <button
           type="button"
           onClick={onReset}
@@ -230,6 +236,7 @@ export function StudioHeader({
         >
           <RotateCcw className="h-3.5 w-3.5" aria-hidden />
         </button>
+        </LockShield>
       </div>
 
       <nav

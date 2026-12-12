@@ -1,19 +1,27 @@
 import { describe, expect, it, vi } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
-import { BoardCanvas } from './BoardCanvas'
+import { BoardCanvas, type BoardFocus } from './BoardCanvas'
+import { LockProvider } from '../lib/lock'
 import { fx } from '../test/fixtures'
 import { installFakeBackend } from '../test/fakeBackend'
 import type { BoardStateSnapshot } from '../types/bench'
 
 /** onAction as App wires it: run the action, report errors. */
-function setup(state: BoardStateSnapshot) {
+function setup(state: BoardStateSnapshot, focus?: BoardFocus, onHistory?: (v: 'undo' | 'redo') => void) {
   const be = installFakeBackend({ state })
   const onAction = vi.fn(async (_label: string, fn: () => Promise<void>) => {
     await fn()
   })
-  render(<BoardCanvas catalog={fx.catalog()} state={state} onAction={onAction} />)
-  return { be, onAction }
+  const block = vi.fn()
+  const locked = state.power_enabled || state.estop_latched
+  const ui = (f?: BoardFocus) => (
+    <LockProvider value={{ locked, reason: 'Locked while energized', block }}>
+      <BoardCanvas catalog={fx.catalog()} state={state} onAction={onAction} focus={f} onHistory={onHistory} />
+    </LockProvider>
+  )
+  const r = render(ui(focus))
+  return { be, onAction, block, rerender: (f?: BoardFocus) => r.rerender(ui(f)) }
 }
 
 describe('BoardCanvas (floorplan)', () => {
@@ -44,19 +52,24 @@ describe('BoardCanvas (floorplan)', () => {
     expect(be.called(`DELETE /api/tiles/${bay}`)).toHaveLength(1)
   })
 
-  it('locks the board while energized: no remove buttons, pins disabled, clicks send nothing', async () => {
+  it('locks the board while energized: clicks send nothing and explain the lock instead', async () => {
     const s = fx.energized()
     const [bay] = Object.keys(s.seated_tiles)
-    const { be } = setup(s)
+    const { be, block } = setup(s)
     const card = screen.getByTestId(`bay-card-${bay}`)
     expect(within(card).queryByTitle(`Remove tile from ${bay}`)).toBeNull()
-    within(card)
-      .getAllByRole('button')
-      .forEach((pin) => expect(pin).toBeDisabled())
+    // a pin click is refused with a reason that points at the pin
+    await userEvent.click(within(card).getAllByRole('button')[0])
+    expect(block).toHaveBeenLastCalledWith(`wire ${bay}.P1 into a new net`, { pins: [`${bay}.P1`], bays: [bay] })
     const tile = fx.catalog().tiles[0]
     await userEvent.click(screen.getAllByText(tile.part_id)[0])
+    expect(block).toHaveBeenLastCalledWith(`place ${tile.part_id} on the board`)
     await userEvent.click(screen.getByTestId('bay-card-D5'))
     expect(be.called('POST /api/tiles')).toHaveLength(0)
+    expect(be.called('POST /api/nets')).toHaveLength(0)
+    // the rail editor is covered by a lock shield that explains itself
+    await userEvent.click(screen.getAllByTestId('lock-shield')[0])
+    expect(block).toHaveBeenCalledTimes(3)
   })
 
   it('names the ERC errors and flags the offending bays', () => {
@@ -133,5 +146,103 @@ describe('BoardCanvas (floorplan)', () => {
     expect(input.value).toBe('5')
     await userEvent.click(screen.getByTestId(`apply-rail-A2-${rail}`))
     expect(be.called('POST /api/rails')[0].body).toMatchObject({ bay_id: 'A2', rail_name: rail, voltage_v: 5 })
+  })
+
+  describe('right-click menu', () => {
+    it('opens on a bay and removes its tile', async () => {
+      const s = fx.ready()
+      const [bay, tile] = Object.entries(s.seated_tiles)[0]
+      const { be } = setup(s)
+      be.on('DELETE /api/tiles/*', () => ({ state: s }))
+      fireEvent.contextMenu(screen.getByTestId(`bay-card-${bay}`), { clientX: 200, clientY: 200 })
+      const menu = screen.getByTestId('context-menu')
+      expect(menu).toHaveTextContent(`Bay ${bay}`)
+      await userEvent.click(within(menu).getByRole('menuitem', { name: `Remove ${tile.part_id}` }))
+      expect(be.called(`DELETE /api/tiles/${bay}`)).toHaveLength(1)
+      expect(screen.queryByTestId('context-menu')).toBeNull()
+    })
+
+    it('shows locked entries while energized; choosing one explains the lock and sends nothing', async () => {
+      const s = fx.energized()
+      const [bay] = Object.keys(s.seated_tiles)
+      const { be, block } = setup(s)
+      fireEvent.contextMenu(screen.getByTestId(`bay-card-${bay}`))
+      const item = within(screen.getByTestId('context-menu')).getByRole('menuitem', { name: /^Remove/ })
+      expect(within(item).getByLabelText('locked')).toBeInTheDocument()
+      await userEvent.click(item)
+      expect(block).toHaveBeenCalledWith(`remove the tile from ${bay}`, { bays: [bay] })
+      expect(be.called(`DELETE /api/tiles/${bay}`)).toHaveLength(0)
+    })
+
+    it('probes a pin: starts a new net from the pin to a free scope channel', async () => {
+      const s = fx.ready()
+      const [bay] = Object.keys(s.seated_tiles)
+      setup(s)
+      const pin = document.querySelector(`[data-pin="${bay}.P1"]`) as HTMLElement
+      fireEvent.contextMenu(pin)
+      const menu = screen.getByTestId('context-menu')
+      expect(menu).toHaveTextContent(`${bay}.P1`)
+      await userEvent.click(within(menu).getByRole('menuitem', { name: /^Probe with SCOPE_CH/ }))
+      expect(screen.getByDisplayValue(`PROBE_${bay}_P1`)).toBeInTheDocument()
+      expect(screen.getByRole('button', { name: /Connect/ })).toBeInTheDocument()
+    })
+
+    it('lists the nets on a pin, and disconnects one', async () => {
+      const s = fx.ready()
+      const net = s.nets.find((n) => n.endpoints.some((ep) => typeof ep[1] === 'number'))!
+      const [b, p] = net.endpoints.find((ep) => typeof ep[1] === 'number')!
+      const { be } = setup(s)
+      be.on('DELETE /api/nets/*', () => ({ state: s }))
+      fireEvent.contextMenu(document.querySelector(`[data-pin="${b}.P${p}"]`) as HTMLElement)
+      const menu = screen.getByTestId('context-menu')
+      expect(menu).toHaveTextContent(net.name)
+      await userEvent.click(within(menu).getAllByRole('menuitem', { name: 'Disconnect net' })[0])
+      expect(be.calls.some((c) => c.method === 'DELETE' && c.path.startsWith('/api/nets/'))).toBe(true)
+    })
+
+    it('offers Undo of the last edit on the board, locked while energized', async () => {
+      const onHistory = vi.fn()
+      setup(fx.ready(), undefined, onHistory)
+      fireEvent.contextMenu(screen.getByText('Routing overlay'))
+      await userEvent.click(within(screen.getByTestId('context-menu')).getByRole('menuitem', { name: /^Undo “Load preset/ }))
+      expect(onHistory).toHaveBeenCalledWith('undo')
+      expect(within(screen.queryByTestId('context-menu') ?? document.body).queryByRole('menuitem', { name: /^Redo/ })).toBeNull()
+    })
+
+    it('an Undo that would change the energized board explains the lock instead', async () => {
+      const onHistory = vi.fn()
+      const { block } = setup(fx.energized(), undefined, onHistory)
+      fireEvent.contextMenu(screen.getByText('Routing overlay'))
+      await userEvent.click(within(screen.getByTestId('context-menu')).getByRole('menuitem', { name: /^Undo/ }))
+      expect(onHistory).not.toHaveBeenCalled()
+      expect(block).toHaveBeenCalledWith(expect.stringMatching(/^undo “Load preset/), undefined)
+    })
+
+    it('closes on Escape', async () => {
+      setup(fx.ready())
+      fireEvent.contextMenu(screen.getByTestId('bay-card-D5'))
+      expect(screen.getByTestId('context-menu')).toBeInTheDocument()
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByTestId('context-menu')).toBeNull()
+    })
+  })
+
+  describe('show on board', () => {
+    it('ERC entries carry a suggested fix and highlight what they are about', async () => {
+      setup(fx.ercFault())
+      const item = screen.getAllByTestId('erc-item-OVERVOLTAGE_RAIL')[0]
+      expect(within(item).getByTestId('erc-hint')).toHaveTextContent(/Lower the rail/)
+      await userEvent.click(item)
+      expect(screen.getByTestId('bay-card-D1')).toHaveAttribute('data-flash', 'true')
+    })
+
+    it('a focus request flashes the pin and its bay', () => {
+      const { rerender } = setup(fx.ready())
+      const s = fx.ready()
+      const [bay] = Object.keys(s.seated_tiles)
+      rerender({ bays: [], pins: [`${bay}.P2`], nets: [], nonce: 1 })
+      expect(document.querySelector(`[data-pin="${bay}.P2"]`)).toHaveAttribute('data-flash', 'true')
+      expect(screen.getByTestId(`bay-card-${bay}`)).toHaveAttribute('data-flash', 'true')
+    })
   })
 })
