@@ -108,7 +108,7 @@ function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGr
           </p>
           <table className="w-full font-mono text-[12px]">
             <thead>
-              <tr className="text-left text-[10px] text-panel-400">
+              <tr className="text-left text-[11px] text-panel-400">
                 <th className="font-medium">PART</th>
                 <th className="font-medium text-right">VALUE</th>
                 <th className="font-medium text-right">TOL</th>

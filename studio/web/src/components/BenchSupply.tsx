@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { LockShield } from '../lib/lock'
 import { NumberInput } from './NumberInput'
 import { AlertTriangle, Loader2, Plus, Power, Save, Trash2, XCircle } from 'lucide-react'
@@ -83,7 +83,12 @@ export function BenchSupply({ state, onError }: BenchSupplyProps) {
   const [draft, setDraft] = useState<SupplySettings>(live)
   const [saving, setSaving] = useState(false)
   const liveKey = JSON.stringify(live)
-  useEffect(() => setDraft(JSON.parse(liveKey) as SupplySettings), [liveKey])
+  // the daemon's settings changed (Apply, a loaded project, another tab): follow them
+  const [seenKey, setSeenKey] = useState(liveKey)
+  if (seenKey !== liveKey) {
+    setSeenKey(liveKey)
+    setDraft(JSON.parse(liveKey) as SupplySettings)
+  }
 
   const locked = state.power_enabled || state.estop_latched
   const dirty = JSON.stringify(draft) !== liveKey

@@ -39,6 +39,8 @@ export class ApiError extends Error {
   status: number
   cancelled: boolean
   info?: ApiErrorInfo
+  /** The request was aborted because the daemon did not answer in time. */
+  timedOut = false
   constructor(message: string, status: number, cancelled = false, info?: ApiErrorInfo) {
     super(message)
     this.status = status
@@ -51,13 +53,91 @@ export function isCancelled(err: unknown): boolean {
   return err instanceof ApiError && err.cancelled
 }
 
-async function apiFetch<T>(path: string, init?: RequestInit): Promise<T> {
+/**
+ * How a request is scheduled (audit FE-03).
+ *
+ * - `control`: ordinary edits and reads. Times out after CONTROL_TIMEOUT_MS so a hung daemon
+ *   cannot leave the UI busy forever.
+ * - `long`: simulations and other jobs that can run for minutes (they have Cancel instead of a
+ *   timeout). At most LONG_SLOTS run at once; the rest wait in a queue, so long jobs can never
+ *   take every one of the browser's ~6 HTTP/1.1 connections to the daemon.
+ * - `estop`: never queued, sent at once with high fetch priority on a connection the long lane
+ *   cannot exhaust, with a short timeout so the UI learns quickly if it did not land.
+ */
+export type RequestLane = 'control' | 'long' | 'estop'
+
+export const CONTROL_TIMEOUT_MS = 30_000
+export const ESTOP_TIMEOUT_MS = 5_000
+export const LONG_SLOTS = 2
+
+let longActive = 0
+const longQueue: Array<() => void> = []
+
+function acquireLongSlot(): Promise<void> {
+  if (longActive < LONG_SLOTS) {
+    longActive++
+    return Promise.resolve()
+  }
+  return new Promise<void>((resolve) => longQueue.push(resolve))
+}
+
+function releaseLongSlot() {
+  const next = longQueue.shift()
+  // hand the slot straight to the next waiter; the count stays the same
+  if (next) next()
+  else longActive = Math.max(0, longActive - 1)
+}
+
+/** For tests: how many long requests are running and waiting. */
+export function longLaneStats() {
+  return { active: longActive, queued: longQueue.length }
+}
+
+interface ApiInit extends RequestInit {
+  lane?: RequestLane
+  /** Override the lane's timeout (ms); 0 = none. */
+  timeoutMs?: number
+}
+
+async function apiFetch<T>(path: string, init?: ApiInit): Promise<T> {
+  const { lane = 'control', timeoutMs, ...rest } = init ?? {}
+  if (lane === 'long') await acquireLongSlot()
+  try {
+    return await sendRequest<T>(path, rest, lane, timeoutMs ?? (lane === 'estop' ? ESTOP_TIMEOUT_MS : lane === 'long' ? 0 : CONTROL_TIMEOUT_MS))
+  } finally {
+    if (lane === 'long') releaseLongSlot()
+  }
+}
+
+async function sendRequest<T>(path: string, init: RequestInit, lane: RequestLane, timeoutMs: number): Promise<T> {
   const headers: Record<string, string> = {
     'Content-Type': 'application/json',
-    ...((init?.headers as Record<string, string> | undefined) ?? {}),
+    ...((init.headers as Record<string, string> | undefined) ?? {}),
   }
   if (API_TOKEN) headers['X-Tessera-Token'] = API_TOKEN
-  const res = await fetch(path, { ...init, headers })
+  const ctrl = timeoutMs > 0 ? new AbortController() : null
+  const timer = ctrl ? setTimeout(() => ctrl.abort(), timeoutMs) : null
+  let res: Response
+  try {
+    res = await fetch(path, {
+      ...init,
+      headers,
+      ...(ctrl ? { signal: ctrl.signal } : {}),
+      ...(lane === 'estop' ? { priority: 'high', keepalive: true } : {}),
+    })
+  } catch (err) {
+    if (ctrl?.signal.aborted) {
+      const e = new ApiError(
+        `The daemon did not answer within ${Math.round(timeoutMs / 1000)} s (${init.method ?? 'GET'} ${path.split('?')[0]}).`,
+        0,
+      )
+      e.timedOut = true
+      throw e
+    }
+    throw err
+  } finally {
+    if (timer !== null) clearTimeout(timer)
+  }
   if (!res.ok) {
     let detail = `${res.status} ${res.statusText}`
     let info: ApiErrorInfo | undefined
@@ -172,6 +252,7 @@ export const benchApi = {
     }),
   estop: (reason = 'operator_estop') =>
     apiFetch<{ result: Record<string, unknown>; state: BoardStateSnapshot }>('/api/estop', {
+      lane: 'estop',
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),
@@ -216,7 +297,7 @@ export const benchApi = {
 
   /** Run an imported SPICE deck as it is (batch ngspice, sandboxed). Whole designs can take minutes. */
   runSpiceDeck: (payload: { deck_name: string; files: Record<string, string>; signals?: string[]; max_points?: number }) =>
-    apiFetch<SpiceRunResponse>('/api/spice/run', { method: 'POST', body: JSON.stringify(payload) }),
+    apiFetch<SpiceRunResponse>('/api/spice/run', { lane: 'long', method: 'POST', body: JSON.stringify(payload) }),
 
   captureScope: <T = OpAmpCaptureResponse | I2CCaptureResponse | PsrrCaptureResponse | CosimCaptureResponse>(
     payload: {
@@ -226,7 +307,7 @@ export const benchApi = {
       bus_freq_hz?: number
     },
   ) =>
-    apiFetch<T>('/api/instruments/scope', {
+    apiFetch<T>('/api/instruments/scope', { lane: 'long',
       method: 'POST',
       body: JSON.stringify(payload),
     }),
@@ -240,22 +321,22 @@ export const benchApi = {
     knee_current_a?: number
     test_soa_trip?: boolean
   }) =>
-    apiFetch<FuzzerCaptureResponse>('/api/instruments/fuzzer', {
+    apiFetch<FuzzerCaptureResponse>('/api/instruments/fuzzer', { lane: 'long',
       method: 'POST',
       body: JSON.stringify(payload),
     }),
 
   // ---- Design import pipeline (ADR-002) ----
   importDesign: (main: string, files: Record<string, string>, kind?: 'spice' | 'kicad') =>
-    apiFetch<{ design: DesignView }>('/api/design/import', { method: 'POST', body: JSON.stringify({ main, files, kind }) }),
+    apiFetch<{ design: DesignView }>('/api/design/import', { lane: 'long', method: 'POST', body: JSON.stringify({ main, files, kind }) }),
   getDesign: () => apiFetch<{ design: DesignView | null }>('/api/design'),
   clearDesign: () => apiFetch<{ design: null }>('/api/design', { method: 'DELETE' }),
   updateDesignSettings: (payload: { overrides?: Record<string, string>; rail_voltages?: Record<string, number> }) =>
     apiFetch<{ design: DesignView }>('/api/design/settings', { method: 'POST', body: JSON.stringify(payload) }),
   placeDesign: (refs?: string[]) =>
-    apiFetch<DesignPlaceResponse>('/api/design/place', { method: 'POST', body: JSON.stringify({ refs: refs ?? null, apply: true }) }),
+    apiFetch<DesignPlaceResponse>('/api/design/place', { lane: 'long', method: 'POST', body: JSON.stringify({ refs: refs ?? null, apply: true }) }),
   partitionDesign: (assign?: Record<string, number>, verify = true, project_tiles?: boolean) =>
-    apiFetch<{ design: DesignView }>('/api/design/partition', {
+    apiFetch<{ design: DesignView }>('/api/design/partition', { lane: 'long',
       method: 'POST',
       body: JSON.stringify({ assign: assign ?? null, verify, project_tiles: project_tiles ?? null }),
     }),
@@ -272,22 +353,24 @@ export const benchApi = {
   removeProjectTile: (id: string) =>
     apiFetch<{ design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   evaluateDesign: (opts: { subccts?: number[]; analyses?: string[] } = {}) =>
-    apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', {
+    apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', { lane: 'long',
       method: 'POST',
       body: JSON.stringify({ subccts: opts.subccts ?? null, analyses: opts.analyses ?? null }),
     }),
   recombineDesign: (analyses?: string[]) =>
-    apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', {
+    apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', { lane: 'long',
       method: 'POST',
       body: JSON.stringify({ analyses: analyses ?? null }),
     }),
   cancelSim: (jobId?: string) =>
     apiFetch<{ cancelled: boolean; detail?: string; job?: SimJob }>('/api/sim/cancel', {
+      lane: 'estop',
+      timeoutMs: CONTROL_TIMEOUT_MS,
       method: 'POST',
       body: JSON.stringify({ job_id: jobId ?? null }),
     }),
   getDesignReport: () => apiFetch<{ name: string; markdown: string }>('/api/design/report'),
-  loadSubcct: (index: number) => apiFetch<SubCctLoadResponse>(`/api/design/subcct/${index}/load`, { method: 'POST' }),
+  loadSubcct: (index: number) => apiFetch<SubCctLoadResponse>(`/api/design/subcct/${index}/load`, { lane: 'long', method: 'POST' }),
   getSubcctDeck: (index: number, mode: 'matrix' | 'ideal' = 'matrix') =>
     apiFetch<SubCctDeckInfo>(`/api/design/subcct/${index}/deck?mode=${mode}`),
   getDesignDeck: () => apiFetch<{ name: string; deck: string }>('/api/design/deck'),
@@ -296,7 +379,7 @@ export const benchApi = {
     apiFetch<{ design: DesignView }>('/api/design/workspace', { method: 'PUT', body: JSON.stringify({ workspace }) }),
 
   captureLogicAnalyzer: (include_yosys_stats = false) =>
-    apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', {
+    apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', { lane: 'long',
       method: 'POST',
       body: JSON.stringify({ include_yosys_stats }),
     }),

@@ -66,7 +66,9 @@ export function IssueDialog({ issue, onClose, onAction, onShow, busy = false }: 
   const tone = issue.code === 'INTERLOCK_ENERGIZED' ? 'text-safety-live' : 'text-safety-warn'
 
   return (
+    // eslint-disable-next-line jsx-a11y/no-static-element-interactions -- backdrop click closes; keyboard users have Escape and the Close button
     <div className="fixed inset-0 z-[60] bg-black/55 flex items-center justify-center p-6" onMouseDown={onClose}>
+      {/* eslint-disable-next-line jsx-a11y/no-noninteractive-element-interactions -- only stops the backdrop handler */}
       <div
         role="alertdialog"
         aria-modal="true"
@@ -124,7 +126,7 @@ export function IssueDialog({ issue, onClose, onAction, onShow, busy = false }: 
                   <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-safety-warn" />
                   <div className="flex items-baseline justify-between gap-2">
                     <span className="text-[13px] font-semibold text-panel-50">{f.title}</span>
-                    <span className="font-mono text-[10px] text-safety-warn shrink-0">{f.code}</span>
+                    <span className="font-mono text-[11px] text-safety-warn shrink-0">{f.code}</span>
                   </div>
                   <p className="text-[12.5px] text-panel-300 leading-snug">{f.message}</p>
                   {f.hint && (

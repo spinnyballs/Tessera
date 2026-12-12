@@ -91,7 +91,7 @@ export function EventConsole({ events, onClearLocal }: EventConsoleProps) {
                     {f !== 'ALL' && <span className={`h-1.5 w-1.5 rounded-full ${SEVERITY_TONE[f].tick}`} />}
                     {FILTER_LABEL[f]}
                     {count > 0 && f !== 'ALL' && (
-                      <span className="font-mono text-[10px] text-panel-500 tabular-nums">{count}</span>
+                      <span className="font-mono text-[11px] text-panel-500 tabular-nums">{count}</span>
                     )}
                   </button>
                 )

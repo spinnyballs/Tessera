@@ -139,7 +139,7 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-semibold text-panel-50">Sub-CCT #{blk.k}</span>
-                  <span className={`font-mono text-[10.5px] rounded px-1.5 py-0.5 border ${blk.hw ? 'border-signal-500 text-signal-200' : 'border-panel-600 text-panel-300'}`}>
+                  <span className={`font-mono text-[11px] rounded px-1.5 py-0.5 border ${blk.hw ? 'border-signal-500 text-signal-200' : 'border-panel-600 text-panel-300'}`}>
                     {blk.hw ? 'HW BOARD #1' : 'SIMULATED'}
                   </span>
                 </div>
@@ -151,7 +151,7 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
                 </div>
                 {blk.hw && (
                   <div className="pt-2 mt-1 border-t border-panel-800 space-y-1.5 font-mono text-[11px]" data-testid="tap-budget">
-                    <div className="text-[10px] text-panel-400">TAP BUDGET · {profileLabel(catalog).toUpperCase()}</div>
+                    <div className="text-[11px] text-panel-400">TAP BUDGET · {profileLabel(catalog).toUpperCase()}</div>
                     <Budget label="AWG inputs" used={awgUsed} max={AWG_BUDGET} />
                     <Budget label="Scope outputs" used={scopeUsed} max={SCOPE_BUDGET} />
                   </div>
@@ -177,7 +177,7 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
         ) : (
           <table className="w-full font-mono text-[11.5px]">
             <thead>
-              <tr className="text-left text-[10px] text-panel-400">
+              <tr className="text-left text-[11px] text-panel-400">
                 <th className="font-medium py-1">NET</th>
                 <th className="font-medium py-1">BLOCKS</th>
                 <th className="font-medium py-1">MODE</th>

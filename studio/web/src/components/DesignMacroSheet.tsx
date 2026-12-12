@@ -126,7 +126,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[15px] font-semibold text-panel-50">{sc.name}</span>
-                    {v && <span className={`font-mono text-[10.5px] rounded px-1.5 py-0.5 border ${TONE[v]}`}>Δ {v}</span>}
+                    {v && <span className={`font-mono text-[11px] rounded px-1.5 py-0.5 border ${TONE[v]}`}>Δ {v}</span>}
                   </div>
                   <div className="font-mono text-[11px] text-panel-300">
                     {(['DIGITAL', 'ANALOG', 'POWER'] as const).map((z) => (
@@ -168,7 +168,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
         <h2 className="text-[14px] font-semibold text-panel-50">Boundary nets</h2>
         <table className="w-full font-mono text-[11.5px]">
           <thead>
-            <tr className="text-left text-[10px] text-panel-400">
+            <tr className="text-left text-[11px] text-panel-400">
               <th className="font-medium py-1">NET</th>
               <th className="font-medium py-1">BLOCKS</th>
               <th className="font-medium py-1">COUPLING</th>

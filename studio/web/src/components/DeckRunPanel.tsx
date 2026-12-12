@@ -66,7 +66,7 @@ const clean = (xs: Array<number | null>, ys: Array<number | null>) => {
 }
 
 function Elapsed({ since }: { since: number }) {
-  const [now, setNow] = useState(Date.now())
+  const [now, setNow] = useState(() => Date.now())
   useEffect(() => {
     const id = window.setInterval(() => setNow(Date.now()), 1000)
     return () => window.clearInterval(id)
@@ -86,15 +86,18 @@ export function DeckRunPanel({ run, busy, onRerun, onReference }: DeckRunPanelPr
 
   const current: DeckAnalysisResult | undefined = analyses[Math.min(analysisIdx, Math.max(0, analyses.length - 1))]
 
-  // New result: pick the first waveform analysis and show its first signals.
-  useEffect(() => {
+  // New result: pick the first waveform analysis and show its first signals (adjusted during
+  // render, so the first paint of a new result already shows them).
+  const [seenRes, setSeenRes] = useState<typeof res | null>(null)
+  if (res !== seenRes) {
+    setSeenRes(res)
     const idx = Math.max(0, analyses.findIndex((a) => a.vectors.length > 0))
     setAnalysisIdx(idx)
     const vecs = analyses[idx]?.vectors ?? []
     setShown(vecs.slice(0, 4).map((v) => v.name))
     setRefVec(vecs[0]?.name ?? '')
     setPick(res?.signals ?? [])
-  }, [analyses, res])
+  }
 
   const meas = Object.entries(res?.measurements ?? {})
   const failed = meas.filter(([, v]) => v === null).length

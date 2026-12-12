@@ -180,7 +180,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
           </svg>
           <table className="w-full font-mono text-[11.5px]" data-testid="delta-scorecard">
             <thead>
-              <tr className="text-[10px] text-panel-400 text-right">
+              <tr className="text-[11px] text-panel-400 text-right">
                 <th className="text-left font-medium py-1">METRIC</th>
                 <th className="font-medium py-1">IDEAL</th>
                 <th className="font-medium py-1">PREDICT</th>

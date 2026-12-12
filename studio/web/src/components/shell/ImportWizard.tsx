@@ -145,7 +145,9 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop click closes; Escape does the same from the keyboard
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6" onClick={onClose}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the backdrop handler */}
       <div
         role="dialog"
         aria-modal="true"
@@ -265,7 +267,7 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
             <div className="max-h-72 overflow-y-auto">
               <table className="w-full font-mono text-[12px]" data-testid="import-mapping">
                 <thead className="sticky top-0 bg-panel-900">
-                  <tr className="text-left text-[10px] text-panel-400">
+                  <tr className="text-left text-[11px] text-panel-400">
                     <th className="font-medium py-1">PART</th>
                     <th className="font-medium py-1">VALUE / MODEL</th>
                     <th className="font-medium py-1">CLASS</th>

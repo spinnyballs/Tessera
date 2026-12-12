@@ -59,7 +59,7 @@ describe('BoardCanvas (floorplan)', () => {
     const card = screen.getByTestId(`bay-card-${bay}`)
     expect(within(card).queryByTitle(`Remove tile from ${bay}`)).toBeNull()
     // a pin click is refused with a reason that points at the pin
-    await userEvent.click(within(card).getAllByRole('button')[0])
+    await userEvent.click(card.querySelector<HTMLElement>(`[data-pin="${bay}.P1"]`)!)
     expect(block).toHaveBeenLastCalledWith(`wire ${bay}.P1 into a new net`, { pins: [`${bay}.P1`], bays: [bay] })
     const tile = fx.catalog().tiles[0]
     await userEvent.click(screen.getAllByText(tile.part_id)[0])
@@ -244,5 +244,34 @@ describe('BoardCanvas (floorplan)', () => {
       expect(document.querySelector(`[data-pin="${bay}.P2"]`)).toHaveAttribute('data-flash', 'true')
       expect(screen.getByTestId(`bay-card-${bay}`)).toHaveAttribute('data-flash', 'true')
     })
+  })
+})
+
+describe('rail editor drafts (audit FE-05)', () => {
+  it('keeps a typed rail value when an unrelated snapshot arrives, and follows a real change', async () => {
+    const s = fx.empty()
+    installFakeBackend({ state: s })
+    const ui = (st: BoardStateSnapshot) => (
+      <LockProvider value={{ locked: false, reason: '', block: vi.fn() }}>
+        <BoardCanvas catalog={fx.catalog()} state={st} onAction={vi.fn()} />
+      </LockProvider>
+    )
+    const r = render(ui(s))
+    const input = () => screen.getByTestId<HTMLInputElement>('rail-input-D1-VDD_DIG')
+    expect(input().value).toBe('3.3')
+    await userEvent.clear(input())
+    await userEvent.type(input(), '2.5')
+    expect(input()).toHaveAttribute('data-dirty', 'true')
+
+    // a snapshot about something else (new object, same rails) must not wipe the draft
+    r.rerender(ui({ ...structuredClone(s), recent_events: [] }))
+    expect(input().value).toBe('2.5')
+
+    // the daemon's value for this rail changes (Apply, undo, another tab): the editor follows it
+    const changed = structuredClone(s)
+    changed.bay_rails = { ...changed.bay_rails, D1: { VDD_DIG: 1.8 } }
+    r.rerender(ui(changed))
+    expect(input().value).toBe('1.8')
+    expect(input()).not.toHaveAttribute('data-dirty')
   })
 })

@@ -52,6 +52,10 @@ export function TransportBar({
 
   return (
     <div
+      id="transport-bar"
+      tabIndex={-1}
+      role="region"
+      aria-label="Route, energize and run"
       data-testid="transport-bar"
       className="bezel shrink-0 border-t border-panel-975 px-3 py-2 flex flex-wrap items-center gap-2.5"
     >

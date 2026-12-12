@@ -26,6 +26,7 @@ export type IssueActionId =
   | 'stack_net'
   | 'show_erc'
   | 'undo'
+  | 'load_subcct'
 
 export interface IssueAction {
   id: IssueActionId
@@ -84,7 +85,7 @@ function mergeRefs(a: IssueRefs, b: IssueRefs): IssueRefs {
 interface ErcHint {
   title: string
   hint: string
-  action?: IssueActionId
+  action?: DaemonActionId
 }
 
 /** Plain-language title and suggested fix for every ERC code the daemon emits. */
@@ -135,7 +136,9 @@ export const ERC_HINTS: Record<string, ErcHint> = {
   FORCE_SENSE_SHARED: { title: 'Current and measurement share switches', hint: 'Give the current path and the measurement or reference separate paths that meet only at the pad: feed from the bay pad, stack the path, or use a Kelvin pair.' },
 }
 
-const ACTION_LABELS: Record<IssueActionId, string> = {
+// Actions the daemon may name in a structured error. Local-only actions (load_subcct) are left out.
+type DaemonActionId = Exclude<IssueActionId, 'load_subcct'>
+const ACTION_LABELS: Record<DaemonActionId, string> = {
   de_energize: 'De-energize',
   de_energize_retry: 'De-energize and retry',
   clear_estop: 'Clear E-STOP',
@@ -187,6 +190,18 @@ export function issueFromError(err: unknown, attempted?: string): Issue {
       refs: mergeRefs({ bays: i.refs?.bays ?? [], pins: i.refs?.pins ?? [], nets: i.refs?.nets ?? [] }, refsFromText(message)),
       actions: (i.actions ?? []).filter((a) => a.id in ACTION_LABELS) as IssueAction[],
       blocking: !!i.blocking,
+      attempted,
+    }
+  }
+  if (err instanceof ApiError && err.timedOut) {
+    return {
+      code: 'TIMEOUT',
+      title: 'The daemon did not answer',
+      message,
+      hint: 'Check that the Tessera daemon is still running (the link lamp in the header). The action may still finish; the board view updates when it does.',
+      refs: emptyRefs(),
+      actions: [],
+      blocking: false,
       attempted,
     }
   }

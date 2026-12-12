@@ -43,7 +43,7 @@ export function EventTimeline({ events, marks }: { events: EventRecord[]; marks:
         {marks.map((m) => (
           <span
             key={m.at}
-            className={`absolute bottom-1 font-mono text-[10px] text-signal-200 whitespace-nowrap ${
+            className={`absolute bottom-1 font-mono text-[11px] text-signal-200 whitespace-nowrap ${
               (Date.parse(m.at) - t0) / (t1 - t0) > 0.85 ? '-translate-x-full' : '-translate-x-1/2'
             }`}
             style={{ left: pct(Date.parse(m.at)) }}

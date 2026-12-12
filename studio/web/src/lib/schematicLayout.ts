@@ -58,7 +58,7 @@ export function layoutSchematic(state: BoardStateSnapshot): SchematicLayout {
   const bays = Object.keys(state.seated_tiles).sort()
   for (const bayId of bays) {
     const tile = state.seated_tiles[bayId]
-    const zone = (bayId.startsWith('D') ? 'DIGITAL' : bayId.startsWith('A') ? 'ANALOG' : 'POWER') as ZoneType
+    const zone = (bayId.startsWith('D') ? 'DIGITAL' : bayId.startsWith('A') ? 'ANALOG' : 'POWER')
     const pins = Object.values(tile.pins).sort((a, b) => a.pin_num - b.pin_num)
     const left = pins.filter((_, i) => i % 2 === 0)
     const right = pins.filter((_, i) => i % 2 === 1)

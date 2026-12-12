@@ -97,6 +97,34 @@ function fabricColor(resource: string): string {
   return FABRIC_STYLES[fabricClass(resource)].color
 }
 
+interface RailDraft {
+  v: number
+  ocp: number
+  /** the daemon's values when the user started editing */
+  fromV: number
+  fromOcp: number
+}
+
+function refsBay(refs: IssueRefs): string | undefined {
+  return refs.bays[0] ?? refs.pins[0]?.split('.')[0]
+}
+
+function scrollToBay(bay: string | undefined) {
+  if (!bay) return
+  document.querySelector<HTMLElement>(`[data-testid="bay-card-${bay}"]`)?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+}
+
+function sameCoords(a: Record<string, { x: number; y: number }>, b: Record<string, { x: number; y: number }>): boolean {
+  const ka = Object.keys(a)
+  if (ka.length !== Object.keys(b).length) return false
+  for (const k of ka) {
+    const p = a[k]
+    const q = b[k]
+    if (!q || Math.abs(p.x - q.x) > 0.25 || Math.abs(p.y - q.y) > 0.25) return false
+  }
+  return true
+}
+
 function endpointKey(ep: EndpointTuple): string {
   const [target, port] = ep
   if (typeof port === 'number') return `${target}.P${port}`
@@ -128,28 +156,40 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
   const [draftCurrentMa, setDraftCurrentMa] = useState<number>(3.0)
 
   // Live SPICE preview
-  const [spiceExport, setSpiceExport] = useState<SpiceExportResponse | null>(null)
-  const [spiceLoading, setSpiceLoading] = useState(false)
+  // The export belongs to one board revision (nets + routing); it is "loading" until it matches.
+  const spiceFor = useMemo(() => ({ nets: state.nets, routing: state.routing }), [state.nets, state.routing])
+  const [spiceResult, setSpiceResult] = useState<{ for: typeof spiceFor; data: SpiceExportResponse | null } | null>(null)
+  const spiceExport = spiceResult?.data ?? null
+  const spiceLoading = spiceResult?.for !== spiceFor
   const [copiedSpice, setCopiedSpice] = useState(false)
 
-  // Local rail editor drafts for smooth sliders
-  const [railDrafts, setRailDrafts] = useState<Record<string, { v: number; ocp: number }>>({})
+  // Rail editor drafts (audit FE-05). Only fields the user has edited are kept, together with the
+  // daemon value they were edited from. A snapshot that leaves that value alone keeps the draft;
+  // when the daemon's value really changes (Apply, undo, another tab) the draft gives way to it.
+  const [railDrafts, setRailDrafts] = useState<Record<string, RailDraft>>({})
 
-  const showRefs = useCallback((refs: IssueRefs, tab?: 'erc' | 'nets') => {
-    const bay = refs.bays[0] ?? refs.pins[0]?.split('.')[0]
+  /** Select and highlight what refs name (state only; scrolling is separate). */
+  const selectRefs = (refs: IssueRefs, tab?: 'erc' | 'nets') => {
+    const bay = refsBay(refs)
     if (bay) setSelectedBay(bay)
     if (refs.nets[0]) setSelectedNet(refs.nets[0])
     setInspectorTab(tab ?? (bay || !refs.nets.length ? 'erc' : 'nets'))
     setFlash(refs)
-    if (bay) {
-      const el = document.querySelector(`[data-testid="bay-card-${bay}"]`) as HTMLElement | null
-      el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
-    }
-  }, [])
+  }
+  const showRefs = (refs: IssueRefs, tab?: 'erc' | 'nets') => {
+    selectRefs(refs, tab)
+    scrollToBay(refsBay(refs))
+  }
 
+  // A new "show on board" request from the parent: select during render, scroll after commit.
+  const [seenFocus, setSeenFocus] = useState<BoardFocus | null | undefined>(null)
+  if (focus && focus !== seenFocus) {
+    setSeenFocus(focus)
+    selectRefs(focus, focus.tab)
+  }
   useEffect(() => {
-    if (focus) showRefs(focus, focus.tab)
-  }, [focus, showRefs])
+    if (focus) scrollToBay(refsBay(focus))
+  }, [focus])
 
   useEffect(() => {
     if (!flash) return
@@ -182,7 +222,8 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
         y: r.top - cRect.top + r.height / 2,
       }
     })
-    setPinCoords(next)
+    // only commit when a pin actually moved (identical snapshots used to cost a second render)
+    setPinCoords((prev) => (sameCoords(prev, next) ? prev : next))
   }, [])
 
   useLayoutEffect(() => {
@@ -196,58 +237,66 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
       ro.disconnect()
       window.removeEventListener('resize', recomputeCoords)
     }
-  }, [recomputeCoords, state.seated_tiles, state.nets, state.routing])
+    // snapshots are structurally shared (lib/shareStructure), so these change only on real edits
+  }, [recomputeCoords, state.seated_tiles, state.nets, state.routing, state.bay_rails, state.pin_labels])
 
-  // Sync rail drafts whenever state changes
-  useEffect(() => {
-    const next: Record<string, { v: number; ocp: number }> = {}
-    for (const [bid, bay] of Object.entries(catalog.board_spec.bays)) {
+  const railServer = useCallback(
+    (bid: string, rname: string): { v: number; ocp: number } => {
+      const bay = catalog.board_spec.bays[bid]
       const rails = state.bay_rails[bid] ?? {}
       const ocps = state.bay_ocp_limits[bid] ?? {}
-      for (const rname of bay.allowed_rails) {
-        const key = `${bid}:${rname}`
-        const defV =
-          rname in rails
-            ? rails[rname]
-            : rname === 'GND' || rname === 'PGND'
-              ? 0.0
-              : rname === 'VNEG'
-                ? -12.0
-                : bay.zone === 'DIGITAL'
-                  ? 3.3
-                  : 12.0
-        const defOcp =
-          rname in ocps
-            ? ocps[rname]
-            : rname === 'GND' || rname === 'PGND'
-              ? 0.0
-              : catalog.zone_default_ocp_a[bay.zone]
-        next[key] = { v: defV, ocp: defOcp }
-      }
+      const gnd = rname === 'GND' || rname === 'PGND'
+      const v =
+        rname in rails ? rails[rname] : gnd ? 0.0 : rname === 'VNEG' ? -12.0 : bay?.zone === 'DIGITAL' ? 3.3 : 12.0
+      const ocp = rname in ocps ? ocps[rname] : gnd || !bay ? 0.0 : catalog.zone_default_ocp_a[bay.zone]
+      return { v, ocp }
+    },
+    [catalog, state.bay_rails, state.bay_ocp_limits],
+  )
+
+  /** The value shown in the rail editor: the user's draft if it is still current, else the daemon's. */
+  const railValue = (bid: string, rname: string): { v: number; ocp: number; dirty: boolean } => {
+    const server = railServer(bid, rname)
+    const d = railDrafts[`${bid}:${rname}`]
+    if (d && d.fromV === server.v && d.fromOcp === server.ocp) {
+      return { v: d.v, ocp: d.ocp, dirty: d.v !== server.v || d.ocp !== server.ocp }
     }
-    setRailDrafts(next)
-  }, [catalog, state.bay_rails, state.bay_ocp_limits])
+    return { ...server, dirty: false }
+  }
+
+  const editRail = (bid: string, rname: string, patch: Partial<{ v: number; ocp: number }>) => {
+    const server = railServer(bid, rname)
+    const cur = railValue(bid, rname)
+    setRailDrafts((prev) => ({
+      ...prev,
+      [`${bid}:${rname}`]: { v: cur.v, ocp: cur.ocp, ...patch, fromV: server.v, fromOcp: server.ocp },
+    }))
+  }
+
+  const dropRailDraft = (key: string) =>
+    setRailDrafts((prev) => {
+      if (!(key in prev)) return prev
+      const next = { ...prev }
+      delete next[key]
+      return next
+    })
 
   // Refresh SPICE export whenever SPICE tab is open and nets/routing change
   useEffect(() => {
     if (inspectorTab !== 'spice') return
     let cancelled = false
-    setSpiceLoading(true)
     benchApi
       .exportSpice(true, true)
       .then((res) => {
-        if (!cancelled) setSpiceExport(res)
+        if (!cancelled) setSpiceResult({ for: spiceFor, data: res })
       })
       .catch(() => {
-        if (!cancelled) setSpiceExport(null)
-      })
-      .finally(() => {
-        if (!cancelled) setSpiceLoading(false)
+        if (!cancelled) setSpiceResult({ for: spiceFor, data: null })
       })
     return () => {
       cancelled = true
     }
-  }, [inspectorTab, state.nets, state.routing])
+  }, [inspectorTab, spiceFor])
 
   const filteredTiles = useMemo(
     () =>
@@ -369,9 +418,9 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
   useEffect(() => {
     if (!renameTarget) return
     const t = window.setTimeout(() => {
-      const el = document.querySelector(
+      const el = document.querySelector<HTMLInputElement>(
         `input[aria-label="Name for ${renameTarget.bay} pin ${renameTarget.pin}"]`,
-      ) as HTMLInputElement | null
+      )
       el?.scrollIntoView?.({ block: 'center' })
       el?.focus()
     }, 0)
@@ -390,7 +439,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
     locked,
     onSelect: () => (locked ? block(what, refs) : run()),
     ...extra,
-  } as MenuItem)
+  })
 
   const issuesFor = (pred: (e: { bay_id: string | null; net_name: string | null; message: string }) => boolean) =>
     state.erc.errors.filter(pred)
@@ -584,6 +633,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
     const isSelected = selectedBay === bayId
 
     return (
+      // eslint-disable-next-line jsx-a11y/no-static-element-interactions, jsx-a11y/click-events-have-key-events -- mouse and drag target; keyboard uses the bay-select button in the header
       <div
         key={bayId}
         data-testid={`bay-card-${bayId}`}
@@ -623,14 +673,29 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
         />
         {/* Bay Header */}
         <div className="flex items-center justify-between gap-1 mb-1.5">
-          <div className="flex items-center gap-1.5 min-w-0">
+          <button
+            type="button"
+            data-testid={`bay-select-${bayId}`}
+            aria-pressed={isSelected}
+            aria-label={
+              pickedTile
+                ? `Place ${pickedTile} in bay ${bayId}`
+                : `Bay ${bayId}, ${bay.zone.toLowerCase()}, ${tile ? tile.part_id : 'empty'}${isSelected ? ', selected' : ''}`
+            }
+            onClick={(e) => {
+              e.stopPropagation()
+              if (pickedTile) handleDropTile(bayId, pickedTile)
+              else setSelectedBay(bayId)
+            }}
+            className="flex items-center gap-1.5 min-w-0 text-left cursor-pointer rounded-sm"
+          >
             <span className={`text-[12px] font-mono font-bold ${zStyle.header}`}>
               {bayId}
             </span>
             <span className={`text-[14px] font-semibold truncate ${tile ? 'text-panel-50' : 'text-panel-500 font-medium'}`}>
               {tile ? tile.part_id : 'Empty'}
             </span>
-          </div>
+          </button>
           <div className="flex items-center gap-1 shrink-0">
             {hasErr && <ShieldAlert className="h-3.5 w-3.5 text-safety-warn" />}
             {tile && !state.power_enabled && (
@@ -667,7 +732,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
               return (
                 <span
                   key={rname}
-                  className={`readout px-1.5 py-0.5 rounded-sm text-[10.5px] font-mono tabular-nums ${
+                  className={`readout px-1.5 py-0.5 rounded-sm text-[11px] font-mono tabular-nums ${
                     isOver
                       ? 'text-rose-300 font-bold ring-1 ring-rose-500/70'
                       : state.power_enabled
@@ -703,6 +768,8 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                 ref={registerPinRef(eKey)}
                 type="button"
                 data-pin={eKey}
+                aria-label={`Bay ${bayId} pin ${pnum}${pinDef ? `, ${shown}, ${pinDef.role}` : ', no tile'}${inDraft ? ', in new net' : ''}`}
+                aria-pressed={inDraft}
                 onClick={(e) => {
                   e.stopPropagation()
                   toggleDraftEndpoint(ep)
@@ -714,20 +781,20 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                     : `${bayId}.P${pnum}`
                 }
                 data-flash={flashPins.has(eKey) || undefined}
-                className={`px-1.5 py-[3px] rounded-sm border text-left text-[10px] font-mono flex items-center justify-between gap-1 transition-colors cursor-pointer ${
+                className={`px-1.5 py-[3px] rounded-sm border text-left text-[11px] font-mono flex items-center justify-between gap-1 transition-colors cursor-pointer ${
                   flashPins.has(eKey) ? 'issue-flash-pin' : ''
                 } ${
                   inDraft
                     ? 'bg-signal-500/25 border-signal-400 text-signal-50'
-                    : `bg-panel-950 border-panel-850 hover:border-signal-500/60 ${pinDef ? 'text-panel-200' : 'text-panel-600'}`
+                    : `bg-panel-950 border-panel-850 hover:border-signal-500/60 ${pinDef ? 'text-panel-200' : 'text-panel-500'}`
                 }`}
               >
-                <span className="text-panel-600 shrink-0">{pnum}</span>
+                <span className="text-panel-500 shrink-0">{pnum}</span>
                 <span className={`truncate ${renamed ? 'italic text-signal-200' : ''}`} data-renamed={renamed || undefined}>
                   {shown}
                 </span>
-                {isOd && <span className="text-[8px] text-emerald-400">OD</span>}
-                {isBridge && <span className="text-[8px] text-purple-400">BR</span>}
+                {isOd && <span className="text-[10px] text-emerald-400">OD</span>}
+                {isBridge && <span className="text-[10px] text-purple-400">BR</span>}
               </button>
             )
           })}
@@ -737,7 +804,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
         <div className="mt-2 flex items-center justify-between text-[11px] text-panel-500">
           <span>{tile ? `${tile.tile_type}, max ${tile.v_supply_max} V` : 'Drop a tile here'}</span>
           {bay.ina219_addr !== null && (
-            <span className="font-mono text-[10px]">INA 0x{bay.ina219_addr.toString(16).toUpperCase()}</span>
+            <span className="font-mono text-[11px]">INA 0x{bay.ina219_addr.toString(16).toUpperCase()}</span>
           )}
         </div>
       </div>
@@ -788,47 +855,51 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
             const zStyle = ZONE_STYLE[tile.preferred_zone]
             const active = pickedTile === tile.part_id
             return (
-              <div
+              <button
+                type="button"
                 key={tile.part_id}
+                data-testid={`tile-card-${tile.part_id}`}
+                aria-pressed={active}
+                aria-label={`${tile.part_id}, ${tile.part_name}, ${tile.preferred_zone.toLowerCase()} tile${active ? ', picked: choose a bay to place it' : ''}`}
                 draggable={!state.power_enabled}
                 onDragStart={(e) => e.dataTransfer.setData('text/plain', tile.part_id)}
                 onClick={() => {
                   if (locked) block(`place ${tile.part_id} on the board`)
                   else setPickedTile((prev) => (prev === tile.part_id ? null : tile.part_id))
                 }}
-                className={`relative pl-3 pr-2 py-2 rounded-md border bg-panel-875 transition-colors cursor-grab active:cursor-grabbing ${
+                className={`relative block w-full text-left pl-3 pr-2 py-2 rounded-md border bg-panel-875 transition-colors cursor-grab active:cursor-grabbing ${
                   active
                     ? 'border-signal-400 ring-1 ring-signal-400/50'
                     : 'border-panel-800 hover:border-panel-600'
                 } ${state.power_enabled ? 'opacity-50 cursor-not-allowed' : ''}`}
               >
                 <span aria-hidden className={`absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm ${zStyle.stripe}`} />
-                <div className="flex items-center justify-between gap-1">
-                  <div className="flex items-center gap-1 min-w-0">
-                    <GripVertical className="h-3 w-3 text-panel-600 shrink-0" />
+                <span className="flex items-center justify-between gap-1">
+                  <span className="flex items-center gap-1 min-w-0">
+                    <GripVertical className="h-3 w-3 text-panel-500 shrink-0" aria-hidden />
                     <span className="text-[11px] font-mono font-bold text-panel-100 truncate">
                       {tile.part_id}
                     </span>
-                  </div>
+                  </span>
                   <span className={`text-[11px] ${zStyle.label}`}>
                     {tile.preferred_zone.charAt(0) + tile.preferred_zone.slice(1).toLowerCase()}
                   </span>
-                </div>
-                <div className="text-[11px] text-panel-400 truncate mt-0.5">{tile.part_name}</div>
-                <div className="text-[10px] font-mono text-panel-500 mt-1 flex items-center justify-between">
+                </span>
+                <span className="block text-[11px] text-panel-400 truncate mt-0.5">{tile.part_name}</span>
+                <span className="text-[11px] font-mono text-panel-500 mt-1 flex items-center justify-between">
                   <span>{tile.tile_type}</span>
                   <span>
                     {tile.v_supply_max > 0 ? `≤${tile.v_supply_max} V` : 'Passive'}  #{tile.apriltag_id}
                   </span>
-                </div>
-              </div>
+                </span>
+              </button>
             )
           })}
         </div>
       </aside>
 
       {/* CENTER: Interactive baseboard (bays from the board profile) + Live SVG Net/Parasitic Overlay */}
-      <main className="flex-1 min-w-0 overflow-y-auto p-3 bg-panel-950 flex flex-col gap-2.5">
+      <section aria-label="Board" className="flex-1 min-w-0 overflow-y-auto p-3 bg-panel-950 flex flex-col gap-2.5">
         {/* Draft Wire Builder Bar */}
         <div className="bezel rounded-md border border-panel-800 px-3 py-2 flex items-center justify-between gap-2 flex-wrap min-h-11">
           <div className="flex items-center gap-2 flex-wrap text-[13px]">
@@ -844,7 +915,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                 return (
                   <span
                     key={k}
-                    className="px-1.5 py-0.5 rounded bg-signal-500/20 border border-signal-500/50 text-signal-200 font-mono text-[10px]"
+                    className="px-1.5 py-0.5 rounded bg-signal-500/20 border border-signal-500/50 text-signal-200 font-mono text-[11px]"
                   >
                     {k}
                   </span>
@@ -940,7 +1011,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
               ) : (
                 <span className="font-sans text-[15px] font-semibold text-panel-50 whitespace-nowrap">{profileLabel(catalog)}</span>
               )}
-              <span className="text-panel-500 text-[10.5px]">{fabricSummary(catalog)}</span>
+              <span className="text-panel-500 text-[11px]">{fabricSummary(catalog)}</span>
             </div>
             {activeAlloc && (
               <div
@@ -1003,7 +1074,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                     ref={registerPinRef(k)}
                     type="button"
                     onClick={() => toggleDraftEndpoint(ep)}
-                    className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
+                    className={`px-2 py-0.5 rounded border text-[11px] font-mono cursor-pointer ${
                       inDraft
                         ? 'bg-signal-500/30 border-signal-400 text-signal-100'
                         : 'bg-panel-950 border-panel-800 hover:border-signal-400 text-panel-200'
@@ -1019,7 +1090,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
               <span className="text-[12px] text-panel-400">RC decade banks</span>
               {catalog.board_spec.rc_blocks.map((rc) => (
                 <div key={rc} className="inline-flex items-center gap-1">
-                  <span className="text-[10px] font-mono text-amber-300">{rc}</span>
+                  <span className="text-[11px] font-mono text-amber-300">{rc}</span>
                   {(['T1', 'T2'] as const).map((t) => {
                     const ep: EndpointTuple = [rc, t]
                     const k = endpointKey(ep)
@@ -1030,7 +1101,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                         ref={registerPinRef(k)}
                         type="button"
                         onClick={() => toggleDraftEndpoint(ep)}
-                        className={`px-1.5 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
+                        className={`px-1.5 py-0.5 rounded border text-[11px] font-mono cursor-pointer ${
                           inDraft
                             ? 'bg-amber-500/30 border-amber-400 text-amber-100'
                             : 'bg-panel-950 border-panel-800 hover:border-amber-400 text-panel-200'
@@ -1172,7 +1243,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
             })}
           </svg>
         </div>
-      </main>
+      </section>
 
       {/* RIGHT: Inspector (ERC + Bay Rails | Nets & Parasitics | SPICE .subckt) */}
       <aside className="w-80 xl:w-96 shrink-0 border-l border-panel-975 bg-panel-900 flex flex-col">
@@ -1190,7 +1261,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
             <Sliders className="h-3.5 w-3.5" />
             ERC & Rails
             {state.erc.errors.length > 0 && (
-              <span className="px-1.5 rounded-full bg-rose-600 text-white text-[10px] font-mono leading-4">
+              <span className="px-1.5 rounded-full bg-rose-600 text-white text-[11px] font-mono leading-4">
                 {state.erc.errors.length}
               </span>
             )}
@@ -1250,6 +1321,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                 </div>
 
                 {state.erc.errors.map((err, i) => (
+                  /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse shortcut; the keyboard path is the button inside */
                   <div
                     key={`err-${i}`}
                     data-testid={`erc-item-${err.code}`}
@@ -1271,8 +1343,18 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                     className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-safety-warn/60 cursor-pointer space-y-1"
                   >
                     <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-safety-warn" />
-                    <div className="flex items-center justify-between text-[10px] font-mono">
-                      <span className="font-bold text-safety-warn">ERROR · {err.code}</span>
+                    <div className="flex items-center justify-between text-[11px] font-mono">
+                      <button
+                        type="button"
+                        className="font-bold text-safety-warn text-left cursor-pointer hover:underline"
+                        aria-label={`Show ${err.code} on the board`}
+                        onClick={(e) => {
+                          e.stopPropagation()
+                          showRefs({ bays: err.bay_id ? [err.bay_id] : [], pins: [], nets: err.net_name ? [err.net_name] : [] }, 'erc')
+                        }}
+                      >
+                        ERROR · {err.code}
+                      </button>
                       <span className="text-panel-400">
                         {err.bay_id ?? err.net_name ?? 'BOARD'}
                       </span>
@@ -1304,6 +1386,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                 ))}
 
                 {state.erc.warnings.map((w, i) => (
+                  /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse shortcut; the keyboard path is the button inside */
                   <div
                     key={`warn-${i}`}
                     onClick={() => {
@@ -1312,10 +1395,22 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                     className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-amber-500/60 cursor-pointer space-y-0.5"
                   >
                     <span aria-hidden className="absolute left-0 top-2 bottom-2 w-[3px] rounded-r-sm bg-amber-400" />
-                    <div className="flex items-center gap-1.5 text-[10px] font-mono text-amber-300">
+                    <div className="flex items-center gap-1.5 text-[11px] font-mono text-amber-300">
                       <AlertTriangle className="h-3 w-3" />
                       <span className="font-bold">{w.code}</span>
-                      {w.bay_id && <span className="ml-auto">{w.bay_id}</span>}
+                      {w.bay_id && (
+                        <button
+                          type="button"
+                          className="ml-auto cursor-pointer hover:underline"
+                          aria-label={`Select bay ${w.bay_id}`}
+                          onClick={(e) => {
+                            e.stopPropagation()
+                            setSelectedBay(w.bay_id as string)
+                          }}
+                        >
+                          {w.bay_id}
+                        </button>
+                      )}
                     </div>
                     <p className="text-[13px] text-panel-200 leading-snug">{w.message}</p>
                     {(w.hint || ERC_HINTS[w.code]) && (
@@ -1365,7 +1460,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                         <Zap className="h-3.5 w-3.5 text-amber-400" />
                         Bay {selectedBay} rails and current limits
                       </div>
-                      <div className="text-[10px] font-mono text-panel-400">
+                      <div className="text-[11px] font-mono text-panel-400">
                         {selTile
                           ? `${selTile.part_id} (V_sup: ${selTile.v_supply_min}–${selTile.v_supply_max}V)`
                           : `${selBaySpec.zone} Zone (empty)`}
@@ -1428,7 +1523,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                   <LockShield locked={locked} what={`change ${selectedBay} rails`} refs={{ bays: [selectedBay] }} className="space-y-2.5">
 {selBaySpec.allowed_rails.map((rname) => {
                     const key = `${selectedBay}:${rname}`
-                    const draft = railDrafts[key] ?? { v: 0, ocp: 0.5 }
+                    const draft = railValue(selectedBay, rname)
                     const isConfigured = rname in (state.bay_rails[selectedBay] ?? {})
                     const isGnd = rname === 'GND' || rname === 'PGND'
                     const [zMin, zMax] = selBaySpec.voltage_limits
@@ -1479,34 +1574,27 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                               step={0.1}
                               disabled={state.power_enabled}
                               value={draft.v}
-                              onChange={(e) =>
-                                setRailDrafts((prev) => ({
-                                  ...prev,
-                                  [key]: { ...draft, v: Number(e.target.value) },
-                                }))
-                              }
+                              aria-label={`${selectedBay} ${rname} voltage`}
+                              onChange={(e) => editRail(selectedBay, rname, { v: Number(e.target.value) })}
                               className="flex-1 accent-signal-400"
                             />
                           )}
                           <NumberInput
                             step="0.1"
                             data-testid={`rail-input-${selectedBay}-${rname}`}
+                            aria-label={`${selectedBay} ${rname} voltage (V)`}
+                            data-dirty={draft.dirty || undefined}
                             disabled={state.power_enabled}
                             value={draft.v}
-                            onChange={(v) =>
-                              setRailDrafts((prev) => ({
-                                ...prev,
-                                [key]: { ...draft, v },
-                              }))
-                            }
-                            className="w-20 bg-panel-950 border border-panel-700 rounded px-1.5 py-0.5 text-[11px] font-mono text-panel-100"
+                            onChange={(v) => editRail(selectedBay, rname, { v })}
+                            className={`w-20 bg-panel-950 border ${draft.dirty ? 'border-safety-warn' : 'border-panel-700'} rounded px-1.5 py-0.5 text-[11px] font-mono text-panel-100`}
                           />
                           <span className="text-[11px] text-panel-400">V</span>
                         </div>
 
                         <div className="flex items-center justify-between gap-2">
                           {!isGnd ? (
-                            <label className="flex items-center gap-1 text-[10px] font-mono text-panel-400">
+                            <label className="flex items-center gap-1 text-[11px] font-mono text-panel-400">
                               OCP:
                               <NumberInput
                                 min={0.01}
@@ -1514,18 +1602,14 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                                 step={0.05}
                                 disabled={state.power_enabled}
                                 value={draft.ocp}
-                                onChange={(v) =>
-                                  setRailDrafts((prev) => ({
-                                    ...prev,
-                                    [key]: { ...draft, ocp: v },
-                                  }))
-                                }
+                                aria-label={`${selectedBay} ${rname} current limit (A)`}
+                                onChange={(v) => editRail(selectedBay, rname, { ocp: v })}
                                 className="w-16 bg-panel-950 border border-panel-700 rounded px-1 py-0.5 text-[11px] text-panel-200"
                               />
                               A
                             </label>
                           ) : (
-                            <span className="text-[10px] font-mono text-panel-500">0.00V Reference</span>
+                            <span className="text-[11px] font-mono text-panel-500">0.00V Reference</span>
                           )}
 
                           <button
@@ -1540,16 +1624,17 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                                   draft.v,
                                   isGnd ? undefined : draft.ocp,
                                 )
+                                dropRailDraft(key)
                               })
                             }
                             className="px-2 py-0.5 rounded bg-signal-600/80 hover:bg-signal-500 text-white text-[11px] font-semibold disabled:opacity-40 cursor-pointer"
                           >
-                            Apply
+                            {draft.dirty ? 'Apply •' : 'Apply'}
                           </button>
                         </div>
 
                         {state.power_enabled && liveTelem && (
-                          <div className="pt-1 border-t border-panel-800 text-[10px] font-mono text-emerald-300 flex justify-between">
+                          <div className="pt-1 border-t border-panel-800 text-[11px] font-mono text-emerald-300 flex justify-between">
                             <span>LIVE: {liveTelem.measured_v.toFixed(2)} V</span>
                             <span>{liveTelem.current_ma.toFixed(1)} mA</span>
                             <span>{liveTelem.power_mw.toFixed(1)} mW</span>
@@ -1590,6 +1675,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                   const color = alloc ? fabricColor(alloc.resource) : '#696d63'
                   const isSel = selectedNet === n.name
                   return (
+                    /* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- mouse shortcut; the keyboard path is the button inside */
                     <div
                       key={n.name}
                       onMouseEnter={() => setHoveredNet(n.name)}
@@ -1609,9 +1695,20 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                             className="h-2.5 w-2.5 rounded-full shrink-0"
                             style={{ backgroundColor: color }}
                           />
-                          <span className="text-xs font-mono font-bold text-panel-100 truncate">
+                          <button
+                            type="button"
+                            aria-pressed={isSel}
+                            aria-label={`Net ${n.name}${isSel ? ', selected' : ''}`}
+                            onFocus={() => setHoveredNet(n.name)}
+                            onBlur={() => setHoveredNet(null)}
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              setSelectedNet((prev) => (prev === n.name ? null : n.name))
+                            }}
+                            className="text-xs font-mono font-bold text-panel-100 truncate text-left cursor-pointer"
+                          >
                             {n.name}
-                          </span>
+                          </button>
                         </div>
                         {!state.power_enabled && (
                           <button
@@ -1629,12 +1726,12 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                         )}
                       </div>
 
-                      <div className="text-[10px] font-mono text-panel-400">
+                      <div className="text-[11px] font-mono text-panel-400">
                         {n.endpoints.map((ep) => endpointText(state, ep)).join(' ↔ ')}
                       </div>
 
                       {alloc ? (
-                        <div className="grid grid-cols-2 gap-1 pt-1 text-[10px] font-mono text-panel-300">
+                        <div className="grid grid-cols-2 gap-1 pt-1 text-[11px] font-mono text-panel-300">
                           <span>Fabric: {alloc.resource}</span>
                           <span
                             title={(alloc.paths ?? 1) > 1 ? `One path: ${alloc.r_series_single_ohm?.toFixed(1)} Ω` : undefined}
@@ -1659,7 +1756,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                           <span>t_pd: {alloc.t_pd_ns.toFixed(1)} ns</span>
                         </div>
                       ) : (
-                        <div className="text-[10px] font-mono text-amber-400">Unrouted</div>
+                        <div className="text-[11px] font-mono text-amber-400">Unrouted</div>
                       )}
                     </div>
                   )
@@ -1679,11 +1776,11 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                   disabled={!spiceExport}
                   onClick={() => {
                     if (!spiceExport) return
-                    navigator.clipboard?.writeText(spiceExport.spice_text)
+                    void navigator.clipboard?.writeText(spiceExport.spice_text)
                     setCopiedSpice(true)
                     setTimeout(() => setCopiedSpice(false), 1500)
                   }}
-                  className="px-2 py-1 rounded border border-panel-700 bg-panel-800 text-[10px] font-mono text-panel-200 flex items-center gap-1 cursor-pointer"
+                  className="px-2 py-1 rounded border border-panel-700 bg-panel-800 text-[11px] font-mono text-panel-200 flex items-center gap-1 cursor-pointer"
                 >
                   <Copy className="h-3 w-3" />
                   {copiedSpice ? 'Copied!' : 'Copy .subckt'}
@@ -1694,7 +1791,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                   Generating live back-annotated SPICE netlist...
                 </div>
               ) : (
-                <pre className="p-2.5 rounded-lg border border-panel-800 bg-panel-975 text-[10px] font-mono text-signal-200/90 overflow-x-auto max-h-[520px] whitespace-pre leading-relaxed">
+                <pre className="p-2.5 rounded-lg border border-panel-800 bg-panel-975 text-[11px] font-mono text-signal-200/90 overflow-x-auto max-h-[520px] whitespace-pre leading-relaxed">
                   {spiceExport?.spice_text ?? '* No routed nets yet.'}
                 </pre>
               )}

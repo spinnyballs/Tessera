@@ -129,7 +129,7 @@ export function LinePlot({
         <span className="text-[13px] font-semibold text-panel-200">{title}</span>
         <div className="flex items-center gap-3 flex-wrap">
           {series.map((s) => (
-            <span key={s.id} className="inline-flex items-center gap-1.5 text-[10px] font-mono text-panel-300">
+            <span key={s.id} className="inline-flex items-center gap-1.5 text-[11px] font-mono text-panel-300">
               <span
                 className="inline-block h-2 w-2 rounded-full"
                 style={{ backgroundColor: s.color }}
@@ -310,7 +310,7 @@ export function LinePlot({
       </svg>
 
       {/* Cursor Readout */}
-      <div className="h-4 flex items-center justify-between text-[10px] font-mono text-panel-400">
+      <div className="h-4 flex items-center justify-between text-[11px] font-mono text-panel-400">
         {hoverIdx !== null && hoverXVal !== null ? (
           <>
             <span>

@@ -1,4 +1,4 @@
-import { useEffect, useState } from 'react'
+import { useState } from 'react'
 import { NumberInput } from './NumberInput'
 import {
   Activity,
@@ -46,9 +46,11 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
   const [tab, setTab] = useState<InstrumentTab>(deckRun ? 'deck' : 'opamp')
   // A new imported-deck run brings its tab to the front.
   const deckStartedAt = deckRun?.startedAt
-  useEffect(() => {
+  const [seenDeck, setSeenDeck] = useState(deckStartedAt)
+  if (deckStartedAt !== seenDeck) {
+    setSeenDeck(deckStartedAt)
     if (deckStartedAt) setTab('deck')
-  }, [deckStartedAt])
+  }
   const [loading, setLoading] = useState<string | null>(null)
 
   // Op-Amp Lab state
@@ -126,7 +128,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
               >
                 <Icon className={`h-3.5 w-3.5 ${active ? 'text-signal-400' : ''}`} />
                 <span>{t.label}</span>
-                <span className="text-[10px] font-mono text-panel-500">
+                <span className="text-[11px] font-mono text-panel-500">
                   {t.engine}
                 </span>
               </button>
@@ -211,7 +213,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                           <XCircle className="h-3.5 w-3.5 text-rose-400" />
                         )}
                       </div>
-                      <div className="text-[10px] font-mono text-panel-400 mt-1 space-y-0.5">
+                      <div className="text-[11px] font-mono text-panel-400 mt-1 space-y-0.5">
                         <div>DC Err: {c.dc_gain_error_db.toFixed(2)} dB</div>
                         <div>Peak: {c.matrix.peaking_db.toFixed(2)} dB</div>
                         <div>
@@ -278,7 +280,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                   <span>
                     <strong>Engineering Rule:</strong> {opampData.engineering_rule}
                   </span>
-                  <span className="font-mono text-[10px] text-amber-300 shrink-0">
+                  <span className="font-mono text-[11px] text-amber-300 shrink-0">
                     {opampData.elapsed_ms} ms
                   </span>
                 </div>

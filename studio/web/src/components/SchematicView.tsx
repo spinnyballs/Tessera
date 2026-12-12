@@ -279,7 +279,7 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
                     disabled={locked || hw}
                     onClick={() => setHardware(k)}
                     title={hw ? 'Runs on the physical board' : 'Move the hardware board here (one physical board)'}
-                    className={`font-mono text-[10.5px] rounded px-1.5 py-0.5 border cursor-pointer disabled:cursor-default ${
+                    className={`font-mono text-[11px] rounded px-1.5 py-0.5 border cursor-pointer disabled:cursor-default ${
                       hw ? 'border-signal-600 text-signal-200' : 'border-panel-600 text-panel-300 hover:text-panel-50'
                     }`}
                   >

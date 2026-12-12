@@ -3,6 +3,7 @@ import { Activity, FileDown, FileUp, FolderOpen, OctagonX, RotateCcw } from 'luc
 import type { BackendMode, BoardStateSnapshot, PresetSummary } from '../../types/bench'
 import { LockShield } from '../../lib/lock'
 import { isCircuitLocked, systemStatus, type SystemStatus } from '../../lib/safety'
+import { boardTitle } from '../../lib/benchTitle'
 
 export type StudioView = 'design' | 'macro' | 'schematic' | 'floorplan' | 'instruments'
 
@@ -22,6 +23,8 @@ interface StudioHeaderProps {
   onImport: () => void
   /** Undo / Redo softkeys, shown just before Open. */
   historyControls?: ReactNode
+  /** Name of the imported design, if any (drives the Design tab badge). */
+  designName?: string | null
 }
 
 const PILL: Record<SystemStatus, { label: string; className: string }> = {
@@ -46,7 +49,7 @@ const PILL: Record<SystemStatus, { label: string; className: string }> = {
 const MODES: BackendMode[] = ['SIMULATED', 'HYBRID', 'HARDWARE']
 
 const DOC_TABS: Array<{ id: StudioView; num: string; label: string; meta?: string }> = [
-  { id: 'design', num: '0', label: 'Design', meta: 'imported' },
+  { id: 'design', num: '0', label: 'Design' },
   { id: 'macro', num: '1', label: 'System Macro Sheet' },
   { id: 'schematic', num: '2', label: 'Sub-CCT Schematic' },
   { id: 'floorplan', num: '3', label: 'Floorplan' },
@@ -67,13 +70,14 @@ export function StudioHeader({
   onSaveProject,
   onImport,
   historyControls,
+  designName = null,
 }: StudioHeaderProps) {
   const status = systemStatus(state)
   const locked = isCircuitLocked(state)
   const errors = state?.erc.errors.length ?? 0
   const pill = PILL[status]
   const mode = state?.backend_mode ?? 'SIMULATED'
-  const activePreset = presets.find((p) => p.id === state?.active_preset)
+  const title = boardTitle(state, presets)
 
   return (
     <header className="shrink-0 select-none z-30 border-b border-panel-975" data-testid="studio-header">
@@ -81,6 +85,7 @@ export function StudioHeader({
         {/* E-STOP is always first and always enabled, whatever else is going on. */}
         <button
           type="button"
+          id="estop-button"
           data-testid="estop-btn"
           onClick={onEstop}
           aria-label="Emergency stop (Shift+Escape)"
@@ -154,8 +159,12 @@ export function StudioHeader({
 
         <div className="flex-1 min-w-4" />
 
-        <div className="hidden min-[1600px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]">
-          {activePreset ? activePreset.name : 'Untitled bench'}
+        <div
+          data-testid="bench-title"
+          title={title ?? 'Untitled bench'}
+          className="hidden min-[1200px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]"
+        >
+          {title ?? 'Untitled bench'}
         </div>
 
         {historyControls}
@@ -239,13 +248,19 @@ export function StudioHeader({
         </LockShield>
       </div>
 
-      <nav
+      <div
         aria-label="Documents"
         className="bg-panel-950 px-3 pt-1 flex flex-wrap items-end gap-0.5"
         role="tablist"
       >
         {DOC_TABS.map((t) => (
-          <DocTab key={t.id} active={view === t.id} onClick={() => onSelectView(t.id)} num={t.num} meta={t.meta}>
+          <DocTab
+            key={t.id}
+            active={view === t.id}
+            onClick={() => onSelectView(t.id)}
+            num={t.num}
+            meta={t.id === 'design' ? (designName ? 'imported' : 'none') : t.meta}
+          >
             {t.label}
           </DocTab>
         ))}
@@ -254,7 +269,7 @@ export function StudioHeader({
           <Activity className="h-3.5 w-3.5" aria-hidden />
           Instruments
         </DocTab>
-      </nav>
+      </div>
     </header>
   )
 }

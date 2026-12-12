@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 /**
  * Global Shift+Escape E-STOP.
@@ -10,7 +10,10 @@ import { useEffect, useRef } from 'react'
  */
 export function useGlobalEstop(onEstop: () => void) {
   const cb = useRef(onEstop)
-  cb.current = onEstop
+  // keep the latest callback without re-binding the listener (refs are updated after render)
+  useLayoutEffect(() => {
+    cb.current = onEstop
+  })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

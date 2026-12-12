@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Tag } from 'lucide-react'
 import { benchApi } from '../api/client'
 import { PIN_LABEL_MAX, pinAlias } from '../lib/pinLabels'
@@ -41,10 +41,15 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
     return out
   }, [pins, state, bay, target])
   const [draft, setDraft] = useState<Record<string, string>>(saved)
-  useEffect(() => setDraft(saved), [saved])
-  useEffect(() => {
-    if (!registered) setTarget('design')
-  }, [registered])
+  // Reset the draft only when the saved names really change; a snapshot about something else
+  // (a rail, a net, another tab) must not wipe what is being typed (same bug as audit FE-05).
+  const savedKey = JSON.stringify(saved)
+  const [seenSaved, setSeenSaved] = useState(savedKey)
+  if (savedKey !== seenSaved) {
+    setSeenSaved(savedKey)
+    setDraft(saved)
+  }
+  if (!registered && target !== 'design') setTarget('design')
 
   if (!tile) return null
   // Only a project tile's connected pins are on its record.
@@ -122,7 +127,7 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && changed.length && !tooLong) save()
                 }}
-                className={`h-6 px-1.5 rounded-sm bg-panel-950 border font-mono text-[11px] text-panel-100 placeholder:text-panel-600 disabled:opacity-40 ${
+                className={`h-6 px-1.5 rounded-sm bg-panel-950 border font-mono text-[11px] text-panel-100 placeholder:text-panel-500 disabled:opacity-40 ${
                   v.trim().length > PIN_LABEL_MAX ? 'border-rose-500' : 'border-panel-800 focus:border-signal-500'
                 }`}
               />

@@ -175,7 +175,7 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
         <div className="flex-1 min-h-0 overflow-y-auto">
           <table className="w-full font-mono text-[12px]" data-testid="design-parts">
             <thead className="sticky top-0 bg-panel-950">
-              <tr className="text-left text-[10px] text-panel-400">
+              <tr className="text-left text-[11px] text-panel-400">
                 <th className="font-medium px-3 py-1">PART</th>
                 <th className="font-medium py-1">VALUE / MODEL</th>
                 <th className="font-medium py-1">CLASS</th>
@@ -238,7 +238,7 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
                       ) : (
                         p.instrument ?? (p.absorbed_by ? `on ${p.absorbed_by}` : p.zone ? `${p.zone.toLowerCase()} bay` : '')
                       )}
-                      {p.reason && !p.tile && <span className="block text-[10.5px] text-panel-500">{p.reason.replace(/^link:[^:]+:/, '')}</span>}
+                      {p.reason && !p.tile && <span className="block text-[11px] text-panel-500">{p.reason.replace(/^link:[^:]+:/, '')}</span>}
                     </td>
                     {part && (
                       <td className="py-1">
