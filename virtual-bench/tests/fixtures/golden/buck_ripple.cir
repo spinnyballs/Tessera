@@ -1,0 +1,83 @@
+* Golden: 24 V -> 5 V buck (TPS5430 macro + 10 uH + 47 uF/80 mOhm || 10 uF/5 mOhm), 1 A load
+* Vout = 1.221 (1 + 30.9k/10k) = 4.994 V
+* Ripple current (fixed-frequency PWM): dI = (Vin - Vout) D / (L fsw), D = (Vout + Vd)/(Vin + Vd)
+*   ~ 0.224 -> dI ~ 0.85 A pp
+* Ripple voltage ~ dI |Z(fsw)| of the two output caps in parallel -> ~ 24 mV pp (hand estimate, ~25 %)
+* The repo's TPS5430 macro regulates by pulse skipping, so ngspice reads ~170 mV (finding G-7).
+.model B340A D(IS=5u RS=25m N=1.05 CJO=200p M=0.5 BV=40 IBV=1m)
+.model DCLAMP D(IS=1e-12 N=0.2 RS=1)
+.model SWHS SW(VT=0.5 VH=0.2 RON=0.11 ROFF=10Meg)
+.model SWSH SW(VT=0.5 VH=0.05 RON=10 ROFF=1T)
+
+.subckt OPAMP_MACRO inp inn vcc vee out GBW=10Meg SR=10Meg VOS=0 DOH=0.02 DOL=0.02 PSRR=1u
++ IQ=1.6m RO=60
+.param GM=1m
+.param CC={GM/(6.2832*GBW)}
+.param VLIM={SR*CC/GM}
+Bin  vdi 0 V=max(min(v(inp,inn)+VOS+PSRR*(v(vcc,vee)-5), VLIM), -VLIM)
+Gm   0 n1 vdi 0 {GM}
+Cc   n1 0 {CC}
+Rn   n1 0 1G
+Ehi  hi 0 vcc 0 1
+Elo  lo 0 vee 0 1
+Dhi  n1 hi DCLAMP
+Dlo  lo n1 DCLAMP
+Bout oi 0 V=max(min(v(n1), v(vcc)-DOH), v(vee)+DOL)
+Ro   oi out {RO}
+Rq   vcc vee {5/IQ}
+.ends OPAMP_MACRO
+
+* TI OPA172: 36 V, 10 MHz, 10 V/us, rail-to-rail output (pins: in+ in- V+ V- out)
+.subckt OPA172 inp inn vcc vee out VOS=0
+X1 inp inn vcc vee out OPAMP_MACRO GBW=10Meg SR=10Meg VOS={VOS} DOH=0.02 DOL=0.02 IQ=1.6m
+.ends OPA172
+
+.subckt TPS5430 vin ph gnd fb ena VNOM=5 TSS=3m FSW=500k
+Ren  ena vin 1Meg
+* enable: ENA high and VIN above the 5.3 V UVLO
+Ben  en gnd V=(v(ena,gnd) > 1.3 && v(vin,gnd) > 5.3) ? 1 : 0
+* linear soft start: the reference ramps 0 -> 1.221 V in TSS once enabled
+Gss  gnd ss value={v(en,gnd) > 0.5 ? (v(ss,gnd) < 1.221 ? 1.221*1n/TSS : 0) : -1m*v(ss,gnd)}
+Css  ss gnd 1n
+Rss  ss gnd 1G
+Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 0 {1/FSW})
+Bduty duty gnd V=v(en,gnd)*min(1.1*VNOM/max(v(vin,gnd), 1), 0.87)
+* sample (FB < reference) for 20 ns at each clock edge and hold it for the cycle
+Vclk clk gnd PULSE(0 1 0 1n 1n 20n {1/FSW})
+Bcmp cmp gnd V=v(fb,gnd) < v(ss,gnd) ? 1 : 0
+Ssh  cmp q clk gnd SWSH
+Cq   q gnd 10p
+Bgate gated gnd V=(v(q,gnd) > 0.5 && v(duty,gnd) > v(ramp,gnd)) ? 1 : 0
+Rgt  gated gate 100
+Cgt  gate gnd 10p
+S1   vin ph gate gnd SWHS
+Rq   vin gnd 8k
+.ends TPS5430
+
+* Complete buck stage: controller, catch diode, 10 uH inductor, output caps, FB divider
+.subckt BUCK_STAGE vin vout gnd ena RTOP=88.7k RBOT=10k VNOM=12
+XU   vin ph gnd fb ena TPS5430 VNOM={VNOM}
+D1   gnd ph B340A
+L1   ph lx 10uH
+RL1  lx vout 25m
+* input caps on the TPS5430 tile carrier: 50 uF bulk + 10 uF ceramic
+Cbk  vin cbkx 50u
+RCbk cbkx gnd 30m
+Cin  vin cinx 10u
+RCin cinx gnd 5m
+Co1  vout co1x 47u
+RCo1 co1x gnd 80m
+Co2  vout co2x 10u
+RCo2 co2x gnd 5m
+Rtop vout fb {RTOP}
+Rbot fb gnd {RBOT}
+.ends BUCK_STAGE
+
+VIN   vin24 0 24
+XB    vin24 v5 0 vin24 BUCK_STAGE RTOP=30.9k RBOT=10k VNOM=5
+RLOAD v5 0 5
+.tran 0.1u 12m 0 20n
+.meas tran vout AVG v(v5) FROM=10m TO=12m
+.meas tran ripple_pp PP v(v5) FROM=10m TO=12m
+.meas tran il_pp PP i(l.xb.l1) FROM=10m TO=12m
+.end

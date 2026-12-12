@@ -1,0 +1,4666 @@
+{
+ "generated": "2026-12-12 09:10",
+ "circuits": [
+  {
+   "name": "rc_lowpass",
+   "title": "RC low-pass, 1 k / 159 nF (fc = 1 kHz)",
+   "ngspice": {
+    "gain": 0.707106,
+    "in_pp": 2.0,
+    "out_pp": 1.414212,
+    "phase_deg": -45.0,
+    "tdelay": 0.0001250001
+   },
+   "studio": [
+    {
+     "circuit": "rc_lowpass",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952088,
+      "out_pp": 1.223277,
+      "gain": 0.62665,
+      "tdelay": 0.0001227023,
+      "phase_deg": -44.1728
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3955999999999977,
+      "out_pp": 13.501158242187175,
+      "gain": 11.37820920767183,
+      "tdelay": 1.8382385294091845,
+      "phase_deg": 1.838222222222217
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.62665,
+       "phase_deg": -44.1728
+      },
+      "no_awg": {
+       "gain": 0.62665,
+       "phase_deg": -44.1728
+      },
+      "no_awg_r": {
+       "gain": 0.706871,
+       "phase_deg": -45.019
+      },
+      "no_board": {
+       "gain": 0.707105,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.6,
+     "error": null
+    },
+    {
+     "circuit": "rc_lowpass",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952073,
+      "out_pp": 1.223021,
+      "gain": 0.626524,
+      "tdelay": 0.0001227257,
+      "phase_deg": -44.1812
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3963500000000026,
+      "out_pp": 13.51926019578395,
+      "gain": 11.396028318243664,
+      "tdelay": 1.8195185443851642,
+      "phase_deg": 1.8195555555555625
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.626524,
+       "phase_deg": -44.1812
+      },
+      "no_awg": {
+       "gain": 0.626524,
+       "phase_deg": -44.1812
+      },
+      "no_awg_r": {
+       "gain": 0.706746,
+       "phase_deg": -45.0291
+      },
+      "no_board": {
+       "gain": 0.707105,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.7,
+     "error": null
+    },
+    {
+     "circuit": "rc_lowpass",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952087,
+      "out_pp": 1.223289,
+      "gain": 0.626657,
+      "tdelay": 0.0001227049,
+      "phase_deg": -44.1738
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3956500000000047,
+      "out_pp": 13.500309713112316,
+      "gain": 11.377219257084509,
+      "tdelay": 1.8361585310731894,
+      "phase_deg": 1.836
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.626657,
+       "phase_deg": -44.1738
+      },
+      "no_awg": {
+       "gain": 0.626658,
+       "phase_deg": -44.1738
+      },
+      "no_awg_r": {
+       "gain": 0.706888,
+       "phase_deg": -45.0176
+      },
+      "no_board": {
+       "gain": 0.707105,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.6,
+     "error": null
+    },
+    {
+     "circuit": "rc_lowpass",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952088,
+      "out_pp": 1.223302,
+      "gain": 0.626663,
+      "tdelay": 0.0001227026,
+      "phase_deg": -44.173
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3955999999999977,
+      "out_pp": 13.499390473281242,
+      "gain": 11.376370728009668,
+      "tdelay": 1.8379985296011894,
+      "phase_deg": 1.8377777777777735
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.626663,
+       "phase_deg": -44.173
+      },
+      "no_awg": {
+       "gain": 0.626664,
+       "phase_deg": -44.173
+      },
+      "no_awg_r": {
+       "gain": 0.706888,
+       "phase_deg": -45.0176
+      },
+      "no_board": {
+       "gain": 0.707105,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.6,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": 0.7071067811865475,
+     "tol_pct": 0.1,
+     "formula": "|H(fc)| = 1/sqrt(2)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "phase_deg",
+     "hand": -45.0,
+     "tol_pct": 0.5,
+     "formula": "arg H(fc) = -45 deg",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 6.8
+  },
+  {
+   "name": "rc_lowpass_10k",
+   "title": "RC low-pass, 10 k / 15.9 nF (fc = 1 kHz)",
+   "ngspice": {
+    "gain": 0.707106,
+    "in_pp": 1.999999,
+    "out_pp": 1.414212,
+    "phase_deg": -45.0,
+    "tdelay": 0.0001250001
+   },
+   "studio": [
+    {
+     "circuit": "rc_lowpass_10k",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994976,
+      "out_pp": 1.387883,
+      "gain": 0.695689,
+      "tdelay": 0.0001254967,
+      "phase_deg": -45.1788
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.2511501255750627,
+      "out_pp": 1.8617435009743974,
+      "gain": 1.6146094079246973,
+      "tdelay": 0.3972796821762471,
+      "phase_deg": 0.3973333333333389
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 0.695689,
+       "phase_deg": -45.1788
+      },
+      "no_awg": {
+       "gain": 0.695689,
+       "phase_deg": -45.1788
+      },
+      "no_awg_r": {
+       "gain": 0.704767,
+       "phase_deg": -45.1893
+      },
+      "no_board": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.7,
+     "error": null
+    },
+    {
+     "circuit": "rc_lowpass_10k",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994958,
+      "out_pp": 1.385383,
+      "gain": 0.694443,
+      "tdelay": 0.0001257701,
+      "phase_deg": -45.2773
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.25205012602506666,
+      "out_pp": 2.038520391567883,
+      "gain": 1.7908206124682833,
+      "tdelay": 0.6159995072003788,
+      "phase_deg": 0.616222222222215
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 0.694443,
+       "phase_deg": -45.2773
+      },
+      "no_awg": {
+       "gain": 0.694442,
+       "phase_deg": -45.2773
+      },
+      "no_awg_r": {
+       "gain": 0.703528,
+       "phase_deg": -45.2893
+      },
+      "no_board": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.8,
+     "error": null
+    },
+    {
+     "circuit": "rc_lowpass_10k",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994978,
+      "out_pp": 1.388227,
+      "gain": 0.695861,
+      "tdelay": 0.0001254629,
+      "phase_deg": -45.1666
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.25105012552507094,
+      "out_pp": 1.8374190008287248,
+      "gain": 1.5902849077790402,
+      "tdelay": 0.37023970380822474,
+      "phase_deg": 0.37022222222222784
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 0.695861,
+       "phase_deg": -45.1666
+      },
+      "no_awg": {
+       "gain": 0.695861,
+       "phase_deg": -45.1666
+      },
+      "no_awg_r": {
+       "gain": 0.704944,
+       "phase_deg": -45.175
+      },
+      "no_board": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.8,
+     "error": null
+    },
+    {
+     "circuit": "rc_lowpass_10k",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994977,
+      "out_pp": 1.388228,
+      "gain": 0.695861,
+      "tdelay": 0.0001254617,
+      "phase_deg": -45.1662
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.25110012555006683,
+      "out_pp": 1.8373482900724931,
+      "gain": 1.5902849077790402,
+      "tdelay": 0.369279704576222,
+      "phase_deg": 0.369333333333341
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 0.695861,
+       "phase_deg": -45.1662
+      },
+      "no_awg": {
+       "gain": 0.695862,
+       "phase_deg": -45.1662
+      },
+      "no_awg_r": {
+       "gain": 0.704944,
+       "phase_deg": -45.175
+      },
+      "no_board": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      },
+      "ideal": {
+       "gain": 0.707106,
+       "phase_deg": -45.0
+      }
+     },
+     "elapsed_s": 1.7,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": 0.7071067811865475,
+     "tol_pct": 0.1,
+     "formula": "|H(fc)| = 1/sqrt(2)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "phase_deg",
+     "hand": -45.0,
+     "tol_pct": 0.5,
+     "formula": "arg H(fc) = -45 deg",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 7.1
+  },
+  {
+   "name": "rc_highpass",
+   "title": "RC high-pass, 159 nF / 1 k (fc = 1 kHz)",
+   "ngspice": {
+    "gain": 0.707107,
+    "in_pp": 2.0,
+    "out_pp": 1.414214,
+    "phase_deg": 45.0,
+    "tlead": 0.0001249999
+   },
+   "studio": [
+    {
+     "circuit": "rc_highpass",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952544,
+      "out_pp": 1.394225,
+      "gain": 0.714056,
+      "tlead": 0.0001041084,
+      "phase_deg": 37.479
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tlead": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.372799999999997,
+      "out_pp": 1.4134353075277173,
+      "gain": 0.9827367003862192,
+      "tlead": 16.713213370570692,
+      "phase_deg": 16.713333333333335
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.714056,
+       "phase_deg": 37.479
+      },
+      "no_awg": {
+       "gain": 0.714056,
+       "phase_deg": 37.479
+      },
+      "no_awg_r": {
+       "gain": 0.706909,
+       "phase_deg": 44.9837
+      },
+      "no_board": {
+       "gain": 0.707108,
+       "phase_deg": 44.9998
+      },
+      "ideal": {
+       "gain": 0.707107,
+       "phase_deg": 45.0
+      }
+     },
+     "elapsed_s": 1.7,
+     "error": null
+    },
+    {
+     "circuit": "rc_highpass",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952546,
+      "out_pp": 1.39413,
+      "gain": 0.714006,
+      "tlead": 0.0001040921,
+      "phase_deg": 37.4731
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tlead": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3727000000000054,
+      "out_pp": 1.4201528198702593,
+      "gain": 0.9756656347624882,
+      "tlead": 16.726253381002703,
+      "phase_deg": 16.72644444444444
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.714006,
+       "phase_deg": 37.4731
+      },
+      "no_awg": {
+       "gain": 0.714005,
+       "phase_deg": 37.4731
+      },
+      "no_awg_r": {
+       "gain": 0.706856,
+       "phase_deg": 44.9794
+      },
+      "no_board": {
+       "gain": 0.707108,
+       "phase_deg": 44.9998
+      },
+      "ideal": {
+       "gain": 0.707107,
+       "phase_deg": 45.0
+      }
+     },
+     "elapsed_s": 1.9,
+     "error": null
+    },
+    {
+     "circuit": "rc_highpass",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952533,
+      "out_pp": 1.394297,
+      "gain": 0.714097,
+      "tlead": 0.00010411,
+      "phase_deg": 37.4796
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tlead": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3733499999999963,
+      "out_pp": 1.4083441402786412,
+      "gain": 0.9885349741976732,
+      "tlead": 16.71193336954669,
+      "phase_deg": 16.712000000000003
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.714097,
+       "phase_deg": 37.4796
+      },
+      "no_awg": {
+       "gain": 0.714097,
+       "phase_deg": 37.4796
+      },
+      "no_awg_r": {
+       "gain": 0.706963,
+       "phase_deg": 44.988
+      },
+      "no_board": {
+       "gain": 0.707108,
+       "phase_deg": 44.9998
+      },
+      "ideal": {
+       "gain": 0.707107,
+       "phase_deg": 45.0
+      }
+     },
+     "elapsed_s": 1.7,
+     "error": null
+    },
+    {
+     "circuit": "rc_highpass",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.952533,
+      "out_pp": 1.394311,
+      "gain": 0.714104,
+      "tlead": 0.0001041122,
+      "phase_deg": 37.4804
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tlead": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 2.3733499999999963,
+      "out_pp": 1.407354191091306,
+      "gain": 0.9895249233849925,
+      "tlead": 16.710173368138694,
+      "phase_deg": 16.710222222222214
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 0.714104,
+       "phase_deg": 37.4804
+      },
+      "no_awg": {
+       "gain": 0.714105,
+       "phase_deg": 37.4804
+      },
+      "no_awg_r": {
+       "gain": 0.706963,
+       "phase_deg": 44.988
+      },
+      "no_board": {
+       "gain": 0.707108,
+       "phase_deg": 44.9998
+      },
+      "ideal": {
+       "gain": 0.707107,
+       "phase_deg": 45.0
+      }
+     },
+     "elapsed_s": 1.8,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": 0.7071067811865475,
+     "tol_pct": 0.1,
+     "formula": "|H(fc)| = 1/sqrt(2)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "phase_deg",
+     "hand": 45.0,
+     "tol_pct": 0.5,
+     "formula": "arg H(fc) = +45 deg",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 7.3
+  },
+  {
+   "name": "rlc_series",
+   "title": "Series RLC, 10 mH / 100 nF / 31.6 ohm (f0 = 5.03 kHz, Q = 10)",
+   "ngspice": {
+    "gain_r": 0.999996,
+    "i_pp": 0.006325085,
+    "in_pp": 0.2,
+    "q": 10.0008,
+    "vc_pp": 2.00016
+   },
+   "studio": [
+    {
+     "circuit": "rlc_series",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 10m: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: a: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "in_pp": 0.1607818,
+      "i_pp": 0.0007843648,
+      "vc_pp": 0.2503589,
+      "gain_r": 0.154256,
+      "q": 1.55714
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "i_pp": 0.0,
+      "vc_pp": 0.0,
+      "gain_r": 0.0,
+      "q": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 19.609100000000005,
+      "i_pp": 87.59914214591582,
+      "vc_pp": 87.48305635549156,
+      "gain_r": 84.57433829735318,
+      "q": 84.429845612351
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain_r": 0.154256,
+       "q": 1.55714
+      },
+      "no_awg": {
+       "gain_r": 0.154256,
+       "q": 1.55714
+      },
+      "no_awg_r": {
+       "gain_r": 0.99987,
+       "q": 9.99954
+      },
+      "no_board": {
+       "gain_r": 0.999869,
+       "q": 9.99954
+      },
+      "ideal": {
+       "gain_r": 0.999996,
+       "q": 10.0008
+      }
+     },
+     "elapsed_s": 2.5,
+     "error": null
+    },
+    {
+     "circuit": "rlc_series",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 10m: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: a: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "in_pp": 0.1607818,
+      "i_pp": 0.0007843649,
+      "vc_pp": 0.2503598,
+      "gain_r": 0.154256,
+      "q": 1.55714
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "i_pp": 0.0,
+      "vc_pp": 0.0,
+      "gain_r": 0.0,
+      "q": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 19.609100000000005,
+      "i_pp": 87.5991405649094,
+      "vc_pp": 87.48301135909126,
+      "gain_r": 84.57433829735318,
+      "q": 84.429845612351
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain_r": 0.154256,
+       "q": 1.55714
+      },
+      "no_awg": {
+       "gain_r": 0.154256,
+       "q": 1.55714
+      },
+      "no_awg_r": {
+       "gain_r": 0.99987,
+       "q": 9.99954
+      },
+      "no_board": {
+       "gain_r": 0.999869,
+       "q": 9.99954
+      },
+      "ideal": {
+       "gain_r": 0.999996,
+       "q": 10.0008
+      }
+     },
+     "elapsed_s": 2.4,
+     "error": null
+    },
+    {
+     "circuit": "rlc_series",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 10m: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: a: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "in_pp": 0.1607848,
+      "i_pp": 0.0007843035,
+      "vc_pp": 0.2503385,
+      "gain_r": 0.154241,
+      "q": 1.55698
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "i_pp": 0.0,
+      "vc_pp": 0.0,
+      "gain_r": 0.0,
+      "q": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 19.6076,
+      "i_pp": 87.60011130285206,
+      "vc_pp": 87.4840762738981,
+      "gain_r": 84.57583830335321,
+      "q": 84.43144548436126
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain_r": 0.154241,
+       "q": 1.55698
+      },
+      "no_awg": {
+       "gain_r": 0.154241,
+       "q": 1.55698
+      },
+      "no_awg_r": {
+       "gain_r": 0.99987,
+       "q": 9.99954
+      },
+      "no_board": {
+       "gain_r": 0.999869,
+       "q": 9.99954
+      },
+      "ideal": {
+       "gain_r": 0.999996,
+       "q": 10.0008
+      }
+     },
+     "elapsed_s": 2.3,
+     "error": null
+    },
+    {
+     "circuit": "rlc_series",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 2,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 10m: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: a: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "in_pp": 0.1607818,
+      "i_pp": 0.000784365,
+      "vc_pp": 0.2503581,
+      "gain_r": 0.154256,
+      "q": 1.55713
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "i_pp": 0.0,
+      "vc_pp": 0.0,
+      "gain_r": 0.0,
+      "q": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 19.609100000000005,
+      "i_pp": 87.59913898390299,
+      "vc_pp": 87.48309635229182,
+      "gain_r": 84.57433829735318,
+      "q": 84.42994560435166
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain_r": 0.154256,
+       "q": 1.55713
+      },
+      "no_awg": {
+       "gain_r": 0.154256,
+       "q": 1.55713
+      },
+      "no_awg_r": {
+       "gain_r": 0.99987,
+       "q": 9.99954
+      },
+      "no_board": {
+       "gain_r": 0.999869,
+       "q": 9.99954
+      },
+      "ideal": {
+       "gain_r": 0.999996,
+       "q": 10.0008
+      }
+     },
+     "elapsed_s": 2.3,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain_r",
+     "hand": 1.0,
+     "tol_pct": 0.1,
+     "formula": "at f0 the L and C cancel: |I| R = Vin",
+     "ngspice_gap": null
+    },
+    {
+     "name": "q",
+     "hand": 10.000878115649524,
+     "tol_pct": 0.2,
+     "formula": "Q = sqrt(L/C)/R = |V_C/Vin| at f0",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 9.7
+  },
+  {
+   "name": "divider_loaded",
+   "title": "10 k / 10 k divider with a 10 k load",
+   "ngspice": {
+    "iload": -0.0003333333,
+    "vout": 1.666667
+   },
+   "studio": [
+    {
+     "circuit": "divider_loaded",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 3
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "vout": 1.659472,
+      "iload": -0.0003318945
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "iload": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.4316999136600077,
+      "iload": 0.43164004316399945
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vout": 1.659472,
+       "iload": -0.0003318945
+      },
+      "no_awg": {
+       "vout": 1.659472,
+       "iload": -0.0003318945
+      },
+      "no_awg_r": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "no_board": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "ideal": {
+       "vout": 1.666667,
+       "iload": -0.0003333333
+      }
+     },
+     "elapsed_s": 1.3,
+     "error": null
+    },
+    {
+     "circuit": "divider_loaded",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 3
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "vout": 1.659472,
+      "iload": -0.0003318945
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "iload": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.4316999136600077,
+      "iload": 0.43164004316399945
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vout": 1.659472,
+       "iload": -0.0003318945
+      },
+      "no_awg": {
+       "vout": 1.659472,
+       "iload": -0.0003318945
+      },
+      "no_awg_r": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "no_board": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "ideal": {
+       "vout": 1.666667,
+       "iload": -0.0003333333
+      }
+     },
+     "elapsed_s": 1.4,
+     "error": null
+    },
+    {
+     "circuit": "divider_loaded",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 3
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "vout": 1.659471,
+      "iload": -0.0003318942
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "iload": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.43175991364801614,
+      "iload": 0.4317300431729976
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vout": 1.659471,
+       "iload": -0.0003318942
+      },
+      "no_awg": {
+       "vout": 1.659471,
+       "iload": -0.0003318942
+      },
+      "no_awg_r": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "no_board": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "ideal": {
+       "vout": 1.666667,
+       "iload": -0.0003333333
+      }
+     },
+     "elapsed_s": 1.4,
+     "error": null
+    },
+    {
+     "circuit": "divider_loaded",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 3
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "vout": 1.659472,
+      "iload": -0.0003318945
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "iload": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.4316999136600077,
+      "iload": 0.43164004316399945
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vout": 1.659472,
+       "iload": -0.0003318945
+      },
+      "no_awg": {
+       "vout": 1.659472,
+       "iload": -0.0003318945
+      },
+      "no_awg_r": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "no_board": {
+       "vout": 1.666666,
+       "iload": -0.0003333333
+      },
+      "ideal": {
+       "vout": 1.666667,
+       "iload": -0.0003333333
+      }
+     },
+     "elapsed_s": 1.5,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "vout",
+     "hand": 1.6666666666666667,
+     "tol_pct": 0.01,
+     "formula": "5 V x (10k||10k)/(10k + 10k||10k)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "iload",
+     "hand": -0.0003333333333333333,
+     "tol_pct": 0.01,
+     "formula": "I = 5 V / 15 k (into the source)",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 5.6
+  },
+  {
+   "name": "opamp_inverting",
+   "title": "Inverting amp, OPA172, gain -10",
+   "ngspice": {
+    "gain": -9.99988,
+    "gain_at_bw": 0.702609,
+    "hf_in_pp": 0.01999112,
+    "hf_out_pp": 0.1404595,
+    "in_pp": 0.2,
+    "out_pp": 1.999976
+   },
+   "studio": [
+    {
+     "circuit": "opamp_inverting",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.1915257,
+      "out_pp": 1.694855,
+      "gain": -8.84923,
+      "hf_in_pp": 0.01949238,
+      "hf_out_pp": 0.1301054,
+      "gain_at_bw": 0.667468
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 4.237150000000009,
+      "out_pp": 15.256233074796896,
+      "gain": 11.506638079656945,
+      "hf_in_pp": 2.494807694616415,
+      "hf_out_pp": 7.371591099213637,
+      "gain_at_bw": 5.001501546379293
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": -8.84923,
+       "gain_at_bw": 0.667468
+      },
+      "no_awg": {
+       "gain": -8.84923,
+       "gain_at_bw": 0.667659
+      },
+      "no_awg_r": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.715408
+      },
+      "no_board": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.702609
+      },
+      "ideal": {
+       "gain": -9.99988,
+       "gain_at_bw": 0.702609
+      }
+     },
+     "elapsed_s": 20.1,
+     "error": null
+    },
+    {
+     "circuit": "opamp_inverting",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.1915257,
+      "out_pp": 1.694855,
+      "gain": -8.84923,
+      "hf_in_pp": 0.01949048,
+      "hf_out_pp": 0.1312995,
+      "gain_at_bw": 0.67366
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 4.237150000000009,
+      "out_pp": 15.256233074796896,
+      "gain": 11.506638079656945,
+      "hf_in_pp": 2.504311914490034,
+      "hf_out_pp": 6.521452803121167,
+      "gain_at_bw": 4.120214799411906
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": -8.84923,
+       "gain_at_bw": 0.67366
+      },
+      "no_awg": {
+       "gain": -8.84923,
+       "gain_at_bw": 0.673621
+      },
+      "no_awg_r": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.721963
+      },
+      "no_board": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.702609
+      },
+      "ideal": {
+       "gain": -9.99988,
+       "gain_at_bw": 0.702609
+      }
+     },
+     "elapsed_s": 20.3,
+     "error": null
+    },
+    {
+     "circuit": "opamp_inverting",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.1915259,
+      "out_pp": 1.694826,
+      "gain": -8.84907,
+      "hf_in_pp": 0.01946437,
+      "hf_out_pp": 0.1294734,
+      "gain_at_bw": 0.665182
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 4.237050000000006,
+      "out_pp": 15.257683092197109,
+      "gain": 11.508238098857186,
+      "hf_in_pp": 2.6349199044375675,
+      "hf_out_pp": 7.8215428646691745,
+      "gain_at_bw": 5.3268603163352575
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": -8.84907,
+       "gain_at_bw": 0.665182
+      },
+      "no_awg": {
+       "gain": -8.84907,
+       "gain_at_bw": 0.665288
+      },
+      "no_awg_r": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.712845
+      },
+      "no_board": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.702609
+      },
+      "ideal": {
+       "gain": -9.99988,
+       "gain_at_bw": 0.702609
+      }
+     },
+     "elapsed_s": 19.8,
+     "error": null
+    },
+    {
+     "circuit": "opamp_inverting",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.1915257,
+      "out_pp": 1.694855,
+      "gain": -8.84923,
+      "hf_in_pp": 0.01947138,
+      "hf_out_pp": 0.1295415,
+      "gain_at_bw": 0.665292
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 4.237150000000009,
+      "out_pp": 15.256233074796896,
+      "gain": 11.506638079656945,
+      "hf_in_pp": 2.59985433532489,
+      "hf_out_pp": 7.773059138043339,
+      "gain_at_bw": 5.31120438252286
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": -8.84923,
+       "gain_at_bw": 0.665292
+      },
+      "no_awg": {
+       "gain": -8.84923,
+       "gain_at_bw": 0.665331
+      },
+      "no_awg_r": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.712845
+      },
+      "no_board": {
+       "gain": -9.99986,
+       "gain_at_bw": 0.702609
+      },
+      "ideal": {
+       "gain": -9.99988,
+       "gain_at_bw": 0.702609
+      }
+     },
+     "elapsed_s": 24.0,
+     "error": null
+    },
+    {
+     "circuit": "opamp_inverting",
+     "profile": "tessera-24",
+     "loop_local": false,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.1915257,
+      "out_pp": 1.727922,
+      "gain": -9.02188,
+      "hf_in_pp": 0.02006344,
+      "hf_out_pp": 0.2489491,
+      "gain_at_bw": 1.24081
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 4.237150000000009,
+      "out_pp": 13.602863234358814,
+      "gain": 9.780117361408337,
+      "hf_in_pp": 0.36176062171602813,
+      "hf_out_pp": 77.23906179361313,
+      "gain_at_bw": 76.60035667063757
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": -9.02188,
+       "gain_at_bw": 1.24081
+      },
+      "no_awg": {
+       "gain": -9.02188,
+       "gain_at_bw": 1.24087
+      },
+      "no_awg_r": {
+       "gain": -9.99988,
+       "gain_at_bw": 1.07364
+      },
+      "no_board": {
+       "gain": -9.99987,
+       "gain_at_bw": 0.702609
+      },
+      "ideal": {
+       "gain": -9.99988,
+       "gain_at_bw": 0.702609
+      }
+     },
+     "elapsed_s": 23.5,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": -10.0,
+     "tol_pct": 0.1,
+     "formula": "-Rf/Rin",
+     "ngspice_gap": null
+    },
+    {
+     "name": "gain_at_bw",
+     "hand": 0.7071067811865475,
+     "tol_pct": 1.0,
+     "formula": "|A(f)|/|A0| = 1/sqrt(2) at GBW/(1 + Rf/Rin)",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 109.7
+  },
+  {
+   "name": "opamp_noninverting",
+   "title": "Non-inverting amp, OPA172, gain 11",
+   "ngspice": {
+    "gain": 10.9999,
+    "gain_at_bw": 0.702603,
+    "hf_in_pp": 0.01999112,
+    "hf_out_pp": 0.154504,
+    "in_pp": 0.2,
+    "out_pp": 2.199974
+   },
+   "studio": [
+    {
+     "circuit": "opamp_noninverting",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.2,
+      "out_pp": 2.199974,
+      "gain": 10.9999,
+      "hf_in_pp": 0.01996882,
+      "hf_out_pp": 0.1569955,
+      "gain_at_bw": 0.71473
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.11154952799042475,
+      "hf_out_pp": 1.6125796095894005,
+      "gain_at_bw": 1.726010278919959
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.71473
+      },
+      "no_awg": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.714693
+      },
+      "no_awg_r": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.715471
+      },
+      "no_board": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      },
+      "ideal": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      }
+     },
+     "elapsed_s": 19.5,
+     "error": null
+    },
+    {
+     "circuit": "opamp_noninverting",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.2,
+      "out_pp": 2.199974,
+      "gain": 10.9999,
+      "hf_in_pp": 0.01995387,
+      "hf_out_pp": 0.1582265,
+      "gain_at_bw": 0.720874
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.18633273173290218,
+      "hf_out_pp": 2.409322735980939,
+      "gain_at_bw": 2.600472813238776
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.720874
+      },
+      "no_awg": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.720912
+      },
+      "no_awg_r": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.722195
+      },
+      "no_board": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      },
+      "ideal": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      }
+     },
+     "elapsed_s": 20.3,
+     "error": null
+    },
+    {
+     "circuit": "opamp_noninverting",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.2,
+      "out_pp": 2.199974,
+      "gain": 10.9999,
+      "hf_in_pp": 0.01989831,
+      "hf_out_pp": 0.1556514,
+      "gain_at_bw": 0.711122
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.46425612972160735,
+      "hf_out_pp": 0.7426344948998038,
+      "gain_at_bw": 1.2124912646259771
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.711122
+      },
+      "no_awg": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.711485
+      },
+      "no_awg_r": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.712824
+      },
+      "no_board": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      },
+      "ideal": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      }
+     },
+     "elapsed_s": 19.7,
+     "error": null
+    },
+    {
+     "circuit": "opamp_noninverting",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.2,
+      "out_pp": 2.199974,
+      "gain": 10.9999,
+      "hf_in_pp": 0.0199133,
+      "hf_out_pp": 0.1558396,
+      "gain_at_bw": 0.711446
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.38927283713970373,
+      "hf_out_pp": 0.8644436389996325,
+      "gain_at_bw": 1.2586054998341945
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.711446
+      },
+      "no_awg": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.711724
+      },
+      "no_awg_r": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.712824
+      },
+      "no_board": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      },
+      "ideal": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      }
+     },
+     "elapsed_s": 19.6,
+     "error": null
+    },
+    {
+     "circuit": "opamp_noninverting",
+     "profile": "tessera-24",
+     "loop_local": false,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 4,
+      "TILE": 2,
+      "PASSIVE": 6
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 0.2,
+      "out_pp": 2.240287,
+      "gain": 11.2014,
+      "hf_in_pp": 0.01995257,
+      "hf_out_pp": 0.3553158,
+      "gain_at_bw": 1.61891
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "hf_in_pp": 0.0,
+      "hf_out_pp": 0.0,
+      "gain_at_bw": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.0,
+      "out_pp": 1.832430746908819,
+      "gain": 1.831834834862129,
+      "hf_in_pp": 0.19283561901485147,
+      "hf_out_pp": 129.97191011235955,
+      "gain_at_bw": 130.41603864486774
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "gain": 11.2014,
+       "gain_at_bw": 1.61891
+      },
+      "no_awg": {
+       "gain": 11.2014,
+       "gain_at_bw": 1.61891
+      },
+      "no_awg_r": {
+       "gain": 10.9999,
+       "gain_at_bw": 1.40699
+      },
+      "no_board": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      },
+      "ideal": {
+       "gain": 10.9999,
+       "gain_at_bw": 0.702603
+      }
+     },
+     "elapsed_s": 20.7,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": 11.0,
+     "tol_pct": 0.1,
+     "formula": "1 + Rf/Rg",
+     "ngspice_gap": null
+    },
+    {
+     "name": "gain_at_bw",
+     "hand": 0.7071067811865475,
+     "tol_pct": 1.0,
+     "formula": "1/sqrt(2) at GBW/(1 + Rf/Rg)",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 101.6
+  },
+  {
+   "name": "sallen_key_lp",
+   "title": "Sallen-Key low-pass, Butterworth, f0 = 1.125 kHz",
+   "ngspice": {
+    "gain": 0.707102,
+    "in_pp": 2.0,
+    "out_pp": 1.414203,
+    "phase_deg": -90.013,
+    "tdelay": 0.0002221753
+   },
+   "studio": [
+    {
+     "circuit": "sallen_key_lp",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 4,
+      "TILE": 1
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994901,
+      "out_pp": 1.357561,
+      "gain": 0.680515,
+      "tdelay": 0.0002239842,
+      "phase_deg": -90.7459
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.25494999999999823,
+      "out_pp": 4.0052241439171095,
+      "gain": 3.7599950219346043,
+      "tdelay": 0.8141769134552832,
+      "phase_deg": 0.814215724395366
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 0.680515,
+       "phase_deg": -90.7459
+      },
+      "no_awg": {
+       "gain": 0.680515,
+       "phase_deg": -90.7459
+      },
+      "no_awg_r": {
+       "gain": 0.700013,
+       "phase_deg": -90.418
+      },
+      "no_board": {
+       "gain": 0.707101,
+       "phase_deg": -90.013
+      },
+      "ideal": {
+       "gain": 0.707102,
+       "phase_deg": -90.013
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    },
+    {
+     "circuit": "sallen_key_lp",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 4,
+      "TILE": 1
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.99489,
+      "out_pp": 1.354299,
+      "gain": 0.678884,
+      "tdelay": 0.0002242262,
+      "phase_deg": -90.8439
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.2554999999999974,
+      "out_pp": 4.235884098676086,
+      "gain": 3.9906548135912447,
+      "tdelay": 0.9230999125465362,
+      "phase_deg": 0.9230888871607432
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 0.678884,
+       "phase_deg": -90.8439
+      },
+      "no_awg": {
+       "gain": 0.678884,
+       "phase_deg": -90.8439
+      },
+      "no_awg_r": {
+       "gain": 0.698344,
+       "phase_deg": -90.5131
+      },
+      "no_board": {
+       "gain": 0.707101,
+       "phase_deg": -90.013
+      },
+      "ideal": {
+       "gain": 0.707102,
+       "phase_deg": -90.013
+      }
+     },
+     "elapsed_s": 3.1,
+     "error": null
+    },
+    {
+     "circuit": "sallen_key_lp",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 4,
+      "TILE": 1
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994911,
+      "out_pp": 1.360831,
+      "gain": 0.682151,
+      "tdelay": 0.0002237616,
+      "phase_deg": -90.6557
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.25444999999999496,
+      "out_pp": 3.773998499508217,
+      "gain": 3.5286281187155537,
+      "tdelay": 0.7139857580928223,
+      "phase_deg": 0.7140079766255881
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 0.682151,
+       "phase_deg": -90.6557
+      },
+      "no_awg": {
+       "gain": 0.682151,
+       "phase_deg": -90.6557
+      },
+      "no_awg_r": {
+       "gain": 0.701688,
+       "phase_deg": -90.3225
+      },
+      "no_board": {
+       "gain": 0.707101,
+       "phase_deg": -90.013
+      },
+      "ideal": {
+       "gain": 0.707102,
+       "phase_deg": -90.013
+      }
+     },
+     "elapsed_s": 3.1,
+     "error": null
+    },
+    {
+     "circuit": "sallen_key_lp",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 4,
+      "TILE": 1
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.994911,
+      "out_pp": 1.360832,
+      "gain": 0.682152,
+      "tdelay": 0.0002237604,
+      "phase_deg": -90.6552
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.25444999999999496,
+      "out_pp": 3.773927788301966,
+      "gain": 3.5284866964030686,
+      "tdelay": 0.7134456440477527,
+      "phase_deg": 0.713452501305354
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 0.682152,
+       "phase_deg": -90.6552
+      },
+      "no_awg": {
+       "gain": 0.682152,
+       "phase_deg": -90.6552
+      },
+      "no_awg_r": {
+       "gain": 0.701688,
+       "phase_deg": -90.3225
+      },
+      "no_board": {
+       "gain": 0.707101,
+       "phase_deg": -90.013
+      },
+      "ideal": {
+       "gain": 0.707102,
+       "phase_deg": -90.013
+      }
+     },
+     "elapsed_s": 3.3,
+     "error": null
+    },
+    {
+     "circuit": "sallen_key_lp",
+     "profile": "tessera-24",
+     "loop_local": false,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 4,
+      "TILE": 1
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "in_pp": 1.99489,
+      "out_pp": 1.354299,
+      "gain": 0.678884,
+      "tdelay": 0.0002242262,
+      "phase_deg": -90.8439
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "out_pp": 0.0,
+      "gain": 0.0,
+      "tdelay": 0.0,
+      "phase_deg": 0.0
+     },
+     "audit_delta": {
+      "in_pp": 0.2554999999999974,
+      "out_pp": 4.235884098676086,
+      "gain": 3.9906548135912447,
+      "tdelay": 0.9230999125465362,
+      "phase_deg": 0.9230888871607432
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "gain": 0.678884,
+       "phase_deg": -90.8439
+      },
+      "no_awg": {
+       "gain": 0.678884,
+       "phase_deg": -90.8439
+      },
+      "no_awg_r": {
+       "gain": 0.698344,
+       "phase_deg": -90.5131
+      },
+      "no_board": {
+       "gain": 0.707101,
+       "phase_deg": -90.013
+      },
+      "ideal": {
+       "gain": 0.707102,
+       "phase_deg": -90.013
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": 0.7071067811865475,
+     "tol_pct": 0.1,
+     "formula": "|H(f0)| = Q = 1/sqrt(2)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "phase_deg",
+     "hand": -90.0,
+     "tol_pct": 0.5,
+     "formula": "arg H(f0) = -90 deg",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 15.7
+  },
+  {
+   "name": "filter_chain",
+   "title": "4th-order Butterworth + x2 + x(-1) (four op-amp loops)",
+   "ngspice": {
+    "gain_f0": 1.41431,
+    "in_pp": 0.9999985,
+    "out_avg": -0.2000188,
+    "out_pp": 1.41431,
+    "s2_pp": 0.7071574
+   },
+   "studio": [
+    {
+     "circuit": "filter_chain",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 3,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 13,
+      "TILE": 4
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "out_avg": -0.1999898,
+      "out_pp": 1.297059,
+      "in_pp": 0.9974858,
+      "gain_f0": 1.30033,
+      "s2_pp": 0.6485327
+     },
+     "iso_delta": {
+      "in_pp": 0.0,
+      "s2_pp": 0.010040197557155345,
+      "out_avg": 4.9995300443196124e-05,
+      "out_pp": 0.012232113185933686
+     },
+     "audit_delta": {
+      "in_pp": 0.2512703769055688,
+      "s2_pp": 6.294284695316772,
+      "out_avg": 4.9995300443196124e-05,
+      "out_pp": 0.012161407329373404
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {},
+     "elapsed_s": 3.0,
+     "error": null
+    },
+    {
+     "circuit": "filter_chain",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 13,
+      "TILE": 4
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "out_avg": -0.200016,
+      "out_pp": 1.288527,
+      "in_pp": 0.9974793,
+      "gain_f0": 1.29178,
+      "s2_pp": 0.6399283
+     },
+     "iso_delta": {
+      "out_avg": 0.0,
+      "out_pp": 0.0,
+      "in_pp": 0.0,
+      "gain_f0": 0.0,
+      "s2_pp": 0.0
+     },
+     "audit_delta": {
+      "out_avg": 0.001399868412367862,
+      "out_pp": 8.893594756453675,
+      "in_pp": 0.2519203778805723,
+      "gain_f0": 8.663588605044158,
+      "s2_pp": 9.506949937878051
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "out_avg": -0.200016,
+       "gain_f0": 1.29178,
+       "s2_pp": 0.6399283
+      },
+      "no_awg": {
+       "out_avg": -0.2000161,
+       "gain_f0": 1.29178,
+       "s2_pp": 0.6415439
+      },
+      "no_awg_r": {
+       "out_avg": -0.2000167,
+       "gain_f0": 1.35675,
+       "s2_pp": 0.6783751
+      },
+      "no_board": {
+       "out_avg": -0.2000188,
+       "gain_f0": 1.41431,
+       "s2_pp": 0.7071567
+      },
+      "ideal": {
+       "out_avg": -0.2000188,
+       "gain_f0": 1.41431,
+       "s2_pp": 0.7071574
+      }
+     },
+     "elapsed_s": 4.3,
+     "error": null
+    },
+    {
+     "circuit": "filter_chain",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 13,
+      "TILE": 4
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "out_avg": -0.2000156,
+      "out_pp": 1.282544,
+      "in_pp": 0.9974862,
+      "gain_f0": 1.28578,
+      "s2_pp": 0.6369177
+     },
+     "iso_delta": {
+      "out_avg": 0.0,
+      "out_pp": 0.0,
+      "in_pp": 0.0,
+      "gain_f0": 0.0,
+      "s2_pp": 0.0
+     },
+     "audit_delta": {
+      "out_avg": 0.0015998496141406463,
+      "out_pp": 9.316627896288654,
+      "in_pp": 0.25123037684556754,
+      "gain_f0": 9.087823744440755,
+      "s2_pp": 9.932682596547814
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "out_avg": -0.2000156,
+       "gain_f0": 1.28578,
+       "s2_pp": 0.6369177
+      },
+      "no_awg": {
+       "out_avg": -0.2000157,
+       "gain_f0": 1.28578,
+       "s2_pp": 0.6385219
+      },
+      "no_awg_r": {
+       "out_avg": -0.2000163,
+       "gain_f0": 1.35055,
+       "s2_pp": 0.675278
+      },
+      "no_board": {
+       "out_avg": -0.2000188,
+       "gain_f0": 1.41431,
+       "s2_pp": 0.7071567
+      },
+      "ideal": {
+       "out_avg": -0.2000188,
+       "gain_f0": 1.41431,
+       "s2_pp": 0.7071574
+      }
+     },
+     "elapsed_s": 4.3,
+     "error": null
+    },
+    {
+     "circuit": "filter_chain",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 3,
+      "PASSIVE": 13,
+      "TILE": 4
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "out_avg": -0.2000157,
+      "out_pp": 1.28629,
+      "in_pp": 0.9974862,
+      "gain_f0": 1.28953,
+      "s2_pp": 0.6387887
+     },
+     "iso_delta": {
+      "out_avg": 0.0,
+      "out_pp": 0.0,
+      "in_pp": 0.0,
+      "gain_f0": 0.0,
+      "s2_pp": 0.0
+     },
+     "audit_delta": {
+      "out_avg": 0.0015498543136974502,
+      "out_pp": 9.051763757592044,
+      "in_pp": 0.25123037684556754,
+      "gain_f0": 8.822676782317872,
+      "s2_pp": 9.668102179231958
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "out_avg": -0.2000157,
+       "gain_f0": 1.28953,
+       "s2_pp": 0.6387887
+      },
+      "no_awg": {
+       "out_avg": -0.2000158,
+       "gain_f0": 1.28953,
+       "s2_pp": 0.6403993
+      },
+      "no_awg_r": {
+       "out_avg": -0.2000165,
+       "gain_f0": 1.35445,
+       "s2_pp": 0.6772256
+      },
+      "no_board": {
+       "out_avg": -0.2000188,
+       "gain_f0": 1.41431,
+       "s2_pp": 0.7071567
+      },
+      "ideal": {
+       "out_avg": -0.2000188,
+       "gain_f0": 1.41431,
+       "s2_pp": 0.7071574
+      }
+     },
+     "elapsed_s": 5.4,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "out_avg",
+     "hand": -0.2,
+     "tol_pct": 0.2,
+     "formula": "H(0) = -2 on the 0.1 V offset",
+     "ngspice_gap": null
+    },
+    {
+     "name": "gain_f0",
+     "hand": 1.4142135623730951,
+     "tol_pct": 0.2,
+     "formula": "|H(f0)| = 2/sqrt(2)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "s2_pp",
+     "hand": 0.7071067811865475,
+     "tol_pct": 0.2,
+     "formula": "4th-order Butterworth at f0: 1/sqrt(2) of 1 V pp",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 17.5
+  },
+  {
+   "name": "ina_3opamp",
+   "title": "Three-op-amp INA, G = 10.09, 0.1 % resistor mismatch",
+   "ngspice": {
+    "cm_in_pp": 1.999998,
+    "cm_out_pp": 0.0009995073,
+    "cmrr_db": 86.1055,
+    "dout_pp": 0.201866,
+    "dp_pp": 0.00999999,
+    "gain": 10.0933
+   },
+   "studio": [
+    {
+     "circuit": "ina_3opamp",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 5,
+      "TILE": 6,
+      "PASSIVE": 14
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: cm: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "dp_pp": 0.009999994,
+      "dout_pp": 0.201866,
+      "gain": 10.0933,
+      "cm_in_pp": 1.999999,
+      "cm_out_pp": 0.000999508,
+      "cmrr_db": 86.1055
+     },
+     "iso_delta": {
+      "dp_pp": 0.0,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 0.0,
+      "cm_out_pp": 0.0,
+      "cmrr_db": 0.0
+     },
+     "audit_delta": {
+      "dp_pp": 4.000003999633299e-05,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 5.0000050007038904e-05,
+      "cm_out_pp": 7.00345060032942e-05,
+      "cmrr_db": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg_r": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_board": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "ideal": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      }
+     },
+     "elapsed_s": 2.4,
+     "error": null
+    },
+    {
+     "circuit": "ina_3opamp",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 5,
+      "TILE": 6,
+      "PASSIVE": 14
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "dp_pp": 0.009999958,
+      "dout_pp": 0.2018656,
+      "gain": 10.0933,
+      "cm_in_pp": 1.999992,
+      "cm_out_pp": 0.0009995079,
+      "cmrr_db": 86.1055
+     },
+     "iso_delta": {
+      "dp_pp": 0.0,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 0.0,
+      "cm_out_pp": 0.0,
+      "cmrr_db": 0.0
+     },
+     "audit_delta": {
+      "dp_pp": 0.00032000032000535845,
+      "dout_pp": 0.00019815124884019433,
+      "gain": 0.0,
+      "cm_in_pp": 0.00030000029999782446,
+      "cm_out_pp": 6.002957657115291e-05,
+      "cmrr_db": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg_r": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_board": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "ideal": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      }
+     },
+     "elapsed_s": 2.2,
+     "error": null
+    },
+    {
+     "circuit": "ina_3opamp",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 5,
+      "TILE": 6,
+      "PASSIVE": 14
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: cm: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "dp_pp": 0.009999998,
+      "dout_pp": 0.201866,
+      "gain": 10.0933,
+      "cm_in_pp": 1.999999,
+      "cm_out_pp": 0.0009995086,
+      "cmrr_db": 86.1055
+     },
+     "iso_delta": {
+      "dp_pp": 0.0,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 0.0,
+      "cm_out_pp": 0.0,
+      "cmrr_db": 0.0
+     },
+     "audit_delta": {
+      "dp_pp": 8.000007999266598e-05,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 5.0000050007038904e-05,
+      "cm_out_pp": 0.0001300640825744471,
+      "cmrr_db": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg_r": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_board": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "ideal": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      }
+     },
+     "elapsed_s": 2.2,
+     "error": null
+    },
+    {
+     "circuit": "ina_3opamp",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 5,
+      "TILE": 6,
+      "PASSIVE": 14
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: cm: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "dp_pp": 0.009999997,
+      "dout_pp": 0.201866,
+      "gain": 10.0933,
+      "cm_in_pp": 1.999999,
+      "cm_out_pp": 0.0009995085,
+      "cmrr_db": 86.1055
+     },
+     "iso_delta": {
+      "dp_pp": 0.0,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 0.0,
+      "cm_out_pp": 0.0,
+      "cmrr_db": 0.0
+     },
+     "audit_delta": {
+      "dp_pp": 7.000006999791955e-05,
+      "dout_pp": 0.0,
+      "gain": 0.0,
+      "cm_in_pp": 5.0000050007038904e-05,
+      "cm_out_pp": 0.00012005915314230583,
+      "cmrr_db": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_awg_r": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "no_board": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      },
+      "ideal": {
+       "gain": 10.0933,
+       "cmrr_db": 86.1055
+      }
+     },
+     "elapsed_s": 2.2,
+     "error": null
+    },
+    {
+     "circuit": "ina_3opamp",
+     "profile": "tessera-24",
+     "loop_local": false,
+     "feasible": true,
+     "subccts": 2,
+     "classes": {
+      "SOURCE": 5,
+      "TILE": 6,
+      "PASSIVE": 14
+     },
+     "issues": [],
+     "sim_links": [],
+     "board": {
+      "dp_pp": 0.01,
+      "dout_pp": 7.220399,
+      "gain": 361.02,
+      "cm_in_pp": 2.0,
+      "cm_out_pp": 7.188996,
+      "cmrr_db": 40.0379
+     },
+     "iso_delta": {
+      "dp_pp": 2.0000020006840126e-05,
+      "dout_pp": 0.0003467646854806522,
+      "gain": 0.0,
+      "cm_in_pp": 0.00030000029999782446,
+      "cm_out_pp": 6.002957657115291e-05
+     },
+     "audit_delta": {
+      "dp_pp": 0.00010000009999950612,
+      "dout_pp": 3464.2807605044936,
+      "gain": 3464.2852189075925,
+      "cm_in_pp": 0.00010000010000297558,
+      "cm_out_pp": 737282.4083125755
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {},
+     "elapsed_s": 3.9,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "gain",
+     "hand": 10.090909090909092,
+     "tol_pct": 0.1,
+     "formula": "(1 + 2R/Rg)(R3/R2)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "cmrr_db",
+     "hand": 86.10354764529383,
+     "tol_pct": 0.1,
+     "formula": "20 log(G / Acm), Acm = e/(2 + e) from the 0.1 % resistor",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 13.2
+  },
+  {
+   "name": "diode_clipper",
+   "title": "1N4148 anti-parallel clipper behind 1 k",
+   "ngspice": {
+    "vmax": 0.6532282,
+    "vmin": -0.6532282
+   },
+   "studio": [
+    {
+     "circuit": "diode_clipper",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 1,
+      "BLANK": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: D1: D1N4148: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: D2: D1N4148: bay A0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vmax": 0.6454362,
+      "vmin": -0.6454362
+     },
+     "iso_delta": {
+      "vmax": 0.0,
+      "vmin": 0.0
+     },
+     "audit_delta": {
+      "vmax": 1.1928450118963052,
+      "vmin": 1.1928450118963052
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vmax": 0.6454362,
+       "vmin": -0.6454362
+      },
+      "no_awg": {
+       "vmax": 0.6474686,
+       "vmin": -0.6474686
+      },
+      "no_awg_r": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "no_board": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "ideal": {
+       "vmax": 0.6532282,
+       "vmin": -0.6532282
+      }
+     },
+     "elapsed_s": 1.5,
+     "error": null
+    },
+    {
+     "circuit": "diode_clipper",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 1,
+      "BLANK": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: D1: D1N4148: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: D2: D1N4148: bay A5 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vmax": 0.6454361,
+      "vmin": -0.6454361
+     },
+     "iso_delta": {
+      "vmax": 0.0,
+      "vmin": 0.0
+     },
+     "audit_delta": {
+      "vmax": 1.1928603204821957,
+      "vmin": 1.1928603204821957
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vmax": 0.6454361,
+       "vmin": -0.6454361
+      },
+      "no_awg": {
+       "vmax": 0.6474686,
+       "vmin": -0.6474686
+      },
+      "no_awg_r": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "no_board": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "ideal": {
+       "vmax": 0.6532282,
+       "vmin": -0.6532282
+      }
+     },
+     "elapsed_s": 1.6,
+     "error": null
+    },
+    {
+     "circuit": "diode_clipper",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 1,
+      "BLANK": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: D1: D1N4148: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: D2: D1N4148: bay A0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vmax": 0.6454353,
+      "vmin": -0.6454353
+     },
+     "iso_delta": {
+      "vmax": 0.0,
+      "vmin": 0.0
+     },
+     "audit_delta": {
+      "vmax": 1.1929827891692355,
+      "vmin": 1.1929827891692355
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vmax": 0.6454353,
+       "vmin": -0.6454353
+      },
+      "no_awg": {
+       "vmax": 0.6474679,
+       "vmin": -0.6474679
+      },
+      "no_awg_r": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "no_board": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "ideal": {
+       "vmax": 0.6532282,
+       "vmin": -0.6532282
+      }
+     },
+     "elapsed_s": 1.6,
+     "error": null
+    },
+    {
+     "circuit": "diode_clipper",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "PASSIVE": 1,
+      "BLANK": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: D1: D1N4148: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: D2: D1N4148: bay A0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vmax": 0.6454361,
+      "vmin": -0.6454361
+     },
+     "iso_delta": {
+      "vmax": 0.0,
+      "vmin": 0.0
+     },
+     "audit_delta": {
+      "vmax": 1.1928603204821957,
+      "vmin": 1.1928603204821957
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vmax": 0.6454361,
+       "vmin": -0.6454361
+      },
+      "no_awg": {
+       "vmax": 0.6474687,
+       "vmin": -0.6474687
+      },
+      "no_awg_r": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "no_board": {
+       "vmax": 0.653228,
+       "vmin": -0.653228
+      },
+      "ideal": {
+       "vmax": 0.6532282,
+       "vmin": -0.6532282
+      }
+     },
+     "elapsed_s": 1.5,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "vmax",
+     "hand": 0.6529067841573172,
+     "tol_pct": 0.5,
+     "formula": "Shockley + RS, solved for 5 V peak through 1 k",
+     "ngspice_gap": null
+    },
+    {
+     "name": "vmin",
+     "hand": -0.6529067841573172,
+     "tol_pct": 0.5,
+     "formula": "symmetric",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 6.4
+  },
+  {
+   "name": "bjt_ce_bias",
+   "title": "2N3904 common-emitter, divider bias, RE bypassed",
+   "ngspice": {
+    "gain": -33.0133,
+    "ic": 0.000483315,
+    "in_pp": 0.001999997,
+    "out_pp": 0.06602643,
+    "vc": 3.936707,
+    "ve": 0.4871968
+   },
+   "studio": [
+    {
+     "circuit": "bjt_ce_bias",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": false,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "PASSIVE": 8,
+      "BLANK": 1
+     },
+     "issues": [
+      "Feedback loop CIN, R1, R2, RC, RE, CE, COUT, RL does not fit one rev1 board on its own: COUT: no free analog bay for a passive tile; RC: no free analog bay for a passive tile",
+      "S1 does not fit the rev1 board: COUT: no free analog bay for a passive tile; RC: no free analog bay for a passive tile"
+     ],
+     "sim_links": [
+      "S1: Q1: Q2N3904: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: o: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {},
+     "iso_delta": {},
+     "audit_delta": {},
+     "eval_verdict": "N/A",
+     "recombine_verdict": "N/A",
+     "attribution": {},
+     "elapsed_s": 0.0,
+     "error": null
+    },
+    {
+     "circuit": "bjt_ce_bias",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "PASSIVE": 8,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: Q1: Q2N3904: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vc": 3.952993,
+      "ve": 0.4844225,
+      "ic": 0.000475912,
+      "out_pp": 0.02050808,
+      "in_pp": 0.00198299,
+      "gain": -10.342
+     },
+     "iso_delta": {
+      "vc": 0.0,
+      "ve": 0.0,
+      "ic": 0.0,
+      "out_pp": 0.0,
+      "in_pp": 0.0,
+      "gain": 0.0
+     },
+     "audit_delta": {
+      "vc": 0.41369601547689533,
+      "ve": 0.5694413428002827,
+      "ic": 1.5317132718827287,
+      "out_pp": 68.93958979760075,
+      "in_pp": 0.8503512755269069,
+      "gain": 68.67323169752797
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vc": 3.952993,
+       "ic": 0.000475912,
+       "gain": -10.342
+      },
+      "no_awg": {
+       "vc": 3.952993,
+       "ic": 0.000475912,
+       "gain": -10.342
+      },
+      "no_awg_r": {
+       "vc": 3.936709,
+       "ic": 0.000483314,
+       "gain": -33.0115
+      },
+      "no_board": {
+       "vc": 3.936709,
+       "ic": 0.000483314,
+       "gain": -33.012
+      },
+      "ideal": {
+       "vc": 3.936707,
+       "ic": 0.000483315,
+       "gain": -33.0133
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    },
+    {
+     "circuit": "bjt_ce_bias",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "PASSIVE": 8,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: Q1: Q2N3904: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vc": 3.952989,
+      "ve": 0.4844222,
+      "ic": 0.000475914,
+      "out_pp": 0.0205046,
+      "in_pp": 0.00198299,
+      "gain": -10.3402
+     },
+     "iso_delta": {
+      "vc": 0.0,
+      "ve": 0.0,
+      "ic": 0.0,
+      "out_pp": 0.0,
+      "in_pp": 0.0,
+      "gain": 0.0
+     },
+     "audit_delta": {
+      "vc": 0.41359440771182376,
+      "ve": 0.5695029195593978,
+      "ic": 1.531299463083078,
+      "out_pp": 68.94486041423109,
+      "in_pp": 0.8503512755269069,
+      "gain": 68.67868404552105
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vc": 3.952989,
+       "ic": 0.000475914,
+       "gain": -10.3402
+      },
+      "no_awg": {
+       "vc": 3.952989,
+       "ic": 0.000475914,
+       "gain": -10.3403
+      },
+      "no_awg_r": {
+       "vc": 3.936709,
+       "ic": 0.000483314,
+       "gain": -33.0117
+      },
+      "no_board": {
+       "vc": 3.936709,
+       "ic": 0.000483314,
+       "gain": -33.012
+      },
+      "ideal": {
+       "vc": 3.936707,
+       "ic": 0.000483315,
+       "gain": -33.0133
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    },
+    {
+     "circuit": "bjt_ce_bias",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "PASSIVE": 8,
+      "BLANK": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: Q1: Q2N3904: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: b: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vc": 3.952993,
+      "ve": 0.4844225,
+      "ic": 0.000475912,
+      "out_pp": 0.02050833,
+      "in_pp": 0.00198299,
+      "gain": -10.3421
+     },
+     "iso_delta": {
+      "vc": 0.0,
+      "ve": 0.0,
+      "ic": 0.0,
+      "out_pp": 0.0,
+      "in_pp": 0.0,
+      "gain": 0.0
+     },
+     "audit_delta": {
+      "vc": 0.41369601547689533,
+      "ve": 0.5694413428002827,
+      "ic": 1.5317132718827287,
+      "out_pp": 68.93921116134855,
+      "in_pp": 0.8503512755269069,
+      "gain": 68.67292878930613
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vc": 3.952993,
+       "ic": 0.000475912,
+       "gain": -10.3421
+      },
+      "no_awg": {
+       "vc": 3.952993,
+       "ic": 0.000475912,
+       "gain": -10.3421
+      },
+      "no_awg_r": {
+       "vc": 3.936709,
+       "ic": 0.000483314,
+       "gain": -33.0117
+      },
+      "no_board": {
+       "vc": 3.936709,
+       "ic": 0.000483314,
+       "gain": -33.012
+      },
+      "ideal": {
+       "vc": 3.936707,
+       "ic": 0.000483315,
+       "gain": -33.0133
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "vc",
+     "hand": 3.8891650823349417,
+     "tol_pct": 2.0,
+     "formula": "VCC - IC RC, IC from Thevenin base + IS exp(VBE/VT)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "ic",
+     "hand": 0.0005049249625750265,
+     "tol_pct": 5.0,
+     "formula": "same; model ISE leakage and Early effect not in the hand calc",
+     "ngspice_gap": null
+    },
+    {
+     "name": "gain",
+     "hand": -34.81105978922837,
+     "tol_pct": 10.0,
+     "formula": "-gm (RC || RL || ro); RE bypass cap and RB ignored",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 9.3
+  },
+  {
+   "name": "ne555_astable",
+   "title": "555 astable, 1 k / 10 k / 10 nF",
+   "ngspice": {
+    "duty": 0.51834,
+    "freq": 6795.8,
+    "period": 0.001471497,
+    "thigh": 7.627354e-05
+   },
+   "studio": [
+    {
+     "circuit": "ne555_astable",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "BLANK": 1,
+      "PASSIVE": 5
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: NE555: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: ctrl: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: dis: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "period": 0.001462315,
+      "freq": 6838.47,
+      "thigh": 7.601208e-05,
+      "duty": 0.519806
+     },
+     "iso_delta": {
+      "period": 0.0,
+      "freq": 0.0,
+      "thigh": 0.0,
+      "duty": 0.0
+     },
+     "audit_delta": {
+      "period": 0.6239903988930959,
+      "freq": 0.6278878130610093,
+      "thigh": 0.3427925332953055,
+      "duty": 0.2828259443608379
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "freq": 6838.47,
+       "duty": 0.519806
+      },
+      "no_awg": {
+       "freq": 6838.47,
+       "duty": 0.519806
+      },
+      "no_awg_r": {
+       "freq": 6722.7,
+       "duty": 0.518143
+      },
+      "no_board": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      },
+      "ideal": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      }
+     },
+     "elapsed_s": 2.8,
+     "error": null
+    },
+    {
+     "circuit": "ne555_astable",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "BLANK": 1,
+      "PASSIVE": 5
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: NE555: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: ctrl: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: dis: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "period": 0.001466885,
+      "freq": 6817.17,
+      "thigh": 7.624715e-05,
+      "duty": 0.51979
+     },
+     "iso_delta": {
+      "period": 0.0,
+      "freq": 0.0,
+      "thigh": 0.0,
+      "duty": 0.0
+     },
+     "audit_delta": {
+      "period": 0.31342231754464844,
+      "freq": 0.3144589305159053,
+      "thigh": 0.03459915456920313,
+      "duty": 0.27973916734188975
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "freq": 6817.17,
+       "duty": 0.51979
+      },
+      "no_awg": {
+       "freq": 6817.17,
+       "duty": 0.51979
+      },
+      "no_awg_r": {
+       "freq": 6687.64,
+       "duty": 0.518115
+      },
+      "no_board": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      },
+      "ideal": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    },
+    {
+     "circuit": "ne555_astable",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "BLANK": 1,
+      "PASSIVE": 5
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: NE555: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: ctrl: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: dis: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "period": 0.00145927,
+      "freq": 6852.74,
+      "thigh": 7.580645e-05,
+      "duty": 0.519482
+     },
+     "iso_delta": {
+      "period": 0.0,
+      "freq": 0.0,
+      "thigh": 0.0,
+      "duty": 0.0
+     },
+     "audit_delta": {
+      "period": 0.830922523117619,
+      "freq": 0.8378704493952088,
+      "thigh": 0.6123879919563197,
+      "duty": 0.22031870972720152
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "freq": 6852.74,
+       "duty": 0.519482
+      },
+      "no_awg": {
+       "freq": 6852.74,
+       "duty": 0.519482
+      },
+      "no_awg_r": {
+       "freq": 6740.83,
+       "duty": 0.518192
+      },
+      "no_board": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      },
+      "ideal": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      }
+     },
+     "elapsed_s": 2.9,
+     "error": null
+    },
+    {
+     "circuit": "ne555_astable",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "BLANK": 1,
+      "PASSIVE": 5
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: NE555: bay A2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: out: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: ctrl: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: dis: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "period": 0.001459269,
+      "freq": 6852.75,
+      "thigh": 7.580633e-05,
+      "duty": 0.519482
+     },
+     "iso_delta": {
+      "period": 0.0,
+      "freq": 0.0,
+      "thigh": 0.0,
+      "duty": 0.0
+     },
+     "audit_delta": {
+      "period": 0.8309904811222842,
+      "freq": 0.8380175991053271,
+      "thigh": 0.6125453204348568,
+      "duty": 0.22031870972720152
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "freq": 6852.75,
+       "duty": 0.519482
+      },
+      "no_awg": {
+       "freq": 6852.75,
+       "duty": 0.519482
+      },
+      "no_awg_r": {
+       "freq": 6740.83,
+       "duty": 0.518192
+      },
+      "no_board": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      },
+      "ideal": {
+       "freq": 6795.8,
+       "duty": 0.51834
+      }
+     },
+     "elapsed_s": 2.9,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "freq",
+     "hand": 6869.9763851855405,
+     "tol_pct": 2.0,
+     "formula": "1/(ln2 (RA + 2 RB) C)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "duty",
+     "hand": 0.5238095238095238,
+     "tol_pct": 2.0,
+     "formula": "(RA + RB)/(RA + 2 RB)",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 11.8
+  },
+  {
+   "name": "counter4",
+   "title": "4-bit ripple counter (XSPICE), 1 MHz clock",
+   "ngspice": {
+    "f0": 500000.0,
+    "f3": 62500.0,
+    "p0": 2e-05,
+    "p3": 0.000128
+   },
+   "studio": [
+    {
+     "circuit": "counter4",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "BLANK": 1,
+      "PASSIVE": 4
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: COUNTER4: bay D2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: vdd: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: clk: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q0: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q1: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q2: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q3: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "p0": 2e-05,
+      "f0": 500000.0,
+      "p3": 0.000128,
+      "f3": 62500.0
+     },
+     "iso_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "audit_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg_r": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_board": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "ideal": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      }
+     },
+     "elapsed_s": 2.8,
+     "error": null
+    },
+    {
+     "circuit": "counter4",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "BLANK": 1,
+      "PASSIVE": 4
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: COUNTER4: bay D2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: vdd: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: clk: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q0: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q1: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q2: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q3: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "p0": 2e-05,
+      "f0": 500000.0,
+      "p3": 0.000128,
+      "f3": 62500.0
+     },
+     "iso_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "audit_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg_r": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_board": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "ideal": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      }
+     },
+     "elapsed_s": 3.0,
+     "error": null
+    },
+    {
+     "circuit": "counter4",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "BLANK": 1,
+      "PASSIVE": 4
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: COUNTER4: bay D2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: vdd: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: clk: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q0: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q1: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q2: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q3: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "p0": 2e-05,
+      "f0": 500000.0,
+      "p3": 0.000128,
+      "f3": 62500.0
+     },
+     "iso_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "audit_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg_r": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_board": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "ideal": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      }
+     },
+     "elapsed_s": 2.8,
+     "error": null
+    },
+    {
+     "circuit": "counter4",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 2,
+      "BLANK": 1,
+      "PASSIVE": 4
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: X1: COUNTER4: bay D2 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench",
+      "S1: vdd: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: clk: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q0: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q1: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q2: only one bench endpoint (the rest is simulation-only or a blank tile)",
+      "S1: q3: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "p0": 2e-05,
+      "f0": 500000.0,
+      "p3": 0.000128,
+      "f3": 62500.0
+     },
+     "iso_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "audit_delta": {
+      "p0": 0.0,
+      "f0": 0.0,
+      "p3": 0.0,
+      "f3": 0.0
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_awg_r": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "no_board": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      },
+      "ideal": {
+       "f0": 500000.0,
+       "f3": 62500.0
+      }
+     },
+     "elapsed_s": 2.9,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "f0",
+     "hand": 500000.0,
+     "tol_pct": 0.01,
+     "formula": "f_clk / 2",
+     "ngspice_gap": null
+    },
+    {
+     "name": "f3",
+     "hand": 62500.0,
+     "tol_pct": 0.01,
+     "formula": "f_clk / 16",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 11.9
+  },
+  {
+   "name": "buck_openloop",
+   "title": "Textbook synchronous buck 12 V -> 5 V, open loop",
+   "ngspice": {
+    "il_pp": 0.6632235,
+    "ripple_pp": 0.008846088,
+    "vout": 4.99893
+   },
+   "studio": [
+    {
+     "circuit": "buck_openloop",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SIM_ONLY": 5,
+      "BLANK": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 22u: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench"
+     ],
+     "board": {
+      "vout": 4.98572,
+      "ripple_pp": 3.611673,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.2642565509018919,
+      "ripple_pp": 40727.91172776034,
+      "il_pp": 790.9619457091011
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vout": 4.98572,
+       "il_pp": 5.909069,
+       "ripple_pp": 3.611673
+      },
+      "no_awg": {
+       "vout": 4.98572,
+       "il_pp": 5.909069,
+       "ripple_pp": 3.611673
+      },
+      "no_awg_r": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846064
+      },
+      "no_board": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846089
+      },
+      "ideal": {
+       "vout": 4.99893,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846088
+      }
+     },
+     "elapsed_s": 152.8,
+     "error": null
+    },
+    {
+     "circuit": "buck_openloop",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SIM_ONLY": 5,
+      "BLANK": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 22u: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench"
+     ],
+     "board": {
+      "vout": 4.985721,
+      "ripple_pp": 3.611679,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.264236546620973,
+      "ripple_pp": 40727.97955435216,
+      "il_pp": 790.9636042751804
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vout": 4.985721,
+       "il_pp": 5.90908,
+       "ripple_pp": 3.611679
+      },
+      "no_awg": {
+       "vout": 4.985721,
+       "il_pp": 5.90908,
+       "ripple_pp": 3.611679
+      },
+      "no_awg_r": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846047
+      },
+      "no_board": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846089
+      },
+      "ideal": {
+       "vout": 4.99893,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846088
+      }
+     },
+     "elapsed_s": 152.9,
+     "error": null
+    },
+    {
+     "circuit": "buck_openloop",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SIM_ONLY": 5,
+      "BLANK": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 22u: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench"
+     ],
+     "board": {
+      "vout": 4.98572,
+      "ripple_pp": 3.611674,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.2642565509018919,
+      "ripple_pp": 40727.92303219231,
+      "il_pp": 790.9622472665701
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vout": 4.98572,
+       "il_pp": 5.909071,
+       "ripple_pp": 3.611674
+      },
+      "no_awg": {
+       "vout": 4.98572,
+       "il_pp": 5.909071,
+       "ripple_pp": 3.611674
+      },
+      "no_awg_r": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846065
+      },
+      "no_board": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846089
+      },
+      "ideal": {
+       "vout": 4.99893,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846088
+      }
+     },
+     "elapsed_s": 158.6,
+     "error": null
+    },
+    {
+     "circuit": "buck_openloop",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SIM_ONLY": 5,
+      "BLANK": 1,
+      "PASSIVE": 2
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: L1: 22u: bay P0 reserved for a blank tile (P1.2); simulated with its model, not wired on the bench"
+     ],
+     "board": {
+      "vout": 4.98572,
+      "ripple_pp": 3.611674,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.2642565509018919,
+      "ripple_pp": 40727.92303219231,
+      "il_pp": 790.9622472665701
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vout": 4.98572,
+       "il_pp": 5.909071,
+       "ripple_pp": 3.611674
+      },
+      "no_awg": {
+       "vout": 4.98572,
+       "il_pp": 5.909071,
+       "ripple_pp": 3.611674
+      },
+      "no_awg_r": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846065
+      },
+      "no_board": {
+       "vout": 4.998931,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846089
+      },
+      "ideal": {
+       "vout": 4.99893,
+       "il_pp": 0.6632235,
+       "ripple_pp": 0.008846088
+      }
+     },
+     "elapsed_s": 149.2,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "vout",
+     "hand": 5.0,
+     "tol_pct": 0.2,
+     "formula": "D Vin",
+     "ngspice_gap": null
+    },
+    {
+     "name": "il_pp",
+     "hand": 0.6628787878787881,
+     "tol_pct": 0.5,
+     "formula": "(Vin - Vout) D/(L f)",
+     "ngspice_gap": null
+    },
+    {
+     "name": "ripple_pp",
+     "hand": 0.00881487749838814,
+     "tol_pct": 1.0,
+     "formula": "dI/(8 f C)",
+     "ngspice_gap": null
+    }
+   ],
+   "elapsed_s": 627.2
+  },
+  {
+   "name": "buck_ripple",
+   "title": "TPS5430 buck 24 V -> 5 V, 1 A (the Studio tile model)",
+   "ngspice": {
+    "il_pp": 1.921609,
+    "ripple_pp": 0.1700353,
+    "vout": 4.921328
+   },
+   "studio": [
+    {
+     "circuit": "buck_ripple",
+     "profile": "rev1",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "TILE": 2,
+      "ABSORBED": 7,
+      "PARASITIC": 5,
+      "OFFBOARD": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: vin24: pins tied to the 24 V rail cannot be reached through the signal fabric (rail taps stop at 15 V)",
+      "S1: xb.fb: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vout": 4.897428,
+      "ripple_pp": 0.1875898,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.4856412740626159,
+      "ripple_pp": 10.324032715559651,
+      "il_pp": 2.243588576031854
+     },
+     "eval_verdict": "FAIL",
+     "recombine_verdict": "FAIL",
+     "attribution": {
+      "matrix": {
+       "vout": 4.897428,
+       "il_pp": 1.878496,
+       "ripple_pp": 0.1875898
+      },
+      "no_awg": {
+       "vout": 4.897428,
+       "il_pp": 1.878496,
+       "ripple_pp": 0.1875898
+      },
+      "no_awg_r": {
+       "vout": 4.920802,
+       "il_pp": 1.967659,
+       "ripple_pp": 0.1681104
+      },
+      "no_board": {
+       "vout": 4.922154,
+       "il_pp": 1.961617,
+       "ripple_pp": 0.1626722
+      },
+      "ideal": {
+       "vout": 4.921328,
+       "il_pp": 1.921609,
+       "ripple_pp": 0.1700353
+      }
+     },
+     "elapsed_s": 82.7,
+     "error": null
+    },
+    {
+     "circuit": "buck_ripple",
+     "profile": "tessera-24",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "TILE": 2,
+      "ABSORBED": 7,
+      "PARASITIC": 5,
+      "OFFBOARD": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: vin24: pins tied to the 24 V rail cannot be reached through the signal fabric (rail taps stop at 15 V)",
+      "S1: xb.fb: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vout": 4.904908,
+      "ripple_pp": 0.1724314,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.33364977908402166,
+      "ripple_pp": 1.409177976573107,
+      "il_pp": 1.34694414940812
+     },
+     "eval_verdict": "PASS",
+     "recombine_verdict": "PASS",
+     "attribution": {
+      "matrix": {
+       "vout": 4.904908,
+       "il_pp": 1.895726,
+       "ripple_pp": 0.1724314
+      },
+      "no_awg": {
+       "vout": 4.904908,
+       "il_pp": 1.895726,
+       "ripple_pp": 0.1724314
+      },
+      "no_awg_r": {
+       "vout": 4.923134,
+       "il_pp": 2.019974,
+       "ripple_pp": 0.1766198
+      },
+      "no_board": {
+       "vout": 4.922154,
+       "il_pp": 1.961617,
+       "ripple_pp": 0.1626722
+      },
+      "ideal": {
+       "vout": 4.921328,
+       "il_pp": 1.921609,
+       "ripple_pp": 0.1700353
+      }
+     },
+     "elapsed_s": 83.3,
+     "error": null
+    },
+    {
+     "circuit": "buck_ripple",
+     "profile": "tessera-24-modular",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "TILE": 2,
+      "ABSORBED": 7,
+      "PARASITIC": 5,
+      "OFFBOARD": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: vin24: pins tied to the 24 V rail cannot be reached through the signal fabric (rail taps stop at 15 V)",
+      "S1: xb.fb: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vout": 4.901783,
+      "ripple_pp": 0.1786072,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.3971488996465979,
+      "ripple_pp": 5.04124731746878,
+      "il_pp": 2.3278929272292084
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "vout": 4.901783,
+       "il_pp": 1.876876,
+       "ripple_pp": 0.1786072
+      },
+      "no_awg": {
+       "vout": 4.901783,
+       "il_pp": 1.876876,
+       "ripple_pp": 0.1786072
+      },
+      "no_awg_r": {
+       "vout": 4.922747,
+       "il_pp": 1.963022,
+       "ripple_pp": 0.1687262
+      },
+      "no_board": {
+       "vout": 4.922154,
+       "il_pp": 1.961617,
+       "ripple_pp": 0.1626722
+      },
+      "ideal": {
+       "vout": 4.921328,
+       "il_pp": 1.921609,
+       "ripple_pp": 0.1700353
+      }
+     },
+     "elapsed_s": 82.5,
+     "error": null
+    },
+    {
+     "circuit": "buck_ripple",
+     "profile": "tessera-24-a4",
+     "loop_local": true,
+     "feasible": true,
+     "subccts": 1,
+     "classes": {
+      "SOURCE": 1,
+      "TILE": 2,
+      "ABSORBED": 7,
+      "PARASITIC": 5,
+      "OFFBOARD": 1
+     },
+     "issues": [],
+     "sim_links": [
+      "S1: vin24: pins tied to the 24 V rail cannot be reached through the signal fabric (rail taps stop at 15 V)",
+      "S1: xb.fb: only one bench endpoint (the rest is simulation-only or a blank tile)"
+     ],
+     "board": {
+      "vout": 4.900155,
+      "ripple_pp": 0.1774691,
+      "il_pp": null
+     },
+     "iso_delta": {
+      "vout": 0.0,
+      "ripple_pp": 0.0,
+      "il_pp": 0.0
+     },
+     "audit_delta": {
+      "vout": 0.4302294014948833,
+      "ripple_pp": 4.371915713972328,
+      "il_pp": 1.16371228486128
+     },
+     "eval_verdict": "WARN",
+     "recombine_verdict": "WARN",
+     "attribution": {
+      "matrix": {
+       "vout": 4.900155,
+       "il_pp": 1.899247,
+       "ripple_pp": 0.1774691
+      },
+      "no_awg": {
+       "vout": 4.900155,
+       "il_pp": 1.899247,
+       "ripple_pp": 0.1774691
+      },
+      "no_awg_r": {
+       "vout": 4.923001,
+       "il_pp": 1.959451,
+       "ripple_pp": 0.1689109
+      },
+      "no_board": {
+       "vout": 4.922154,
+       "il_pp": 1.961617,
+       "ripple_pp": 0.1626722
+      },
+      "ideal": {
+       "vout": 4.921328,
+       "il_pp": 1.921609,
+       "ripple_pp": 0.1700353
+      }
+     },
+     "elapsed_s": 880.2,
+     "error": null
+    }
+   ],
+   "metrics": [
+    {
+     "name": "vout",
+     "hand": 4.99389,
+     "tol_pct": 1.0,
+     "formula": "1.221 V (1 + 30.9k/10k)",
+     "ngspice_gap": "the TPS5430 macro regulates by pulse skipping: Vout sits ~1.5 % low"
+    },
+    {
+     "name": "il_pp",
+     "hand": 0.8523875727991838,
+     "tol_pct": 10.0,
+     "formula": "(Vin - Vout) D/(L f), D = (Vout + Vd)/(Vin + Vd)",
+     "ngspice_gap": "pulse skipping: inductor ripple ~2.3x the fixed-PWM value"
+    },
+    {
+     "name": "ripple_pp",
+     "hand": 0.023620075144019682,
+     "tol_pct": 25.0,
+     "formula": "dI |Z_C(fsw)| of 47 uF/80 mOhm || 10 uF/5 mOhm",
+     "ngspice_gap": "pulse skipping: output ripple ~40x the fixed-PWM value"
+    }
+   ],
+   "elapsed_s": 1136.3
+  }
+ ]
+}

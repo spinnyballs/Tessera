@@ -1,0 +1,31 @@
+* Golden: 555 astable, RA = 1 k, RB = 10 k, C = 10 nF, 5 V
+* f = 1/(ln2 (RA + 2 RB) C) = 6.870 kHz; duty = (RA + RB)/(RA + 2 RB) = 52.4 %
+* The 555 is a behavioural macro (comparators at 1/3 and 2/3 Vcc, SR latch, discharge switch).
+.model SWDIS SW(VT=0.5 VH=0.1 RON=10 ROFF=1G)
+.subckt NE555 gnd trig out rst ctrl thr dis vcc
+Rc1  vcc ctrl 5k
+Rc2  ctrl mid 5k
+Rc3  mid gnd 5k
+Bset s gnd V=v(trig,gnd) < v(mid,gnd) ? 1 : 0
+Brs  r gnd V=(v(thr,gnd) > v(ctrl,gnd) || v(rst,gnd) < 0.7) ? 1 : 0
+* SR latch with a 10 ns RC memory node
+Bq   qn gnd V=v(s,gnd) > 0.5 ? 1 : (v(r,gnd) > 0.5 ? 0 : (v(q,gnd) > 0.5 ? 1 : 0))
+Rq   qn q 1k
+Cq   q gnd 10p
+Bout out gnd V=v(q,gnd) > 0.5 ? v(vcc,gnd) - 1.7 : 0.1
+Sdis dis gnd qbar gnd SWDIS
+Bqb  qbar gnd V=v(q,gnd) > 0.5 ? 0 : 1
+.ends NE555
+VCC  vcc 0 5
+X1   0 cap out vcc ctrl cap dis vcc NE555
+RA   vcc dis 1k
+RB   dis cap 10k
+CT   cap 0 10n
+CCV  ctrl 0 10n
+RLD  out 0 10k
+.tran 0.1u 3m 0 0.1u
+.meas tran period TRIG v(out) VAL=1.6 RISE=5 TARG v(out) VAL=1.6 RISE=15
+.meas tran freq PARAM='10/period'
+.meas tran thigh TRIG v(out) VAL=1.6 RISE=10 TARG v(out) VAL=1.6 FALL=10
+.meas tran duty PARAM='thigh*freq'
+.end
