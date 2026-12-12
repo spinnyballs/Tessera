@@ -4,7 +4,7 @@ from __future__ import annotations
 
 import json
 import math
-from dataclasses import asdict, dataclass, field
+from dataclasses import asdict, dataclass, field, replace
 from typing import Dict, FrozenSet, List, Literal, Optional, Sequence, Tuple
 
 
@@ -1617,12 +1617,15 @@ PROFILE_REV1: str = "rev1"
 PROFILE_TESSERA24: str = "tessera-24"
 #: ADR-004 option B: three Rev-1 modules on a backplane (hierarchical fabric).
 PROFILE_TESSERA24_MODULAR: str = "tessera-24-modular"
+#: ADR-004 option A': the same hierarchical fabric on one A4 PCB (docs/designs/one-board-24).
+PROFILE_TESSERA24_A4: str = "tessera-24-a4"
 DEFAULT_STUDIO_PROFILE: str = PROFILE_TESSERA24
 
 BOARD_PROFILES: Dict[str, str] = {
     PROFILE_REV1: "Rev-1 8-bay proof board (3D + 3A + 2P)",
     PROFILE_TESSERA24: "Tessera 24-bay board (9D + 9A + 6P)",
     PROFILE_TESSERA24_MODULAR: "Tessera 24-bay, 3 modules on a backplane (ADR-004 option B)",
+    PROFILE_TESSERA24_A4: "Tessera 24-bay, one A4 board with module-style wiring (ADR-004 option A')",
 }
 
 
@@ -1698,6 +1701,32 @@ def build_tessera24_modular_board_spec() -> BoardSpec:
     )
 
 
+#: One-board geometry (``scripts/one_board_a4.py``, docs/designs/one-board-24): three Rev-1 module
+#: frames side by side on A4 at a 95 mm pitch. The global lanes run as one inner-layer spine past
+#: every analog bay: ~50 mm inside each module (the analog row) and ~45 mm between modules, at an
+#: estimated 0.12 pF/mm (calibrate in A' bring-up step 3). No connector anywhere.
+A4_MODULE_PITCH_MM: float = 95.0
+A4_LANE_C_PF_PER_MM: float = 0.12
+A4_LANES = replace(
+    ONBOARD_LANES,
+    name="onboard-a4",
+    stub_c_pf_per_module=round(50.0 * A4_LANE_C_PF_PER_MM, 2),
+    run_c_pf_per_pitch=round((A4_MODULE_PITCH_MM - 50.0) * A4_LANE_C_PF_PER_MM, 2),
+)
+
+
+def build_tessera24_a4_board_spec() -> BoardSpec:
+    """ADR-004 option A': three Rev-1 module regions on one A4 PCB (no connectors)."""
+    spec = build_hierarchical_board_spec(
+        3, A4_LANES, profile_id=PROFILE_TESSERA24_A4,
+        name="Tessera 24-Bay, one A4 board (module-style wiring)",
+    )
+    # Module regions sit closer than modules on a backplane: move each one to the A4 pitch.
+    for bay in spec.bays.values():
+        bay.x_mm += bay.module * (A4_MODULE_PITCH_MM - MODULE_PITCH_MM)
+    return spec
+
+
 def build_board_spec(profile: str = PROFILE_REV1) -> BoardSpec:
     """Build a board spec by profile ID (see ``BOARD_PROFILES``)."""
     if profile == PROFILE_REV1:
@@ -1706,4 +1735,6 @@ def build_board_spec(profile: str = PROFILE_REV1) -> BoardSpec:
         return build_tessera24_board_spec()
     if profile == PROFILE_TESSERA24_MODULAR:
         return build_tessera24_modular_board_spec()
+    if profile == PROFILE_TESSERA24_A4:
+        return build_tessera24_a4_board_spec()
     raise ValueError(f"Unknown board profile '{profile}'. Available: {list(BOARD_PROFILES)}")
