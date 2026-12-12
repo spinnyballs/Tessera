@@ -1,0 +1,7 @@
+# Everything needed to freeze the Studio daemon for the desktop app (studio/desktop).
+# Edit this file, then regenerate the lock (requirements/build.txt):  python scripts/lock_python.py
+-r ../studio/backend/requirements.txt
+numpy
+networkx
+pyinstaller>=6.10
+py7zr

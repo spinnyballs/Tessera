@@ -1,6 +1,6 @@
 [project]
 name = "virtual-bench"
-version = "0.1.0"
+version = "0.11.0"
 description = "Track A Digital Twin & Simulation Suite for the 8-Bay Zoned Programmable Matrix"
 requires-python = ">=3.10"
 dependencies = ["numpy", "scipy", "networkx"]

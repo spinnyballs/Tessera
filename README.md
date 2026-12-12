@@ -85,7 +85,7 @@ Requires Python `≥ 3.10`, `ngspice`, `iverilog` (Icarus Verilog), `yosys`, and
 ```bash
 # 1. Run Track A digital twin verification suite (Python + ngspice + iverilog + yosys)
 cd virtual-bench
-pip install numpy scipy networkx pytest
+pip install -r ../requirements/dev.txt   # hash-pinned lock: numpy, scipy, networkx, pytest + daemon deps
 pytest -v
 
 # 2. Launch Tessera Studio (one command; see below)
