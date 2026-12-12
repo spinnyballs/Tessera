@@ -1053,7 +1053,7 @@ class GlobalLaneModel:
     """
 
     name: str = "backplane"
-    num_abus: int = 8
+    num_abus: int = 16
     num_hv: int = 2
     num_od: int = 2
     stub_c_pf_per_module: float = 8.0

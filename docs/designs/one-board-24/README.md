@@ -12,7 +12,7 @@ The same hierarchical fabric as option B, on one A4 PCB:
 
 - three Rev-1 module regions, each with its own local fabric (12 ABUS, 4 BRIDGE, 2 HV_ABUS, 2 OD, its own 24-pin
   FPGA crossbar, 2 RC banks), unchanged from Rev-1;
-- global lanes joining the regions: 8 analog `GBUS` (CH446Q, `±6 V`), 2 `HV_GBUS` (ADG1414, `±15 V`), 2 open-drain
+- global lanes joining the regions: 16 analog `GBUS` (8 before the ADR-004 re-run) (CH446Q, `±6 V`), 2 `HV_GBUS` (ADG1414, `±15 V`), 2 open-drain
   lanes (CB3Q) and the 6 shared `5 A` power relay buses;
 - the bench instruments (4 scope, 2 AWG, DMM) on the global lanes only.
 
@@ -43,7 +43,7 @@ placement Rev-1 (#13) uses, A′ should copy it, so that the module sheet's layo
 
 ## 2. Global lanes on one PCB
 
-**Routing.** The 8 `GBUS` and 2 `HV_GBUS` lanes run as a spine on an inner layer, in the gap between the A row and
+**Routing.** The 16 `GBUS` and 2 `HV_GBUS` lanes run as a spine on an inner layer, in the gap between the A row and
 the P row, and pass under every analog bay. Each module region taps the spine with its own switches, so there are no
 stubs and no connector. The 2 OD lanes run the same way along the D/A gap. Recommended stack-up: L1 bays and signals,
 L2 solid ground, L3 spine and local buses, L4 bottom-side fabric and power. Keep a ground guard trace or `3W`
@@ -147,7 +147,7 @@ These are relative figures. Check a JLCPCB quote at P1 time, because prices move
 
 - **Saved:** the backplane PCB, three ~80-pin connector pairs and the module mounting (ADR-004 estimate: about
   `$30–60` per 24-bay build), plus the 12 power contacts per connector.
-- **Same:** switch ICs (25 CH446Q and 19 ADG1414 at 8 global lanes, from the shared twin model), three FPGAs, three RP2040s, the bays. The PCB area is about
+- **Same:** switch ICs (34 CH446Q and 19 ADG1414 at 16 global lanes, 25 at the original 8, from the shared twin model), three FPGAs, three RP2040s, the bays. The PCB area is about
   the same (`0.062 m²` for A4 against three ~`120 × 160 mm` modules).
 - **Added:** double-sided assembly if the fabric goes on the bottom; a thicker 2.0 mm board; and the risk that any
   re-spin is a whole A4 board with 44 fabric ICs on it. Staged population (§6) limits how many ICs are lost on a
@@ -161,7 +161,7 @@ The shared hierarchical fabric model is built in option B's thread (`GlobalLaneM
 
 | Twin item | `tessera-24-a4` (A′) | `tessera-24-modular` (B) |
 | :-- | :-- | :-- |
-| Fabric | hierarchical, 3 module regions, 25 CH446Q + 19 ADG1414 | same |
+| Fabric | hierarchical, 3 module regions, 34 CH446Q + 19 ADG1414 (16 global lanes) | same |
 | Global lane model | `A4_LANES` (from `ONBOARD_LANES`): no connector; stub `50 mm × 0.12 = 6.0 pF` per region, run `45 mm × 0.12 = 5.4 pF` per pitch, so **`28.8 pF`** of trace per lane | `BACKPLANE_LANES`: 8 pF stub, 8 pF run, 1 pF / 20 mΩ / 5 nH connector per module, `43 pF` per lane |
 | A routed A0 → A6 net | `239.8 pF` total | `256.0 pF` total |
 | Bay positions | `95 mm` module pitch | `100 mm` |
