@@ -9,6 +9,9 @@ CERN-OHL-W v2. This note reads its public repos, docs and community threads and 
 concrete actions for Tessera's open decisions: the 24-bay fabric (ADR-004, PRs 79/81), Rev-1 hardware
 (#11-15) and the P2 agent/instrument work (#16-19).
 
+See also [similar-projects.md](similar-projects.md) for programmable breadboards, remote labs, FPAAs, ATE matrices and
+agent benches beyond Jumperless.
+
 ## 1. Jumperless V5 in one page
 
 | Area | Jumperless V5 | Tessera Rev-1 (today) |
