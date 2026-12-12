@@ -9,6 +9,8 @@ Each entry keeps a snapshot of the state *before* the edit, limited to the domai
   pin labels, bench supply, and which preset/design is on the board.
 * ``labels`` - pin labels only (a subset of ``board``); renames are display only, so they can be
   undone while the bench is energized, like the rename itself.
+* ``calibration`` - the board's measured fabric resistance (virtual_bench/calibration.py). Kept in
+  its own store, not in project files; undoing a table load also rewrites the stored file.
 * ``design`` - the imported design workspace: part classes, rail voltages, placement, Sub-CCT split,
   evaluation/recombination results and registered project tiles.
 

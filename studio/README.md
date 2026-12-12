@@ -76,6 +76,8 @@ The daemon starts on the `tessera-24` profile (24 bays, `9D + 9A + 6P`). Set `TE
 ### Bench Supply (CV/CC, soft start, expected transients)
 `GET /api/history`, `POST /api/history/undo`, `POST /api/history/redo` step through the last 100 board and design edits (tiles, rails, nets, pin labels, supply, presets, clear board, board profile, design import/settings/split/placement, Sub-CCT loads, project tiles). Undo answers `{undone, state, design}`; a step the bench interlock forbids answers 409 with the reason. `POST /api/history/group` `{action: begin|end, label}` folds the edits in between into one step. The state snapshot carries `history` (newest-first labels, `undo_blocked` / `redo_blocked` reasons).
 
+**Fabric rules ([design note](../docs/designs/fabric-rules/README.md)).** `POST /api/route` is sticky (nets keep their lanes; `routing.moved_nets` lists the ones that had to move); `?fresh=true` routes from scratch. `PUT /api/routing/stacking` (`{"preset": "off" | "dc" | "all", "per_class": {...}, "dc_feed_paths", "max_paths", "reserve_global_lanes"}`) sets parallel-path stacking; `PUT /api/nets/{name}/stack` (`{"paths": 1-4 | null}`) overrides one net; allocations carry `paths`, `stack_buses` and `r_series_single_ohm`. `GET`/`PUT`/`DELETE /api/calibration` read, load (`{"table": {...}}`) or clear the board's measured switch resistance, kept per profile in `$TESSERA_CALIBRATION_DIR` (default `~/.tessera/calibration/`), never in projects. All three are refused while energized and are undo steps (calibration has its own history domain). ERC warning `FORCE_SENSE_SHARED` carries `hint` and `fix` (options with the predicted drop and a `stack_net` action). The snapshot carries `calibration` and `stack_policy`.
+
 `POST /api/supply` (blocked while energized) sets the VIN_PWR bench supply: `current_limit_a` (≤ 10 A), `soft_start` + `ramp_ms` (1–20 ms), `hard_ramp_ms`, `bulk_cap_uf`, `steady_load_a` and `expected_transients` (`name`, `target` = `SUPPLY` / net / bay, `max_cc_ms`, `window_start_ms`, `window_end_ms`, `reason`). Fields are optional; omitted ones keep their value. ENERGIZE simulates the power-up into the Power tiles' input capacitance. Time in current limit that a rule covers becomes an `EXPECTED_TRANSIENT` warning; uncovered time aborts the energize with `SUPPLY_OCP_TRIP` or `EFUSE_TRIP`. The state snapshot carries `supply` (`settings`, `power_up`, `mode`), and projects save the settings.
 
 ### Simulate Imported Decks As-Is (0.10 stage 1, #43)
@@ -122,6 +124,7 @@ cross-site WebSocket upgrades, and DNS-rebinding hosts get `403`. Non-browser cl
 | `TESSERA_ALLOWED_ORIGINS` | Comma-separated origin allowlist (replaces the defaults; `*` is rejected). |
 | `TESSERA_ALLOWED_HOSTS` | Comma-separated `Host` allowlist, e.g. add a kiosk LAN hostname. |
 | `TESSERA_API_TOKEN` | Require `X-Tessera-Token: <token>` on every `/api` call (and `?token=` on `/ws/events`); `/api/health` stays open. Build the GUI with the same value in `VITE_TESSERA_API_TOKEN`. |
+| `TESSERA_CALIBRATION_DIR` | Where per-board fabric calibration tables live (one JSON per board profile). Default `~/.tessera/calibration/`. |
 
 ### 4. Run Backend Tests
 ```bash

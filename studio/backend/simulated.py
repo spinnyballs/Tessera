@@ -31,14 +31,22 @@ if os.name == "nt" and _WIN_SIM_BIN.is_dir():
     if str(_WIN_SIM_BIN) not in _cur_path:
         os.environ["PATH"] = f"{_WIN_SIM_BIN}{os.pathsep}{_cur_path}"
 
-from virtual_bench.bench_api import InterlockError, VirtualBench, ZONE_DEFAULT_OCP_A, ZONE_MAX_OCP_A  # noqa: E402
+from virtual_bench.bench_api import (  # noqa: E402
+    InterlockError,
+    VirtualBench,
+    ZONE_DEFAULT_OCP_A,
+    ZONE_MAX_OCP_A,
+    use_calibration,
+    use_stack_policy,
+)
+from virtual_bench.calibration import BoardCalibration, CalibrationError, CalibrationStore  # noqa: E402
 from virtual_bench.spec import BOARD_PROFILES, DEFAULT_STUDIO_PROFILE, build_board_spec  # noqa: E402
 from virtual_bench.fuzzer import (  # noqa: E402
     _eval_power_stage_spice_batch,
     characterize_and_cosim,
     run_adaptive_fuzzer,
 )
-from virtual_bench.router import LogicalNet, VALID_NET_CLASSES  # noqa: E402
+from virtual_bench.router import LogicalNet, StackPolicy, VALID_NET_CLASSES  # noqa: E402
 from virtual_bench.supply import SupplySettings  # noqa: E402
 from virtual_bench.deck_runner import DeckCancelled, DeckRejected, DeckRunError, run_deck  # noqa: E402,F401
 from virtual_bench.spec import (  # noqa: E402
@@ -342,9 +350,21 @@ class SimulatedBackend(BenchBackend):
 
     backend_mode: BackendMode = "SIMULATED"
 
-    def __init__(self, *, load_default_preset: bool = False, board_profile: Optional[str] = None) -> None:
+    def __init__(
+        self,
+        *,
+        load_default_preset: bool = False,
+        board_profile: Optional[str] = None,
+        calibration_dir: Optional[Path] = None,
+    ) -> None:
         profile = board_profile or os.environ.get("TESSERA_BOARD_PROFILE") or DEFAULT_STUDIO_PROFILE
-        self._bench = VirtualBench(build_board_spec(profile))
+        #: Per-board calibration lives in its own store (calibration.py), never in project files
+        #: or board state: a reset or an opened project does not touch it.
+        self._cal_store = CalibrationStore(calibration_dir)
+        self._cal_load_error: Optional[str] = None
+        self._stack_policy = StackPolicy()
+        use_stack_policy(self._stack_policy)
+        self._bench = self._new_bench(build_board_spec(profile))
         self._state_lock = asyncio.Lock()
         self._sim_lock = asyncio.Lock()
         self._broadcaster: Optional[BroadcastCallback] = None
@@ -373,6 +393,27 @@ class SimulatedBackend(BenchBackend):
         )
         if load_default_preset:
             self._apply_preset_sync("erc_fault_demo")
+
+    def _new_bench(self, spec) -> VirtualBench:
+        """A bench for ``spec`` with this board's stored calibration and the current stacking policy."""
+        bench = VirtualBench(spec, stack_policy=copy.deepcopy(self._stack_policy))
+        cal = self._cal_store.load(spec, bench.router.base_graph)
+        self._cal_load_error = self._cal_store.load_error()
+        if not cal.is_datasheet:
+            bench.set_calibration(cal)
+        use_calibration(cal)
+        return bench
+
+    def _apply_calibration_sync(self, cal: BoardCalibration, *, reroute: bool = True) -> None:
+        """Route with ``cal`` from now on, save it to the board's store, and use it in evaluations."""
+        b = self._bench
+        routed = b.last_routing
+        b.set_calibration(cal)  # interlock: refused while energized; re-routes (sticky) when routed
+        if not reroute:
+            b.last_routing = routed
+        self._cal_store.save(cal)
+        use_calibration(cal)
+        self._cal_load_error = None
 
     def set_broadcaster(self, callback: Optional[BroadcastCallback]) -> None:
         self._broadcaster = callback
@@ -435,6 +476,8 @@ class SimulatedBackend(BenchBackend):
             routing=routing_obj,
             erc=ERCReportModel(**raw["erc"]),
             supply=raw["supply"],
+            calibration={**raw.get("calibration", {}), "load_error": self._cal_load_error},
+            stack_policy=raw.get("stack_policy", {}),
             telemetry=raw["telemetry"],
             recent_events=list(self._events)[-60:],
             history=self._history_summary(),
@@ -469,9 +512,13 @@ class SimulatedBackend(BenchBackend):
                 "supply": copy.deepcopy(b.supply),
                 "active_preset": self._active_preset,
                 "active_design": self._active_design,
+                "stack_policy": copy.deepcopy(self._stack_policy),
             }
         elif "labels" in domains:
             snap["labels"] = copy.deepcopy(b.pin_labels)
+        if "calibration" in domains:
+            # tables are replaced, never edited in place
+            snap["calibration"] = b.calibration
         if "design" in domains:
             ws = self._design
             # which design (Sub-CCT) is on the board goes with the design when the board is not recorded
@@ -511,9 +558,14 @@ class SimulatedBackend(BenchBackend):
                 ws.sync_project_tiles()
         if "board" in snap:
             s = snap["board"]
+            if "stack_policy" in s:
+                self._stack_policy = copy.deepcopy(s["stack_policy"])
+                use_stack_policy(self._stack_policy)
             if s["spec"] is not self._bench.spec:
-                self._bench = VirtualBench(s["spec"])
+                self._bench = self._new_bench(s["spec"])
             b = self._bench
+            b.stack_policy = copy.deepcopy(self._stack_policy)
+            b.router.stack_policy = b.stack_policy
             # a project tile's catalog entry may have been rebuilt (pin labels): seat the current one
             b.seated_tiles = {bay: TILE_LIBRARY.get(t.part_id, t) for bay, t in s["tiles"].items()}
             b.bay_rails = copy.deepcopy(s["rails"])
@@ -521,12 +573,15 @@ class SimulatedBackend(BenchBackend):
             b.nets = copy.deepcopy(s["nets"])
             b.pin_labels = copy.deepcopy(s["pin_labels"])
             b.last_routing = s["routing"]
+            b._sticky_routing = s["routing"]
             b.supply = copy.deepcopy(s["supply"])
             b.last_power_up = None
             self._active_preset = s["active_preset"]
             self._active_design = s["active_design"]
         elif "labels" in snap:
             self._bench.pin_labels = copy.deepcopy(snap["labels"])
+        if "calibration" in snap and snap["calibration"].profile_id == self._bench.spec.profile_id:
+            self._apply_calibration_sync(snap["calibration"])
         if "design" in snap and "board" not in snap:
             self._active_design = snap.get("design_on_board", self._active_design)
             for bay, t in list(self._bench.seated_tiles.items()):
@@ -846,9 +901,13 @@ class SimulatedBackend(BenchBackend):
                 est_current_ma=req.est_current_ma,
                 max_voltage_v=req.max_voltage_v,
                 min_voltage_v=req.min_voltage_v,
+                stack=req.stack,
             )
             before = self._capture({"board"})
-            existed = any(n.name == req.name for n in self._bench.nets)
+            old = next((n for n in self._bench.nets if n.name == req.name), None)
+            existed = old is not None
+            if old is not None and "stack" not in req.model_fields_set:
+                net.stack = old.stack  # editing a net keeps its parallel-path override
             res = self._bench.connect_net(net)
             self._auto_route_if_nets_sync()
             self._record(f"{'Edit' if existed else 'Connect'} net {req.name}", {"board"}, before)
@@ -877,13 +936,18 @@ class SimulatedBackend(BenchBackend):
             snap = await self._broadcast_snapshot()
         return {"result": res, "state": snap.model_dump()}
 
-    async def route_all(self) -> Dict[str, Any]:
+    async def route_all(self, fresh: bool = False) -> Dict[str, Any]:
         async with self._state_lock:
-            routing = self._bench.route_all()
+            routing = self._bench.route_all(fresh=fresh)
             sev: EventSeverity = "INFO" if routing.success else "WARN"
             failed_strs = [f"{n}: {r}" for n, r in routing.failed_nets]
+            stacked = [a for a in routing.allocations if a.stack_buses]
             msg = (
-                f"AutoRouter succeeded: {len(routing.allocations)} net(s) routed."
+                f"AutoRouter succeeded: {len(routing.allocations)} net(s) routed"
+                + (" from scratch" if fresh else "")
+                + (f", {len(stacked)} on parallel paths" if stacked else "")
+                + (f", {len(routing.moved_nets)} moved lane ({', '.join(routing.moved_nets)})" if routing.moved_nets else "")
+                + "."
                 if routing.success
                 else f"AutoRouter failed on {len(failed_strs)} net(s): {', '.join(failed_strs)}."
             )
@@ -891,10 +955,81 @@ class SimulatedBackend(BenchBackend):
                 sev,
                 "router",
                 msg,
-                {"success": routing.success, "failed_nets": failed_strs},
+                {"success": routing.success, "failed_nets": failed_strs, "fresh": fresh,
+                 "moved_nets": list(routing.moved_nets), "stacked_nets": {a.net_name: a.paths for a in stacked}},
             )
             snap = await self._broadcast_snapshot()
         return {"routing": snap.routing.model_dump() if snap.routing else None, "state": snap.model_dump()}
+
+    async def set_net_stack(self, net_name: str, paths: Optional[int]) -> Dict[str, Any]:
+        async with self._state_lock:
+            before = self._capture({"board"})
+            res = self._bench.set_net_stack(net_name, paths)
+            self._record(
+                f"Use the default paths for {net_name}" if paths is None
+                else f"Route {net_name} on {paths} parallel path(s)",
+                {"board"}, before,
+            )
+            alloc = next((a for a in (self._bench.last_routing.allocations if self._bench.last_routing else [])
+                          if a.net_name == net_name), None)
+            got = alloc.paths if alloc else None
+            await self._log_and_broadcast_event(
+                "INFO" if (paths is None or got is None or got >= paths) else "WARN",
+                "router",
+                f"Net '{net_name}': {'default' if paths is None else paths} parallel path(s) requested"
+                + (f", {got} placed (R {alloc.r_series_single_ohm:g} -> {alloc.r_series_ohm:g} ohm)" if alloc else "")
+                + (" - not enough spare lanes for more." if (paths and got and got < paths) else "."),
+                {**res, "paths_routed": got},
+            )
+            snap = await self._broadcast_snapshot()
+        return {"result": {**res, "paths_routed": got}, "state": snap.model_dump()}
+
+    async def set_stack_policy(self, req: Any) -> Dict[str, Any]:
+        data = {k: v for k, v in (req.model_dump() if hasattr(req, "model_dump") else dict(req)).items() if v is not None}
+        async with self._state_lock:
+            policy = StackPolicy.from_dict(data, base=self._stack_policy)
+            before = self._capture({"board"})
+            self._bench.set_stack_policy(copy.deepcopy(policy))
+            self._stack_policy = policy
+            use_stack_policy(policy)
+            self._record(f"Set path stacking to {policy.preset}", {"board"}, before)
+            await self._log_and_broadcast_event(
+                "INFO", "router", f"Parallel-path stacking set to '{policy.preset}'.", policy.to_dict()
+            )
+            snap = await self._broadcast_snapshot()
+        return {"stack_policy": policy.to_dict(), "state": snap.model_dump()}
+
+    async def get_calibration(self) -> Dict[str, Any]:
+        async with self._state_lock:
+            cal = self._bench.calibration
+            return {
+                "calibration": cal.to_dict(),
+                "path": str(self._cal_store.path(cal.profile_id)),
+                "load_error": self._cal_load_error,
+            }
+
+    async def set_calibration(self, table: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        async with self._state_lock:
+            spec = self._bench.spec
+            if table is None:
+                cal = BoardCalibration.datasheet(spec.profile_id)
+            else:
+                cal = BoardCalibration.from_dict(table, spec=spec, graph=self._bench.router.base_graph)
+            before = self._capture({"calibration"})
+            self._apply_calibration_sync(cal)
+            label = (
+                "Use datasheet switch resistance" if cal.is_datasheet
+                else f"Load calibration for board {cal.board_serial}"
+            )
+            self._record(label, {"calibration"}, before)
+            await self._log_and_broadcast_event(
+                "INFO", "calibration",
+                f"{label} ({spec.name}); routes and the twin now use "
+                f"{'datasheet values' if cal.is_datasheet else 'the measured table'}.",
+                cal.summary(),
+            )
+            snap = await self._broadcast_snapshot()
+        return {"calibration": cal.to_dict(), "state": snap.model_dump()}
 
     async def run_erc(self) -> Dict[str, Any]:
         async with self._state_lock:
@@ -1079,7 +1214,7 @@ class SimulatedBackend(BenchBackend):
                     "Hardware interlock active: cannot change the board profile while the bench is energized."
                 )
             before = self._capture(ALL_DOMAINS)
-            self._bench = VirtualBench(build_board_spec(profile_id))
+            self._bench = self._new_bench(build_board_spec(profile_id))
             self._active_preset = None
             self._active_design = None
             if self._design is not None:

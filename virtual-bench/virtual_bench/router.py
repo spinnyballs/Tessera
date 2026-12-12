@@ -9,6 +9,7 @@ from typing import Dict, FrozenSet, List, Literal, Optional, Sequence, Set, Tupl
 
 import networkx as nx
 
+from .calibration import BoardCalibration
 from .spec import (
     ALL_CANONICAL_RAILS,
     BoardSpec,
@@ -249,9 +250,11 @@ class LogicalNet:
     est_current_ma: float = 1.0
     max_voltage_v: float = 3.3
     min_voltage_v: float = 0.0
+    #: Parallel paths wanted for this net (1 = never stack, None = the router's per-class default).
+    stack: Optional[int] = None
 
     def to_dict(self) -> dict:
-        return {
+        d = {
             "name": self.name,
             "endpoints": [list(ep) for ep in self.endpoints],
             "net_class": self.net_class,
@@ -259,6 +262,9 @@ class LogicalNet:
             "max_voltage_v": self.max_voltage_v,
             "min_voltage_v": self.min_voltage_v,
         }
+        if self.stack is not None:
+            d["stack"] = self.stack
+        return d
 
 
 @dataclass
@@ -275,6 +281,10 @@ class RouteBranch:
     c_switch_pf: float = 0.0
     c_off_pf: float = 0.0
     c_load_pf: float = 0.0
+    #: Parallel fabric paths from this endpoint (1 + stacked duplicates); ``r_ohm`` already includes them.
+    paths: int = 1
+    #: Branch resistance with one path only (what stacking saved), ohm.
+    r_single_ohm: float = 0.0
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -294,6 +304,14 @@ class RouteAllocation:
     hop_paths: List[List[str]] = field(default_factory=list)
     branches: List[RouteBranch] = field(default_factory=list)
     c_bus_shunt_pf: float = 0.0
+    #: Spare lanes added in parallel to ``resource`` by the stacking pass (also in ``buses_allocated``).
+    stack_buses: List[str] = field(default_factory=list)
+    #: Worst-case endpoint-to-endpoint R with one path only, ohm (equals ``r_series_ohm`` when unstacked).
+    r_series_single_ohm: float = 0.0
+
+    @property
+    def paths(self) -> int:
+        return 1 + len(self.stack_buses)
 
     def to_dict(self) -> dict:
         return {
@@ -309,6 +327,9 @@ class RouteAllocation:
             "l_series_nh": self.l_series_nh,
             "hop_paths": [list(p) for p in self.hop_paths],
             "branches": [b.to_dict() for b in self.branches],
+            "stack_buses": list(self.stack_buses),
+            "paths": self.paths,
+            "r_series_single_ohm": self.r_series_single_ohm,
         }
 
 
@@ -317,6 +338,12 @@ class RoutingResult:
     success: bool
     allocations: List[RouteAllocation] = field(default_factory=list)
     failed_nets: List[Tuple[str, str]] = field(default_factory=list)  # (net_name, reason)
+    #: Nets that kept the lane they had in the previous routing (sticky re-route) ...
+    kept_nets: List[str] = field(default_factory=list)
+    #: ... and nets that had to move to another lane (reported so the delta audit can explain it).
+    moved_nets: List[str] = field(default_factory=list)
+    #: Spare lanes left after routing and stacking, by tier: local / bridge / global / hv.
+    spare_lanes: Dict[str, int] = field(default_factory=dict)
 
     @property
     def total_r_ohm(self) -> float:
@@ -333,6 +360,10 @@ class RoutingResult:
             "failed_nets": [[n, r] for n, r in self.failed_nets],
             "total_r_ohm": round(self.total_r_ohm, 4),
             "max_node_c_pf": round(self.max_node_c_pf, 2),
+            "kept_nets": list(self.kept_nets),
+            "moved_nets": list(self.moved_nets),
+            "stacked_nets": {a.net_name: a.paths for a in self.allocations if a.stack_buses},
+            "spare_lanes": dict(self.spare_lanes),
         }
 
 
@@ -341,9 +372,18 @@ class RoutingResult:
 MODULE_CONNECTOR = "MODULE_CONNECTOR"
 
 
+#: Per-pin contacts: one physical contact per pin, shared by every parallel fabric path from it.
+CONTACT_SWITCHES: FrozenSet[str] = frozenset({"POGO_CONTACT", "POWER_CONTACT"})
+
+
 def _edge_attrs(*switch_names: str, connector=None, power: bool = False) -> dict:
-    """Compute exact graph edge parasitics strictly from SWITCH_MODELS (plus a module connector)."""
+    """Compute exact graph edge parasitics strictly from SWITCH_MODELS (plus a module connector).
+
+    ``r_contact``/``c_contact``/``l_contact`` are the per-pin contact share: stacking parallel paths
+    divides the rest (fabric switch + module connector) but not the contact.
+    """
     models = [SWITCH_MODELS[s] for s in switch_names]
+    contacts = [m for s, m in zip(switch_names, models) if s in CONTACT_SWITCHES]
     attrs = {
         "switch": switch_names[-1] if switch_names else "DIRECT_TIE",
         "switches": tuple(switch_names),
@@ -351,21 +391,133 @@ def _edge_attrs(*switch_names: str, connector=None, power: bool = False) -> dict
         "c_gnd": sum(m.c_gnd * 1e12 for m in models),
         "l_nh": sum(m.l_nh for m in models),
         "t_pd_ns": sum(m.t_pd_ns for m in models),
+        "r_contact": sum(m.r_on for m in contacts),
+        "c_contact": sum(m.c_gnd * 1e12 for m in contacts),
+        "l_contact": sum(m.l_nh for m in contacts),
+        "r_conn": 0.0,
     }
     if connector is not None and (connector.connector_r_ohm or connector.connector_c_pf or connector.connector_l_nh):
         attrs["switches"] = tuple(switch_names) + (MODULE_CONNECTOR,)
-        attrs["r_on"] += connector.power_connector_r_ohm if power else connector.connector_r_ohm
+        attrs["r_conn"] = connector.power_connector_r_ohm if power else connector.connector_r_ohm
+        attrs["r_on"] += attrs["r_conn"]
         attrs["c_gnd"] += connector.connector_c_pf
         attrs["l_nh"] += connector.connector_l_nh
     return attrs
 
 
+#: Graph node kinds that are shared lanes/buses (the hub end of a fabric edge).
+_BUS_KINDS: FrozenSet[str] = frozenset({"ABUS", "BRIDGE", "OD_BUS", "PWR_BUS", "HV_ABUS", "FPGA", "RAIL"})
+
+
+#: Stacking presets. ``dc`` (default): rails 3 paths, DC feeds 2, signals 1. ``all``: Jumperless's
+#: firmware default (rails 3, every analog signal 2). ``off``: one path per net.
+#: Why signals are not stacked by default: a parallel lane halves R but adds that lane's whole
+#: capacitance (trace + every idle switch on it), so R*C does not improve. On the two-stage buck
+#: fixture, stacking every signal took the S1 switching-node ripple from +0.8 % to +181 % of the
+#: whole design. DC feeds and ground returns only gain.
+_SIGNAL_CLASSES = ("ANALOG_SIGNAL", "MIXED_BRIDGE", "HV_ANALOG")
+
+
+def _preset_classes(preset: str) -> Dict[str, int]:
+    per = {"RAIL": 3, "ANALOG_SIGNAL": 1, "MIXED_BRIDGE": 1, "HV_ANALOG": 1,
+           # relays (0.05 ohm), CB3Q (5 ohm) and buffered FPGA lanes gain nothing worth a lane
+           "POWER_HIGH_I": 1, "OPEN_DRAIN": 1, "DIGITAL_PUSH_PULL": 1}
+    if preset == "all":
+        per.update({c: 2 for c in _SIGNAL_CLASSES})
+    return per
+
+
+@dataclass
+class StackPolicy:
+    """How many parallel paths the stacking pass gives each net (Jumperless / VirtualWire lesson).
+
+    Stacking runs after every net has its one path, and only uses lanes nothing else is on, so it
+    never takes a lane a net needs. A per-net ``LogicalNet.stack`` overrides everything
+    (1 = never stack). Stack copies are not sticky claims: a net added later takes them back.
+
+    ``dc_feed_paths``: paths for a *DC feed*, a net driven by a supply-like source (a rail, the
+    DMM/SMU, or a tile supply pin), e.g. the 3.3 V feed of a reference divider (PR 80).
+    """
+
+    preset: str = "dc"
+    per_class: Dict[str, int] = field(default_factory=lambda: _preset_classes("dc"))
+    dc_feed_paths: int = 2
+    max_paths: int = 3
+    #: Hierarchical boards: never stack onto the last N free global lanes (cross-module nets and
+    #: instruments need them; docs/research/similar-projects.md "reserve global lanes").
+    reserve_global_lanes: int = 2
+
+    @property
+    def enabled(self) -> bool:
+        return self.preset != "off"
+
+    @classmethod
+    def from_preset(cls, preset: str) -> "StackPolicy":
+        if preset not in STACK_PRESETS:
+            raise ValueError(f"Unknown stacking preset '{preset}' (use one of {list(STACK_PRESETS)}).")
+        return cls(preset=preset, per_class=_preset_classes(preset), dc_feed_paths=1 if preset == "off" else 2)
+
+    def target(self, resolved_class: str, net: Optional["LogicalNet"], dc_feed: bool = False) -> int:
+        if net is not None and net.stack is not None:
+            return max(1, min(int(net.stack), self.max_paths))
+        if not self.enabled:
+            return 1
+        t = int(self.per_class.get(resolved_class, 1))
+        if dc_feed:
+            t = max(t, int(self.dc_feed_paths))
+        return max(1, min(t, self.max_paths))
+
+    def to_dict(self) -> dict:
+        return {"preset": self.preset, "enabled": self.enabled, "per_class": dict(self.per_class),
+                "dc_feed_paths": self.dc_feed_paths, "max_paths": self.max_paths,
+                "reserve_global_lanes": self.reserve_global_lanes}
+
+    @classmethod
+    def from_dict(cls, data: dict, base: Optional["StackPolicy"] = None) -> "StackPolicy":
+        b = base or cls()
+        if "preset" in data and data["preset"] != b.preset:
+            b = cls.from_preset(str(data["preset"]))
+        per = dict(b.per_class)
+        for k, v in (data.get("per_class") or {}).items():
+            if k not in VALID_NET_CLASSES or k == "AUTO":
+                raise ValueError(f"Unknown net class '{k}' in stacking policy.")
+            if isinstance(v, bool) or not isinstance(v, int) or not (1 <= v <= 4):
+                raise ValueError(f"Stacking paths for {k} must be a whole number from 1 to 4.")
+            per[k] = v
+        mp = data.get("max_paths", b.max_paths)
+        rg = data.get("reserve_global_lanes", b.reserve_global_lanes)
+        if isinstance(mp, bool) or not isinstance(mp, int) or not (1 <= mp <= 4):
+            raise ValueError("Stacking max_paths must be a whole number from 1 to 4.")
+        if isinstance(rg, bool) or not isinstance(rg, int) or not (0 <= rg <= 64):
+            raise ValueError("reserve_global_lanes must be a whole number from 0 to 64.")
+        dc = data.get("dc_feed_paths", b.dc_feed_paths)
+        if isinstance(dc, bool) or not isinstance(dc, int) or not (1 <= dc <= 4):
+            raise ValueError("dc_feed_paths must be a whole number from 1 to 4.")
+        preset = b.preset
+        if per != _preset_classes(preset) or dc != (1 if preset == "off" else 2):
+            preset = "custom"
+        return cls(preset=preset, per_class=per, dc_feed_paths=dc, max_paths=mp, reserve_global_lanes=rg)
+
+
+STACK_PRESETS: Tuple[str, ...] = ("off", "dc", "all")
+
+
 class AutoRouter:
     """Graph-based crossbar and switch-fabric router for the Rev-1 8-Bay Zoned Matrix."""
 
-    def __init__(self, spec: BoardSpec) -> None:
+    def __init__(
+        self,
+        spec: BoardSpec,
+        calibration: Optional[BoardCalibration] = None,
+        stack_policy: Optional[StackPolicy] = None,
+    ) -> None:
         self.spec = spec
         self.base_graph = self._build_hardware_graph(spec)
+        #: Per-board measured switch resistance (calibration.py); datasheet values when None/empty.
+        self.calibration: BoardCalibration = calibration or BoardCalibration.datasheet(spec.profile_id)
+        #: Parallel-path stacking after routing; None = one path per net (the library default).
+        self.stack_policy: Optional[StackPolicy] = stack_policy
+        self._apply_calibration()
         # Precompute immutable per-router parasitic lookup tables (avoids O(N) rebuilds per net)
         port_to_bank, full_banks, bridge_banks = spec._ch446q_plane_partitions()
         self._ch446q_port_to_bank: Dict[str, str] = port_to_bank
@@ -388,6 +540,62 @@ class AutoRouter:
             if self.base_graph.nodes[node].get("kind") in {"ABUS", "BRIDGE", "OD_BUS", "PWR_BUS", "HV_ABUS"}
         }
         self._pin_off_fabric_cache: Dict[Tuple[str, int, Tuple[str, ...]], float] = {}
+        self._global_lanes: FrozenSet[str] = frozenset(spec.global_analog_lanes) | frozenset(
+            b for b in list(spec.analog_buses) + list(spec.hv_abus_lanes) + list(spec.od_buses)
+            if spec.hierarchical and spec.is_global_lane(b)
+        )
+
+    def _apply_calibration(self) -> None:
+        """Rewrite every fabric edge's R from the board's calibration (no-op for datasheet values)."""
+        cal = self.calibration
+        if cal.is_datasheet:
+            return
+        g = self.base_graph
+        for u, v, data in g.edges(data=True):
+            sws: Tuple[str, ...] = data.get("switches", ())
+            if not sws:
+                continue
+            if g.nodes[v].get("kind") in _BUS_KINDS and g.nodes[u].get("kind") not in _BUS_KINDS:
+                ep, bus = u, v
+            elif g.nodes[u].get("kind") in _BUS_KINDS and g.nodes[v].get("kind") not in _BUS_KINDS:
+                ep, bus = v, u
+            else:
+                ep, bus = u, v
+            parts = [s_ for s_ in sws if s_ != MODULE_CONNECTOR]
+            fabric = [s_ for s_ in parts if s_ not in CONTACT_SWITCHES]
+            hop = fabric[-1] if fabric else None
+            r_contact = sum(cal.switch_r(s_) for s_ in parts if s_ in CONTACT_SWITCHES)
+            r_other = sum(cal.switch_r(s_) for s_ in fabric[:-1])
+            r_hop = cal.hop_r(hop, ep, bus) if hop is not None else 0.0
+            data["r_contact"] = r_contact
+            data["r_on"] = r_contact + r_other + r_hop + float(data.get("r_conn", 0.0))
+
+    def lane_r_ohm(self, bus: str, ep_nodes: Sequence[str]) -> float:
+        """Sum of branch R from ``ep_nodes`` onto ``bus`` (inf if one cannot reach it)."""
+        adj = self.base_graph._adj
+        tot = 0.0
+        for en in ep_nodes:
+            if en == bus:
+                continue
+            d = adj[bus].get(en)
+            if d is None:
+                return math.inf
+            tot += float(d.get("r_on", 0.0))
+        return tot
+
+    def _tier(self, bus: str) -> str:
+        """Lane pool: local / bridge / global (analog lanes between modules) / hv / od / power."""
+        if bus.startswith("HV_ABUS"):
+            return "hv"
+        if bus.startswith("OD_BUS"):
+            return "od"
+        if bus in self._global_lanes:
+            return "global"
+        if bus.startswith("BRIDGE"):
+            return "bridge"
+        if bus.startswith("PWR_"):
+            return "power"
+        return "local"
 
     def _cached_bus_shunt_pf(self, hub: str, switched_eps: Sequence[str]) -> float:
         if self.spec.hierarchical:
@@ -613,11 +821,19 @@ class AutoRouter:
         hub: str,
         ep_nodes: Sequence[str],
         active_buffered: bool = False,
+        stack_buses: Sequence[str] = (),
     ) -> RouteAllocation:
-        """Build a RouteAllocation with branches and parasitics read strictly from base_graph."""
+        """Build a RouteAllocation with branches and parasitics read strictly from base_graph.
+
+        ``stack_buses``: spare lanes wired in parallel with ``hub`` (every endpoint closes one more
+        crosspoint onto each). Per endpoint the fabric part of the branch (switch + module
+        connector) is paralleled; the pin's own contact is shared, so it is not divided.
+        """
         branches: List[RouteBranch] = []
         hop_paths: List[List[str]] = []
         switches_seen: List[str] = []
+        stack_buses = [b for b in stack_buses if b != hub]
+        single_r: List[float] = []
 
         for en in ep_nodes:
             if en == hub:
@@ -630,6 +846,23 @@ class AutoRouter:
                     switches_seen.append(sw)
             r_b = float(data.get("r_on", 0.0))
             c_sw = float(data.get("c_gnd", 0.0))
+            r_one = r_b
+            if stack_buses:
+                r_c = float(data.get("r_contact", 0.0))
+                l_c = float(data.get("l_contact", 0.0))
+                c_c = float(data.get("c_contact", 0.0))
+                paths = [data] + [self.base_graph.edges[en, sb] for sb in stack_buses]
+                g_sum = 0.0
+                l_inv = 0.0
+                for d in paths:
+                    rp = float(d.get("r_on", 0.0)) - float(d.get("r_contact", 0.0))
+                    lp = float(d.get("l_nh", 0.0)) - float(d.get("l_contact", 0.0))
+                    g_sum += (1.0 / rp) if rp > 0 else math.inf
+                    l_inv += (1.0 / lp) if lp > 0 else math.inf
+                r_b = r_c + (0.0 if math.isinf(g_sum) or g_sum == 0 else 1.0 / g_sum)
+                c_sw = sum(float(d.get("c_gnd", 0.0)) for d in paths) - (len(paths) - 1) * c_c
+                l_par = l_c + (0.0 if math.isinf(l_inv) or l_inv == 0 else 1.0 / l_inv)
+            single_r.append(r_one)
             node_attrs = self.base_graph.nodes[en]
             c_load = float(node_attrs.get("c_load_pf", 0.0))
             if node_attrs.get("kind") == "BAY_PIN":
@@ -641,7 +874,7 @@ class AutoRouter:
             else:
                 c_off = 0.0
             c_b = c_sw + c_off + c_load
-            l_b = float(data.get("l_nh", 0.0))
+            l_b = l_par if stack_buses else float(data.get("l_nh", 0.0))
             t_b = float(data.get("t_pd_ns", 0.0))
             branches.append(
                 RouteBranch(
@@ -655,9 +888,13 @@ class AutoRouter:
                     c_switch_pf=round(c_sw, 3),
                     c_off_pf=round(c_off, 3),
                     c_load_pf=round(c_load, 3),
+                    paths=1 + len(stack_buses),
+                    r_single_ohm=round(r_one, 4),
                 )
             )
             hop_paths.append([en, hub])
+            for sb in stack_buses:
+                hop_paths.append([en, sb])
 
         if not branches:
             r_series = 0.0
@@ -678,6 +915,8 @@ class AutoRouter:
             # worst-case point-to-point R, L, t_pd is the sum of the two largest branches.
             switched_eps = [b.endpoint for b in branches if b.switches]
             c_bus_shunt = self._cached_bus_shunt_pf(hub, switched_eps)
+            for sb in stack_buses:
+                c_bus_shunt += self._cached_bus_shunt_pf(sb, switched_eps)
             r_sorted = sorted((b.r_ohm for b in branches), reverse=True)
             l_sorted = sorted((b.l_nh for b in branches), reverse=True)
             t_sorted = sorted((b.t_pd_ns for b in branches), reverse=True)
@@ -686,11 +925,16 @@ class AutoRouter:
             t_pd = sum(t_sorted[:2])
             c_total = sum(b.c_pf for b in branches) + c_bus_shunt
 
+        if active_buffered:
+            r_single = max(single_r, default=0.0)
+        else:
+            r_single = sum(sorted(single_r, reverse=True)[:2])
+
         return RouteAllocation(
             net_name=net_name,
             resolved_class=resolved_class,
             resource=resource,
-            buses_allocated=buses_allocated,
+            buses_allocated=list(buses_allocated) + [b for b in stack_buses if b not in buses_allocated],
             switches_used=switches_seen,
             r_series_ohm=round(r_series, 4),
             c_total_pf=round(c_total, 2),
@@ -699,6 +943,8 @@ class AutoRouter:
             hop_paths=hop_paths,
             branches=branches,
             c_bus_shunt_pf=round(c_bus_shunt, 3),
+            stack_buses=list(stack_buses),
+            r_series_single_ohm=round(r_single, 4),
         )
 
     def _classify_net(
@@ -876,10 +1122,18 @@ class AutoRouter:
         *,
         bay_rails: Optional[Dict[str, Dict[str, float]]] = None,
         collect_allocations: bool = True,
+        previous: Optional[RoutingResult] = None,
         _prepared_work: Optional[
             Tuple[List[Tuple[int, str, LogicalNet, List[ParsedEndpoint], List[str]]], List[Tuple[str, str]]]
         ] = None,
     ) -> RoutingResult:
+        """Route ``nets`` onto the fabric.
+
+        ``previous``: the last routing of this board. Re-routes are then sticky (Jumperless lesson,
+        docs/research/jumperless-lessons.md §3): a net keeps the lane it had while that lane still
+        reaches all its endpoints, and lanes held by other existing nets are only taken when nothing
+        else fits. Nets that had to move are listed in ``RoutingResult.moved_nets``.
+        """
         seated_tiles = seated_tiles or {}
         used_buses: Set[str] = set()
         used_exclusive_nodes: Set[str] = set()
@@ -894,6 +1148,38 @@ class AutoRouter:
             valid_work, failed = self._prepare_work(nets, seated_tiles, bay_rails)
 
         fpga_net_idx = 0
+
+        # Sticky re-route: lanes the previous routing gave each (still present) net.
+        prev_bus: Dict[str, str] = {}
+        prev_stack: Dict[str, List[str]] = {}
+        if previous is not None:
+            for a in previous.allocations:
+                if a.buses_allocated and not a.resource.startswith(("FPGA", "RAIL_")):
+                    prev_bus[a.net_name] = a.resource
+                    prev_stack[a.net_name] = list(a.stack_buses)
+        present = {w[2].name for w in valid_work}
+        reserved: Dict[str, str] = {b: n for n, b in prev_bus.items() if n in present}
+        kept: List[str] = []
+        moved: List[str] = []
+        lane_pref = self.calibration.has_lane_data
+        tier_rank = {"local": 0, "hv": 0, "od": 0, "power": 0, "bridge": 1, "global": 2}
+
+        def pick(net_name: str, candidates: Sequence[str], ep_nodes: Sequence[str], reorder: bool = True) -> Optional[str]:
+            cands = [b for b in candidates if b not in used_buses and all(en in adj[b] for en in ep_nodes)]
+            if not cands:
+                return None
+            own = prev_bus.get(net_name)
+            if own is not None and own in cands:
+                kept.append(net_name)
+                return own
+            if reorder and lane_pref:
+                # measured boards: within a tier, the lowest-R lane first (calibration consumed by the router)
+                cands.sort(key=lambda b: (tier_rank.get(self._tier(b), 0), self.lane_r_ohm(b, ep_nodes)))
+            free = [b for b in cands if reserved.get(b, net_name) == net_name]
+            chosen_ = (free or cands)[0]
+            if own is not None:
+                moved.append(net_name)
+            return chosen_
 
         for _, nclass, net, parsed, ep_nodes in valid_work:
             # Enforce exclusivity on BAY_PIN, RC_BANK, and INST nodes (prevents silent shorts)
@@ -971,11 +1257,7 @@ class AutoRouter:
 
                 # Path C: Signal-level AGND reference via analog crosspoint (ABUS / BRIDGE)
                 if target_rail == "GND":
-                    chosen = None
-                    for b in self._analog_search:
-                        if b not in used_buses and all(en in adj[b] for en in ep_nodes):
-                            chosen = b
-                            break
+                    chosen = pick(net.name, self._analog_search, ep_nodes)
                     if chosen is not None:
                         used_buses.add(chosen)
                         used_exclusive_nodes.update(excl_nodes)
@@ -1017,11 +1299,7 @@ class AutoRouter:
                         "PWR_LOAD_BUS",
                     )
 
-                chosen = None
-                for b in search_order:
-                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
-                        chosen = b
-                        break
+                chosen = pick(net.name, search_order, ep_nodes, reorder=False)
                 if chosen is None:
                     failed.append((net.name, "No available Power Zone relay bus reaches all endpoints"))
                     continue
@@ -1041,11 +1319,7 @@ class AutoRouter:
                 continue
 
             if nclass == "OPEN_DRAIN":
-                chosen = None
-                for b in self.spec.od_buses:
-                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
-                        chosen = b
-                        break
+                chosen = pick(net.name, self.spec.od_buses, ep_nodes)
                 if chosen is None:
                     failed.append((net.name, "No free OD_BUS (CB3Q FET switch) reaching all endpoints"))
                     continue
@@ -1069,8 +1343,7 @@ class AutoRouter:
                 if fpga_hub is None and len(self._fpga_hubs) > 1:
                     # Hierarchical board: one FPGA per module and no FPGA-to-FPGA links (ADR-004).
                     # A digital net across modules rides a global analog lane from bridge pins.
-                    lane = next((b for b in self.spec.global_analog_lanes
-                                 if b not in used_buses and all(en in adj[b] for en in ep_nodes)), None)
+                    lane = pick(net.name, self.spec.global_analog_lanes, ep_nodes)
                     if lane is None:
                         failed.append((net.name, "Digital net spans modules: no FPGA link between modules and "
                                        "no free global lane reaching all endpoints (use bridge pins P6-P8)"))
@@ -1102,11 +1375,7 @@ class AutoRouter:
                 continue
 
             if nclass == "MIXED_BRIDGE":
-                chosen = None
-                for b in self._bridge_search:
-                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
-                        chosen = b
-                        break
+                chosen = pick(net.name, self._bridge_search, ep_nodes)
                 if chosen is None:
                     failed.append((net.name, "No free BRIDGE line reaching all endpoints (check digital bridge pins)"))
                     continue
@@ -1139,11 +1408,7 @@ class AutoRouter:
                         )
                     )
                     continue
-                chosen = None
-                for b in self._hv_abus_lanes:
-                    if b not in used_buses and all(en in adj[b] for en in ep_nodes):
-                        chosen = b
-                        break
+                chosen = pick(net.name, self._hv_abus_lanes, ep_nodes)
                 if chosen is None:
                     failed.append((net.name, "HV_ABUS exhaustion (every ADG1414 HV_ABUS lane reaching these endpoints is occupied)"))
                     continue
@@ -1163,11 +1428,7 @@ class AutoRouter:
                 continue
 
             # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE, then (hierarchical) global lanes
-            chosen = None
-            for b in self._analog_search:
-                if b not in used_buses and all(en in adj[b] for en in ep_nodes):
-                    chosen = b
-                    break
+            chosen = pick(net.name, self._analog_search, ep_nodes)
             if chosen is None:
                 failed.append((net.name, "Analog bus exhaustion (all ABUS/BRIDGE lines occupied)"))
                 continue
@@ -1185,7 +1446,158 @@ class AutoRouter:
                     )
                 )
 
-        return RoutingResult(success=len(failed) == 0, allocations=allocations, failed_nets=failed)
+        if collect_allocations and self.stack_policy is not None:
+            net_by_name = {w[2].name: w[2] for w in valid_work}
+            allocations = self._stack_pass(allocations, net_by_name, used_buses, prev_stack, seated_tiles)
+        spare: Dict[str, int] = {}
+        if collect_allocations:
+            for b in self._all_lanes():
+                if b not in used_buses and not any(b in a.buses_allocated for a in allocations):
+                    t = self._tier(b)
+                    spare[t] = spare.get(t, 0) + 1
+        return RoutingResult(
+            success=len(failed) == 0,
+            allocations=allocations,
+            failed_nets=failed,
+            kept_nets=list(dict.fromkeys(kept)),
+            moved_nets=list(dict.fromkeys(moved)),
+            spare_lanes=spare,
+        )
+
+    def _is_dc_feed(self, alloc: RouteAllocation, seated_tiles: Optional[Dict[str, TileDef]]) -> bool:
+        """A net driven by a supply-like source: a rail, the DMM/SMU, or a tile supply pin.
+
+        A rail (ground return, supply) always qualifies: lane C on a rail is decoupling. A DMM or
+        supply-pin net does not when it also reaches an op-amp/ADC input or a scope: that node is a
+        loop or sense node (e.g. the SMU forcing current into a TIA virtual ground), and the extra
+        lane capacitance there costs phase margin.
+        """
+        nodes = self.base_graph.nodes
+        source = False
+        sense = False
+        for br in alloc.branches:
+            n = nodes[br.endpoint]
+            if n.get("kind") == "RAIL":
+                return True
+            if br.endpoint == "DMM_SMU":
+                source = True
+            elif br.endpoint.startswith("SCOPE"):
+                sense = True
+            elif n.get("kind") == "BAY_PIN" and seated_tiles:
+                tile = seated_tiles.get(str(n.get("bay_id")))
+                pdef = tile.pins.get(int(n.get("pin"))) if tile else None
+                if pdef is not None and pdef.role in ("PWR_POS", "PWR_NEG"):
+                    source = True
+                elif pdef is not None and pdef.role in ("ANALOG_IN", "CTRL_FB"):
+                    sense = True
+        return source and not sense
+
+    def _all_lanes(self) -> List[str]:
+        return list(dict.fromkeys(
+            list(self._analog_search) + list(self._hv_abus_lanes) + list(self.spec.od_buses)
+        ))
+
+    def _stack_candidates(self, alloc: RouteAllocation) -> List[str]:
+        """Lanes that may carry a parallel copy of ``alloc``: same tier as its own lane."""
+        primary = alloc.resource
+        tier = self._tier(primary)
+        if tier == "hv":
+            pool: Sequence[str] = self._hv_abus_lanes
+        elif tier == "od":
+            pool = self.spec.od_buses
+        elif tier == "power":
+            pool = POWER_BUSES
+        else:
+            pool = self._analog_search
+        return [b for b in pool if b != primary and self._tier(b) == tier]
+
+    def _stack_pass(
+        self,
+        allocations: List[RouteAllocation],
+        net_by_name: Dict[str, LogicalNet],
+        used_buses: Set[str],
+        prev_stack: Dict[str, List[str]],
+        seated_tiles: Optional[Dict[str, TileDef]] = None,
+    ) -> List[RouteAllocation]:
+        """Give nets parallel duplicate paths on lanes nothing else uses (Jumperless / VirtualWire).
+
+        Rounds: every net gets its 2nd path before any net gets a 3rd, rails first. Runs only
+        after every net has routed, so a spare lane can never be one another net needed.
+        """
+        policy = self.stack_policy
+        assert policy is not None
+        adj = self.base_graph._adj
+        taken: Set[str] = set(used_buses)
+        for a in allocations:
+            taken.update(a.buses_allocated)
+        extras: Dict[str, List[str]] = {}
+        targets: Dict[str, int] = {}
+        order: List[RouteAllocation] = []
+        for a in allocations:
+            if not a.buses_allocated or a.resource.startswith(("FPGA", "RAIL_")) or not a.branches:
+                continue
+            net = net_by_name.get(a.net_name)
+            if net is None:
+                continue
+            t = policy.target(a.resolved_class, net, dc_feed=self._is_dc_feed(a, seated_tiles))
+            if t > 1:
+                targets[a.net_name] = t
+                order.append(a)
+        if not order:
+            return allocations
+        order.sort(key=lambda a: -targets[a.net_name])
+        def gkind(b: str) -> str:
+            return "hv" if b.startswith("HV_ABUS") else ("od" if b.startswith("OD_BUS") else "analog")
+
+        free_global: Dict[str, int] = {}
+        for b in self._global_lanes:
+            if b not in taken and b in adj:
+                free_global[gkind(b)] = free_global.get(gkind(b), 0) + 1
+
+        for level in range(2, policy.max_paths + 1):
+            for a in order:
+                if targets[a.net_name] < level:
+                    continue
+                eps = [br.endpoint for br in a.branches]
+                cands = [b for b in self._stack_candidates(a)
+                         if b not in taken and all(en in adj[b] for en in eps)]
+                prev = [b for b in prev_stack.get(a.net_name, []) if b in cands]
+                cands = prev + [b for b in cands if b not in prev]
+                if self.calibration.has_lane_data:
+                    cands[len(prev):] = sorted(cands[len(prev):], key=lambda b: self.lane_r_ohm(b, eps))
+                chosen = None
+                for b in cands:
+                    if b in self._global_lanes:
+                        if free_global.get(gkind(b), 0) <= policy.reserve_global_lanes:
+                            continue
+                        free_global[gkind(b)] -= 1
+                    chosen = b
+                    break
+                if chosen is None:
+                    continue
+                taken.add(chosen)
+                extras.setdefault(a.net_name, []).append(chosen)
+
+        if not extras:
+            return allocations
+        out: List[RouteAllocation] = []
+        for a in allocations:
+            sb = extras.get(a.net_name)
+            if not sb:
+                out.append(a)
+                continue
+            eps = [br.endpoint for br in a.branches]
+            hub = a.branches[0].target_bus
+            out.append(self._build_allocation(
+                net_name=a.net_name,
+                resolved_class=a.resolved_class,
+                resource=a.resource,
+                buses_allocated=[b for b in a.buses_allocated if b not in sb],
+                hub=hub,
+                ep_nodes=eps,
+                stack_buses=sb,
+            ))
+        return out
 
 
 # ---------------------------------------------------------------------------

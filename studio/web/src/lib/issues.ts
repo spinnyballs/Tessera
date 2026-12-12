@@ -23,14 +23,17 @@ export type IssueActionId =
   | 'open_import'
   | 'route_all'
   | 'move_net_hv'
+  | 'stack_net'
   | 'show_erc'
   | 'undo'
 
 export interface IssueAction {
   id: IssueActionId
   label: string
-  /** e.g. the net for move_net_hv */
+  /** e.g. the net for move_net_hv / stack_net */
   arg?: string
+  /** stack_net: parallel paths to ask for */
+  paths?: number
 }
 
 export interface Issue {
@@ -129,6 +132,7 @@ export const ERC_HINTS: Record<string, ErcHint> = {
   ESTOP_LATCHED: { title: 'E-STOP is latched', hint: 'Inspect the board, then Clear E-STOP in the header.', action: 'clear_estop' },
   PROJECT_TILE_UNREGISTERED: { title: 'Project tile not registered', hint: 'Assemble the tile and register it in the Design tab before energizing.', action: 'open_design' },
   PROJECT_TILE_UNKNOWN: { title: 'Unknown project tile', hint: 'Register the tile in the Design tab, or seat the planned one.', action: 'open_design' },
+  FORCE_SENSE_SHARED: { title: 'Current and measurement share switches', hint: 'Give the current path and the measurement or reference separate paths that meet only at the pad: feed from the bay pad, stack the path, or use a Kelvin pair.' },
 }
 
 const ACTION_LABELS: Record<IssueActionId, string> = {
@@ -140,6 +144,7 @@ const ACTION_LABELS: Record<IssueActionId, string> = {
   open_import: 'Import a design',
   route_all: 'Route all',
   move_net_hv: 'Move to HV_ABUS',
+  stack_net: 'Stack on parallel paths',
   show_erc: 'Open ERC panel',
   undo: 'Undo last change',
 }
@@ -153,11 +158,15 @@ export function issueFromErc(e: ERCIssue): Issue {
   if (h?.action === 'move_net_hv') {
     if (e.net_name) actions.push({ id: 'move_net_hv', label: `Move ${e.net_name} to HV_ABUS`, arg: e.net_name })
   } else if (h?.action) actions.push({ id: h.action, label: ACTION_LABELS[h.action] })
+  for (const o of e.fix?.options ?? []) {
+    if (o.action?.id === 'stack_net')
+      actions.push({ id: 'stack_net', label: `Stack ${o.action.arg} on ${o.action.paths} paths`, arg: o.action.arg, paths: o.action.paths })
+  }
   return {
     code: e.code,
     title: h?.title ?? e.code.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()),
     message: e.message,
-    hint: h?.hint,
+    hint: e.hint ?? h?.hint,
     refs,
     actions,
     blocking: false,

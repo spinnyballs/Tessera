@@ -111,6 +111,8 @@ export interface LogicalNetItem {
   est_current_ma: number
   max_voltage_v: number
   min_voltage_v: number
+  /** Parallel fabric paths wanted (1 = never stack); null/absent = the stacking policy decides. */
+  stack?: number | null
 }
 
 export interface RouteBranch {
@@ -124,6 +126,10 @@ export interface RouteBranch {
   c_switch_pf: number
   c_off_pf: number
   c_load_pf: number
+  /** Parallel fabric paths from this endpoint; r_ohm already includes them. */
+  paths?: number
+  /** Branch R with one path only. */
+  r_single_ohm?: number
 }
 
 export interface RouteAllocation {
@@ -138,6 +144,11 @@ export interface RouteAllocation {
   t_pd_ns: number
   l_series_nh: number
   branches: RouteBranch[]
+  /** Spare lanes stacked in parallel with `resource` (path stacking). */
+  stack_buses?: string[]
+  paths?: number
+  /** Worst-case R with one path only (what stacking saved). */
+  r_series_single_ohm?: number
 }
 
 export interface RoutingSnapshot {
@@ -145,6 +156,34 @@ export interface RoutingSnapshot {
   allocations: RouteAllocation[]
   failed_nets: string[]
   bus_utilization: Record<string, number>
+  /** Sticky re-route: nets that had to leave their previous lane. */
+  moved_nets?: string[]
+  /** Lanes left free after routing and stacking, by tier. */
+  spare_lanes?: Record<string, number>
+}
+
+/** One way to fix a force/sense finding (FORCE_SENSE_SHARED). */
+export interface ForceSenseOption {
+  id: 'rail_pad' | 'gnd_pad' | 'stack' | 'kelvin' | 'move_meter'
+  label: string
+  detail: string
+  error_mv_after: number | null
+  /** Needs a hardware change (Kelvin taps, #13); not something Studio can do now. */
+  hardware?: boolean
+  action?: { id: 'stack_net'; arg: string; paths: number }
+}
+
+export interface ForceSenseFix {
+  kind: 'force_sense'
+  force: string
+  taps: string[]
+  current_ma: number
+  shared_r_ohm: number
+  error_mv: number
+  error_pct: number | null
+  paths: number
+  pad: string | null
+  options: ForceSenseOption[]
 }
 
 export interface ERCIssue {
@@ -153,6 +192,47 @@ export interface ERCIssue {
   message: string
   bay_id: string | null
   net_name: string | null
+  /** Finding-specific suggested fix (overrides the generic hint for the code). */
+  hint?: string | null
+  fix?: ForceSenseFix | null
+}
+
+/** Per-board fabric calibration in use (virtual_bench/calibration.py). */
+export interface CalibrationSummary {
+  profile_id: string
+  board_serial: string
+  revision: string
+  source: 'datasheet' | 'measured' | string
+  measured_at: string | null
+  switches: number
+  lanes: number
+  hops: number
+  load_error?: string | null
+}
+
+export interface CalibrationTable {
+  format?: string
+  version?: number
+  profile_id: string
+  board_serial?: string
+  revision?: string
+  source?: string
+  measured_at?: string | null
+  notes?: string
+  switch_r_on?: Record<string, number>
+  lane_r_on?: Record<string, number>
+  hop_r_on?: Record<string, number>
+}
+
+export type StackPreset = 'off' | 'dc' | 'all' | 'custom'
+
+export interface StackPolicyInfo {
+  preset: StackPreset
+  enabled: boolean
+  per_class: Record<string, number>
+  dc_feed_paths: number
+  max_paths: number
+  reserve_global_lanes: number
 }
 
 export interface ERCReport {
@@ -260,6 +340,10 @@ export interface BoardStateSnapshot {
   routing: RoutingSnapshot | null
   erc: ERCReport
   supply?: SupplyState
+  /** Fabric calibration the router and twin use (absent from older daemons). */
+  calibration?: CalibrationSummary
+  /** Parallel-path stacking policy (absent from older daemons). */
+  stack_policy?: StackPolicyInfo
   telemetry: Record<string, BayTelemetry>
   recent_events: EventRecord[]
   /** Undo/redo history (absent from daemons older than the history feature). */

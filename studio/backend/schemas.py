@@ -36,6 +36,30 @@ class ConnectNetRequest(BaseModel):
     est_current_ma: float = Field(default=1.0, ge=0.0)
     max_voltage_v: float = Field(default=3.3)
     min_voltage_v: float = Field(default=0.0)
+    #: Parallel fabric paths for this net (1 = never stack). Left out: keep the net's current
+    #: setting when editing, else the router's per-class default.
+    stack: Optional[int] = Field(default=None, ge=1, le=4)
+
+
+class NetStackRequest(BaseModel):
+    #: Parallel paths (1-4); null = back to the stacking policy's default for the net.
+    paths: Optional[int] = Field(default=None, ge=1, le=4)
+
+
+class StackPolicyRequest(BaseModel):
+    """Parallel-path stacking (router.StackPolicy). Any field left out keeps its value."""
+
+    preset: Optional[str] = Field(default=None, description="off | dc | all")
+    per_class: Optional[Dict[str, int]] = None
+    dc_feed_paths: Optional[int] = Field(default=None, ge=1, le=4)
+    max_paths: Optional[int] = Field(default=None, ge=1, le=4)
+    reserve_global_lanes: Optional[int] = Field(default=None, ge=0, le=64)
+
+
+class CalibrationRequest(BaseModel):
+    """A per-board calibration table (virtual_bench/calibration.py format)."""
+
+    table: Dict[str, Any]
 
 
 class BoardProfileRequest(BaseModel):
@@ -110,6 +134,9 @@ class ERCIssueModel(BaseModel):
     message: str
     bay_id: Optional[str] = None
     net_name: Optional[str] = None
+    #: Finding-specific suggested fix, and machine-readable fix options (FORCE_SENSE_SHARED)
+    hint: Optional[str] = None
+    fix: Optional[Dict[str, Any]] = None
 
 
 class ERCReportModel(BaseModel):
@@ -123,6 +150,10 @@ class RoutingSnapshotModel(BaseModel):
     allocations: List[Dict[str, Any]] = Field(default_factory=list)
     failed_nets: List[str] = Field(default_factory=list)
     bus_utilization: Dict[str, int] = Field(default_factory=dict)
+    #: Sticky re-route: nets that had to leave their previous lane
+    moved_nets: List[str] = Field(default_factory=list)
+    #: Lanes left free after routing and stacking, by tier (local / bridge / global / hv / od)
+    spare_lanes: Dict[str, int] = Field(default_factory=dict)
 
 
 class BoardStateSnapshot(BaseModel):
@@ -147,6 +178,10 @@ class BoardStateSnapshot(BaseModel):
     routing: Optional[RoutingSnapshotModel] = None
     erc: ERCReportModel
     supply: Dict[str, Any] = Field(default_factory=dict)
+    #: Per-board fabric calibration in use (summary; GET /api/calibration has the table)
+    calibration: Dict[str, Any] = Field(default_factory=dict)
+    #: Parallel-path stacking policy (router.StackPolicy)
+    stack_policy: Dict[str, Any] = Field(default_factory=dict)
     telemetry: Dict[str, Any] = Field(default_factory=dict)
     recent_events: List[EventRecord] = Field(default_factory=list)
     #: Undo/redo: newest-first labels, counts, and why the next undo/redo is blocked (history.py)

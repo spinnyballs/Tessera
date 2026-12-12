@@ -14,6 +14,7 @@ import stateEstop from './fixtures/state-estop.json'
 import designImported from './fixtures/design-imported.json'
 import designPartitioned from './fixtures/design-partitioned.json'
 import designMismatch from './fixtures/design-mismatch.json'
+import stateForceSense from './fixtures/state-force-sense.json'
 
 const copy = <T>(v: unknown): T => structuredClone(v) as T
 
@@ -26,6 +27,8 @@ export const fx = {
   ercFault: () => copy<BoardStateSnapshot>(stateErcFault),
   /** `opamp_feedback_lab` preset: routed, ERC clean, ready to energize. */
   ready: () => copy<BoardStateSnapshot>(stateReady),
+  /** DMM/SMU feeding two PT-S4 reference legs over the matrix: V3V3 on 2 paths, FORCE_SENSE_SHARED warning. */
+  forceSense: () => copy<BoardStateSnapshot>(stateForceSense),
   /** Same bench, rails live. */
   energized: () => copy<BoardStateSnapshot>(stateEnergized),
   /** Same bench after an E-STOP. */

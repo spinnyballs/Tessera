@@ -16,6 +16,7 @@ from __future__ import annotations
 import argparse
 import json
 import sys
+import tempfile
 from pathlib import Path
 from typing import Any, Dict
 
@@ -34,7 +35,9 @@ DUAL_FAN = REPO / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
 
 def _client() -> TestClient:
     app = create_app(
-        SimulatedBackend(load_default_preset=False, board_profile="tessera-24"),
+        # a fresh calibration store: fixtures never pick up a developer's measured board
+        SimulatedBackend(load_default_preset=False, board_profile="tessera-24",
+                         calibration_dir=Path(tempfile.mkdtemp(prefix="tessera-cal-"))),
         serve_static=False,
         security=SecurityConfig.from_env(allowed_origins=None, allowed_hosts=None, api_token=""),
     )
@@ -70,6 +73,14 @@ def capture() -> Dict[str, Any]:
     _ok(c.post("/api/estop", json={"reason": "operator_estop"}))
     out["state-estop"] = _state(c)
     _ok(c.post("/api/estop/clear"))
+    _ok(c.post("/api/reset"))
+    # A reference divider fed by the DMM/SMU over the matrix (the PR 80 shape): stacked on two
+    # paths by the default policy, and flagged FORCE_SENSE_SHARED with its fix options.
+    for bay in ("A1", "A2"):
+        _ok(c.post("/api/tiles", json={"bay_id": bay, "part_id": "PT_S4"}))
+    _ok(c.post("/api/nets", json={"name": "V3V3", "endpoints": [["DMM_SMU", "OUT"], ["A1", 7], ["A2", 7]],
+                                  "max_voltage_v": 3.3}))
+    out["state-force-sense"] = _state(c)
     _ok(c.post("/api/reset"))
 
     # Import pipeline on the dual-fan reference design (ADR-002) with ADR-003 project tiles.

@@ -42,6 +42,13 @@ class ERCError:
     message: str
     bay_id: Optional[str] = None
     net_name: Optional[str] = None
+    #: Finding-specific suggested fix (Studio shows it instead of the generic hint for the code).
+    hint: Optional[str] = None
+    #: Machine-readable fix options, e.g. the force/sense rule's ``{"kind": "force_sense", ...}``.
+    fix: Optional[dict] = None
+
+    def to_dict(self) -> dict:
+        return dict(self.__dict__)
 
 
 @dataclass
@@ -92,6 +99,209 @@ def _compute_kcl_current_ma(
     return max(net_est_ma, pin_ma)
 
 
+# ----------------------------------------------------------------------
+# Force / sense separation (docs/research/similar-projects.md top lesson 1)
+# ----------------------------------------------------------------------
+
+#: Report a shared path only when it moves the node by at least this much ...
+FORCE_SENSE_MIN_MV = 1.0
+#: ... and (for a node away from 0 V) by at least this fraction of the node voltage.
+FORCE_SENSE_MIN_FRAC = 0.001
+#: Tile supply pins that act as a DC source on a net.
+_DC_SOURCE_ROLES = frozenset({"PWR_POS", "PWR_NEG"})
+#: Pins that read the node without drawing current (meters, ADC/comparator/op-amp inputs).
+_METER_ROLES = frozenset({"ANALOG_IN", "CTRL_FB"})
+
+
+def _is_passive_tile(tile: TileDef) -> bool:
+    return tile.tile_type == "1U-Passive"
+
+
+def check_force_sense(
+    net: "LogicalNet",
+    parsed_eps: List[ParsedEndpoint],
+    route: "RouteAllocation",
+    board_state: BoardState,
+    current_ma: float,
+    v_min: float,
+    v_max: float,
+) -> Optional[dict]:
+    """Does a current-carrying (force) path share switch hops with a measurement or reference?
+
+    The fabric is a star: every endpoint reaches the lane through its own crosspoint(s). A source
+    that holds its voltage at its own terminal (a rail, the DMM/SMU, an AWG, a tile supply pin)
+    pushes the net current through its own hops, so every other point on the net sits
+    ``I x R`` away from it. That is harmless for a logic level, and wrong for
+
+    * a reference leg: a passive (divider/filter) position fed from a DC source; its own hops
+      carry the current too (the dual-fan INA reference, PR 80: 3.3 V through ~130 ohm read 1 % low),
+    * a meter: a scope or an ADC/op-amp input reading a node that also feeds another load
+      (PSoC AN58827: an IDAC and the ADC sharing ~78 ohm of switches gave a 35 degC error).
+
+    AC sources (AWG) count only against meters: an AWG feeding a passive is a signal path the twin
+    already simulates. Returns ``None`` or ``{"message", "hint", "fix"}``.
+    """
+    if not route.branches or route.resource.startswith("FPGA"):
+        return None
+    tiles = board_state.seated_tiles
+    r_of = {b.endpoint: b for b in route.branches}
+
+    forces: List[Tuple[str, str, bool]] = []  # (node, label, dc)
+    meters: List[Tuple[str, str]] = []
+    others: List[str] = []  # loads that are neither a source, a meter nor a passive leg
+    ground_force = False
+    legs: List[Tuple[str, str, Optional[str]]] = []  # (node, label, bay)
+    force_tiles: Set[str] = set()
+    for pe in parsed_eps:
+        node = pe.node_id
+        if pe.kind == "RAIL" and pe.rail_name:
+            forces.append((node, f"rail {pe.rail_name}", True))
+            ground_force = ground_force or pe.rail_name in GROUND_RAILS
+        elif pe.kind == "INST" and pe.inst_name:
+            if pe.inst_name == "DMM_SMU":
+                forces.append((node, "DMM/SMU", True))
+            elif pe.inst_name.startswith("AWG"):
+                forces.append((node, pe.inst_name, False))
+            elif pe.inst_name.startswith("SCOPE"):
+                meters.append((node, pe.inst_name))
+        elif pe.kind == "RC_BANK":
+            legs.append((node, f"RC bank {node}", None))
+        elif pe.kind == "BAY_PIN" and pe.bay_id and pe.pin_num is not None:
+            tile = tiles.get(pe.bay_id)
+            pdef = tile.pins.get(pe.pin_num) if tile else None
+            if tile is None or pdef is None:
+                continue
+            label = f"{pe.bay_id}.P{pe.pin_num} ({tile.part_id} {pdef.name})"
+            if pdef.role in _DC_SOURCE_ROLES:
+                forces.append((node, label, True))
+                force_tiles.add(pe.bay_id)
+            elif _is_passive_tile(tile):
+                legs.append((node, label, pe.bay_id))
+            elif pdef.role in _METER_ROLES:
+                meters.append((node, label))
+            else:
+                others.append(node)
+    forces = [f for f in forces if f[0] in r_of]
+    if not forces:
+        return None
+    dc = any(f[2] for f in forces)
+    meters = [m for m in meters if m[0] in r_of and m[0].split(".")[0] not in force_tiles]
+    legs = [l for l in legs if l[0] in r_of]
+    pin_meters = [m for m in meters if not m[0].startswith("SCOPE")]
+    if pin_meters and legs:
+        # A passive leg next to an op-amp/ADC input is a loop or filter node (e.g. a TIA virtual
+        # ground fed by the SMU as a current source): the loop sets that node, and series R inside
+        # a loop is the loop-local rule's business (ADR-003), not force/sense.
+        return None
+    if meters:
+        # a meter reads the lane, so it sees the source's drop whenever something draws current
+        loads = [o for o in others if o in r_of] + [l[0] for l in legs]
+        if not loads:
+            return None  # only meters besides the source: no current through the shared hop
+        legs = []
+    elif not dc or not legs:
+        return None
+
+    # The source with the lowest-R path is the one that sets the node.
+    f_node, f_label, f_dc = min(forces, key=lambda f: r_of[f[0]].r_ohm)
+    r_force = r_of[f_node].r_ohm
+    r_leg = max((r_of[l[0]].r_ohm for l in legs), default=0.0)
+    r_shared = r_force + r_leg
+    err_mv = current_ma * r_shared
+    v_ref = 0.0 if ground_force else (v_max if abs(v_max) >= abs(v_min) else v_min)
+    frac = err_mv / 1000.0 / abs(v_ref) if abs(v_ref) > 0.05 else None
+    if err_mv < FORCE_SENSE_MIN_MV or (frac is not None and frac < FORCE_SENSE_MIN_FRAC):
+        return None
+
+    paths = r_of[f_node].paths
+    taps = [l[1] for l in legs] + [m[1] for m in meters]
+    what = "reference leg" if legs else "measurement"
+    pct = f" ({frac * 100:.2f} % of {v_ref:g} V)" if frac is not None else ""
+    msg = (
+        f"Net '{net.name}': force and sense share switch hops. {f_label} drives an estimated {current_ma:g} mA through "
+        f"{r_shared:.0f} ohm of crosspoints{' (' + str(paths) + ' parallel paths)' if paths > 1 else ''} that "
+        f"the {what} {', '.join(taps)} also sits behind, so it sees about {err_mv:.1f} mV{pct} of drop."
+    )
+
+    options: List[dict] = []
+    zone_pad = None
+    leg_bays = sorted({l[2] for l in legs if l[2]})
+    if legs and f_dc and ground_force:
+        zone_pad = "GND"
+        where = f"{'/'.join(leg_bays)}'s GND pad" if leg_bays else "an analog bay's GND pad"
+        options.append({
+            "id": "gnd_pad",
+            "label": "Return the legs on a bay GND pad",
+            "detail": (f"Move the grounded parts onto a passive tile whose positions return on {where} (PT-G4, or a "
+                       "PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never "
+                       "crosses the matrix."),
+            "error_mv_after": 0.0,
+        })
+    elif legs and f_dc and leg_bays and all(board_state.spec.bays[b].zone == "ANALOG" for b in leg_bays):
+        if True:
+            lo, hi = ZONE_VOLTAGE_LIMITS["ANALOG"]
+            if lo <= v_ref <= hi:
+                zone_pad = "VPOS" if v_ref > 0 else "VNEG"
+                options.append({
+                    "id": "rail_pad",
+                    "label": f"Feed it from the bay {zone_pad} pad",
+                    "detail": (f"Set {'/'.join(leg_bays)} {zone_pad} to {v_ref:g} V and jumper the divider's top "
+                               f"resistor to that pad (PT-S4 rail jumper, as the placer does since PR 80). The "
+                               "feed current then never crosses the matrix."),
+                    "error_mv_after": 0.0,
+                })
+    if any(r_of[l[0]].r_ohm > 1.0 for l in legs) or r_force > 1.0:
+        want = 3 if paths < 3 else None
+        if want:
+            r_one_f = r_of[f_node].r_single_ohm or r_force
+            r_one_l = max((r_of[l[0]].r_single_ohm or r_of[l[0]].r_ohm for l in legs), default=0.0)
+            after = current_ma * (r_one_f + r_one_l) / want
+            options.append({
+                "id": "stack",
+                "label": f"Stack {net.name} on {want} parallel paths",
+                "detail": (f"Close {want - paths} more crosspoint(s) per pin on spare lanes: about "
+                           f"{after:.1f} mV instead of {err_mv:.1f} mV, if the fabric has {want - 1} spare lanes."),
+                "error_mv_after": round(after, 3),
+                "action": {"id": "stack_net", "arg": net.name, "paths": want},
+            })
+    if f_dc and not ground_force and (f_node == "DMM_SMU" or f_node in board_state.spec.power_rails):
+        options.append({
+            "id": "kelvin",
+            "label": "Sense at the load (Kelvin pair)",
+            "detail": ("Run the source's sense lead to the load pad on its own lane so the drop is regulated out. "
+                       "Rev-1 instrument taps are force-only; Kelvin taps are a hardware item for #13."),
+            "error_mv_after": 0.0,
+            "hardware": True,
+        })
+    if meters and not legs:
+        options.append({
+            "id": "move_meter",
+            "label": "Measure where it matters",
+            "detail": ("Put the meter on the load's own pin (a separate net through a buffer, or the bay's "
+                       "telemetry) instead of the shared lane, or stack the source path to shrink the drop."),
+            "error_mv_after": None,
+        })
+
+    best = next((o for o in options if not o.get("hardware")), options[0] if options else None)
+    hint = best["detail"] if best else "Give the current and the measurement separate paths that meet only at the pad."
+    return {
+        "message": msg,
+        "hint": hint,
+        "fix": {
+            "kind": "force_sense",
+            "force": f_label,
+            "taps": taps,
+            "current_ma": round(current_ma, 4),
+            "shared_r_ohm": round(r_shared, 3),
+            "error_mv": round(err_mv, 3),
+            "error_pct": None if frac is None else round(frac * 100, 4),
+            "paths": paths,
+            "pad": zone_pad,
+            "options": options,
+        },
+    }
+
+
 def run_erc(board_state: BoardState) -> ERCReport:
     """Run deterministic safety & electrical checks before energizing hardware."""
     errors: List[ERCError] = []
@@ -116,11 +326,13 @@ def run_erc(board_state: BoardState) -> ERCReport:
         bay_id: Optional[str] = None,
         net_name: Optional[str] = None,
         dedup_key: str = "",
+        hint: Optional[str] = None,
+        fix: Optional[dict] = None,
     ) -> None:
         key = ("WARNING", code, bay_id, net_name, dedup_key)
         if key not in seen_faults:
             seen_faults.add(key)
-            warnings.append(ERCError(code, "WARNING", message, bay_id=bay_id, net_name=net_name))
+            warnings.append(ERCError(code, "WARNING", message, bay_id=bay_id, net_name=net_name, hint=hint, fix=fix))
 
     spec = board_state.spec
 
@@ -738,6 +950,15 @@ def run_erc(board_state: BoardState) -> ERCReport:
                                 net_name=net.name,
                                 dedup_key=sw_name,
                             )
+
+                fs = check_force_sense(
+                    net, parsed_eps, route, board_state, eff_current_ma, eff_min_v, eff_max_v
+                )
+                if fs is not None:
+                    add_warning(
+                        "FORCE_SENSE_SHARED", fs["message"], net_name=net.name, dedup_key="FS",
+                        hint=fs["hint"], fix=fs["fix"],
+                    )
 
                 uses_fpga = "FPGA_IO_BUFFER" in switches_to_check
                 if uses_fpga and strict_open_drain_pins:

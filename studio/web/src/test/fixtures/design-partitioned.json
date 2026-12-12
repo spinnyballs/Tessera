@@ -4922,7 +4922,39 @@
     "erc": {
      "errors": [],
      "passed": true,
-     "warnings": []
+     "warnings": [
+      {
+       "bay_id": null,
+       "code": "FORCE_SENSE_SHARED",
+       "fix": {
+        "current_ma": 1.0,
+        "error_mv": 43.333,
+        "error_pct": null,
+        "force": "rail GND",
+        "kind": "force_sense",
+        "options": [
+         {
+          "detail": "Move the grounded parts onto a passive tile whose positions return on an analog bay's GND pad (PT-G4, or a PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never crosses the matrix.",
+          "error_mv_after": 0.0,
+          "id": "gnd_pad",
+          "label": "Return the legs on a bay GND pad"
+         }
+        ],
+        "pad": "GND",
+        "paths": 3,
+        "shared_r_ohm": 43.333,
+        "taps": [
+         "RC bank RC0.T2",
+         "RC bank RC1.T2",
+         "RC bank RC2.T2"
+        ]
+       },
+       "hint": "Move the grounded parts onto a passive tile whose positions return on an analog bay's GND pad (PT-G4, or a PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never crosses the matrix.",
+       "message": "Net 'GND_RETURN': force and sense share switch hops. rail GND drives an estimated 1 mA through 43 ohm of crosspoints (3 parallel paths) that the reference leg RC bank RC0.T2, RC bank RC1.T2, RC bank RC2.T2 also sits behind, so it sees about 43.3 mV of drop.",
+       "net_name": "GND_RETURN",
+       "severity": "WARNING"
+      }
+     ]
     },
     "fits": true,
     "index": 2,

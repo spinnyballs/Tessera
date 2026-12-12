@@ -30,11 +30,24 @@
   }
  },
  "board_profile": "tessera-24",
+ "calibration": {
+  "board_serial": "datasheet",
+  "hops": 0,
+  "lanes": 0,
+  "load_error": null,
+  "measured_at": null,
+  "profile_id": "tessera-24",
+  "revision": "",
+  "source": "datasheet",
+  "switches": 0
+ },
  "erc": {
   "errors": [
    {
     "bay_id": "D1",
     "code": "ZONE_VOLTAGE_LIMIT",
+    "fix": null,
+    "hint": null,
     "message": "Bay 'D1' (DIGITAL zone) rail VDD_DIG=12.00V exceeds zone limit [-0.3V, 3.6V].",
     "net_name": null,
     "severity": "ERROR"
@@ -42,6 +55,8 @@
    {
     "bay_id": "D1",
     "code": "OVERVOLTAGE_RAIL",
+    "fix": null,
+    "hint": null,
     "message": "Bay 'D1' rail VDD_DIG=12.00V exceeds seated tile 'BME280_I2C' max supply 3.60V!",
     "net_name": null,
     "severity": "ERROR"
@@ -49,6 +64,8 @@
    {
     "bay_id": "D0",
     "code": "PIN_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P1 (SDA) rating [-0.30V, 3.60V].",
     "net_name": "I2C_SDA",
     "severity": "ERROR"
@@ -56,6 +73,8 @@
    {
     "bay_id": "D0",
     "code": "PIN_ESD_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SDA' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P1 (SDA) at VDD=3.30V.",
     "net_name": "I2C_SDA",
     "severity": "ERROR"
@@ -63,6 +82,8 @@
    {
     "bay_id": "D1",
     "code": "PIN_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SDA' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P1 (SDA) rating [-0.30V, 3.60V].",
     "net_name": "I2C_SDA",
     "severity": "ERROR"
@@ -70,6 +91,8 @@
    {
     "bay_id": null,
     "code": "SWITCH_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SDA' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
     "net_name": "I2C_SDA",
     "severity": "ERROR"
@@ -77,6 +100,8 @@
    {
     "bay_id": "D0",
     "code": "PIN_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'RP2040_XIAO' D0.P2 (SCL) rating [-0.30V, 3.60V].",
     "net_name": "I2C_SCL",
     "severity": "ERROR"
@@ -84,6 +109,8 @@
    {
     "bay_id": "D0",
     "code": "PIN_ESD_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SCL' swing [0.00V, 12.00V] exceeds active ESD clamp rating [-0.30V, 3.60V] of 'RP2040_XIAO' D0.P2 (SCL) at VDD=3.30V.",
     "net_name": "I2C_SCL",
     "severity": "ERROR"
@@ -91,6 +118,8 @@
    {
     "bay_id": "D1",
     "code": "PIN_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SCL' effective swing [0.00V, 12.00V] exceeds 'BME280_I2C' D1.P2 (SCL) rating [-0.30V, 3.60V].",
     "net_name": "I2C_SCL",
     "severity": "ERROR"
@@ -98,6 +127,8 @@
    {
     "bay_id": null,
     "code": "SWITCH_OVERVOLTAGE",
+    "fix": null,
+    "hint": null,
     "message": "Net 'I2C_SCL' effective voltage [0.00V, 12.00V] exceeds 'CB3Q_FET_BUS' rating [0.0V, 5.0V].",
     "net_name": "I2C_SCL",
     "severity": "ERROR"
@@ -118,7 +149,7 @@
   "redo_count": 0,
   "undo": [
    {
-    "at": "2026-12-12T00:18:35+00:00",
+    "at": "2026-12-12T02:00:44+00:00",
     "domains": [
      "board"
     ],
@@ -145,7 +176,8 @@
    "max_voltage_v": 3.3,
    "min_voltage_v": 0.0,
    "name": "I2C_SDA",
-   "net_class": "AUTO"
+   "net_class": "AUTO",
+   "stack": null
   },
   {
    "endpoints": [
@@ -162,7 +194,8 @@
    "max_voltage_v": 3.3,
    "min_voltage_v": 0.0,
    "name": "I2C_SCL",
-   "net_class": "AUTO"
+   "net_class": "AUTO",
+   "stack": null
   },
   {
    "endpoints": [
@@ -179,7 +212,8 @@
    "max_voltage_v": 3.3,
    "min_voltage_v": 0.0,
    "name": "AMP_IN",
-   "net_class": "AUTO"
+   "net_class": "AUTO",
+   "stack": null
   },
   {
    "endpoints": [
@@ -200,7 +234,8 @@
    "max_voltage_v": 10.0,
    "min_voltage_v": -10.0,
    "name": "AMP_OUT",
-   "net_class": "AUTO"
+   "net_class": "AUTO",
+   "stack": null
   },
   {
    "endpoints": [
@@ -221,7 +256,8 @@
    "max_voltage_v": 5.0,
    "min_voltage_v": -5.0,
    "name": "AMP_SUM",
-   "net_class": "AUTO"
+   "net_class": "AUTO",
+   "stack": null
   }
  ],
  "pin_labels": {},
@@ -236,7 +272,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-12T00:18:35.923+00:00"
+   "timestamp": "2026-12-12T02:00:44.833+00:00"
   },
   {
    "data": {
@@ -247,7 +283,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-12T00:18:35.969+00:00"
+   "timestamp": "2026-12-12T02:00:44.869+00:00"
   }
  ],
  "routing": {
@@ -261,7 +297,9 @@
       "c_switch_pf": 7.5,
       "endpoint": "D0.P1",
       "l_nh": 4.3,
+      "paths": 1,
       "r_ohm": 5.03,
+      "r_single_ohm": 5.03,
       "switches": [
        "POGO_CONTACT",
        "CB3Q_FET_BUS"
@@ -276,7 +314,9 @@
       "c_switch_pf": 7.5,
       "endpoint": "D1.P1",
       "l_nh": 4.3,
+      "paths": 1,
       "r_ohm": 5.03,
+      "r_single_ohm": 5.03,
       "switches": [
        "POGO_CONTACT",
        "CB3Q_FET_BUS"
@@ -302,9 +342,12 @@
     ],
     "l_series_nh": 8.6,
     "net_name": "I2C_SDA",
+    "paths": 1,
     "r_series_ohm": 10.06,
+    "r_series_single_ohm": 10.06,
     "resolved_class": "OPEN_DRAIN",
     "resource": "OD_BUS0",
+    "stack_buses": [],
     "switches_used": [
      "POGO_CONTACT",
      "CB3Q_FET_BUS"
@@ -320,7 +363,9 @@
       "c_switch_pf": 7.5,
       "endpoint": "D0.P2",
       "l_nh": 4.3,
+      "paths": 1,
       "r_ohm": 5.03,
+      "r_single_ohm": 5.03,
       "switches": [
        "POGO_CONTACT",
        "CB3Q_FET_BUS"
@@ -335,7 +380,9 @@
       "c_switch_pf": 7.5,
       "endpoint": "D1.P2",
       "l_nh": 4.3,
+      "paths": 1,
       "r_ohm": 5.03,
+      "r_single_ohm": 5.03,
       "switches": [
        "POGO_CONTACT",
        "CB3Q_FET_BUS"
@@ -361,9 +408,12 @@
     ],
     "l_series_nh": 8.6,
     "net_name": "I2C_SCL",
+    "paths": 1,
     "r_series_ohm": 10.06,
+    "r_series_single_ohm": 10.06,
     "resolved_class": "OPEN_DRAIN",
     "resource": "OD_BUS1",
+    "stack_buses": [],
     "switches_used": [
      "POGO_CONTACT",
      "CB3Q_FET_BUS"
@@ -379,7 +429,9 @@
       "c_switch_pf": 23.5,
       "endpoint": "D0.P8",
       "l_nh": 5.5,
+      "paths": 1,
       "r_ohm": 65.03,
+      "r_single_ohm": 65.03,
       "switches": [
        "POGO_CONTACT",
        "CH446Q_PASS"
@@ -394,7 +446,9 @@
       "c_switch_pf": 23.5,
       "endpoint": "A0.P3",
       "l_nh": 5.5,
+      "paths": 1,
       "r_ohm": 65.03,
+      "r_single_ohm": 65.03,
       "switches": [
        "POGO_CONTACT",
        "CH446Q_PASS"
@@ -420,9 +474,12 @@
     ],
     "l_series_nh": 11.0,
     "net_name": "AMP_IN",
+    "paths": 1,
     "r_series_ohm": 130.06,
+    "r_series_single_ohm": 130.06,
     "resolved_class": "MIXED_BRIDGE",
     "resource": "BRIDGE0",
+    "stack_buses": [],
     "switches_used": [
      "POGO_CONTACT",
      "CH446Q_PASS"
@@ -438,7 +495,9 @@
       "c_switch_pf": 33.5,
       "endpoint": "A0.P6",
       "l_nh": 4.5,
+      "paths": 1,
       "r_ohm": 9.53,
+      "r_single_ohm": 9.53,
       "switches": [
        "POGO_CONTACT",
        "ADG1414_HV"
@@ -453,7 +512,9 @@
       "c_switch_pf": 33.5,
       "endpoint": "A1.P1",
       "l_nh": 4.5,
+      "paths": 1,
       "r_ohm": 9.53,
+      "r_single_ohm": 9.53,
       "switches": [
        "POGO_CONTACT",
        "ADG1414_HV"
@@ -468,7 +529,9 @@
       "c_switch_pf": 32.0,
       "endpoint": "SCOPE_CH1",
       "l_nh": 2.0,
+      "paths": 1,
       "r_ohm": 9.5,
+      "r_single_ohm": 9.5,
       "switches": [
        "ADG1414_HV"
       ],
@@ -497,9 +560,12 @@
     ],
     "l_series_nh": 9.0,
     "net_name": "AMP_OUT",
+    "paths": 1,
     "r_series_ohm": 19.06,
+    "r_series_single_ohm": 19.06,
     "resolved_class": "HV_ANALOG",
     "resource": "HV_ABUS0",
+    "stack_buses": [],
     "switches_used": [
      "POGO_CONTACT",
      "ADG1414_HV"
@@ -515,7 +581,9 @@
       "c_switch_pf": 23.5,
       "endpoint": "A0.P2",
       "l_nh": 5.5,
+      "paths": 1,
       "r_ohm": 65.03,
+      "r_single_ohm": 65.03,
       "switches": [
        "POGO_CONTACT",
        "CH446Q_PASS"
@@ -530,7 +598,9 @@
       "c_switch_pf": 23.5,
       "endpoint": "A1.P2",
       "l_nh": 5.5,
+      "paths": 1,
       "r_ohm": 65.03,
+      "r_single_ohm": 65.03,
       "switches": [
        "POGO_CONTACT",
        "CH446Q_PASS"
@@ -545,7 +615,9 @@
       "c_switch_pf": 23.5,
       "endpoint": "A1.P3",
       "l_nh": 5.5,
+      "paths": 1,
       "r_ohm": 65.03,
+      "r_single_ohm": 65.03,
       "switches": [
        "POGO_CONTACT",
        "CH446Q_PASS"
@@ -575,9 +647,12 @@
     ],
     "l_series_nh": 11.0,
     "net_name": "AMP_SUM",
+    "paths": 1,
     "r_series_ohm": 130.06,
+    "r_series_single_ohm": 130.06,
     "resolved_class": "ANALOG_SIGNAL",
     "resource": "ABUS0",
+    "stack_buses": [],
     "switches_used": [
      "POGO_CONTACT",
      "CH446Q_PASS"
@@ -592,6 +667,13 @@
    "OD_BUS": 2
   },
   "failed_nets": [],
+  "moved_nets": [],
+  "spare_lanes": {
+   "bridge": 11,
+   "hv": 5,
+   "local": 35,
+   "od": 4
+  },
   "success": true
  },
  "seated_tiles": {
@@ -1121,6 +1203,22 @@
  "sim_active_job": null,
  "sim_busy": false,
  "sim_job": null,
+ "stack_policy": {
+  "dc_feed_paths": 2,
+  "enabled": true,
+  "max_paths": 3,
+  "per_class": {
+   "ANALOG_SIGNAL": 1,
+   "DIGITAL_PUSH_PULL": 1,
+   "HV_ANALOG": 1,
+   "MIXED_BRIDGE": 1,
+   "OPEN_DRAIN": 1,
+   "POWER_HIGH_I": 1,
+   "RAIL": 3
+  },
+  "preset": "dc",
+  "reserve_global_lanes": 2
+ },
  "supply": {
   "mode": "OFF",
   "power_up": null,
