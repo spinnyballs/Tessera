@@ -1,5 +1,6 @@
 import type {
   BoardStateSnapshot,
+  HistoryInfo,
   CatalogResponse,
   CosimCaptureResponse,
   EndpointTuple,
@@ -135,6 +136,20 @@ export const benchApi = {
       method: 'POST',
       body: JSON.stringify(settings),
     }),
+
+  // ---- Undo / redo (board and design edits; never power, E-STOP or simulations) ----
+  getHistory: () => apiFetch<HistoryInfo>('/api/history'),
+  undo: () =>
+    apiFetch<{ undone: string; state: BoardStateSnapshot; design: DesignView | null; history: HistoryInfo }>('/api/history/undo', {
+      method: 'POST',
+    }),
+  redo: () =>
+    apiFetch<{ redone: string; state: BoardStateSnapshot; design: DesignView | null; history: HistoryInfo }>('/api/history/redo', {
+      method: 'POST',
+    }),
+  /** Every edit between begin and end becomes one undo step (opening a project). */
+  historyGroup: (action: 'begin' | 'end', label = '') =>
+    apiFetch<{ history: HistoryInfo }>('/api/history/group', { method: 'POST', body: JSON.stringify({ action, label }) }),
 
   resetBoard: () => apiFetch<{ state: BoardStateSnapshot }>('/api/reset', { method: 'POST' }),
   setBoardProfile: (profile_id: string) =>

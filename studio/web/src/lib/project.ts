@@ -75,6 +75,16 @@ export function parseProject(text: string): TesseraProject {
  */
 export async function applyProject(p: TesseraProject, state: BoardStateSnapshot | null): Promise<void> {
   if (state?.power_enabled || state?.estop_latched) throw new Error('De-energize before opening a project.')
+  // The whole open is one undo step, so Ctrl+Z puts back the bench you had before.
+  await benchApi.historyGroup('begin', `Open project ${p.name || 'file'}`).catch(() => undefined)
+  try {
+    await rebuild(p, state)
+  } finally {
+    await benchApi.historyGroup('end').catch(() => undefined)
+  }
+}
+
+async function rebuild(p: TesseraProject, state: BoardStateSnapshot | null): Promise<void> {
   // Older projects carry no profile: they were built on whatever board was active, so keep it.
   if (p.board_profile && p.board_profile !== state?.board_profile) await benchApi.setBoardProfile(p.board_profile)
   await benchApi.resetBoard()

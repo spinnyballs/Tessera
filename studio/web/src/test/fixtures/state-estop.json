@@ -23,6 +23,35 @@
  },
  "estop_latched": true,
  "estop_reason": "operator_estop",
+ "history": {
+  "can_redo": false,
+  "can_undo": true,
+  "grouping": null,
+  "not_undoable": "Energize, de-energize and E-STOP are not undoable; nor are simulations and instrument runs.",
+  "redo": [],
+  "redo_blocked": null,
+  "redo_count": 0,
+  "undo": [
+   {
+    "at": "2026-12-12T00:18:35+00:00",
+    "domains": [
+     "board"
+    ],
+    "label": "Load preset \u201cOp-Amp 10\u00d7 Feedback Lab (Analog Zone)\u201d",
+    "live_ok": false
+   },
+   {
+    "at": "2026-12-12T00:18:35+00:00",
+    "domains": [
+     "board"
+    ],
+    "label": "Load preset \u201cDemo: 12V ERC Fault \u2192 Fix \u2192 Energize\u201d",
+    "live_ok": false
+   }
+  ],
+  "undo_blocked": null,
+  "undo_count": 2
+ },
  "nets": [
   {
    "endpoints": [
@@ -96,7 +125,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-11T22:36:24.016+00:00"
+   "timestamp": "2026-12-12T00:18:35.923+00:00"
   },
   {
    "data": {
@@ -107,7 +136,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-11T22:36:24.067+00:00"
+   "timestamp": "2026-12-12T00:18:35.969+00:00"
   },
   {
    "data": {
@@ -118,7 +147,7 @@
    "message": "Loaded preset 'Op-Amp 10\u00d7 Feedback Lab (Analog Zone)'.",
    "severity": "INFO",
    "source": "preset",
-   "timestamp": "2026-12-11T22:36:24.076+00:00"
+   "timestamp": "2026-12-12T00:18:35.979+00:00"
   },
   {
    "data": {
@@ -131,7 +160,7 @@
    "message": "Bench ENERGIZED safely (3 routed net(s), 0 warning(s)).",
    "severity": "INFO",
    "source": "safety",
-   "timestamp": "2026-12-11T22:36:24.087+00:00"
+   "timestamp": "2026-12-12T00:18:35.987+00:00"
   },
   {
    "data": {
@@ -145,7 +174,7 @@
    "message": "E-STOP TRIGGERED (operator_estop) \u2014 all bay rails killed immediately and latched.",
    "severity": "ESTOP",
    "source": "safety",
-   "timestamp": "2026-12-11T22:36:24.096+00:00"
+   "timestamp": "2026-12-12T00:18:35.996+00:00"
   }
  ],
  "routing": {

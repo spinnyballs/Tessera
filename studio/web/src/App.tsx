@@ -7,6 +7,7 @@ import { EventConsole } from './components/EventConsole'
 import { InstrumentRack } from './components/InstrumentRack'
 import { StudioHeader, type StudioView } from './components/shell/StudioHeader'
 import { TransportBar } from './components/shell/TransportBar'
+import { HistoryControls } from './components/shell/HistoryControls'
 import { MacroSheet } from './components/MacroSheet'
 import { DesignMacroSheet } from './components/DesignMacroSheet'
 import { DeltaAudit } from './components/DeltaAudit'
@@ -22,6 +23,7 @@ import { PARTITIONS_EVENT } from './hooks/usePartitions'
 import { applyProject, buildProject, downloadText, parseProject, partitionsKey } from './lib/project'
 import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
+import { useUndoRedoKeys } from './hooks/useUndoRedoKeys'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord, SimJob } from './types/bench'
 import type { DesignView as DesignData } from './types/design'
 
@@ -187,6 +189,27 @@ export default function App() {
 
   useGlobalEstop(handleEstop)
 
+  // Undo / redo run in the daemon, so they pass the same interlocks as the edits they revert.
+  // A refused step (bench energized, simulation running) surfaces the daemon's reason.
+  const stepHistory = useCallback(
+    (verb: 'undo' | 'redo', count = 1) =>
+      runAction(verb, async () => {
+        let res: { state: BoardStateSnapshot; design: DesignData | null } | null = null
+        for (let i = 0; i < count; i++) res = verb === 'undo' ? await benchApi.undo() : await benchApi.redo()
+        if (!res) return
+        setState(res.state)
+        setDesign(res.design)
+        // undoing a project-tile registration or a board switch changes the tile library
+        setCatalog(await benchApi.getCatalog())
+      }),
+    [runAction],
+  )
+  const canStep = busyAction === null
+  useUndoRedoKeys(
+    () => canStep && state?.history?.can_undo && void stepHistory('undo'),
+    () => canStep && state?.history?.can_redo && void stepHistory('redo'),
+  )
+
   const saveProject = async () => {
     if (!state) return
     let workspace: Record<string, unknown> | null = null
@@ -315,6 +338,16 @@ export default function App() {
         onOpenProject={openProject}
         onSaveProject={saveProject}
         onImport={() => setImportOpen(true)}
+        historyControls={
+          <HistoryControls
+            history={state?.history}
+            busy={busyAction !== null}
+            onUndo={() => void stepHistory('undo')}
+            onRedo={() => void stepHistory('redo')}
+            onUndoSteps={(n) => void stepHistory('undo', n)}
+            onRedoSteps={(n) => void stepHistory('redo', n)}
+          />
+        }
       />
 
       {errorBanner && (

@@ -25,6 +25,7 @@ from .schemas import (
     DesignSettingsRequest,
     EstopRequest,
     FuzzerRequest,
+    HistoryGroupRequest,
     LogicAnalyzerRequest,
     PlaceTileRequest,
     PinLabelsRequest,
@@ -183,6 +184,38 @@ def create_app(
     async def run_erc() -> Dict[str, Any]:
         try:
             return await active_backend.run_erc()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    # ------------------------------------------------------------------
+    # Undo / redo (history.py): board and design edits only, never power or simulations
+    # ------------------------------------------------------------------
+
+    @app.get("/api/history")
+    async def get_history() -> Dict[str, Any]:
+        try:
+            return await active_backend.get_history()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/history/undo")
+    async def undo() -> Dict[str, Any]:
+        try:
+            return await active_backend.undo()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/history/redo")
+    async def redo() -> Dict[str, Any]:
+        try:
+            return await active_backend.redo()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/history/group")
+    async def history_group(req: HistoryGroupRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.history_group(req.action, req.label)
         except Exception as exc:
             raise _translate_error(exc) from exc
 

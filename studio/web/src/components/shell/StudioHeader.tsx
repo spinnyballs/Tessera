@@ -19,6 +19,8 @@ interface StudioHeaderProps {
   onOpenProject: (file: File) => void
   onSaveProject: () => void | Promise<void>
   onImport: () => void
+  /** Undo / Redo softkeys, shown just before Open. */
+  historyControls?: ReactNode
 }
 
 const PILL: Record<SystemStatus, { label: string; className: string }> = {
@@ -63,6 +65,7 @@ export function StudioHeader({
   onOpenProject,
   onSaveProject,
   onImport,
+  historyControls,
 }: StudioHeaderProps) {
   const status = systemStatus(state)
   const locked = isCircuitLocked(state)
@@ -153,6 +156,8 @@ export function StudioHeader({
         <div className="hidden min-[1600px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]">
           {activePreset ? activePreset.name : 'Untitled bench'}
         </div>
+
+        {historyControls}
 
         <label
           title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
