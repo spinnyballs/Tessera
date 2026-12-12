@@ -24,7 +24,7 @@ from .design_map import DesignMap, ENet, MappedPart
 from .loop_local import LoopGroup, find_loop_groups, matrix_sensitive
 from .pin_maps import TILE_PIN_MAPS
 from .project_tiles import ProjectTileRecord, latest_record, project_tile_def
-from .spec import TILE_LIBRARY, BoardSpec
+from .spec import TILE_LIBRARY, ZONE_VOLTAGE_LIMITS, BoardSpec
 
 __all__ = ["Placement", "place_parts", "BoundaryPort", "apply_placement"]
 
@@ -351,9 +351,21 @@ def place_parts(
         for k, p in enumerate(on_tap):
             own = positions[k][0]
             other = [n for n in ends(p) if n != tap][0] if ends(p)[0] != ends(p)[1] else tap
-            pins = [6 if n == tap else (0 if n in ground_nets else own) for n in ends(p)]
+            jumper = "GND" if other in ground_nets else "PIN"
+            if jumper == "PIN" and p.kind == "R":
+                # a divider fed from a supply rail: a matrix route would put ~130 Ohm in series with the
+                # top resistor (dual-fan INA reference: -1 %). Jumper it to the bay's own rail pad and set
+                # that rail to the net's voltage, as the bench does for IC supply pins (ADR-003 §2).
+                pad = _rail_pad(dmap.nets[other])
+                if pad is not None:
+                    rails_b = pl.rails.setdefault(b, {})
+                    if pad not in rails_b or abs(rails_b[pad] - float(dmap.nets[other].voltage)) < 1e-9:  # type: ignore[arg-type]
+                        rails_b[pad] = float(dmap.nets[other].voltage)  # type: ignore[arg-type]
+                        jumper = pad
+            pins = [6 if n == tap else (0 if (n in ground_nets or jumper not in ("GND", "PIN")) else own)
+                    for n in ends(p)]
             pl.sites[p.ref] = {"type": "ptile", "bay": b, "part_id": "PT_S4", "position": k + 1, "pins": pins,
-                               "value": p.value, "jumper": "GND" if other in ground_nets else "PIN"}
+                               "value": p.value, "jumper": jumper}
             taken.add(p.ref)
 
     # 2. decade values that tolerate the matrix stay on the RC banks
@@ -444,6 +456,18 @@ def place_parts(
     # ------------------------------------------------------------------ nets
     _wire(dmap, spec, pl, selected, sel_refs, boundary)
     return pl
+
+
+def _rail_pad(net: ENet) -> Optional[str]:
+    """The analog bay pad that can carry rail ``net`` to a PT-S4 jumper (``VPOS``/``VNEG``), or None."""
+    if net.kind != "rail" or net.voltage is None:
+        return None
+    lo, hi = ZONE_VOLTAGE_LIMITS["ANALOG"]
+    if 0.0 < net.voltage <= hi:
+        return "VPOS"
+    if lo <= net.voltage < 0.0:
+        return "VNEG"
+    return None
 
 
 def _pin_endpoint(dmap: DesignMap, pl: Placement, p: MappedPart, i: int) -> Tuple[Optional[tuple], str]:

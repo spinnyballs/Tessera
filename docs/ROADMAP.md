@@ -113,7 +113,7 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 
 - **0.11 — Passive Tiles, Loop-Local Rule & Project Tiles** *(Core done — #65, PR #71; decisions in [ADR-003](ADR-003-passive-tiles.md), PRs #62 and #64; open items below)*
   - **Deliverables:** loop finder (`virtual_bench/loop_local.py`); `PT-Q4`/`PT-S4`/`PT-G4` passive tiles and universal `OPA2172_DUAL`/`OPA4172_QUAD` IC tiles; the placer seats each amplifier loop as one project tile and its loop parts never cross the matrix; project-tile build sheet, registration and the check before ENERGIZE (`virtual_bench/project_tiles.py`, `/api/design/project-tiles`, Studio Design tab **Project tiles** panel).
-  - **Goal / Exit Criteria:** the dual-fan INA reads within 1 % of ideal in matrix mode. *(Met for gain: `+0.8 %`; readings `−1.2 %` to `+0.4 %`, no oscillation, fan 2 runs. Roshan accepted the `−1.2 %` step-1 reading, about `3 mV` or `0.2 °C`, and #65 closed. Analog bays 11 → 7 on `tessera-24`; the design now fits Rev-1.)*
+  - **Goal / Exit Criteria:** the dual-fan INA reads within 1 % of ideal in matrix mode. *(Met: gain `+0.8 %`, readings `+0.1 %` to `+0.7 %`, no oscillation, fan 2 runs. The step-1 reading was `−1.2 %` (accepted, #65 closed) until the reference dividers took 3.3 V from the bay's `VPOS` pad instead of a `130 Ω` matrix route. Analog bays 11 → 7 on `tessera-24`; the design now fits Rev-1.)*
   - **Open 0.11 items:**
     - **Supply ripple on the board (#66):** dual-fan S2 12 V ripple `+94 %` in matrix mode, and `avdd` ripple `1 → 14 mV` since the loop-local placement.
     - **Progress and cancel for long runs (#67):** evaluate and recombine as background jobs with live progress and a cancel that stops ngspice; check long runs on Windows.
