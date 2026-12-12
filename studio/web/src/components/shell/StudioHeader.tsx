@@ -94,9 +94,7 @@ export function StudioHeader({
         >
           <OctagonX className="h-4 w-4" aria-hidden />
           E-STOP
-          <kbd className="font-mono text-[11px] font-medium tracking-normal bg-black/25 rounded-[3px] px-1.5 py-0.5">
-            ⇧Esc
-          </kbd>
+          <kbd className="font-mono text-[11px] font-medium tracking-normal bg-black/25 rounded-[3px] px-1.5 py-0.5">⇧Esc</kbd>
         </button>
 
         <div
@@ -133,19 +131,13 @@ export function StudioHeader({
           className="readout flex rounded-[4px] overflow-hidden font-mono text-[11px] font-semibold"
         >
           {MODES.map((m) => (
-            <span
-              key={m}
-              className={`px-2 py-1.5 ${m === mode ? 'bg-signal-800 text-signal-100' : 'text-panel-500'}`}
-            >
+            <span key={m} className={`px-2 py-1.5 ${m === mode ? 'bg-signal-800 text-signal-100' : 'text-panel-500'}`}>
               {m}
             </span>
           ))}
         </div>
 
-        <div
-          data-testid="ws-link"
-          className="flex items-center gap-1.5 font-mono text-[12px] text-panel-300 whitespace-nowrap"
-        >
+        <div data-testid="ws-link" className="flex items-center gap-1.5 font-mono text-[12px] text-panel-300 whitespace-nowrap">
           <span className={`lamp ${wsConnected ? 'text-signal-400' : 'lamp-off'}`} aria-hidden />
           {wsConnected ? '/ws/events' : 'link lost, retrying'}
         </div>
@@ -170,27 +162,27 @@ export function StudioHeader({
         {historyControls}
 
         <LockShield inline what="open a project">
-        <label
-          title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
-          className={`softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 ${
-            locked || busyAction !== null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-          }`}
-        >
-          <FolderOpen className="h-3.5 w-3.5" aria-hidden />
-          Open
-          <input
-            type="file"
-            accept=".json,.tessera.json"
-            className="sr-only"
-            data-testid="open-project"
-            disabled={locked || busyAction !== null}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) onOpenProject(f)
-              e.target.value = ''
-            }}
-          />
-        </label>
+          <label
+            title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
+            className={`softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 ${
+              locked || busyAction !== null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+            }`}
+          >
+            <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+            Open
+            <input
+              type="file"
+              accept=".json,.tessera.json"
+              className="sr-only"
+              data-testid="open-project"
+              disabled={locked || busyAction !== null}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) onOpenProject(f)
+                e.target.value = ''
+              }}
+            />
+          </label>
         </LockShield>
         <button
           type="button"
@@ -213,46 +205,42 @@ export function StudioHeader({
         </button>
 
         <LockShield inline what="load a lab preset">
-        <select
-          aria-label="Load a lab preset"
-          data-testid="preset-select"
-          value=""
-          disabled={locked || busyAction !== null}
-          onChange={(e) => {
-            if (e.target.value) onLoadPreset(e.target.value)
-          }}
-          title={locked ? 'Locked while energized' : undefined}
-          className="softkey h-8 border border-panel-975 text-panel-100 text-[13px] rounded-md pl-2 pr-1 max-w-[240px] focus:outline-none disabled:opacity-50 cursor-pointer"
-        >
-          <option value="">Lab presets…</option>
-          {presets.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.has_intentional_fault ? '⚠ ' : ''}
-              {p.name}
-            </option>
-          ))}
-        </select>
+          <select
+            aria-label="Load a lab preset"
+            data-testid="preset-select"
+            value=""
+            disabled={locked || busyAction !== null}
+            onChange={(e) => {
+              if (e.target.value) onLoadPreset(e.target.value)
+            }}
+            title={locked ? 'Locked while energized' : undefined}
+            className="softkey h-8 border border-panel-975 text-panel-100 text-[13px] rounded-md pl-2 pr-1 max-w-[240px] focus:outline-none disabled:opacity-50 cursor-pointer"
+          >
+            <option value="">Lab presets…</option>
+            {presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.has_intentional_fault ? '⚠ ' : ''}
+                {p.name}
+              </option>
+            ))}
+          </select>
         </LockShield>
 
         <LockShield inline what="clear the board">
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={locked || busyAction !== null}
-          title={locked ? 'Locked while energized' : 'Clear the board'}
-          aria-label="Clear the board"
-          className="softkey h-8 w-8 rounded-md border border-panel-975 text-panel-300 hover:text-panel-50 flex items-center justify-center disabled:opacity-40 cursor-pointer"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-        </button>
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={locked || busyAction !== null}
+            title={locked ? 'Locked while energized' : 'Clear the board'}
+            aria-label="Clear the board"
+            className="softkey h-8 w-8 rounded-md border border-panel-975 text-panel-300 hover:text-panel-50 flex items-center justify-center disabled:opacity-40 cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+          </button>
         </LockShield>
       </div>
 
-      <div
-        aria-label="Documents"
-        className="bg-panel-950 px-3 pt-1 flex flex-wrap items-end gap-0.5"
-        role="tablist"
-      >
+      <div aria-label="Documents" className="bg-panel-950 px-3 pt-1 flex flex-wrap items-end gap-0.5" role="tablist">
         {DOC_TABS.map((t) => (
           <DocTab
             key={t.id}
@@ -294,9 +282,7 @@ function DocTab({
       aria-selected={active}
       onClick={onClick}
       className={`h-9 px-4 rounded-t-[5px] border border-b-0 text-[14px] font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-        active
-          ? 'bg-panel-900 border-panel-700 text-panel-50'
-          : 'border-transparent text-panel-400 hover:text-panel-100'
+        active ? 'bg-panel-900 border-panel-700 text-panel-50' : 'border-transparent text-panel-400 hover:text-panel-100'
       }`}
     >
       {num && <span className={`font-mono text-[11px] ${active ? 'text-signal-400' : 'text-panel-500'}`}>{num}</span>}

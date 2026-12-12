@@ -51,14 +51,14 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
       </div>
       {!rc ? (
         <p className="text-[12px] text-panel-400">
-          Rebuilds the design from its Sub-CCTs, each on its own back-annotated board, cabled together at the boundary ports,
-          so loops across cuts are closed again. Scored against the whole design with its own .meas lines.
+          Rebuilds the design from its Sub-CCTs, each on its own back-annotated board, cabled together at the boundary ports, so loops
+          across cuts are closed again. Scored against the whole design with its own .meas lines.
         </p>
       ) : (
         <>
           <p className="text-[11.5px] text-panel-400">
-            {rc.subccts.length} boards, {rc.boundary_nets.length} cable{rc.boundary_nets.length === 1 ? '' : 's'} · {rc.rows.length} .meas · run {rc.recombined_s.toFixed(0)} s
-            {rc.dropped.length ? ` · ${rc.dropped.length} not measurable` : ''}
+            {rc.subccts.length} boards, {rc.boundary_nets.length} cable{rc.boundary_nets.length === 1 ? '' : 's'} · {rc.rows.length} .meas ·
+            run {rc.recombined_s.toFixed(0)} s{rc.dropped.length ? ` · ${rc.dropped.length} not measurable` : ''}
           </p>
           {rows.length > 0 ? (
             <table className="w-full font-mono text-[11.5px]">

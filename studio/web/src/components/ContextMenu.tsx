@@ -115,17 +115,13 @@ export function ContextMenu({ menu, onClose }: { menu: MenuState; onClose: () =>
             type="button"
             role="menuitem"
             aria-disabled={disabled || undefined}
-            title={typeof it.disabled === 'string' ? it.disabled : it.locked ? 'Locked while energized: select to see how to unlock' : it.hint}
+            title={
+              typeof it.disabled === 'string' ? it.disabled : it.locked ? 'Locked while energized: select to see how to unlock' : it.hint
+            }
             onMouseEnter={() => setActive(i)}
             onClick={() => select(i)}
             className={`w-full px-3 h-7 flex items-center gap-2 text-left cursor-pointer ${
-              disabled
-                ? 'text-panel-600 cursor-default'
-                : it.locked
-                  ? 'text-panel-400'
-                  : it.danger
-                    ? 'text-rose-300'
-                    : 'text-panel-100'
+              disabled ? 'text-panel-600 cursor-default' : it.locked ? 'text-panel-400' : it.danger ? 'text-rose-300' : 'text-panel-100'
             } ${active === i && !disabled ? 'bg-panel-800' : ''}`}
           >
             <span className="w-4 shrink-0 flex items-center justify-center text-panel-400">{it.icon}</span>

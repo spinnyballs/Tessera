@@ -58,7 +58,7 @@ export function layoutSchematic(state: BoardStateSnapshot): SchematicLayout {
   const bays = Object.keys(state.seated_tiles).sort()
   for (const bayId of bays) {
     const tile = state.seated_tiles[bayId]
-    const zone = (bayId.startsWith('D') ? 'DIGITAL' : bayId.startsWith('A') ? 'ANALOG' : 'POWER')
+    const zone = bayId.startsWith('D') ? 'DIGITAL' : bayId.startsWith('A') ? 'ANALOG' : 'POWER'
     const pins = Object.values(tile.pins).sort((a, b) => a.pin_num - b.pin_num)
     const left = pins.filter((_, i) => i % 2 === 0)
     const right = pins.filter((_, i) => i % 2 === 1)
@@ -67,9 +67,17 @@ export function layoutSchematic(state: BoardStateSnapshot): SchematicLayout {
     const y = colY[zone]
     const h = HEAD + rows * ROW + 10
     const schPins: SchPin[] = []
-    left.forEach((p, i) => schPins.push({ key: `${bayId}:${p.pin_num}`, label: pinLabel(state, bayId, p.pin_num), x, y: y + HEAD + i * ROW + 10, side: 'L' }))
+    left.forEach((p, i) =>
+      schPins.push({ key: `${bayId}:${p.pin_num}`, label: pinLabel(state, bayId, p.pin_num), x, y: y + HEAD + i * ROW + 10, side: 'L' }),
+    )
     right.forEach((p, i) =>
-      schPins.push({ key: `${bayId}:${p.pin_num}`, label: pinLabel(state, bayId, p.pin_num), x: x + PART_W, y: y + HEAD + i * ROW + 10, side: 'R' }),
+      schPins.push({
+        key: `${bayId}:${p.pin_num}`,
+        label: pinLabel(state, bayId, p.pin_num),
+        x: x + PART_W,
+        y: y + HEAD + i * ROW + 10,
+        side: 'R',
+      }),
     )
     for (const p of schPins) pinPos[p.key] = { x: p.x, y: p.y, partId: bayId, side: p.side }
     parts.push({ id: bayId, kind: 'tile', title: tile.part_id, subtitle: bayId, zone, x, y, w: PART_W, h, pins: schPins })
@@ -92,13 +100,26 @@ export function layoutSchematic(state: BoardStateSnapshot): SchematicLayout {
     const x = 40
     const schPins = list.map((port, i) => ({ key: `${id}:${port}`, label: port, x: x + 130, y: ey + 30 + i * ROW, side: 'R' as const }))
     for (const p of schPins) pinPos[p.key] = { x: p.x, y: p.y, partId: id, side: p.side }
-    parts.push({ id, kind: 'external', title: id, subtitle: id.startsWith('RC') ? 'RC bank' : 'instrument tap', zone: null, x, y: ey, w: 130, h, pins: schPins })
+    parts.push({
+      id,
+      kind: 'external',
+      title: id,
+      subtitle: id.startsWith('RC') ? 'RC bank' : 'instrument tap',
+      zone: null,
+      x,
+      y: ey,
+      w: 130,
+      h,
+      pins: schPins,
+    })
     ey += h + 28
   }
 
   const nets: SchNet[] = []
   state.nets.forEach((net, i) => {
-    const points = net.endpoints.map((ep) => pinPos[endpointKey(ep)]).filter((p): p is { x: number; y: number; partId: string; side: 'L' | 'R' } => !!p)
+    const points = net.endpoints
+      .map((ep) => pinPos[endpointKey(ep)])
+      .filter((p): p is { x: number; y: number; partId: string; side: 'L' | 'R' } => !!p)
     if (points.length < 2) return
     const hx = points.reduce((a, p) => a + p.x, 0) / points.length
     const hy = points.reduce((a, p) => a + p.y, 0) / points.length + ((i % 3) - 1) * 12

@@ -24,7 +24,11 @@ export function EventTimeline({ events, marks }: { events: EventRecord[]; marks:
   const shown = events.filter((e) => e.severity !== 'INFO' || /energiz|route/i.test(e.message)).slice(-80)
 
   return (
-    <section aria-label="Shared timeline" className="bezel rounded-md border border-panel-800 px-3 py-2 space-y-1.5" data-testid="event-timeline">
+    <section
+      aria-label="Shared timeline"
+      className="bezel rounded-md border border-panel-800 px-3 py-2 space-y-1.5"
+      data-testid="event-timeline"
+    >
       <div className="flex items-center gap-2 text-[11px] font-semibold tracking-[0.1em] uppercase text-panel-400">
         Shared timeline
         <span className="font-mono normal-case tracking-normal font-normal text-panel-500">

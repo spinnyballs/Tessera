@@ -78,16 +78,16 @@ export function TransportBar({
       <div className="flex-1 min-w-2" />
 
       <LockShield inline what="route the board">
-      <button
-        type="button"
-        onClick={onRoute}
-        disabled={locked || busy}
-        title={locked ? 'Locked while energized or E-STOP latched' : 'Run the AutoRouter across all nets'}
-        className="softkey h-8 px-3 rounded-md border border-panel-975 text-panel-100 text-[13px] font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
-      >
-        <Route className="h-3.5 w-3.5 text-signal-400" aria-hidden />
-        Route all
-      </button>
+        <button
+          type="button"
+          onClick={onRoute}
+          disabled={locked || busy}
+          title={locked ? 'Locked while energized or E-STOP latched' : 'Run the AutoRouter across all nets'}
+          className="softkey h-8 px-3 rounded-md border border-panel-975 text-panel-100 text-[13px] font-medium flex items-center gap-1.5 disabled:opacity-40 cursor-pointer"
+        >
+          <Route className="h-3.5 w-3.5 text-signal-400" aria-hidden />
+          Route all
+        </button>
       </LockShield>
 
       <button
@@ -138,10 +138,12 @@ export function TransportBar({
 
       {state?.sim_job && onCancelSim ? (
         <SimJobProgress job={state.sim_job} onCancel={onCancelSim} />
-      ) : state?.sim_busy && (
-        <span className="font-mono text-[11px] text-panel-300 border-l border-panel-800 pl-2.5 whitespace-nowrap">
-          {state.sim_active_job ?? 'simulation'} running
-        </span>
+      ) : (
+        state?.sim_busy && (
+          <span className="font-mono text-[11px] text-panel-300 border-l border-panel-800 pl-2.5 whitespace-nowrap">
+            {state.sim_active_job ?? 'simulation'} running
+          </span>
+        )
       )}
     </div>
   )

@@ -22,7 +22,10 @@ async function start(state: BoardStateSnapshot, design: DesignView | null = null
 describe('audit 2026-12 fixes', () => {
   it('asks before a Sub-CCT replaces a preset on the board, then loads it and names it in the header (UX-09)', async () => {
     const be = await start(fx.ready(), fx.designPartitioned())
-    be.on('POST /api/design/subcct/*', () => ({ state: { ...fx.ready(), active_preset: null, active_design: 'dual_fan_demo · S1' }, design: fx.designPartitioned() }))
+    be.on('POST /api/design/subcct/*', () => ({
+      state: { ...fx.ready(), active_preset: null, active_design: 'dual_fan_demo · S1' },
+      design: fx.designPartitioned(),
+    }))
     const title = screen.getByTestId('bench-title')
     expect(title).not.toHaveTextContent('Untitled bench')
 
@@ -40,7 +43,10 @@ describe('audit 2026-12 fixes', () => {
 
   it('loads a Sub-CCT straight away on an empty board', async () => {
     const be = await start(fx.empty(), fx.designPartitioned())
-    be.on('POST /api/design/subcct/*', () => ({ state: { ...fx.ready(), active_design: 'dual_fan_demo · S1' }, design: fx.designPartitioned() }))
+    be.on('POST /api/design/subcct/*', () => ({
+      state: { ...fx.ready(), active_design: 'dual_fan_demo · S1' },
+      design: fx.designPartitioned(),
+    }))
     await userEvent.click(screen.getByRole('tab', { name: /Design/ }))
     await userEvent.click(await screen.findByTestId('subcct-1-load'))
     await waitFor(() => expect(be.called('POST /api/design/subcct/1/load')).toHaveLength(1))

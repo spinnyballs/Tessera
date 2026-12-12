@@ -18,7 +18,15 @@ import type {
   SpiceRunResponse,
   SupplySettings,
 } from '../types/bench'
-import type { DesignPlaceResponse, DesignView, EvaluationInfo, ProjectTileRecord, RecombinationInfo, SubCctDeckInfo, SubCctLoadResponse } from '../types/design'
+import type {
+  DesignPlaceResponse,
+  DesignView,
+  EvaluationInfo,
+  ProjectTileRecord,
+  RecombinationInfo,
+  SubCctDeckInfo,
+  SubCctLoadResponse,
+} from '../types/design'
 
 // Optional daemon session token (TESSERA_API_TOKEN); baked in at build time via VITE_TESSERA_API_TOKEN.
 const API_TOKEN: string | undefined = import.meta.env.VITE_TESSERA_API_TOKEN || undefined
@@ -103,7 +111,12 @@ async function apiFetch<T>(path: string, init?: ApiInit): Promise<T> {
   const { lane = 'control', timeoutMs, ...rest } = init ?? {}
   if (lane === 'long') await acquireLongSlot()
   try {
-    return await sendRequest<T>(path, rest, lane, timeoutMs ?? (lane === 'estop' ? ESTOP_TIMEOUT_MS : lane === 'long' ? 0 : CONTROL_TIMEOUT_MS))
+    return await sendRequest<T>(
+      path,
+      rest,
+      lane,
+      timeoutMs ?? (lane === 'estop' ? ESTOP_TIMEOUT_MS : lane === 'long' ? 0 : CONTROL_TIMEOUT_MS),
+    )
   } finally {
     if (lane === 'long') releaseLongSlot()
   }
@@ -194,10 +207,7 @@ export const benchApi = {
 
   clearRail: (bay_id: string, rail_name?: string) => {
     const q = rail_name ? `?rail_name=${encodeURIComponent(rail_name)}` : ''
-    return apiFetch<{ state: BoardStateSnapshot }>(
-      `/api/rails/${encodeURIComponent(bay_id)}${q}`,
-      { method: 'DELETE' },
-    )
+    return apiFetch<{ state: BoardStateSnapshot }>(`/api/rails/${encodeURIComponent(bay_id)}${q}`, { method: 'DELETE' })
   },
 
   connectNet: (payload: {
@@ -219,8 +229,7 @@ export const benchApi = {
     }),
 
   /** Sticky by default (nets keep their lanes); `fresh` routes from scratch. */
-  routeAll: (fresh = false) =>
-    apiFetch<{ state: BoardStateSnapshot }>(fresh ? '/api/route?fresh=true' : '/api/route', { method: 'POST' }),
+  routeAll: (fresh = false) => apiFetch<{ state: BoardStateSnapshot }>(fresh ? '/api/route?fresh=true' : '/api/route', { method: 'POST' }),
   /** Parallel fabric paths for one net (1-4); null = back to the stacking policy's default. */
   setNetStack: (net_name: string, paths: number | null) =>
     apiFetch<{ result: { net_name: string; stack: number | null; paths_routed: number | null }; state: BoardStateSnapshot }>(
@@ -232,15 +241,13 @@ export const benchApi = {
       method: 'PUT',
       body: JSON.stringify(policy),
     }),
-  getCalibration: () =>
-    apiFetch<{ calibration: CalibrationTable; path: string; load_error: string | null }>('/api/calibration'),
+  getCalibration: () => apiFetch<{ calibration: CalibrationTable; path: string; load_error: string | null }>('/api/calibration'),
   setCalibration: (table: CalibrationTable) =>
     apiFetch<{ calibration: CalibrationTable; state: BoardStateSnapshot }>('/api/calibration', {
       method: 'PUT',
       body: JSON.stringify({ table }),
     }),
-  resetCalibration: () =>
-    apiFetch<{ calibration: CalibrationTable; state: BoardStateSnapshot }>('/api/calibration', { method: 'DELETE' }),
+  resetCalibration: () => apiFetch<{ calibration: CalibrationTable; state: BoardStateSnapshot }>('/api/calibration', { method: 'DELETE' }),
   runErc: () => apiFetch<{ state: BoardStateSnapshot }>('/api/erc', { method: 'POST' }),
   energize: () =>
     apiFetch<{ result: Record<string, unknown>; state: BoardStateSnapshot }>('/api/energize', {
@@ -256,8 +263,7 @@ export const benchApi = {
       method: 'POST',
       body: JSON.stringify({ reason }),
     }),
-  clearEstop: () =>
-    apiFetch<{ state: BoardStateSnapshot }>('/api/estop/clear', { method: 'POST' }),
+  clearEstop: () => apiFetch<{ state: BoardStateSnapshot }>('/api/estop/clear', { method: 'POST' }),
   setSupply: (settings: Partial<SupplySettings>) =>
     apiFetch<{ result: SupplySettings; state: BoardStateSnapshot }>('/api/supply', {
       method: 'POST',
@@ -299,18 +305,12 @@ export const benchApi = {
   runSpiceDeck: (payload: { deck_name: string; files: Record<string, string>; signals?: string[]; max_points?: number }) =>
     apiFetch<SpiceRunResponse>('/api/spice/run', { lane: 'long', method: 'POST', body: JSON.stringify(payload) }),
 
-  captureScope: <T = OpAmpCaptureResponse | I2CCaptureResponse | PsrrCaptureResponse | CosimCaptureResponse>(
-    payload: {
-      mode: ScopeMode
-      rf_ohms_list?: number[]
-      pullup_ohms?: number
-      bus_freq_hz?: number
-    },
-  ) =>
-    apiFetch<T>('/api/instruments/scope', { lane: 'long',
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  captureScope: <T = OpAmpCaptureResponse | I2CCaptureResponse | PsrrCaptureResponse | CosimCaptureResponse>(payload: {
+    mode: ScopeMode
+    rf_ohms_list?: number[]
+    pullup_ohms?: number
+    bus_freq_hz?: number
+  }) => apiFetch<T>('/api/instruments/scope', { lane: 'long', method: 'POST', body: JSON.stringify(payload) }),
 
   runFuzzer: (payload: {
     i_min?: number
@@ -320,11 +320,7 @@ export const benchApi = {
     soa_max_a?: number
     knee_current_a?: number
     test_soa_trip?: boolean
-  }) =>
-    apiFetch<FuzzerCaptureResponse>('/api/instruments/fuzzer', { lane: 'long',
-      method: 'POST',
-      body: JSON.stringify(payload),
-    }),
+  }) => apiFetch<FuzzerCaptureResponse>('/api/instruments/fuzzer', { lane: 'long', method: 'POST', body: JSON.stringify(payload) }),
 
   // ---- Design import pipeline (ADR-002) ----
   importDesign: (main: string, files: Record<string, string>, kind?: 'spice' | 'kicad') =>
@@ -334,16 +330,30 @@ export const benchApi = {
   updateDesignSettings: (payload: { overrides?: Record<string, string>; rail_voltages?: Record<string, number> }) =>
     apiFetch<{ design: DesignView }>('/api/design/settings', { method: 'POST', body: JSON.stringify(payload) }),
   placeDesign: (refs?: string[]) =>
-    apiFetch<DesignPlaceResponse>('/api/design/place', { lane: 'long', method: 'POST', body: JSON.stringify({ refs: refs ?? null, apply: true }) }),
+    apiFetch<DesignPlaceResponse>('/api/design/place', {
+      lane: 'long',
+      method: 'POST',
+      body: JSON.stringify({ refs: refs ?? null, apply: true }),
+    }),
   partitionDesign: (assign?: Record<string, number>, verify = true, project_tiles?: boolean) =>
-    apiFetch<{ design: DesignView }>('/api/design/partition', { lane: 'long',
+    apiFetch<{ design: DesignView }>('/api/design/partition', {
+      lane: 'long',
       method: 'POST',
       body: JSON.stringify({ assign: assign ?? null, verify, project_tiles: project_tiles ?? null }),
     }),
   // ---- ADR-003 project tiles ----
   getBuildSheet: () => apiFetch<{ name: string; markdown: string }>('/api/design/project-tiles/build-sheet'),
-  registerProjectTile: (payload: { group: string; values?: Record<string, number>; height_mm?: number; board?: 'preset_cell' | 'blade'; note?: string }) =>
-    apiFetch<{ record: ProjectTileRecord; design: DesignView }>('/api/design/project-tiles', { method: 'POST', body: JSON.stringify(payload) }),
+  registerProjectTile: (payload: {
+    group: string
+    values?: Record<string, number>
+    height_mm?: number
+    board?: 'preset_cell' | 'blade'
+    note?: string
+  }) =>
+    apiFetch<{ record: ProjectTileRecord; design: DesignView }>('/api/design/project-tiles', {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    }),
   /** Store pin labels on a registered project tile (its ID chip); the tile keeps its ID. */
   setProjectTilePinLabels: (id: string, labels: Record<string, string>) =>
     apiFetch<{ record: ProjectTileRecord; design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}/pin-labels`, {
@@ -353,12 +363,14 @@ export const benchApi = {
   removeProjectTile: (id: string) =>
     apiFetch<{ design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
   evaluateDesign: (opts: { subccts?: number[]; analyses?: string[] } = {}) =>
-    apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', { lane: 'long',
+    apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', {
+      lane: 'long',
       method: 'POST',
       body: JSON.stringify({ subccts: opts.subccts ?? null, analyses: opts.analyses ?? null }),
     }),
   recombineDesign: (analyses?: string[]) =>
-    apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', { lane: 'long',
+    apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', {
+      lane: 'long',
       method: 'POST',
       body: JSON.stringify({ analyses: analyses ?? null }),
     }),
@@ -379,7 +391,8 @@ export const benchApi = {
     apiFetch<{ design: DesignView }>('/api/design/workspace', { method: 'PUT', body: JSON.stringify({ workspace }) }),
 
   captureLogicAnalyzer: (include_yosys_stats = false) =>
-    apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', { lane: 'long',
+    apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', {
+      lane: 'long',
       method: 'POST',
       body: JSON.stringify({ include_yosys_stats }),
     }),

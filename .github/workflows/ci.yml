@@ -98,6 +98,11 @@ jobs:
       - name: Install frontend dependencies
         run: npm ci
 
+      - name: Lint (ESLint) and format check (Prettier)
+        run: |
+          npm run lint
+          npm run format:check
+
       - name: TypeScript typecheck & Vite production build
         run: |
           npm run typecheck

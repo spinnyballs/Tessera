@@ -26,9 +26,15 @@ const BLOCK_GAP = 170
 function coupling(kind: string, tap: string | null, simOnly: boolean): { label: string; stroke: string; dash?: string; width: number } {
   if (kind === 'bus') return { label: 'Bus · SIM-ONLY', stroke: '#f5a524', dash: '2 3', width: 1.6 }
   if (kind === 'virtual') return { label: 'Data · SIM-ONLY', stroke: '#8a8f86', dash: '2 3', width: 1.2 }
-  if (kind === 'power' || kind === 'rail') return { label: tap === 'VOUT_PWR' ? 'Bench supply' : '2-Port load', stroke: '#f0839a', width: 3.5 }
+  if (kind === 'power' || kind === 'rail')
+    return { label: tap === 'VOUT_PWR' ? 'Bench supply' : '2-Port load', stroke: '#f0839a', width: 3.5 }
   if (simOnly) return { label: 'SIM-ONLY', stroke: '#f5a524', dash: '5 4', width: 1.6 }
-  return { label: tap?.startsWith('AWG') ? `AWG replay · ${tap}` : `Scope → PWL · ${tap ?? '—'}`, stroke: '#c8cbc2', dash: '5 4', width: 1.6 }
+  return {
+    label: tap?.startsWith('AWG') ? `AWG replay · ${tap}` : `Scope → PWL · ${tap ?? '—'}`,
+    stroke: '#c8cbc2',
+    dash: '5 4',
+    width: 1.6,
+  }
 }
 
 /**
@@ -49,8 +55,17 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
       const from = gs[0]
       const port = part.subccts.find((s) => s.index === to)?.ports.find((p) => p.net === c.net)
       const portFrom = part.subccts.find((s) => s.index === from)?.ports.find((p) => p.net === c.net)
-      const tap = port?.direction === 'drive' ? port.tap : portFrom?.direction === 'drive' ? portFrom.tap : (port?.tap ?? portFrom?.tap ?? null)
-      return { net: c.net, from, to, kind: c.bus ? 'bus' : c.kind, tap, simOnly: !!(port?.sim_only || portFrom?.sim_only), model: (c as { model?: string }).model }
+      const tap =
+        port?.direction === 'drive' ? port.tap : portFrom?.direction === 'drive' ? portFrom.tap : (port?.tap ?? portFrom?.tap ?? null)
+      return {
+        net: c.net,
+        from,
+        to,
+        kind: c.bus ? 'bus' : c.kind,
+        tap,
+        simOnly: !!(port?.sim_only || portFrom?.sim_only),
+        model: (c as { model?: string }).model,
+      }
     })
   })
   const width = Math.max(blocks.length * (BLOCK_W + BLOCK_GAP), 600)
@@ -60,7 +75,10 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
   return (
     <div className="flex-1 min-h-0 flex" data-testid="design-macro-sheet">
       <main className="flex-1 min-w-0 flex flex-col p-3 gap-2">
-        <div role="note" className="shrink-0 flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-md border border-panel-700 bg-panel-900 text-[13px] text-panel-200">
+        <div
+          role="note"
+          className="shrink-0 flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-md border border-panel-700 bg-panel-900 text-[13px] text-panel-200"
+        >
           <span className="font-mono text-[11px] border border-signal-500 rounded px-1.5 py-0.5 text-signal-200">LIVE · {design.name}</span>
           {part.subccts.length} Sub-CCT{part.subccts.length === 1 ? '' : 's'} on the {profileLabel(catalog)}.
           {rc ? (
@@ -148,14 +166,14 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
                   </ul>
                   {sc.fits && (
                     <LockShield inline locked={locked} what={`load ${sc.name} on the board`}>
-                    <button
-                      type="button"
-                      disabled={locked}
-                      onClick={() => onLoad(sc.index)}
-                      className="softkey h-6 px-2 rounded border border-panel-975 text-[11.5px] text-panel-100 cursor-pointer disabled:opacity-40"
-                    >
-                      {active ? 'On the board' : 'Load on board'}
-                    </button>
+                      <button
+                        type="button"
+                        disabled={locked}
+                        onClick={() => onLoad(sc.index)}
+                        className="softkey h-6 px-2 rounded border border-panel-975 text-[11.5px] text-panel-100 cursor-pointer disabled:opacity-40"
+                      >
+                        {active ? 'On the board' : 'Load on board'}
+                      </button>
                     </LockShield>
                   )}
                 </div>

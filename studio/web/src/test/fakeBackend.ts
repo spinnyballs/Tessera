@@ -38,7 +38,9 @@ export interface FakeBackend {
   design: DesignView | null
 }
 
-export function installFakeBackend(init: { state?: BoardStateSnapshot; catalog?: CatalogResponse; design?: DesignView | null } = {}): FakeBackend {
+export function installFakeBackend(
+  init: { state?: BoardStateSnapshot; catalog?: CatalogResponse; design?: DesignView | null } = {},
+): FakeBackend {
   const be: FakeBackend = {
     calls: [],
     state: init.state ?? fx.empty(),
@@ -90,7 +92,11 @@ export function installFakeBackend(init: { state?: BoardStateSnapshot; catalog?:
 }
 
 function json(status: number, body: unknown): Response {
-  return new Response(JSON.stringify(body), { status, statusText: status === 200 ? 'OK' : 'Error', headers: { 'Content-Type': 'application/json' } })
+  return new Response(JSON.stringify(body), {
+    status,
+    statusText: status === 200 ? 'OK' : 'Error',
+    headers: { 'Content-Type': 'application/json' },
+  })
 }
 
 /** Never connects; the App falls back to its REST snapshot, which is what these tests drive. */

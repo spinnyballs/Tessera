@@ -113,7 +113,12 @@ describe('BoardCanvas (floorplan)', () => {
   it('stores names on a registered project tile when asked, and hands back the design', async () => {
     const s = fx.ready()
     const t = s.seated_tiles.A0
-    s.seated_tiles.A0 = { ...t, part_id: 'PRJ-ABC123', project_tile: 'PRJ-ABC123', pins: { ...t.pins, '6': { ...t.pins['6'], label: 'Photo V' } } }
+    s.seated_tiles.A0 = {
+      ...t,
+      part_id: 'PRJ-ABC123',
+      project_tile: 'PRJ-ABC123',
+      pins: { ...t.pins, '6': { ...t.pins['6'], label: 'Photo V' } },
+    }
     const be = installFakeBackend({ state: s })
     const design = fx.designImported()
     be.on('PUT /api/design/project-tiles/*', () => ({ record: {}, design }))

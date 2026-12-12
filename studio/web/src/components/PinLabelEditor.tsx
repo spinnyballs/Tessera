@@ -28,10 +28,7 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
   const tile = state.seated_tiles[bay]
   const registered = !!tile?.project_tile && tile.project_tile !== 'planned'
   const [target, setTarget] = useState<Target>('design')
-  const pins = useMemo(
-    () => (tile ? Object.values(tile.pins).sort((a, b) => a.pin_num - b.pin_num) : []),
-    [tile],
-  )
+  const pins = useMemo(() => (tile ? Object.values(tile.pins).sort((a, b) => a.pin_num - b.pin_num) : []), [tile])
   // Saved value per pin for the chosen target: the alias, or the label on the tile.
   const saved = useMemo(() => {
     const out: Record<string, string> = {}
@@ -108,7 +105,7 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
         {pins.map((p) => {
           const k = String(p.pin_num)
           const locked = target === 'tile' && !tileOnly.has(k)
-          const placeholder = target === 'design' ? (p.label || p.name) : p.name
+          const placeholder = target === 'design' ? p.label || p.name : p.name
           const v = draft[k] ?? ''
           return (
             <label key={k} className="contents">

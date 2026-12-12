@@ -28,7 +28,20 @@ export function fmtPart(v: number | null, kind: string): string {
   if (v === null || v === undefined) return '?'
   const unit = kind === 'R' ? 'Ω' : kind === 'C' ? 'F' : kind === 'L' ? 'H' : ''
   const a = Math.abs(v)
-  const [k, s] = a >= 1e6 ? [1e-6, 'M'] : a >= 1e3 ? [1e-3, 'k'] : a >= 1 || a === 0 ? [1, ''] : a >= 1e-3 ? [1e3, 'm'] : a >= 1e-6 ? [1e6, 'µ'] : a >= 1e-9 ? [1e9, 'n'] : [1e12, 'p']
+  const [k, s] =
+    a >= 1e6
+      ? [1e-6, 'M']
+      : a >= 1e3
+        ? [1e-3, 'k']
+        : a >= 1 || a === 0
+          ? [1, '']
+          : a >= 1e-3
+            ? [1e3, 'm']
+            : a >= 1e-6
+              ? [1e6, 'µ']
+              : a >= 1e-9
+                ? [1e9, 'n']
+                : [1e12, 'p']
   return `${Number((v * k).toPrecision(4))} ${s}${unit}`
 }
 
@@ -36,12 +49,18 @@ export function fmtPart(v: number | null, kind: string): string {
 function parseValue(text: string): number | null {
   const m = text.trim().match(/^([-+]?\d*\.?\d+(?:e[-+]?\d+)?)\s*(meg|[tgkmunpf]|µ)?/i)
   if (!m) return null
-  const scale: Record<string, number> = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, 'µ': 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 }
-  const v = Number(m[1]) * (m[2] ? scale[m[2].toLowerCase()] ?? 1 : 1)
+  const scale: Record<string, number> = { t: 1e12, g: 1e9, meg: 1e6, k: 1e3, m: 1e-3, u: 1e-6, µ: 1e-6, n: 1e-9, p: 1e-12, f: 1e-15 }
+  const v = Number(m[1]) * (m[2] ? (scale[m[2].toLowerCase()] ?? 1) : 1)
   return Number.isFinite(v) ? v : null
 }
 
-function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGroup } & Pick<ProjectTilesPanelProps, 'busy' | 'locked' | 'onRegister' | 'onRemove'>) {
+function GroupCard({
+  g,
+  busy,
+  locked,
+  onRegister,
+  onRemove,
+}: { g: ProjectTileGroup } & Pick<ProjectTilesPanelProps, 'busy' | 'locked' | 'onRegister' | 'onRemove'>) {
   const [open, setOpen] = useState(false)
   const [built, setBuilt] = useState<Record<string, string>>({})
   const [height, setHeight] = useState<string>('')
@@ -94,8 +113,8 @@ function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGr
         <>
           <p className="text-[12px] text-panel-300">
             <span className="text-panel-100">{g.base_tile}</span> ({g.header_class} header) with{' '}
-            {g.board === 'blade' ? 'one blade' : 'one preset loop cell'} on top, about {g.height_mm} mm tall. Amplifiers{' '}
-            {g.amps.join(', ')}.
+            {g.board === 'blade' ? 'one blade' : 'one preset loop cell'} on top, about {g.height_mm} mm tall. Amplifiers {g.amps.join(', ')}
+            .
           </p>
           <p className="text-[12px] text-panel-400 font-mono">
             Bay pins:{' '}
@@ -120,8 +139,8 @@ function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGr
           </table>
           <p className="text-[11.5px] text-panel-400">
             Check before power:{' '}
-            {g.expected.map((x) => `${x.from}→${x.to} gain ${x.gain.toPrecision(4)}${x.via_test_r ? ' (through 100 kΩ)' : ''}`).join('; ')} within ±
-            {((g.expected[0]?.tol ?? 0) * 100).toFixed(0)} %.
+            {g.expected.map((x) => `${x.from}→${x.to} gain ${x.gain.toPrecision(4)}${x.via_test_r ? ' (through 100 kΩ)' : ''}`).join('; ')}{' '}
+            within ±{((g.expected[0]?.tol ?? 0) * 100).toFixed(0)} %.
           </p>
           {rec && (
             <div className="text-[12px] text-panel-300 space-y-0.5">
@@ -131,7 +150,13 @@ function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGr
                 <span className="text-panel-400">
                   registered {rec.registered_at.replace('T', ' ').replace('Z', ' UTC')} · {rec.height_mm} mm
                 </span>
-                <button type="button" className={`${ACTION} ml-auto`} disabled={busy || locked} onClick={() => onRemove(rec.id)} title="Remove this registration">
+                <button
+                  type="button"
+                  className={`${ACTION} ml-auto`}
+                  disabled={busy || locked}
+                  onClick={() => onRemove(rec.id)}
+                  title="Remove this registration"
+                >
                   <Trash2 size={12} />
                 </button>
               </div>
@@ -163,10 +188,20 @@ function GroupCard({ g, busy, locked, onRegister, onRemove }: { g: ProjectTileGr
                 onChange={(e) => setBoard(e.target.value as 'preset_cell' | 'blade')}
                 className="bg-transparent text-panel-200 cursor-pointer"
               >
-                <option value="preset_cell" className="bg-panel-900">preset loop cell</option>
-                <option value="blade" className="bg-panel-900">blade</option>
+                <option value="preset_cell" className="bg-panel-900">
+                  preset loop cell
+                </option>
+                <option value="blade" className="bg-panel-900">
+                  blade
+                </option>
               </select>
-              <button type="button" className={ACTION} disabled={busy || locked} onClick={submit} data-testid={`project-tile-submit-${g.group}`}>
+              <button
+                type="button"
+                className={ACTION}
+                disabled={busy || locked}
+                onClick={submit}
+                data-testid={`project-tile-submit-${g.group}`}
+              >
                 Register
               </button>
               <button type="button" className={ACTION} onClick={() => setOpen(false)}>
@@ -205,11 +240,20 @@ export function ProjectTilesPanel({ view, busy, locked, onRegister, onRemove, on
     <section className="rounded-md border border-panel-800 p-3 space-y-2" data-testid="project-tiles">
       <div className="flex items-center gap-2">
         <h3 className="text-[13px] font-semibold text-panel-100">Project tiles · {groups.length}</h3>
-        <label className="ml-auto text-[12px] text-panel-300 inline-flex items-center gap-1 cursor-pointer" title="Split again with loop parts on their IC tile (on) or through the matrix (off)">
+        <label
+          className="ml-auto text-[12px] text-panel-300 inline-flex items-center gap-1 cursor-pointer"
+          title="Split again with loop parts on their IC tile (on) or through the matrix (off)"
+        >
           <input type="checkbox" checked={view.enabled} disabled={busy || locked} onChange={(e) => onToggle(e.target.checked)} />
           keep loops on the tile
         </label>
-        <button type="button" className={ACTION} disabled={busy || groups.length === 0} onClick={onDownloadSheet} data-testid="build-sheet-download">
+        <button
+          type="button"
+          className={ACTION}
+          disabled={busy || groups.length === 0}
+          onClick={onDownloadSheet}
+          data-testid="build-sheet-download"
+        >
           <Download size={12} /> Build sheet
         </button>
       </div>
@@ -218,9 +262,9 @@ export function ProjectTilesPanel({ view, busy, locked, onRegister, onRemove, on
       ) : (
         <>
           <p className="text-[12px] text-panel-400">
-            These ICs have their feedback parts on a small board on top of the IC tile, so the matrix never sits inside the loop.
-            Build each one once from the sheet, latch it, and register it. ENERGIZE stays blocked while a seated tile is not registered
-            or does not match the design{pending ? ` (${pending} to do)` : ''}.
+            These ICs have their feedback parts on a small board on top of the IC tile, so the matrix never sits inside the loop. Build each
+            one once from the sheet, latch it, and register it. ENERGIZE stays blocked while a seated tile is not registered or does not
+            match the design{pending ? ` (${pending} to do)` : ''}.
           </p>
           <ul className="space-y-2">
             {groups.map((g) => (

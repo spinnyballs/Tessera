@@ -99,7 +99,10 @@ export class RootBoundary extends Component<{ children: ReactNode }, RootBoundar
     const { error, estop } = this.state
     if (!error) return this.props.children
     return (
-      <div className="h-screen w-screen flex flex-col items-center justify-center gap-4 bg-panel-950 text-panel-100 p-6" data-testid="app-crash">
+      <div
+        className="h-screen w-screen flex flex-col items-center justify-center gap-4 bg-panel-950 text-panel-100 p-6"
+        data-testid="app-crash"
+      >
         <button
           type="button"
           data-testid="estop-btn"

@@ -91,7 +91,10 @@ export function DeckRunPanel({ run, busy, onRerun, onReference }: DeckRunPanelPr
   const [seenRes, setSeenRes] = useState<typeof res | null>(null)
   if (res !== seenRes) {
     setSeenRes(res)
-    const idx = Math.max(0, analyses.findIndex((a) => a.vectors.length > 0))
+    const idx = Math.max(
+      0,
+      analyses.findIndex((a) => a.vectors.length > 0),
+    )
     setAnalysisIdx(idx)
     const vecs = analyses[idx]?.vectors ?? []
     setShown(vecs.slice(0, 4).map((v) => v.name))
@@ -111,8 +114,8 @@ export function DeckRunPanel({ run, busy, onRerun, onReference }: DeckRunPanelPr
             Imported deck · {run.deck}
           </h2>
           <p className="text-[12px] text-panel-400">
-            The deck's own analyses and .meas lines, run as they are in batch ngspice. This is the whole-design reference
-            that later Sub-CCT runs are compared against.
+            The deck's own analyses and .meas lines, run as they are in batch ngspice. This is the whole-design reference that later Sub-CCT
+            runs are compared against.
           </p>
         </div>
         <div className="text-[12px] text-panel-300 font-mono text-right">
@@ -131,8 +134,8 @@ export function DeckRunPanel({ run, busy, onRerun, onReference }: DeckRunPanelPr
 
       {run.status === 'running' && (
         <p className="text-[13px] text-panel-300">
-          A whole design can take a few minutes (the dual-fan reference deck takes about 2–3). Other ngspice instruments wait
-          until it finishes.
+          A whole design can take a few minutes (the dual-fan reference deck takes about 2–3). Other ngspice instruments wait until it
+          finishes.
         </p>
       )}
 
@@ -214,9 +217,7 @@ export function DeckRunPanel({ run, busy, onRerun, onReference }: DeckRunPanelPr
                       key={v.name}
                       type="button"
                       aria-pressed={on}
-                      onClick={() =>
-                        setShown((s) => (on ? s.filter((x) => x !== v.name) : [...s, v.name].slice(-MAX_PLOTS)))
-                      }
+                      onClick={() => setShown((s) => (on ? s.filter((x) => x !== v.name) : [...s, v.name].slice(-MAX_PLOTS)))}
                       className={`h-6 px-2 rounded font-mono text-[11px] border cursor-pointer ${
                         on ? 'border-signal-500 text-signal-200' : 'border-panel-700 text-panel-400 hover:text-panel-100'
                       }`}
@@ -294,8 +295,8 @@ export function DeckRunPanel({ run, busy, onRerun, onReference }: DeckRunPanelPr
             Choose signals and run again · {pick.length} selected
           </summary>
           <p className="text-[12px] text-panel-400 mt-1">
-            Top-level nodes of the deck. Only the signals you pick (plus what the .meas lines read) are kept, so large
-            designs stay within the output limit.
+            Top-level nodes of the deck. Only the signals you pick (plus what the .meas lines read) are kept, so large designs stay within
+            the output limit.
           </p>
           <div className="flex flex-wrap gap-1.5 mt-2">
             {res.available_nodes.map((n) => {

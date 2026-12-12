@@ -174,9 +174,7 @@ export function IssueDialog({ issue, onClose, onAction, onShow, busy = false }: 
                 disabled={busy}
                 onClick={() => onAction(a)}
                 className={`h-8 px-3 rounded-md text-[13px] font-semibold cursor-pointer disabled:opacity-40 ${
-                  isPrimary
-                    ? 'bg-signal-600 hover:bg-signal-500 text-white'
-                    : 'softkey border border-panel-975 text-panel-100'
+                  isPrimary ? 'bg-signal-600 hover:bg-signal-500 text-white' : 'softkey border border-panel-975 text-panel-100'
                 }`}
               >
                 {a.label}

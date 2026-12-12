@@ -30,15 +30,7 @@ const FILTER_LABEL: Record<'ALL' | EventSeverity, string> = {
   ERROR: 'Error',
 }
 
-const FILTERS: Array<'ALL' | EventSeverity> = [
-  'ALL',
-  'ERC_BLOCK',
-  'SOA_TRIP',
-  'ESTOP',
-  'SIM',
-  'WARN',
-  'INFO',
-]
+const FILTERS: Array<'ALL' | EventSeverity> = ['ALL', 'ERC_BLOCK', 'SOA_TRIP', 'ESTOP', 'SIM', 'WARN', 'INFO']
 
 export function EventConsole({ events, onClearLocal }: EventConsoleProps) {
   const [expanded, setExpanded] = useState(true)
@@ -52,9 +44,7 @@ export function EventConsole({ events, onClearLocal }: EventConsoleProps) {
   return (
     <section
       data-testid="event-console"
-      className={`shrink-0 border-t border-panel-975 bg-panel-950 flex flex-col ${
-        expanded ? 'h-44' : 'h-9'
-      }`}
+      className={`shrink-0 border-t border-panel-975 bg-panel-950 flex flex-col ${expanded ? 'h-44' : 'h-9'}`}
     >
       <div className="bezel h-9 shrink-0 px-3 flex items-center justify-between">
         <div className="flex items-center gap-3">
@@ -67,11 +57,7 @@ export function EventConsole({ events, onClearLocal }: EventConsoleProps) {
             <Terminal className="h-3.5 w-3.5 text-signal-400" />
             <span>Event log</span>
             <span className="font-mono text-[11px] font-normal text-panel-500 tabular-nums">{events.length}</span>
-            {expanded ? (
-              <ChevronDown className="h-3.5 w-3.5 text-panel-500" />
-            ) : (
-              <ChevronUp className="h-3.5 w-3.5 text-panel-500" />
-            )}
+            {expanded ? <ChevronDown className="h-3.5 w-3.5 text-panel-500" /> : <ChevronUp className="h-3.5 w-3.5 text-panel-500" />}
           </button>
 
           {expanded && (
@@ -90,9 +76,7 @@ export function EventConsole({ events, onClearLocal }: EventConsoleProps) {
                   >
                     {f !== 'ALL' && <span className={`h-1.5 w-1.5 rounded-full ${SEVERITY_TONE[f].tick}`} />}
                     {FILTER_LABEL[f]}
-                    {count > 0 && f !== 'ALL' && (
-                      <span className="font-mono text-[11px] text-panel-500 tabular-nums">{count}</span>
-                    )}
+                    {count > 0 && f !== 'ALL' && <span className="font-mono text-[11px] text-panel-500 tabular-nums">{count}</span>}
                   </button>
                 )
               })}

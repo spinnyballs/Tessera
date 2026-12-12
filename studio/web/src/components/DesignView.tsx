@@ -23,7 +23,12 @@ interface DesignViewProps {
   onSimulateSubcct: (index: number, mode: 'matrix' | 'ideal') => void
   onDownloadSubcctDeck: (index: number, mode: 'matrix' | 'ideal') => void
   /** ADR-003 project tiles */
-  onRegisterProjectTile: (group: string, values: Record<string, number>, heightMm: number | undefined, board: 'preset_cell' | 'blade') => void
+  onRegisterProjectTile: (
+    group: string,
+    values: Record<string, number>,
+    heightMm: number | undefined,
+    board: 'preset_cell' | 'blade',
+  ) => void
   onRemoveProjectTile: (id: string) => void
   onDownloadBuildSheet: () => void
   onProjectTiles: (enabled: boolean) => void
@@ -54,7 +59,20 @@ function fmtValue(p: MappedPart): string {
   const v = p.value
   const unit = p.kind === 'R' ? 'Ω' : p.kind === 'C' ? 'F' : p.kind === 'L' ? 'H' : ''
   const a = Math.abs(v)
-  const [k, s] = a >= 1e6 ? [1e-6, 'M'] : a >= 1e3 ? [1e-3, 'k'] : a >= 1 || a === 0 ? [1, ''] : a >= 1e-3 ? [1e3, 'm'] : a >= 1e-6 ? [1e6, 'µ'] : a >= 1e-9 ? [1e9, 'n'] : [1e12, 'p']
+  const [k, s] =
+    a >= 1e6
+      ? [1e-6, 'M']
+      : a >= 1e3
+        ? [1e-3, 'k']
+        : a >= 1 || a === 0
+          ? [1, '']
+          : a >= 1e-3
+            ? [1e3, 'm']
+            : a >= 1e-6
+              ? [1e6, 'µ']
+              : a >= 1e-9
+                ? [1e9, 'n']
+                : [1e12, 'p']
   return `${Number((v * k).toPrecision(3))} ${s}${unit}`
 }
 
@@ -63,7 +81,26 @@ function fmtValue(p: MappedPart): string {
  * can be overridden, rail levels can be set, and the whole design (or, from stage 3 on, one
  * Sub-CCT) is placed and wired on the board through the tile pin maps.
  */
-export function DesignView({ catalog, state, design, busy, onImport, onPlace, onSettings, onClear, onDownloadDeck, onPartition, onLoadSubcct, onSimulateSubcct, onDownloadSubcctDeck, onRegisterProjectTile, onRemoveProjectTile, onDownloadBuildSheet, onProjectTiles, children }: DesignViewProps) {
+export function DesignView({
+  catalog,
+  state,
+  design,
+  busy,
+  onImport,
+  onPlace,
+  onSettings,
+  onClear,
+  onDownloadDeck,
+  onPartition,
+  onLoadSubcct,
+  onSimulateSubcct,
+  onDownloadSubcctDeck,
+  onRegisterProjectTile,
+  onRemoveProjectTile,
+  onDownloadBuildSheet,
+  onProjectTiles,
+  children,
+}: DesignViewProps) {
   const [filter, setFilter] = useState<PartClass | 'ALL' | 'BENCH'>('BENCH')
   const locked = state.power_enabled || state.estop_latched
 
@@ -80,10 +117,14 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
         <div className="max-w-lg text-center space-y-3">
           <p className="text-[15px] text-panel-100">No design imported yet.</p>
           <p className="text-[13px] text-panel-400">
-            Import a SPICE deck or KiCad netlist drawn in your own tools. Studio reads it into one design model, maps parts onto
-            tiles, wires the nets through the tile pin maps and, for designs larger than one board, splits it into Sub-CCTs.
+            Import a SPICE deck or KiCad netlist drawn in your own tools. Studio reads it into one design model, maps parts onto tiles,
+            wires the nets through the tile pin maps and, for designs larger than one board, splits it into Sub-CCTs.
           </p>
-          <button type="button" onClick={onImport} className="softkey h-8 px-3 rounded-md border border-panel-975 text-[13px] font-semibold text-panel-50 cursor-pointer">
+          <button
+            type="button"
+            onClick={onImport}
+            className="softkey h-8 px-3 rounded-md border border-panel-975 text-[13px] font-semibold text-panel-50 cursor-pointer"
+          >
             Import a design…
           </button>
         </div>
@@ -117,8 +158,8 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
             {design.name}
           </h2>
           <span className="text-[12px] text-panel-400 font-mono">
-            {design.summary.source_kind.toUpperCase()} · {design.summary.top_level_parts} top-level parts · {design.map.summary.parts} after expansion ·{' '}
-            {design.summary.nets} nets
+            {design.summary.source_kind.toUpperCase()} · {design.summary.top_level_parts} top-level parts · {design.map.summary.parts} after
+            expansion · {design.summary.nets} nets
           </span>
           <div className="ml-auto flex gap-1.5">
             <button
@@ -231,14 +272,22 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
                     </td>
                     <td className="py-1 text-panel-300">
                       {p.tile ? (
-                        <span title={p.assignment ? p.pins.map((pin, i) => `${pin}→${p.assignment!.functions[i] ?? 'sim only'}`).join(', ') : ''}>
+                        <span
+                          title={
+                            p.assignment ? p.pins.map((pin, i) => `${pin}→${p.assignment!.functions[i] ?? 'sim only'}`).join(', ') : ''
+                          }
+                        >
                           {p.tile}
-                          {p.assignment?.virtual.length ? <span className="text-panel-500"> · {p.assignment.virtual.length} sim-only pins</span> : null}
+                          {p.assignment?.virtual.length ? (
+                            <span className="text-panel-500"> · {p.assignment.virtual.length} sim-only pins</span>
+                          ) : null}
                         </span>
                       ) : (
-                        p.instrument ?? (p.absorbed_by ? `on ${p.absorbed_by}` : p.zone ? `${p.zone.toLowerCase()} bay` : '')
+                        (p.instrument ?? (p.absorbed_by ? `on ${p.absorbed_by}` : p.zone ? `${p.zone.toLowerCase()} bay` : ''))
                       )}
-                      {p.reason && !p.tile && <span className="block text-[11px] text-panel-500">{p.reason.replace(/^link:[^:]+:/, '')}</span>}
+                      {p.reason && !p.tile && (
+                        <span className="block text-[11px] text-panel-500">{p.reason.replace(/^link:[^:]+:/, '')}</span>
+                      )}
                     </td>
                     {part && (
                       <td className="py-1">
@@ -295,7 +344,9 @@ export function DesignView({ catalog, state, design, busy, onImport, onPlace, on
 
         <section className="rounded-md border border-panel-800 p-3 space-y-2">
           <h3 className="text-[13px] font-semibold text-panel-100">Supply and power nets</h3>
-          <p className="text-[12px] text-panel-400">Rails feed the bay power pads; set a level if it could not be read from the net name.</p>
+          <p className="text-[12px] text-panel-400">
+            Rails feed the bay power pads; set a level if it could not be read from the net name.
+          </p>
           <table className="w-full font-mono text-[12px]" data-testid="design-rails">
             <tbody>
               {rails.map((n) => (

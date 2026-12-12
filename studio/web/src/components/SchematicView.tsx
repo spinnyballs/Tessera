@@ -73,9 +73,7 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
       const x1 = Math.max(lasso.x0, lasso.x1)
       const y0 = Math.min(lasso.y0, lasso.y1)
       const y1 = Math.max(lasso.y0, lasso.y1)
-      const hit = layout.parts
-        .filter((p) => p.kind === 'tile' && p.x < x1 && p.x + p.w > x0 && p.y < y1 && p.y + p.h > y0)
-        .map((p) => p.id)
+      const hit = layout.parts.filter((p) => p.kind === 'tile' && p.x < x1 && p.x + p.w > x0 && p.y < y1 && p.y + p.h > y0).map((p) => p.id)
       setSelected(hit)
       setLasso(null)
     }
@@ -147,19 +145,32 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
 
   return (
     <div className="flex-1 min-h-0 flex" data-testid="schematic-view">
-      <nav aria-label="Schematic tools" className="w-[52px] shrink-0 bg-panel-925 border-r border-panel-975 flex flex-col items-center gap-1 py-2">
+      <nav
+        aria-label="Schematic tools"
+        className="w-[52px] shrink-0 bg-panel-925 border-r border-panel-975 flex flex-col items-center gap-1 py-2"
+      >
         {toolButton('select', 'Select / inspect', <MousePointer2 className="h-4 w-4" />)}
         {toolButton('pan', 'Pan', <Hand className="h-4 w-4" />)}
         {toolButton('lasso', 'Sub-CCT lasso', <Lasso className="h-4 w-4" />, locked)}
         <div className="h-px w-7 bg-panel-800 my-1" />
-        <button type="button" aria-label="Fit to view" title="Fit to view" onClick={fit} className="h-10 w-10 rounded-[5px] flex items-center justify-center text-panel-300 hover:bg-panel-850 hover:text-panel-50 cursor-pointer">
+        <button
+          type="button"
+          aria-label="Fit to view"
+          title="Fit to view"
+          onClick={fit}
+          className="h-10 w-10 rounded-[5px] flex items-center justify-center text-panel-300 hover:bg-panel-850 hover:text-panel-50 cursor-pointer"
+        >
           <Maximize2 className="h-4 w-4" />
         </button>
       </nav>
 
       <main className="flex-1 min-w-0 flex flex-col p-3 gap-2">
         {locked && (
-          <div role="note" data-testid="schematic-lock-banner" className="shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-md border border-safety-live/60 bg-safety-live-bg text-[13px] text-panel-200">
+          <div
+            role="note"
+            data-testid="schematic-lock-banner"
+            className="shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-md border border-safety-live/60 bg-safety-live-bg text-[13px] text-panel-200"
+          >
             <span className="font-mono text-[12px] text-safety-live">RAILS LIVE</span>
             Editing and partitioning are locked so nothing re-routes under power. Inspecting still works.
           </div>
@@ -184,8 +195,24 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
                 const b = budget(k)
                 return (
                   <g key={`frame-${k}`} data-testid={`subcct-frame-${k}`}>
-                    <rect x={f.x0} y={f.y0} width={f.x1 - f.x0} height={f.y1 - f.y0} rx={8} fill={hw ? 'rgb(79 179 218 / 0.04)' : 'none'} stroke={hw ? '#4fb3da' : '#878b80'} strokeWidth={1.2} strokeDasharray="7 4" />
-                    <text x={f.x0 + 10} y={f.y0 + 16} fill={hw ? '#7fcbe7' : '#a7aba0'} fontSize="12" fontFamily="JetBrains Mono Variable, monospace">
+                    <rect
+                      x={f.x0}
+                      y={f.y0}
+                      width={f.x1 - f.x0}
+                      height={f.y1 - f.y0}
+                      rx={8}
+                      fill={hw ? 'rgb(79 179 218 / 0.04)' : 'none'}
+                      stroke={hw ? '#4fb3da' : '#878b80'}
+                      strokeWidth={1.2}
+                      strokeDasharray="7 4"
+                    />
+                    <text
+                      x={f.x0 + 10}
+                      y={f.y0 + 16}
+                      fill={hw ? '#7fcbe7' : '#a7aba0'}
+                      fontSize="12"
+                      fontFamily="JetBrains Mono Variable, monospace"
+                    >
                       Sub-CCT #{k} · {hw ? 'HW BOARD #1' : 'SIMULATED'} · {b.DIGITAL}D/{b.ANALOG}A/{b.POWER}P
                     </text>
                   </g>
@@ -199,7 +226,12 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
                 const boundary = boundarySet.has(net.name)
                 const color = isFocus ? '#f2f3ef' : '#c8cbc2'
                 return (
-                  <g key={net.name} onPointerEnter={() => setFocusNet(net.name)} onPointerLeave={() => setFocusNet(null)} opacity={focusNet && !isFocus ? 0.35 : 1}>
+                  <g
+                    key={net.name}
+                    onPointerEnter={() => setFocusNet(net.name)}
+                    onPointerLeave={() => setFocusNet(null)}
+                    opacity={focusNet && !isFocus ? 0.35 : 1}
+                  >
                     {net.points.map((p, i) => (
                       <path key={i} d={wirePath(p, net.hub)} fill="none" stroke={color} strokeWidth={isFocus ? 2.2 : 1.5} />
                     ))}
@@ -271,7 +303,10 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
             const b = budget(k)
             const hw = part.exec[k] === 'HW'
             return (
-              <div key={k} className={`rounded-md border p-2.5 space-y-1.5 ${hw ? 'border-signal-700 bg-panel-875' : 'border-dashed border-panel-700'}`}>
+              <div
+                key={k}
+                className={`rounded-md border p-2.5 space-y-1.5 ${hw ? 'border-signal-700 bg-panel-875' : 'border-dashed border-panel-700'}`}
+              >
                 <div className="flex items-center justify-between">
                   <span className="font-semibold text-panel-50">Sub-CCT #{k}</span>
                   <button
@@ -294,7 +329,11 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
                     </span>
                   ))}
                 </div>
-                <div className="font-mono text-[11px] text-panel-400">{members(k).map((p) => `${p.id} ${p.title}`).join(' · ') || 'empty'}</div>
+                <div className="font-mono text-[11px] text-panel-400">
+                  {members(k)
+                    .map((p) => `${p.id} ${p.title}`)
+                    .join(' · ') || 'empty'}
+                </div>
               </div>
             )
           })}
@@ -303,14 +342,18 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
         <section className="space-y-2 border-t border-panel-800 pt-3">
           <h2 className="text-[14px] font-semibold text-panel-50">Partition</h2>
           {locked ? (
-            <p className="text-[13px] text-panel-300 flex gap-2"><Lock className="h-4 w-4 shrink-0" aria-hidden /> Locked while energized. De-energize, lasso parts, then assign.</p>
+            <p className="text-[13px] text-panel-300 flex gap-2">
+              <Lock className="h-4 w-4 shrink-0" aria-hidden /> Locked while energized. De-energize, lasso parts, then assign.
+            </p>
           ) : (
             <>
               <p className="text-[13px] text-panel-300">
                 {selected.length ? `Selected: ${selected.join(', ')}` : 'Use the lasso, or click parts, to select tiles.'}
               </p>
               <div className="flex items-center gap-2">
-                <label className="text-[12px] text-panel-300" htmlFor="subcct-target">Assign to</label>
+                <label className="text-[12px] text-panel-300" htmlFor="subcct-target">
+                  Assign to
+                </label>
                 <select
                   id="subcct-target"
                   value={target}
@@ -318,7 +361,9 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
                   className="softkey h-8 border border-panel-975 rounded-md text-[13px] text-panel-100 px-2"
                 >
                   {subccts.map((k) => (
-                    <option key={k} value={k}>Sub-CCT #{k}</option>
+                    <option key={k} value={k}>
+                      Sub-CCT #{k}
+                    </option>
                   ))}
                 </select>
                 <button
@@ -374,16 +419,42 @@ function PartBox({ p, selected, state, onClick }: { p: SchPart; selected: boolea
       : []
   return (
     <g onClick={onClick} className={p.kind === 'tile' ? 'cursor-pointer' : ''} data-testid={`sch-part-${p.id}`}>
-      <rect x={p.x} y={p.y} width={p.w} height={p.h} rx={5} fill="#191b18" stroke={selected ? '#4fb3da' : '#3b3e38'} strokeWidth={selected ? 2 : 1} />
+      <rect
+        x={p.x}
+        y={p.y}
+        width={p.w}
+        height={p.h}
+        rx={5}
+        fill="#191b18"
+        stroke={selected ? '#4fb3da' : '#3b3e38'}
+        strokeWidth={selected ? 2 : 1}
+      />
       <rect x={p.x} y={p.y} width={p.w} height={3} rx={1.5} fill={accent} />
-      <text x={p.x + 10} y={p.y + 20} fill="#f2f3ef" fontSize="12.5" fontFamily="JetBrains Mono Variable, monospace" fontWeight="600">{p.title}</text>
+      <text x={p.x + 10} y={p.y + 20} fill="#f2f3ef" fontSize="12.5" fontFamily="JetBrains Mono Variable, monospace" fontWeight="600">
+        {p.title}
+      </text>
       {p.kind === 'tile' && (
-        <text x={p.x + p.w - 10} y={p.y + 20} fill={accent} fontSize="11" textAnchor="end" fontFamily="JetBrains Mono Variable, monospace">{p.subtitle}</text>
+        <text x={p.x + p.w - 10} y={p.y + 20} fill={accent} fontSize="11" textAnchor="end" fontFamily="JetBrains Mono Variable, monospace">
+          {p.subtitle}
+        </text>
       )}
       {p.pins.map((pin) => (
         <g key={pin.key}>
-          <line x1={pin.side === 'L' ? pin.x - 10 : pin.x} y1={pin.y} x2={pin.side === 'L' ? pin.x : pin.x + 10} y2={pin.y} stroke="#878b80" />
-          <text x={pin.side === 'L' ? pin.x + 6 : pin.x - 6} y={pin.y + 4} fill="#c8cbc2" fontSize="10.5" textAnchor={pin.side === 'L' ? 'start' : 'end'} fontFamily="JetBrains Mono Variable, monospace">
+          <line
+            x1={pin.side === 'L' ? pin.x - 10 : pin.x}
+            y1={pin.y}
+            x2={pin.side === 'L' ? pin.x : pin.x + 10}
+            y2={pin.y}
+            stroke="#878b80"
+          />
+          <text
+            x={pin.side === 'L' ? pin.x + 6 : pin.x - 6}
+            y={pin.y + 4}
+            fill="#c8cbc2"
+            fontSize="10.5"
+            textAnchor={pin.side === 'L' ? 'start' : 'end'}
+            fontFamily="JetBrains Mono Variable, monospace"
+          >
             {pin.label}
           </text>
         </g>

@@ -15,7 +15,8 @@ describe('ProjectTilesPanel (ADR-003 loop tiles)', () => {
   it('lists the dual-fan loop ICs as still to build, with the ENERGIZE warning', () => {
     setup(fx.designImported().project_tiles)
     expect(screen.getByText('Project tiles · 2')).toBeInTheDocument()
-    for (const g of ['XINA', 'XTIA']) expect(within(screen.getByTestId(`project-tile-${g}`)).getByText('build and register')).toBeInTheDocument()
+    for (const g of ['XINA', 'XTIA'])
+      expect(within(screen.getByTestId(`project-tile-${g}`)).getByText('build and register')).toBeInTheDocument()
     expect(screen.getByText(/ENERGIZE stays blocked .* \(2 to do\)/)).toBeInTheDocument()
   })
 
@@ -79,7 +80,15 @@ describe('ProjectTilesPanel (ADR-003 loop tiles)', () => {
 
   it('renders nothing before a design is imported', () => {
     const { container } = render(
-      <ProjectTilesPanel view={undefined} busy={false} locked={false} onRegister={vi.fn()} onRemove={vi.fn()} onDownloadSheet={vi.fn()} onToggle={vi.fn()} />,
+      <ProjectTilesPanel
+        view={undefined}
+        busy={false}
+        locked={false}
+        onRegister={vi.fn()}
+        onRemove={vi.fn()}
+        onDownloadSheet={vi.fn()}
+        onToggle={vi.fn()}
+      />,
     )
     expect(container).toBeEmptyDOMElement()
   })

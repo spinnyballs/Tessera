@@ -39,16 +39,7 @@ function fmtLogTick(v: number): string {
 const TICK_FILL = '#a7aba0'
 const AXIS_FILL = '#c4c7bd'
 
-export function LinePlot({
-  title,
-  xLabel,
-  yLabel,
-  series,
-  logX = false,
-  refLines = [],
-  height = 240,
-  yDomain,
-}: LinePlotProps) {
+export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines = [], height = 240, yDomain }: LinePlotProps) {
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const W = 560
   const H = height
@@ -93,8 +84,7 @@ export function LinePlot({
     return pad.l + ((x - bounds.xMin) / Math.max(1e-9, bounds.xMax - bounds.xMin)) * pw
   }
 
-  const mapY = (y: number): number =>
-    pad.t + (1 - (y - bounds.yMin) / Math.max(1e-9, bounds.yMax - bounds.yMin)) * ph
+  const mapY = (y: number): number => pad.t + (1 - (y - bounds.yMin) / Math.max(1e-9, bounds.yMax - bounds.yMin)) * ph
 
   const yTicks = useMemo(() => {
     const t = niceTicks(bounds.yMin, bounds.yMax, 5)
@@ -120,8 +110,7 @@ export function LinePlot({
   }, [bounds, logX])
 
   const primary = series[0]
-  const hoverXVal =
-    hoverIdx !== null && primary && hoverIdx < primary.xs.length ? primary.xs[hoverIdx] : null
+  const hoverXVal = hoverIdx !== null && primary && hoverIdx < primary.xs.length ? primary.xs[hoverIdx] : null
 
   return (
     <div className="bezel rounded-md border border-panel-800 p-2.5 flex flex-col gap-1.5">
@@ -130,10 +119,7 @@ export function LinePlot({
         <div className="flex items-center gap-3 flex-wrap">
           {series.map((s) => (
             <span key={s.id} className="inline-flex items-center gap-1.5 text-[11px] font-mono text-panel-300">
-              <span
-                className="inline-block h-2 w-2 rounded-full"
-                style={{ backgroundColor: s.color }}
-              />
+              <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
               {s.label}
             </span>
           ))}
@@ -166,15 +152,7 @@ export function LinePlot({
           return (
             <g key={`yt-${idx}`}>
               <line x1={pad.l} x2={W - pad.r} y1={py} y2={py} stroke="#2a2d28" strokeWidth="1" />
-              <text
-                x={pad.l - 6}
-                y={py + 3}
-                textAnchor="end"
-                fill={TICK_FILL}
-                fontSize="10"
-                fontFamily="monospace"
-                data-testid="y-tick"
-              >
+              <text x={pad.l - 6} y={py + 3} textAnchor="end" fill={TICK_FILL} fontSize="10" fontFamily="monospace" data-testid="y-tick">
                 {yt.label}
               </text>
             </g>
@@ -201,23 +179,8 @@ export function LinePlot({
         })}
 
         {/* Axis border & labels */}
-        <rect
-          x={pad.l}
-          y={pad.t}
-          width={pw}
-          height={ph}
-          fill="none"
-          stroke="#3b3e38"
-          strokeWidth="1"
-        />
-        <text
-          x={pad.l + pw / 2}
-          y={H - 4}
-          textAnchor="middle"
-          fill={AXIS_FILL}
-          fontSize="10"
-          fontFamily="monospace"
-        >
+        <rect x={pad.l} y={pad.t} width={pw} height={ph} fill="none" stroke="#3b3e38" strokeWidth="1" />
+        <text x={pad.l + pw / 2} y={H - 4} textAnchor="middle" fill={AXIS_FILL} fontSize="10" fontFamily="monospace">
           {xLabel}
         </text>
         <text
@@ -237,23 +200,8 @@ export function LinePlot({
           const py = mapY(rl.y)
           return (
             <g key={`rl-${i}`}>
-              <line
-                x1={pad.l}
-                x2={W - pad.r}
-                y1={py}
-                y2={py}
-                stroke={rl.color}
-                strokeWidth="1"
-                strokeDasharray="4 3"
-              />
-              <text
-                x={W - pad.r - 4}
-                y={py - 3}
-                textAnchor="end"
-                fill={rl.color}
-                fontSize="9"
-                fontFamily="monospace"
-              >
+              <line x1={pad.l} x2={W - pad.r} y1={py} y2={py} stroke={rl.color} strokeWidth="1" strokeDasharray="4 3" />
+              <text x={W - pad.r - 4} y={py - 3} textAnchor="end" fill={rl.color} fontSize="9" fontFamily="monospace">
                 {rl.label}
               </text>
             </g>
@@ -280,19 +228,8 @@ export function LinePlot({
               </g>
             )
           }
-          const d = s.xs
-            .map((x, idx) => `${idx === 0 ? 'M' : 'L'} ${mapX(x).toFixed(1)} ${mapY(s.ys[idx]).toFixed(1)}`)
-            .join(' ')
-          return (
-            <path
-              key={s.id}
-              d={d}
-              fill="none"
-              stroke={s.color}
-              strokeWidth="1.8"
-              strokeDasharray={s.dashed ? '5 3' : undefined}
-            />
-          )
+          const d = s.xs.map((x, idx) => `${idx === 0 ? 'M' : 'L'} ${mapX(x).toFixed(1)} ${mapY(s.ys[idx]).toFixed(1)}`).join(' ')
+          return <path key={s.id} d={d} fill="none" stroke={s.color} strokeWidth="1.8" strokeDasharray={s.dashed ? '5 3' : undefined} />
         })}
 
         {/* Hover Crosshair */}
@@ -455,13 +392,7 @@ export function DigitalTimingPlot({ samples }: DigitalTimingPlotProps) {
 
           return (
             <g key={ch.key}>
-              <rect
-                x={0}
-                y={yTop}
-                width={W}
-                height={rowH}
-                fill={row % 2 === 0 ? '#191b18' : '#131412'}
-              />
+              <rect x={0} y={yTop} width={W} height={rowH} fill={row % 2 === 0 ? '#191b18' : '#131412'} />
               <text
                 x={8}
                 y={yTop + rowH / 2 + 3}

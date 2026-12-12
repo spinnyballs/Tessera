@@ -8,8 +8,17 @@ function Harness({ initial, spy }: { initial: number; spy: (v: number) => void }
   const [v, setV] = useState(initial)
   return (
     <>
-      <NumberInput aria-label="volts" value={v} onChange={(n) => { spy(n); setV(n) }} />
-      <button type="button" onClick={() => setV(7.5)}>outside</button>
+      <NumberInput
+        aria-label="volts"
+        value={v}
+        onChange={(n) => {
+          spy(n)
+          setV(n)
+        }}
+      />
+      <button type="button" onClick={() => setV(7.5)}>
+        outside
+      </button>
       <span data-testid="value">{v}</span>
     </>
   )
@@ -48,6 +57,6 @@ describe('NumberInput', () => {
   it('follows a value changed elsewhere (slider, reset)', async () => {
     render(<Harness initial={1} spy={vi.fn()} />)
     await userEvent.click(screen.getByText('outside'))
-    expect((screen.getByLabelText<HTMLInputElement>('volts')).value).toBe('7.5')
+    expect(screen.getByLabelText<HTMLInputElement>('volts').value).toBe('7.5')
   })
 })
