@@ -119,15 +119,28 @@ class BenchBackend(ABC):
 
     @abstractmethod
     async def estop(self, reason: str = "operator_estop") -> Dict[str, Any]:
-        """Immediately kill power and latch E-STOP safety state."""
+        """Immediately kill power and latch E-STOP safety state.
+
+        Contract: power goes off before any lock is taken or any I/O is awaited, and the latch
+        stays set until :meth:`clear_estop`; no other call (preset, reset, place, load) clears it.
+        """
 
     @abstractmethod
     async def clear_estop(self) -> Dict[str, Any]:
-        """Clear the latched E-STOP condition so operator can re-energize after inspection."""
+        """Clear the latched E-STOP condition so operator can re-energize after inspection.
+
+        This is the only way the latch is cleared."""
 
     @abstractmethod
     async def reset_board(self) -> Dict[str, Any]:
-        """De-energize (if needed) and clear all tiles, rails, nets, and routes."""
+        """Clear all tiles, rails, nets, and routes. Refused (InterlockError) while energized."""
+
+    async def safe_shutdown(self) -> None:
+        """The daemon is stopping: put the bench in its safe state (rails off). Must not block."""
+        await self.de_energize()
+
+    async def report_error(self, message: str, data: Optional[Dict[str, Any]] = None) -> None:
+        """Record a daemon error (an unhandled exception) in the event log, if the backend has one."""
 
     async def set_board_profile(self, profile_id: str) -> Dict[str, Any]:
         """Switch the board profile (e.g. ``rev1`` or ``tessera-24``); clears the board."""

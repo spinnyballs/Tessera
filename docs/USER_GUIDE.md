@@ -114,7 +114,8 @@ The board has built-in connections for bench instruments: function generators (`
 
 - **ERC** (electrical rule check) runs automatically whenever the board changes. It catches things like a 3.3 V signal wired into a 1.8 V chip, a net above a switch's voltage rating, or more current than a path allows. An ERC **error** blocks power-up until it is fixed; a **warning** does not.
 - **Energize** means switching the bench supply and the bay rails on. While the board is energized, it is locked: you cannot move tiles, reroute or load presets.
-- **E-STOP** (the red button at the top left, or `Shift+Esc` anywhere) cuts all power at once and latches. Nothing can be energized again until you press **Reset to de-energized**.
+- **E-STOP** (the red button at the top left, or `Shift+Esc` anywhere) cuts all power at once and latches. Nothing can be energized again until you press **Reset to de-energized** Loading a preset, clearing the board or placing a design does not clear the latch; only that button does.
+- **Loading a preset or Clear board while energized** is refused like any other edit; Studio offers **De-energize and retry**.
 
 The pill next to E-STOP always shows the state: `DE-ENERGIZED`, `ERC BLOCKED`, `ENERGIZED — RAILS LIVE` or `E-STOP LATCHED`.
 
