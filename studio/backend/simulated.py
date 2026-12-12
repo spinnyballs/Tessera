@@ -540,6 +540,10 @@ class SimulatedBackend(BenchBackend):
             "num_hv_abus": spec.num_hv_abus,
             "hv_abus_taps": spec.hv_abus_taps(),
             "adg1414_ic_count": spec.adg1414_ic_count(),
+            # ADR-004: flat (one shared matrix) or hierarchical (per-module lanes + global lanes)
+            "fabric": spec.fabric,
+            "global_lanes": spec.global_lanes.to_dict() if spec.hierarchical else None,
+            "bay_modules": {bid: bay.module for bid, bay in spec.bays.items()},
         }
         return CatalogResponse(
             backend_mode=self.backend_mode,

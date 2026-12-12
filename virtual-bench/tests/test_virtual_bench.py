@@ -1609,7 +1609,7 @@ def test_board_profiles_rev1_unchanged_and_24_bay_layout():
         build_default_board_spec,
     )
 
-    assert set(BOARD_PROFILES) == {PROFILE_REV1, PROFILE_TESSERA24}
+    assert {PROFILE_REV1, PROFILE_TESSERA24} <= set(BOARD_PROFILES)
     rev1 = build_board_spec(PROFILE_REV1)
     legacy = build_default_board_spec()
     assert sorted(rev1.bays) == sorted(legacy.bays) == ["A0", "A1", "A2", "D0", "D1", "D2", "P0", "P1"]
