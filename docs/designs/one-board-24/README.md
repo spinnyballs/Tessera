@@ -147,10 +147,10 @@ These are relative figures. Check a JLCPCB quote at P1 time, because prices move
 
 - **Saved:** the backplane PCB, three ~80-pin connector pairs and the module mounting (ADR-004 estimate: about
   `$30–60` per 24-bay build), plus the 12 power contacts per connector.
-- **Same:** switch ICs (about 30 CH446Q and 15 ADG1414), three FPGAs, three RP2040s, the bays. The PCB area is about
+- **Same:** switch ICs (25 CH446Q and 19 ADG1414 at 8 global lanes, from the shared twin model), three FPGAs, three RP2040s, the bays. The PCB area is about
   the same (`0.062 m²` for A4 against three ~`120 × 160 mm` modules).
 - **Added:** double-sided assembly if the fabric goes on the bottom; a thicker 2.0 mm board; and the risk that any
-  re-spin is a whole A4 board with ~45 fabric ICs on it. Staged population (§6) limits how many ICs are lost on a
+  re-spin is a whole A4 board with 44 fabric ICs on it. Staged population (§6) limits how many ICs are lost on a
   bad first spin.
 - **Scaling:** 48 or 96 bays need a new, larger board (about A3 for 48 bays, with a tighter support strip), where option B adds modules.
 
@@ -161,13 +161,19 @@ The shared hierarchical fabric model is built in option B's thread (`GlobalLaneM
 
 | Twin item | `tessera-24-a4` (A′) | `tessera-24-modular` (B) |
 | :-- | :-- | :-- |
-| Fabric | hierarchical, 3 module regions | same |
-| Global lane model | `ONBOARD_LANES`: connector `0 pF / 0 mΩ / 0 nH`; per-region stub `50 mm × 0.12 = 6 pF`; run per pitch `45 mm × 0.12 = 5.4 pF` (total ≈ `29 pF` trace + `12 pF` taps) | `BACKPLANE_LANES`: stubs, backplane run, connector per crossing |
-| Bay positions | `95 mm` module pitch | about `120 mm` |
+| Fabric | hierarchical, 3 module regions, 25 CH446Q + 19 ADG1414 | same |
+| Global lane model | `A4_LANES` (from `ONBOARD_LANES`): no connector; stub `50 mm × 0.12 = 6.0 pF` per region, run `45 mm × 0.12 = 5.4 pF` per pitch, so **`28.8 pF`** of trace per lane | `BACKPLANE_LANES`: 8 pF stub, 8 pF run, 1 pF / 20 mΩ / 5 nH connector per module, `43 pF` per lane |
+| A routed A0 → A6 net | `239.8 pF` total | `256.0 pF` total |
+| Bay positions | `95 mm` module pitch | `100 mm` |
 | Instruments | on the global lanes, at the spine centre | on the global lanes, on the backplane |
 | E-stop / safety | single net (the twin already models one E-stop) | chain across modules (same in the twin) |
 | Placer / partitioner | same module preference; the cross-region lane is slightly cheaper | same |
 
+The shared model counts the tap switch capacitance per switch, so its lane figures differ from the hand estimate in §2
+(which folds `4 pF` per tap into the trace term); the comparison between the builds is the same.
+
+The `tessera-24-a4` profile is ready and tested on top of the shared model (PR 79). It goes into this PR once PR 79
+merges, so this PR does not carry PR 79's changes.
 The Studio default stays the flat provisional `tessera-24` until Roshan picks a build.
 
 ## Open questions
