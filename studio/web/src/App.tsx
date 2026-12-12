@@ -269,6 +269,12 @@ export default function App() {
           })
         }
         break
+      case 'stack_net':
+        if (a.arg) {
+          const net = a.arg
+          void runAction(`stack ${net}`, async () => setState((await benchApi.setNetStack(net, a.paths ?? 2)).state))
+        }
+        break
       case 'undo':
         void stepHistory('undo')
         break

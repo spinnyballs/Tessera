@@ -88,6 +88,14 @@ A **net** is a set of pins that should be connected, like one wire on a schemati
 
 The coloured curves drawn over the Floorplan are those routes. Studio also knows the resistance and capacitance each route adds, and puts them into the simulation (this is called **back-annotation**). That is how it can predict what the matrix does to a circuit.
 
+The **Fabric** panel at the top of the **Nets** tab has three more controls:
+
+- **Path stacking.** Spare lanes can carry a second or third copy of a net in parallel, which cuts its switch resistance. The default (*Rails + DC feeds*) gives ground returns and supply rails 3 paths and DC feeds 2. Signals keep 1 path, because each extra lane also adds its capacitance. *All analog* stacks every analog signal, like the Jumperless breadboard does. Each net card shows its paths and has a selector to set them for that net.
+- **Switch resistance.** Until the board is measured, Studio uses the datasheet resistance. *Load calibration…* takes the board's measured table (JSON); routes and simulations then use the board's own numbers. The table belongs to the board, not to a project: opening a project or clearing the board keeps it.
+- **Re-route from scratch.** Routing is sticky: when you add or change a net, the other nets keep their lanes, so before/after comparisons stay fair. This button routes every net again from nothing.
+
+ERC also warns when a current and a measurement share switches (**Current and measurement share switches**). Example: a 3.3 V feed into a reference divider over the matrix reads low, because the feed current drops voltage across the switches. The warning lists fixes in order (feed from the bay pad, stack the path, or a Kelvin pair on the hardware) and has a button to stack the net.
+
 ### Instrument taps
 
 The board has built-in connections for bench instruments: function generators (`AWG1`…), scope channels (`SCOPE_CH1`…), a DMM/SMU, an electronic load (`ELOAD`) and a logic analyzer. They show as small buttons above the bays. When a design is split into pieces, these taps are what stand in for the missing pieces, so the number of taps limits how a design can be split.

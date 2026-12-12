@@ -8,7 +8,8 @@ from typing import Dict, List, Optional
 
 from .erc import BoardState, ERCReport, run_erc
 from .fuzzer import characterize_and_cosim, run_adaptive_fuzzer
-from .router import AutoRouter, LogicalNet, RoutingResult
+from .calibration import BoardCalibration
+from .router import AutoRouter, LogicalNet, RoutingResult, StackPolicy
 from .spec import (
     BoardSpec,
     GROUND_RAILS,
@@ -36,6 +37,26 @@ ZONE_MAX_OCP_A: Dict[str, float] = {
 }
 
 
+#: Calibration in use per board profile, and the stacking policy, for benches built without
+#: explicit ones (the Sub-CCT evaluator and partitioner build their own VirtualBench). Studio sets
+#: these so evaluations route like the board on the bench; empty = datasheet values.
+_ACTIVE_CALIBRATIONS: Dict[str, BoardCalibration] = {}
+_ACTIVE_STACK_POLICY: List[StackPolicy] = []
+
+
+def use_calibration(cal: BoardCalibration) -> None:
+    """Make ``cal`` the calibration every new VirtualBench of its profile routes with."""
+    if cal.is_datasheet:
+        _ACTIVE_CALIBRATIONS.pop(cal.profile_id, None)
+    else:
+        _ACTIVE_CALIBRATIONS[cal.profile_id] = cal
+
+
+def use_stack_policy(policy: Optional[StackPolicy]) -> None:
+    """Default stacking policy for new VirtualBench objects (None = the built-in default)."""
+    _ACTIVE_STACK_POLICY[:] = [policy] if policy is not None else []
+
+
 class InterlockError(RuntimeError):
     """A change was refused because the bench is energized (de-energize or E-STOP first)."""
 
@@ -43,9 +64,24 @@ class InterlockError(RuntimeError):
 class VirtualBench:
     """High-level semantic hardware controller ready to wrap as an MCP server."""
 
-    def __init__(self, spec: Optional[BoardSpec] = None) -> None:
+    def __init__(
+        self,
+        spec: Optional[BoardSpec] = None,
+        *,
+        calibration: Optional[BoardCalibration] = None,
+        stack_policy: Optional[StackPolicy] = None,
+    ) -> None:
         self.spec = spec or build_default_board_spec()
-        self.router = AutoRouter(self.spec)
+        #: Parallel-path stacking (router.StackPolicy). On by default for the bench: spare lanes
+        #: are free resistance cuts. ``StackPolicy(enabled=False)`` gives one path per net.
+        if stack_policy is None:
+            stack_policy = copy.deepcopy(_ACTIVE_STACK_POLICY[0]) if _ACTIVE_STACK_POLICY else StackPolicy()
+        self.stack_policy: StackPolicy = stack_policy
+        if calibration is None:
+            calibration = _ACTIVE_CALIBRATIONS.get(self.spec.profile_id)
+        self.router = AutoRouter(self.spec, calibration=calibration, stack_policy=self.stack_policy)
+        #: Last routing kept for sticky re-routes even after an edit invalidates ``last_routing``.
+        self._sticky_routing: Optional[RoutingResult] = None
         self.seated_tiles: Dict[str, TileDef] = {}
         self.bay_rails: Dict[str, Dict[str, float]] = {}
         self.bay_ocp_limits: Dict[str, Dict[str, float]] = {}
@@ -58,6 +94,46 @@ class VirtualBench:
         #: Bench supply feeding VIN_PWR (CV/CC, soft start, expected transients).
         self.supply: SupplySettings = SupplySettings()
         self.last_power_up: Optional[dict] = None
+
+    @property
+    def calibration(self) -> BoardCalibration:
+        return self.router.calibration
+
+    def set_calibration(self, cal: Optional[BoardCalibration]) -> dict:
+        """Route with a board's measured switch resistance (None = datasheet). Refused while energized."""
+        self._require_de_energized("set_calibration")
+        cal = cal or BoardCalibration.datasheet(self.spec.profile_id)
+        if cal.profile_id != self.spec.profile_id:
+            raise ValueError(
+                f"Calibration table is for board profile '{cal.profile_id}', but this board is '{self.spec.profile_id}'."
+            )
+        self.router = AutoRouter(self.spec, calibration=cal, stack_policy=self.stack_policy)
+        self._reroute_if_routed()
+        return cal.summary()
+
+    def set_stack_policy(self, policy: StackPolicy) -> dict:
+        """Change parallel-path stacking. Refused while energized; re-routes (sticky) when routed."""
+        self._require_de_energized("set_stack_policy")
+        self.stack_policy = policy
+        self.router.stack_policy = policy
+        self._reroute_if_routed()
+        return policy.to_dict()
+
+    def set_net_stack(self, net_name: str, paths: Optional[int]) -> dict:
+        """Per-net override of parallel paths (1 = never stack, None = class default)."""
+        self._require_de_energized("set_net_stack")
+        net = next((n for n in self.nets if n.name == net_name), None)
+        if net is None:
+            raise ValueError(f"Unknown net '{net_name}'.")
+        if paths is not None and (isinstance(paths, bool) or not isinstance(paths, int) or not 1 <= paths <= 4):
+            raise ValueError("Parallel paths must be a whole number from 1 to 4.")
+        net.stack = paths
+        self._reroute_if_routed()
+        return {"net_name": net_name, "stack": paths}
+
+    def _reroute_if_routed(self) -> None:
+        if self.last_routing is not None:
+            self.route_all()
 
     def _require_de_energized(self, action: str) -> None:
         """Enforce pre-mutation power-down interlock before hardware state changes."""
@@ -239,6 +315,7 @@ class VirtualBench:
         self.bay_ocp_limits.clear()
         self.nets.clear()
         self.last_routing = None
+        self._sticky_routing = None
         return {"cleared": True}
 
     def set_supply(self, settings: dict) -> dict:
@@ -277,9 +354,17 @@ class VirtualBench:
         res["trips"] = errors
         return res
 
-    def route_all(self) -> RoutingResult:
+    def route_all(self, *, fresh: bool = False) -> RoutingResult:
+        """Route every net. Sticky by default: nets keep their lanes from the last routing.
+
+        ``fresh=True`` routes from scratch (the old behaviour; lanes may all change).
+        """
         self._require_de_energized("route_all")
-        self.last_routing = self.router.route(self.nets, self.seated_tiles, bay_rails=self.bay_rails)
+        previous = None if fresh else (self.last_routing or self._sticky_routing)
+        self.last_routing = self.router.route(
+            self.nets, self.seated_tiles, bay_rails=self.bay_rails, previous=previous
+        )
+        self._sticky_routing = self.last_routing
         return self.last_routing
 
     def run_erc(self) -> ERCReport:
@@ -386,6 +471,8 @@ class VirtualBench:
                 "allocations": [a.to_dict() for a in self.last_routing.allocations],
                 "failed_nets": [f"{n}: {r}" for n, r in self.last_routing.failed_nets],
                 "bus_utilization": bus_util,
+                "moved_nets": list(self.last_routing.moved_nets),
+                "spare_lanes": dict(self.last_routing.spare_lanes),
             }
         supply_payload = {
             "settings": self.supply.to_dict(),
@@ -396,6 +483,8 @@ class VirtualBench:
         }
         return {
             "supply": supply_payload,
+            "calibration": self.calibration.summary(),
+            "stack_policy": self.stack_policy.to_dict(),
             "power_enabled": self.power_enabled,
             "seated_tiles": {bid: tile.to_dict() for bid, tile in self.seated_tiles.items()},
             "pin_labels": {bid: {str(k): v for k, v in sorted(m.items())} for bid, m in self.pin_labels.items() if m},
@@ -409,6 +498,7 @@ class VirtualBench:
                     "est_current_ma": n.est_current_ma,
                     "max_voltage_v": n.max_voltage_v,
                     "min_voltage_v": n.min_voltage_v,
+                    "stack": n.stack,
                 }
                 for n in self.nets
             ],

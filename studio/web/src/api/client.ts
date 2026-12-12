@@ -1,5 +1,8 @@
 import type {
   BoardStateSnapshot,
+  CalibrationTable,
+  StackPolicyInfo,
+  StackPreset,
   HistoryInfo,
   CatalogResponse,
   CosimCaptureResponse,
@@ -135,7 +138,29 @@ export const benchApi = {
       method: 'DELETE',
     }),
 
-  routeAll: () => apiFetch<{ state: BoardStateSnapshot }>('/api/route', { method: 'POST' }),
+  /** Sticky by default (nets keep their lanes); `fresh` routes from scratch. */
+  routeAll: (fresh = false) =>
+    apiFetch<{ state: BoardStateSnapshot }>(fresh ? '/api/route?fresh=true' : '/api/route', { method: 'POST' }),
+  /** Parallel fabric paths for one net (1-4); null = back to the stacking policy's default. */
+  setNetStack: (net_name: string, paths: number | null) =>
+    apiFetch<{ result: { net_name: string; stack: number | null; paths_routed: number | null }; state: BoardStateSnapshot }>(
+      `/api/nets/${encodeURIComponent(net_name)}/stack`,
+      { method: 'PUT', body: JSON.stringify({ paths }) },
+    ),
+  setStackPolicy: (policy: { preset?: StackPreset } & Partial<Omit<StackPolicyInfo, 'preset' | 'enabled'>>) =>
+    apiFetch<{ stack_policy: StackPolicyInfo; state: BoardStateSnapshot }>('/api/routing/stacking', {
+      method: 'PUT',
+      body: JSON.stringify(policy),
+    }),
+  getCalibration: () =>
+    apiFetch<{ calibration: CalibrationTable; path: string; load_error: string | null }>('/api/calibration'),
+  setCalibration: (table: CalibrationTable) =>
+    apiFetch<{ calibration: CalibrationTable; state: BoardStateSnapshot }>('/api/calibration', {
+      method: 'PUT',
+      body: JSON.stringify({ table }),
+    }),
+  resetCalibration: () =>
+    apiFetch<{ calibration: CalibrationTable; state: BoardStateSnapshot }>('/api/calibration', { method: 'DELETE' }),
   runErc: () => apiFetch<{ state: BoardStateSnapshot }>('/api/erc', { method: 'POST' }),
   energize: () =>
     apiFetch<{ result: Record<string, unknown>; state: BoardStateSnapshot }>('/api/energize', {

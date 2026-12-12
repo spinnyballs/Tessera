@@ -118,6 +118,7 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
     - **Supply ripple on the board (#66):** dual-fan S2 12 V ripple `+94 %` in matrix mode, and `avdd` ripple `1 → 14 mV` since the loop-local placement.
     - **Progress and cancel for long runs (#67):** evaluate and recombine as background jobs with live progress and a cancel that stops ngspice; check long runs on Windows.
     - **Frontend tests (#68):** Vitest component tests and a Playwright smoke test (dual-fan preset, ERC, energize, E-STOP) in CI.
+  - **Fabric rules from the research (done, [design note](designs/fabric-rules/README.md)):** ERC `FORCE_SENSE_SHARED` (current and a measurement/reference must not share crosspoint hops, with fix options), parallel path stacking (default: rails 3, DC feeds 2, signals 1; a stacked lane adds its whole capacitance), sticky re-routes (`?fresh=true` for the old behaviour), and a per-board calibration table (`~/.tessera/calibration/`) that the router and the twin route with. Hardware asks for #13/#14/#15 are listed in the note.
   - **Not yet tracked:** the DC-only loop check (a wrong `Cf` is not caught), passive-tile load sheet and DMM check in the twin (ADR-003 §5; hardware check in 1.4), switch-selected values (§4a).
 
 ---

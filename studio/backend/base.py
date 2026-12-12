@@ -83,8 +83,27 @@ class BenchBackend(ABC):
         """Remove a logical net by name (requires de-energized bench)."""
 
     @abstractmethod
-    async def route_all(self) -> Dict[str, Any]:
-        """Execute AutoRouter across all logical nets (requires de-energized bench)."""
+    async def route_all(self, fresh: bool = False) -> Dict[str, Any]:
+        """Execute AutoRouter across all logical nets (requires de-energized bench).
+
+        Sticky by default (nets keep their lanes); ``fresh`` routes from scratch.
+        """
+
+    async def set_net_stack(self, net_name: str, paths: Optional[int]) -> Dict[str, Any]:
+        """Per-net parallel-path override (1 = never stack, None = policy default)."""
+        raise NotImplementedError
+
+    async def set_stack_policy(self, req: Any) -> Dict[str, Any]:
+        """Change the router's parallel-path stacking policy."""
+        raise NotImplementedError
+
+    async def get_calibration(self) -> Dict[str, Any]:
+        """The board's fabric calibration table (datasheet values until measured)."""
+        raise NotImplementedError
+
+    async def set_calibration(self, table: Optional[Dict[str, Any]]) -> Dict[str, Any]:
+        """Load a measured calibration table for this board (None = back to datasheet values)."""
+        raise NotImplementedError
 
     @abstractmethod
     async def run_erc(self) -> Dict[str, Any]:

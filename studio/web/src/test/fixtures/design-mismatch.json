@@ -4922,7 +4922,39 @@
     "erc": {
      "errors": [],
      "passed": true,
-     "warnings": []
+     "warnings": [
+      {
+       "bay_id": null,
+       "code": "FORCE_SENSE_SHARED",
+       "fix": {
+        "current_ma": 1.0,
+        "error_mv": 43.333,
+        "error_pct": null,
+        "force": "rail GND",
+        "kind": "force_sense",
+        "options": [
+         {
+          "detail": "Move the grounded parts onto a passive tile whose positions return on an analog bay's GND pad (PT-G4, or a PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never crosses the matrix.",
+          "error_mv_after": 0.0,
+          "id": "gnd_pad",
+          "label": "Return the legs on a bay GND pad"
+         }
+        ],
+        "pad": "GND",
+        "paths": 3,
+        "shared_r_ohm": 43.333,
+        "taps": [
+         "RC bank RC0.T2",
+         "RC bank RC1.T2",
+         "RC bank RC2.T2"
+        ]
+       },
+       "hint": "Move the grounded parts onto a passive tile whose positions return on an analog bay's GND pad (PT-G4, or a PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never crosses the matrix.",
+       "message": "Net 'GND_RETURN': force and sense share switch hops. rail GND drives an estimated 1 mA through 43 ohm of crosspoints (3 parallel paths) that the reference leg RC bank RC0.T2, RC bank RC1.T2, RC bank RC2.T2 also sits behind, so it sees about 43.3 mV of drop.",
+       "net_name": "GND_RETURN",
+       "severity": "WARNING"
+      }
+     ]
     },
     "fits": true,
     "index": 2,
@@ -5103,11 +5135,11 @@
      "group": "XINA",
      "ok": false,
      "problems": [
-      "XINA (PRJ-85467E): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-85467E): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-85467E): XINA.RG was built as 330, the design has 150."
+      "XINA (PRJ-20C331): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-20C331): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-20C331): XINA.RG was built as 330, the design has 150."
      ],
-     "tile": "PRJ-85467E"
+     "tile": "PRJ-20C331"
     },
     "expected": [
      {
@@ -5287,7 +5319,7 @@
      "group": "XINA",
      "header_class": "OPAMP4",
      "height_mm": 12.0,
-     "id": "PRJ-85467E",
+     "id": "PRJ-20C331",
      "note": "",
      "parts": [
       {
@@ -5362,7 +5394,7 @@
        "role": "out"
       }
      },
-     "registered_at": "2026-12-12T00:18:36Z",
+     "registered_at": "2026-12-12T02:00:45Z",
      "supersedes": null,
      "topology": "ina_3oa"
     },
@@ -5480,7 +5512,7 @@
     "group": "XINA",
     "header_class": "OPAMP4",
     "height_mm": 12.0,
-    "id": "PRJ-85467E",
+    "id": "PRJ-20C331",
     "note": "",
     "parts": [
      {
@@ -5555,7 +5587,7 @@
       "role": "out"
      }
     },
-    "registered_at": "2026-12-12T00:18:36Z",
+    "registered_at": "2026-12-12T02:00:45Z",
     "supersedes": null,
     "topology": "ina_3oa"
    }

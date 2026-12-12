@@ -28,6 +28,7 @@ import { ABUS_LIMIT_V, FABRIC_ORDER, FABRIC_STYLES, fabricClass, type FabricClas
 import { bayRange, fabricSummary, profileLabel, zoneBays } from '../lib/board'
 import { endpointText, isRenamed, pinLabel } from '../lib/pinLabels'
 import { PinLabelEditor } from './PinLabelEditor'
+import { FabricPanel, NetPathsSelect } from './FabricPanel'
 import { ContextMenu, type MenuItem, type MenuState } from './ContextMenu'
 import { LockShield, useLock } from '../lib/lock'
 import { ERC_HINTS, type IssueRefs } from '../lib/issues'
@@ -1317,12 +1318,40 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                       {w.bay_id && <span className="ml-auto">{w.bay_id}</span>}
                     </div>
                     <p className="text-[13px] text-panel-200 leading-snug">{w.message}</p>
-                    {ERC_HINTS[w.code] && (
+                    {(w.hint || ERC_HINTS[w.code]) && (
                       <p className="text-[12px] text-panel-300 leading-snug flex gap-1.5">
                         <Lightbulb className="h-3 w-3 text-amber-300 shrink-0 mt-0.5" aria-hidden />
-                        <span>{ERC_HINTS[w.code].hint}</span>
+                        <span>{w.hint ?? ERC_HINTS[w.code].hint}</span>
                       </p>
                     )}
+                    {w.fix?.options && w.fix.options.length > 1 && (
+                      <ul className="text-[11px] text-panel-400 leading-snug list-disc pl-4" data-testid="fix-options">
+                        {w.fix.options.slice(1).map((o) => (
+                          <li key={o.id}>
+                            <span className="text-panel-300">{o.label}</span>
+                            {o.hardware ? ' (hardware, #13)' : ''}
+                            {o.error_mv_after != null ? `: ~${o.error_mv_after.toFixed(1)} mV` : ''}
+                          </li>
+                        ))}
+                      </ul>
+                    )}
+                    {!state.power_enabled &&
+                      w.fix?.options
+                        .filter((o) => o.action?.id === 'stack_net')
+                        .map((o) => (
+                          <button
+                            key={o.id}
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation()
+                              const act = o.action!
+                              onAction(`stack ${act.arg}`, async () => void (await benchApi.setNetStack(act.arg, act.paths)))
+                            }}
+                            className="mt-1 h-6 px-2 rounded border border-amber-500/50 bg-panel-800 text-[11px] text-amber-200 cursor-pointer"
+                          >
+                            {o.label}
+                          </button>
+                        ))}
                   </div>
                 ))}
               </div>
@@ -1541,6 +1570,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
 
           {inspectorTab === 'nets' && (
             <div className="space-y-2">
+              <FabricPanel state={state} onAction={onAction} />
               {state.routing && !state.routing.success && state.routing.failed_nets.length > 0 && (
                 <div className="p-2 rounded-lg border border-rose-500/60 bg-rose-950/40 text-[11px] font-mono text-rose-200">
                   <div className="font-bold mb-1">Unrouted Nets:</div>
@@ -1606,7 +1636,23 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                       {alloc ? (
                         <div className="grid grid-cols-2 gap-1 pt-1 text-[10px] font-mono text-panel-300">
                           <span>Fabric: {alloc.resource}</span>
-                          <span>R_ser: {alloc.r_series_ohm.toFixed(1)} Ω</span>
+                          <span
+                            title={(alloc.paths ?? 1) > 1 ? `One path: ${alloc.r_series_single_ohm?.toFixed(1)} Ω` : undefined}
+                          >
+                            R_ser: {alloc.r_series_ohm.toFixed(1)} Ω
+                            {(alloc.paths ?? 1) > 1 && alloc.r_series_single_ohm != null && (
+                              <span className="text-panel-500"> (was {alloc.r_series_single_ohm.toFixed(0)})</span>
+                            )}
+                          </span>
+                          <span className="col-span-2 flex items-center gap-1.5" data-testid={`net-paths-${n.name}`}>
+                            Paths: {alloc.paths ?? 1}
+                            {(alloc.stack_buses ?? []).length > 0 && (
+                              <span className="text-panel-500">+{(alloc.stack_buses ?? []).join(', ')}</span>
+                            )}
+                            <span className="ml-auto">
+                              <NetPathsSelect state={state} net={n} onAction={onAction} />
+                            </span>
+                          </span>
                           <span>C_tot: {alloc.c_total_pf.toFixed(1)} pF</span>
                           <span>L_ser: {alloc.l_series_nh.toFixed(1)} nH</span>
                           <span>C_shunt: {alloc.c_bus_shunt_pf.toFixed(1)} pF</span>

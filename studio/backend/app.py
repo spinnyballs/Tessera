@@ -16,6 +16,9 @@ from .schemas import (
     BoardStateSnapshot,
     CatalogResponse,
     ConnectNetRequest,
+    CalibrationRequest,
+    NetStackRequest,
+    StackPolicyRequest,
     BoardProfileRequest,
     DesignImportRequest,
     DesignPlaceRequest,
@@ -168,9 +171,46 @@ def create_app(
             raise _translate_error(exc, net_name=net_name) from exc
 
     @app.post("/api/route")
-    async def route_all() -> Dict[str, Any]:
+    async def route_all(fresh: bool = Query(default=False)) -> Dict[str, Any]:
+        """Route all nets. Sticky (nets keep their lanes) unless ``?fresh=true``."""
         try:
-            return await active_backend.route_all()
+            return await active_backend.route_all(fresh=fresh)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.put("/api/nets/{net_name}/stack")
+    async def set_net_stack(net_name: str, req: NetStackRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_net_stack(net_name, req.paths)
+        except Exception as exc:
+            raise _translate_error(exc, net_name=net_name) from exc
+
+    @app.put("/api/routing/stacking")
+    async def set_stack_policy(req: StackPolicyRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_stack_policy(req)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.get("/api/calibration")
+    async def get_calibration() -> Dict[str, Any]:
+        try:
+            return await active_backend.get_calibration()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.put("/api/calibration")
+    async def set_calibration(req: CalibrationRequest) -> Dict[str, Any]:
+        try:
+            return await active_backend.set_calibration(req.table)
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.delete("/api/calibration")
+    async def reset_calibration() -> Dict[str, Any]:
+        """Back to datasheet switch resistance (removes this board's stored table)."""
+        try:
+            return await active_backend.set_calibration(None)
         except Exception as exc:
             raise _translate_error(exc) from exc
 
