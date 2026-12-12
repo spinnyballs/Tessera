@@ -133,3 +133,9 @@ A table of measured switch resistance per board, kept apart from user settings:
 | **Fabric self-test that writes the calibration table**: per lane and per crosspoint `R_on`, inject from a DAC, read with an ADC, fit; store per board (serial + revision) apart from user state, untouched by reset | #14 | The table format above is what the self-test should produce. |
 | **Golden reference resistor on reserved crosspoints** so the self-test needs no external meter | #13, #14 | Georgia Tech SoC FPAA lesson. |
 | **Back-port measured `R_on` within ±15 %** through this table rather than by editing `spec.py` | #15 | Keeps the datasheet model and each board's numbers separate. |
+
+## Screenshots
+
+| Fabric panel (Nets tab) | Force/sense warning (ERC tab) |
+| :-- | :-- |
+| ![Fabric panel](../../screenshots/fabric-rules/fabric-panel.png) | ![Force/sense warning](../../screenshots/fabric-rules/force-sense-warning.png) |
