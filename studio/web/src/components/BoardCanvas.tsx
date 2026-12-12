@@ -1,8 +1,14 @@
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { NumberInput } from './NumberInput'
 import {
+  Activity,
   AlertTriangle,
   Cable,
+  Crosshair,
+  Lightbulb,
+  Pencil,
+  Route,
+  Unlink,
   CheckCircle2,
   Code2,
   Copy,
@@ -20,6 +26,10 @@ import { ABUS_LIMIT_V, FABRIC_ORDER, FABRIC_STYLES, fabricClass, type FabricClas
 import { bayRange, fabricSummary, profileLabel, zoneBays } from '../lib/board'
 import { endpointText, isRenamed, pinLabel } from '../lib/pinLabels'
 import { PinLabelEditor } from './PinLabelEditor'
+import { ContextMenu, type MenuItem, type MenuState } from './ContextMenu'
+import { LockShield, useLock } from '../lib/lock'
+import { ERC_HINTS, type IssueRefs } from '../lib/issues'
+import { moveNetToHv as moveNetToHvApi } from '../lib/boardActions'
 import type { DesignView } from '../types/design'
 import type {
   BaySpecInfo,
@@ -39,7 +49,14 @@ interface BoardCanvasProps {
   onAction: (label: string, fn: () => Promise<void>) => void
   /** Saving pin names on a project tile refreshes the design view. */
   onDesign?: (d: DesignView) => void
+  /** Jump to and highlight what an error is about (from an error banner or the blocked-action dialog). */
+  focus?: BoardFocus | null
 }
+
+/** A request to show bays / pins / nets on the floorplan. A new `nonce` re-runs it. */
+export type BoardFocus = IssueRefs & { nonce: number; tab?: 'erc' | 'nets' }
+
+const FLASH_MS = 3600
 
 const ZONE_STYLE: Record<
   ZoneType,
@@ -83,7 +100,13 @@ function endpointKey(ep: EndpointTuple): string {
   return target.toUpperCase()
 }
 
-export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasProps) {
+export function BoardCanvas({ catalog, state, onAction, onDesign, focus }: BoardCanvasProps) {
+  const { block } = useLock()
+  // The board only locks while rails are live (fixing things with E-STOP latched is allowed).
+  const locked = state.power_enabled
+  const [menu, setMenu] = useState<MenuState | null>(null)
+  // what is highlighted after "show on board"; cleared after a few seconds
+  const [flash, setFlash] = useState<IssueRefs | null>(null)
   const [zoneFilter, setZoneFilter] = useState<'ALL' | ZoneType>('ALL')
   const [pickedTile, setPickedTile] = useState<string | null>(null)
   const [selectedBay, setSelectedBay] = useState<string>('D1')
@@ -106,6 +129,28 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
 
   // Local rail editor drafts for smooth sliders
   const [railDrafts, setRailDrafts] = useState<Record<string, { v: number; ocp: number }>>({})
+
+  const showRefs = useCallback((refs: IssueRefs, tab?: 'erc' | 'nets') => {
+    const bay = refs.bays[0] ?? refs.pins[0]?.split('.')[0]
+    if (bay) setSelectedBay(bay)
+    if (refs.nets[0]) setSelectedNet(refs.nets[0])
+    setInspectorTab(tab ?? (bay || !refs.nets.length ? 'erc' : 'nets'))
+    setFlash(refs)
+    if (bay) {
+      const el = document.querySelector(`[data-testid="bay-card-${bay}"]`) as HTMLElement | null
+      el?.scrollIntoView?.({ block: 'center', behavior: 'smooth' })
+    }
+  }, [])
+
+  useEffect(() => {
+    if (focus) showRefs(focus, focus.tab)
+  }, [focus, showRefs])
+
+  useEffect(() => {
+    if (!flash) return
+    const t = window.setTimeout(() => setFlash(null), FLASH_MS)
+    return () => window.clearTimeout(t)
+  }, [flash])
 
   // SVG overlay coordinate measurement
   const boardRef = useRef<HTMLDivElement | null>(null)
@@ -218,8 +263,11 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
   }, [state.routing])
 
   const toggleDraftEndpoint = (ep: EndpointTuple) => {
-    if (state.power_enabled) return
     const key = endpointKey(ep)
+    if (locked) {
+      block(`wire ${key} into a new net`, typeof ep[1] === 'number' ? { pins: [key], bays: [ep[0]] } : undefined)
+      return
+    }
     setDraftEndpoints((prev) => {
       const exists = prev.some((p) => endpointKey(p) === key)
       if (exists) return prev.filter((p) => endpointKey(p) !== key)
@@ -244,7 +292,10 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
   }
 
   const handleDropTile = (bayId: string, partId: string) => {
-    if (state.power_enabled) return
+    if (locked) {
+      block(`place ${partId} in ${bayId}`, { bays: [bayId] })
+      return
+    }
     setSelectedBay(bayId)
     setPickedTile(null)
     onAction(`place ${partId} in ${bayId}`, async () => {
@@ -285,20 +336,11 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
   }, [catalog, state.bay_rails, state.routing, state.nets, ercNetCodes])
 
   const moveNetToHv = (netName: string) => {
-    const net = state.nets.find((n) => n.name === netName)
-    if (!net || state.power_enabled) return
-    onAction(`move ${netName} to HV_ABUS`, async () => {
-      await benchApi.disconnectNet(net.name)
-      await benchApi.connectNet({
-        name: net.name,
-        endpoints: net.endpoints,
-        net_class: 'HV_ANALOG',
-        est_current_ma: net.est_current_ma,
-        max_voltage_v: net.max_voltage_v,
-        min_voltage_v: net.min_voltage_v,
-      })
-      await benchApi.routeAll()
-    })
+    if (locked) {
+      block(`move ${netName} to HV_ABUS`, { nets: [netName] })
+      return
+    }
+    onAction(`move ${netName} to HV_ABUS`, () => moveNetToHvApi(state, netName))
   }
 
   const digitalBays = zoneBays(catalog, 'DIGITAL')
@@ -307,11 +349,205 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
   const profiles = catalog.board_spec.profiles ?? []
   const profileId = catalog.board_spec.profile_id ?? ''
   const changeProfile = (id: string) => {
-    if (id === profileId || state.power_enabled) return
+    if (id === profileId) return
+    if (locked) {
+      block('change the board profile')
+      return
+    }
     onAction(`board profile ${id}`, async () => {
       await benchApi.setBoardProfile(id)
     })
   }
+
+  // ---- Right-click menus ------------------------------------------------------------------------
+  const [renameTarget, setRenameTarget] = useState<{ bay: string; pin: number; n: number } | null>(null)
+  useEffect(() => {
+    if (!renameTarget) return
+    const t = window.setTimeout(() => {
+      const el = document.querySelector(
+        `input[aria-label="Name for ${renameTarget.bay} pin ${renameTarget.pin}"]`,
+      ) as HTMLInputElement | null
+      el?.scrollIntoView?.({ block: 'center' })
+      el?.focus()
+    }, 0)
+    return () => window.clearTimeout(t)
+  }, [renameTarget])
+
+  const openMenu = (e: React.MouseEvent, items: MenuItem[]) => {
+    e.preventDefault()
+    e.stopPropagation()
+    setMenu({ x: e.clientX, y: e.clientY, items })
+  }
+
+  /** A menu entry for a change the energized lock refuses: selecting it explains the lock. */
+  const guarded = (label: string, what: string, run: () => void, extra: Partial<MenuItem> = {}, refs?: Partial<IssueRefs>): MenuItem => ({
+    label,
+    locked,
+    onSelect: () => (locked ? block(what, refs) : run()),
+    ...extra,
+  } as MenuItem)
+
+  const issuesFor = (pred: (e: { bay_id: string | null; net_name: string | null; message: string }) => boolean) =>
+    state.erc.errors.filter(pred)
+
+  const netItems = (netName: string): MenuItem[] => {
+    const net = state.nets.find((n) => n.name === netName)
+    const alloc = allocByNet[netName]
+    const errs = issuesFor((er) => er.net_name === netName)
+    const items: MenuItem[] = [
+      { kind: 'header', label: netName, detail: alloc ? `${alloc.resource}` : 'not routed' },
+      {
+        label: 'Highlight net',
+        icon: <Crosshair className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setSelectedNet(netName)
+          setFlash({ bays: [], nets: [netName], pins: (net?.endpoints ?? []).filter((ep) => typeof ep[1] === 'number').map(endpointKey) })
+        },
+      },
+      {
+        label: 'Inspect in Nets panel',
+        icon: <Cable className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setSelectedNet(netName)
+          setInspectorTab('nets')
+        },
+      },
+    ]
+    if (errs.length)
+      items.push({
+        label: `Show ERC ${errs.length === 1 ? 'error' : `errors (${errs.length})`}`,
+        icon: <ShieldAlert className="h-3.5 w-3.5 text-safety-warn" />,
+        onSelect: () => showRefs({ bays: [], pins: [], nets: [netName] }, 'erc'),
+      })
+    if (alloc && fabricClass(alloc.resource) === 'ABUS')
+      items.push(guarded('Move to HV_ABUS (±15 V)', `move ${netName} to HV_ABUS`, () => moveNetToHv(netName), { icon: <Zap className="h-3.5 w-3.5" /> }, { nets: [netName] }))
+    items.push(
+      guarded('Disconnect net', `disconnect ${netName}`, () => onAction(`disconnect ${netName}`, async () => {
+        await benchApi.disconnectNet(netName)
+      }), { icon: <Unlink className="h-3.5 w-3.5" />, danger: true }, { nets: [netName] }),
+    )
+    return items
+  }
+
+  const openNetMenu = (e: React.MouseEvent, netName: string) => openMenu(e, netItems(netName))
+
+  const openBayMenu = (e: React.MouseEvent, bayId: string) => {
+    const bay = catalog.board_spec.bays[bayId]
+    if (!bay) return
+    const tile = state.seated_tiles[bayId]
+    const hasRails = Object.keys(state.bay_rails[bayId] ?? {}).length > 0
+    const errs = issuesFor((er) => er.bay_id === bayId)
+    const items: MenuItem[] = [
+      { kind: 'header', label: `Bay ${bayId}`, detail: tile ? tile.part_id : `${bay.zone.toLowerCase()}, empty` },
+      {
+        label: 'Rails and current limits',
+        icon: <Sliders className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setSelectedBay(bayId)
+          setInspectorTab('erc')
+        },
+      },
+    ]
+    if (errs.length)
+      items.push({
+        label: `Show ERC ${errs.length === 1 ? 'error' : `errors (${errs.length})`}`,
+        icon: <ShieldAlert className="h-3.5 w-3.5 text-safety-warn" />,
+        onSelect: () => showRefs({ bays: [bayId], pins: [], nets: [] }, 'erc'),
+      })
+    items.push({ kind: 'separator' })
+    if (pickedTile)
+      items.push(guarded(`Place ${pickedTile} here`, `place ${pickedTile} in ${bayId}`, () => handleDropTile(bayId, pickedTile), { icon: <Plus className="h-3.5 w-3.5" /> }, { bays: [bayId] }))
+    if (!tile)
+      items.push({
+        label: `Show ${bay.zone.toLowerCase()} tiles`,
+        hint: 'Filter the tile library to tiles for this zone, then click one and click the bay',
+        icon: <Cpu className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setZoneFilter(bay.zone)
+          setSelectedBay(bayId)
+        },
+      })
+    if (tile) {
+      items.push({
+        label: 'Rename pins…',
+        icon: <Pencil className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setSelectedBay(bayId)
+          setInspectorTab('erc')
+          setRenameTarget({ bay: bayId, pin: 1, n: Date.now() })
+        },
+      })
+    }
+    if (hasRails)
+      items.push(guarded('Clear rails', `clear the rails on ${bayId}`, () => onAction(`clear rails ${bayId}`, async () => {
+        await benchApi.clearRail(bayId)
+      }), { icon: <X className="h-3.5 w-3.5" />, danger: true }, { bays: [bayId] }))
+    if (tile)
+      items.push(guarded(`Remove ${tile.part_id}`, `remove the tile from ${bayId}`, () => onAction(`remove ${bayId}`, async () => {
+        await benchApi.removeTile(bayId)
+      }), { icon: <Trash2 className="h-3.5 w-3.5" />, danger: true }, { bays: [bayId] }))
+    openMenu(e, items)
+  }
+
+  const openPinMenu = (e: React.MouseEvent, bayId: string, pnum: number) => {
+    const tile = state.seated_tiles[bayId]
+    const pinDef = tile?.pins[String(pnum)]
+    const ep: EndpointTuple = [bayId, pnum]
+    const key = endpointKey(ep)
+    const inDraft = draftEndpoints.some((d) => endpointKey(d) === key)
+    const nets = state.nets.filter((n) => n.endpoints.some((x) => endpointKey(x) === key))
+    const usedTaps = new Set(state.nets.flatMap((n) => n.endpoints.map((x) => String(x[0]))))
+    const probes = catalog.board_spec.instruments.filter((i) => i.startsWith('SCOPE') && !usedTaps.has(i)).slice(0, 1)
+    if (catalog.board_spec.bays[bayId]?.zone === 'DIGITAL' && catalog.board_spec.instruments.includes('LOGIC_ANALYZER'))
+      probes.push('LOGIC_ANALYZER')
+    const items: MenuItem[] = [
+      { kind: 'header', label: key, detail: pinDef ? `${pinLabel(state, bayId, pnum)} · ${pinDef.role}` : 'no tile' },
+      guarded(inDraft ? 'Remove from new net' : 'Add to new net', `wire ${key} into a new net`, () => toggleDraftEndpoint(ep), { icon: <Cable className="h-3.5 w-3.5" /> }, { pins: [key], bays: [bayId] }),
+      ...probes.map((inst) =>
+        guarded(`Probe with ${inst}`, `probe ${key}`, () => {
+          setDraftEndpoints([ep, [inst, 'IN']])
+          setDraftNetName(`PROBE_${bayId}_P${pnum}`)
+        }, { icon: <Activity className="h-3.5 w-3.5" />, hint: 'Starts a new net from this pin to the instrument tap; press Connect to wire it' }, { pins: [key], bays: [bayId] }),
+      ),
+    ]
+    if (pinDef)
+      items.push({
+        label: 'Rename pin…',
+        icon: <Pencil className="h-3.5 w-3.5" />,
+        onSelect: () => {
+          setSelectedBay(bayId)
+          setInspectorTab('erc')
+          setRenameTarget({ bay: bayId, pin: pnum, n: Date.now() })
+        },
+      })
+    for (const n of nets) {
+      items.push({ kind: 'separator' })
+      items.push(...netItems(n.name))
+    }
+    openMenu(e, items)
+  }
+
+  const openBoardMenu = (e: React.MouseEvent) => {
+    const items: MenuItem[] = [
+      { kind: 'header', label: profileLabel(catalog), detail: `${state.nets.length} nets` },
+      guarded('Route all', 'route the board', () => onAction('route', async () => {
+        await benchApi.routeAll()
+      }), { icon: <Route className="h-3.5 w-3.5" /> }),
+      {
+        label: state.erc.errors.length ? `Show ERC errors (${state.erc.errors.length})` : 'Show ERC and rails',
+        icon: <ShieldAlert className="h-3.5 w-3.5" />,
+        onSelect: () => showRefs({ bays: [], pins: [], nets: [] }, 'erc'),
+      },
+    ]
+    if (draftEndpoints.length)
+      items.push({ label: 'Clear new-net selection', icon: <X className="h-3.5 w-3.5" />, onSelect: () => setDraftEndpoints([]) })
+    if (Object.values(hiddenFabric).some(Boolean))
+      items.push({ label: 'Show all routing layers', icon: <Cable className="h-3.5 w-3.5" />, onSelect: () => setHiddenFabric({}) })
+    openMenu(e, items)
+  }
+
+  const flashBays = new Set([...(flash?.bays ?? []), ...(flash?.pins ?? []).map((p) => p.split('.')[0])])
+  const flashPins = new Set(flash?.pins ?? [])
 
   const renderBayCard = (bayId: string) => {
     const bay: BaySpecInfo | undefined = catalog.board_spec.bays[bayId]
@@ -335,14 +571,18 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
           const pid = e.dataTransfer.getData('text/plain')
           if (pid) handleDropTile(bayId, pid)
         }}
+        onContextMenu={(e) => openBayMenu(e, bayId)}
+        data-flash={flashBays.has(bayId) || undefined}
         onClick={() => {
-          if (pickedTile && !state.power_enabled) {
+          if (pickedTile) {
             handleDropTile(bayId, pickedTile)
           } else {
             setSelectedBay(bayId)
           }
         }}
         className={`relative rounded-md border transition-colors flex flex-col justify-between px-2.5 pt-3 pb-2 cursor-pointer ${
+          flashBays.has(bayId) ? 'issue-flash' : ''
+        } ${
           tile ? 'bezel' : 'bg-panel-925/80 border-dashed'
         } ${
           hasErr
@@ -438,17 +678,21 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                 key={pnum}
                 ref={registerPinRef(eKey)}
                 type="button"
-                disabled={state.power_enabled}
+                data-pin={eKey}
                 onClick={(e) => {
                   e.stopPropagation()
                   toggleDraftEndpoint(ep)
                 }}
+                onContextMenu={(e) => openPinMenu(e, bayId, pnum)}
                 title={
                   pinDef
                     ? `${bayId}.P${pnum} ${renamed ? `${shown} (pin ${pinDef.name}, ` : `${pinDef.name} (`}${pinDef.role}, max ${pinDef.max_v}V)`
                     : `${bayId}.P${pnum}`
                 }
+                data-flash={flashPins.has(eKey) || undefined}
                 className={`px-1.5 py-[3px] rounded-sm border text-left text-[10px] font-mono flex items-center justify-between gap-1 transition-colors cursor-pointer ${
+                  flashPins.has(eKey) ? 'issue-flash-pin' : ''
+                } ${
                   inDraft
                     ? 'bg-signal-500/25 border-signal-400 text-signal-50'
                     : `bg-panel-950 border-panel-850 hover:border-signal-500/60 ${pinDef ? 'text-panel-200' : 'text-panel-600'}`
@@ -481,6 +725,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
 
   return (
     <div className="flex-1 min-h-0 flex overflow-hidden">
+      {menu && <ContextMenu menu={menu} onClose={() => setMenu(null)} />}
       {/* LEFT: Tile Library Palette */}
       <aside className="w-60 shrink-0 border-r border-panel-975 bg-panel-900 flex flex-col">
         <div className="p-2.5 border-b border-panel-800">
@@ -524,9 +769,8 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                 draggable={!state.power_enabled}
                 onDragStart={(e) => e.dataTransfer.setData('text/plain', tile.part_id)}
                 onClick={() => {
-                  if (!state.power_enabled) {
-                    setPickedTile((prev) => (prev === tile.part_id ? null : tile.part_id))
-                  }
+                  if (locked) block(`place ${tile.part_id} on the board`)
+                  else setPickedTile((prev) => (prev === tile.part_id ? null : tile.part_id))
                 }}
                 className={`relative pl-3 pr-2 py-2 rounded-md border bg-panel-875 transition-colors cursor-grab active:cursor-grabbing ${
                   active
@@ -643,13 +887,15 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
         {/* Interactive Board Surface with SVG Overlay */}
         <div
           ref={boardRef}
+          onContextMenu={openBoardMenu}
           className="baseboard relative rounded-lg border border-panel-800 shadow-[inset_0_0_0_1px_rgb(0_0_0/0.4)] p-4 flex flex-col gap-4"
         >
           {/* Floating Parasitic Overlay Banner */}
           <div className="flex items-center justify-between gap-2 flex-wrap text-[11px] font-mono z-10">
             <div className="flex items-center gap-2 text-panel-300">
               {profiles.length > 1 ? (
-                <label className="flex items-center gap-1.5 font-sans">
+                <LockShield inline locked={locked} what="change the board profile">
+<label className="flex items-center gap-1.5 font-sans">
                   <span className="sr-only">Board profile</span>
                   <select
                     data-testid="board-profile"
@@ -666,6 +912,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                     ))}
                   </select>
                 </label>
+</LockShield>
               ) : (
                 <span className="font-sans text-[15px] font-semibold text-panel-50 whitespace-nowrap">{profileLabel(catalog)}</span>
               )}
@@ -731,7 +978,6 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                     key={inst}
                     ref={registerPinRef(k)}
                     type="button"
-                    disabled={state.power_enabled}
                     onClick={() => toggleDraftEndpoint(ep)}
                     className={`px-2 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                       inDraft
@@ -759,7 +1005,6 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                         key={k}
                         ref={registerPinRef(k)}
                         type="button"
-                        disabled={state.power_enabled}
                         onClick={() => toggleDraftEndpoint(ep)}
                         className={`px-1.5 py-0.5 rounded border text-[10px] font-mono cursor-pointer ${
                           inDraft
@@ -867,6 +1112,19 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                     </g>
                   )}
                   <circle cx={hubX} cy={hubY} r={isFocus ? 4.5 : 3} fill={color} stroke="#111210" strokeWidth="1" />
+                  {/* a larger invisible target on the hub: click selects the net, right-click opens its menu */}
+                  <circle
+                    cx={hubX}
+                    cy={hubY}
+                    r={9}
+                    fill="transparent"
+                    data-testid={`net-hub-${alloc.net_name}`}
+                    style={{ pointerEvents: 'auto', cursor: 'pointer' }}
+                    onClick={() => setSelectedNet((prev) => (prev === alloc.net_name ? null : alloc.net_name))}
+                    onContextMenu={(e) => openNetMenu(e, alloc.net_name)}
+                  >
+                    <title>{alloc.net_name}: right-click for actions</title>
+                  </circle>
                   {isFocus && (
                     <g transform={`translate(${hubX + 6}, ${hubY - 10})`}>
                       <rect
@@ -970,9 +1228,21 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                 {state.erc.errors.map((err, i) => (
                   <div
                     key={`err-${i}`}
-                    onClick={() => {
-                      if (err.bay_id) setSelectedBay(err.bay_id)
-                      if (err.net_name) setSelectedNet(err.net_name)
+                    data-testid={`erc-item-${err.code}`}
+                    title="Click to show it on the board"
+                    onClick={() =>
+                      showRefs(
+                        {
+                          bays: err.bay_id ? [err.bay_id] : [],
+                          pins: [],
+                          nets: err.net_name ? [err.net_name] : [],
+                        },
+                        'erc',
+                      )
+                    }
+                    onContextMenu={(e) => {
+                      if (err.net_name) openNetMenu(e, err.net_name)
+                      else if (err.bay_id) openBayMenu(e, err.bay_id)
                     }}
                     className="relative pl-3 pr-2.5 py-2 rounded-md bg-panel-875 border border-panel-800 hover:border-safety-warn/60 cursor-pointer space-y-1"
                   >
@@ -983,8 +1253,17 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                         {err.bay_id ?? err.net_name ?? 'BOARD'}
                       </span>
                     </div>
+                    {ERC_HINTS[err.code] && (
+                      <div className="text-[12.5px] font-semibold text-panel-50 leading-snug">{ERC_HINTS[err.code].title}</div>
+                    )}
                     <p className="text-[13px] text-panel-200 leading-snug">{err.message}</p>
-                    {err.code === 'CROSSPOINT_OVERVOLTAGE' && err.net_name && !state.power_enabled && (
+                    {ERC_HINTS[err.code] && (
+                      <p data-testid="erc-hint" className="text-[12.5px] text-signal-100 leading-snug flex gap-1.5">
+                        <Lightbulb className="h-3.5 w-3.5 text-signal-300 shrink-0 mt-0.5" aria-hidden />
+                        <span>{ERC_HINTS[err.code].hint}</span>
+                      </p>
+                    )}
+                    {err.code === 'CROSSPOINT_OVERVOLTAGE' && err.net_name && (
                       <button
                         type="button"
                         data-testid={`fix-hv-${err.net_name}`}
@@ -1015,6 +1294,12 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                       {w.bay_id && <span className="ml-auto">{w.bay_id}</span>}
                     </div>
                     <p className="text-[13px] text-panel-200 leading-snug">{w.message}</p>
+                    {ERC_HINTS[w.code] && (
+                      <p className="text-[12px] text-panel-300 leading-snug flex gap-1.5">
+                        <Lightbulb className="h-3 w-3 text-amber-300 shrink-0 mt-0.5" aria-hidden />
+                        <span>{ERC_HINTS[w.code].hint}</span>
+                      </p>
+                    )}
                   </div>
                 ))}
               </div>
@@ -1073,7 +1358,6 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                             <button
                               key={n.name}
                               type="button"
-                              disabled={state.power_enabled}
                               onClick={() => moveNetToHv(n.name)}
                               className={`h-7 px-2.5 rounded border text-[12px] font-semibold cursor-pointer disabled:opacity-40 ${
                                 n.over
@@ -1089,7 +1373,8 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                     )
                   })()}
 
-                  {selBaySpec.allowed_rails.map((rname) => {
+                  <LockShield locked={locked} what={`change ${selectedBay} rails`} refs={{ bays: [selectedBay] }} className="space-y-2.5">
+{selBaySpec.allowed_rails.map((rname) => {
                     const key = `${selectedBay}:${rname}`
                     const draft = railDrafts[key] ?? { v: 0, ocp: 0.5 }
                     const isConfigured = rname in (state.bay_rails[selectedBay] ?? {})
@@ -1221,6 +1506,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                       </div>
                     )
                   })}
+</LockShield>
                 </div>
               )}
 
@@ -1256,6 +1542,8 @@ export function BoardCanvas({ catalog, state, onAction, onDesign }: BoardCanvasP
                       onMouseEnter={() => setHoveredNet(n.name)}
                       onMouseLeave={() => setHoveredNet(null)}
                       onClick={() => setSelectedNet((prev) => (prev === n.name ? null : n.name))}
+                      onContextMenu={(e) => openNetMenu(e, n.name)}
+                      data-testid={`net-item-${n.name}`}
                       className={`p-2.5 rounded-lg border transition-colors cursor-pointer space-y-1 ${
                         isSel
                           ? 'border-signal-400 bg-panel-900'

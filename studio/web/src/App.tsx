@@ -1,5 +1,5 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
-import { AlertCircle, X } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { AlertCircle, Lightbulb, X } from 'lucide-react'
 import { benchApi, getWebSocketUrl, isCancelled } from './api/client'
 import { BoardCanvas } from './components/BoardCanvas'
 import { SchematicView } from './components/SchematicView'
@@ -22,8 +22,26 @@ import { PARTITIONS_EVENT } from './hooks/usePartitions'
 import { applyProject, buildProject, downloadText, parseProject, partitionsKey } from './lib/project'
 import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
+import { IssueDialog, RefChips } from './components/shell/IssueDialog'
+import { energizeRefusal, issueFromError, lockedIssue, type Issue, type IssueAction, type IssueRefs } from './lib/issues'
+import { LockProvider, LockShield, type LockApi } from './lib/lock'
+import { isCircuitLocked } from './lib/safety'
+import { moveNetToHv } from './lib/boardActions'
+import type { BoardFocus } from './components/BoardCanvas'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord, SimJob } from './types/bench'
 import type { DesignView as DesignData } from './types/design'
+
+function unroutedIssue(what: string, nets: string[]): Issue {
+  return {
+    code: 'UNROUTED_NET',
+    title: 'Routing incomplete',
+    message: `${what}: ${nets.slice(0, 6).join(', ')}${nets.length > 6 ? ', …' : ''}.`,
+    hint: 'The fabric ran out of lanes for these nets. Free a lane (remove or move a tile), or split the design into smaller Sub-CCTs.',
+    refs: { bays: [], pins: [], nets: nets.slice(0, 6) },
+    actions: [{ id: 'route_all', label: 'Route all again' }],
+    blocking: false,
+  }
+}
 
 export default function App() {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null)
@@ -32,7 +50,13 @@ export default function App() {
   const [wsConnected, setWsConnected] = useState(false)
   const [activeView, setActiveView] = useState<StudioView>('floorplan')
   const [busyAction, setBusyAction] = useState<string | null>(null)
-  const [errorBanner, setErrorBanner] = useState<string | null>(null)
+  // Non-blocking problems show in the banner; refusals caused by bench state open a dialog.
+  const [banner, setBanner] = useState<Issue | null>(null)
+  const setErrorBanner = useCallback((m: string | null) => setBanner(m ? issueFromError(new Error(m)) : null), [])
+  const [issue, setIssue] = useState<Issue | null>(null)
+  // what to run again after "De-energize and retry"
+  const retryRef = useRef<(() => Promise<void>) | null>(null)
+  const [boardFocus, setBoardFocus] = useState<BoardFocus | null>(null)
 
   const [importOpen, setImportOpen] = useState(false)
   const [reference, setReference] = useState<Waveform | null>(null)
@@ -166,17 +190,88 @@ export default function App() {
   }, [])
 
   const runAction = useCallback(async (label: string, fn: () => Promise<void>) => {
-    setErrorBanner(null)
+    setBanner(null)
     setBusyAction(label)
     try {
       await fn()
     } catch (err) {
       // a run the user cancelled is not an error: the event console says it stopped and nothing changed
-      if (!isCancelled(err)) setErrorBanner(err instanceof Error ? err.message : String(err))
+      if (!isCancelled(err)) {
+        const iss = issueFromError(err, label)
+        if (iss.blocking) {
+          retryRef.current = fn
+          setIssue(iss)
+        } else setBanner(iss)
+      }
     } finally {
       setBusyAction(null)
     }
   }, [])
+
+  const showOnBoard = useCallback((refs: IssueRefs & { tab?: BoardFocus['tab'] }) => {
+    setIssue(null)
+    setActiveView('floorplan')
+    setBoardFocus({ ...refs, nonce: Date.now() })
+  }, [])
+
+  const stateRef = useRef(state)
+  stateRef.current = state
+  const lockApi: LockApi = useMemo(
+    () => ({
+      locked: isCircuitLocked(state),
+      reason: state?.estop_latched && !state.power_enabled ? 'Locked while E-STOP is latched' : 'Locked while energized',
+      block: (attempted, refs) => {
+        const s = stateRef.current
+        if (!s) return
+        retryRef.current = null
+        setIssue(lockedIssue(s, attempted, refs))
+      },
+    }),
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+    [state?.power_enabled, state?.estop_latched],
+  )
+
+  const runIssueAction = (a: IssueAction) => {
+    const retry = retryRef.current
+    retryRef.current = null
+    setIssue(null)
+    switch (a.id) {
+      case 'de_energize':
+      case 'de_energize_retry':
+        void runAction(a.id === 'de_energize' ? 'de-energize' : 'de-energize and retry', async () => {
+          setState((await benchApi.deEnergize()).state)
+          if (a.id === 'de_energize_retry' && retry) await retry()
+        })
+        break
+      case 'clear_estop':
+        void runAction('clear-estop', async () => setState((await benchApi.clearEstop()).state))
+        break
+      case 'cancel_sim':
+        benchApi.cancelSim(state?.sim_job?.id).catch((err) => setBanner(issueFromError(err, 'cancel the simulation')))
+        break
+      case 'open_design':
+        setActiveView('design')
+        break
+      case 'open_import':
+        setImportOpen(true)
+        break
+      case 'route_all':
+        void runAction('route', async () => setState((await benchApi.routeAll()).state))
+        break
+      case 'move_net_hv':
+        if (state && a.arg) {
+          const net = a.arg
+          void runAction(`move ${net} to HV_ABUS`, async () => {
+            await moveNetToHv(state, net)
+            setState(await benchApi.getState())
+          })
+        }
+        break
+      case 'show_erc':
+        showOnBoard({ bays: [], pins: [], nets: [], tab: 'erc' })
+        break
+    }
+  }
 
   const handleEstop = useCallback(() => {
     runAction('estop', async () => {
@@ -230,7 +325,7 @@ export default function App() {
       setDesign(res.design)
       if (res.routing && !res.routing.success) {
         const failed = res.routing.failed.map(([net]) => net)
-        setErrorBanner(`Placed, but ${failed.length} net(s) did not route: ${failed.slice(0, 6).join(', ')}`)
+        setBanner(unroutedIssue(`Placed, but ${failed.length} net(s) did not route`, failed))
       }
     })
 
@@ -242,7 +337,7 @@ export default function App() {
       setActiveView('floorplan')
       if (res.routing && !res.routing.success) {
         const failed = res.routing.failed.map(([net]) => net)
-        setErrorBanner(`S${index} loaded, but ${failed.length} net(s) did not route: ${failed.slice(0, 6).join(', ')}`)
+        setBanner(unroutedIssue(`S${index} loaded, but ${failed.length} net(s) did not route`, failed))
       }
     })
 
@@ -285,6 +380,7 @@ export default function App() {
   }, [])
 
   return (
+    <LockProvider value={lockApi}>
     <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
       <StudioHeader
         state={state}
@@ -317,18 +413,54 @@ export default function App() {
         onImport={() => setImportOpen(true)}
       />
 
-      {errorBanner && (
+      {banner && (
         <div
           data-testid="error-banner"
-          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-[13px] text-rose-100 flex items-center justify-between gap-2"
+          data-code={banner.code}
+          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-[13px] text-rose-100 flex items-start justify-between gap-2"
         >
-          <div className="flex items-center gap-2">
-            <AlertCircle className="h-4 w-4 text-rose-400 shrink-0" />
-            <span>{errorBanner}</span>
+          <div className="flex items-start gap-2 min-w-0">
+            <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+            <div className="space-y-1 min-w-0">
+              <div>
+                {banner.code !== 'ERROR' && !banner.code.startsWith('HTTP_') && (
+                  <strong className="font-semibold text-rose-50 mr-1.5">{banner.title}:</strong>
+                )}
+                <span>{banner.message}</span>
+              </div>
+              {banner.hint && (
+                <div data-testid="error-banner-hint" className="flex items-start gap-1.5 text-rose-50/90">
+                  <Lightbulb className="h-3.5 w-3.5 text-amber-300 shrink-0 mt-0.5" aria-hidden />
+                  <span>
+                    <span className="font-semibold">Suggested fix: </span>
+                    {banner.hint}
+                  </span>
+                </div>
+              )}
+              {(banner.actions.length > 0 || banner.refs.bays.length + banner.refs.pins.length + banner.refs.nets.length > 0) && (
+                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                  <RefChips refs={banner.refs} onShow={(r) => showOnBoard(r)} testid="banner-ref" />
+                  {banner.actions.map((a) => (
+                    <button
+                      key={a.id}
+                      type="button"
+                      onClick={() => {
+                        setBanner(null)
+                        runIssueAction(a)
+                      }}
+                      className="h-6 px-2 rounded border border-rose-400/70 text-rose-50 text-[11.5px] font-semibold hover:bg-rose-900 cursor-pointer"
+                    >
+                      {a.label}
+                    </button>
+                  ))}
+                </div>
+              )}
+            </div>
           </div>
           <button
             type="button"
-            onClick={() => setErrorBanner(null)}
+            aria-label="Dismiss"
+            onClick={() => setBanner(null)}
             className="text-rose-300 hover:text-white cursor-pointer"
           >
             <X className="h-4 w-4" />
@@ -439,8 +571,8 @@ export default function App() {
               {design.partition.subccts.map((sc) => {
                 const on = activeSubcct(state.active_design, design.name) === sc.index
                 return (
+                  <LockShield key={sc.index} inline locked={state.power_enabled && sc.fits} what={`load ${sc.name} on the board`}>
                   <button
-                    key={sc.index}
                     type="button"
                     disabled={!sc.fits || busyAction !== null || state.power_enabled}
                     onClick={() => loadSubcct(sc.index)}
@@ -449,11 +581,12 @@ export default function App() {
                   >
                     {sc.name}
                   </button>
+                  </LockShield>
                 )
               })}
             </div>
           )}
-          <BoardCanvas catalog={catalog} state={state} onAction={runAction} onDesign={setDesign} />
+          <BoardCanvas catalog={catalog} state={state} onAction={runAction} onDesign={setDesign} focus={boardFocus} />
         </div>
       ) : activeView === 'schematic' ? (
         <SchematicView catalog={catalog} state={state} />
@@ -526,8 +659,33 @@ export default function App() {
           runAction('energize', async () => {
             const res = await benchApi.energize()
             setState(res.state)
+            const refusal = energizeRefusal(res.result)
+            if (refusal) {
+              retryRef.current = null
+              setIssue(refusal)
+            }
           })
         }
+        onEnergizeBlocked={(reason) => {
+          if (!state) return
+          retryRef.current = null
+          if (state.estop_latched) setIssue(lockedIssue(state, 'energize'))
+          else if (state.erc.errors.length > 0 || (state.routing?.failed_nets.length ?? 0) > 0)
+            setIssue(
+              energizeRefusal({ energized: false, erc_errors: state.erc.errors, failed_nets: state.routing?.failed_nets ?? [] }),
+            )
+          else
+            setIssue({
+              code: 'NOTHING_TO_ENERGIZE',
+              title: "Can't energize yet",
+              message: `${reason}.`,
+              hint: 'Drag a tile from the tile library onto a bay, set its rails, wire its pins, then Energize.',
+              refs: { bays: [], pins: [], nets: [] },
+              actions: [],
+              blocking: true,
+              attempted: 'energize',
+            })
+        }}
         onDeEnergize={() =>
           runAction('de-energize', async () => {
             const res = await benchApi.deEnergize()
@@ -537,11 +695,25 @@ export default function App() {
         onRunAudit={runAudit}
         auditRunning={audit.running}
         onCancelSim={(jobId) => {
-          benchApi.cancelSim(jobId).catch((err) => setErrorBanner(err instanceof Error ? err.message : String(err)))
+          benchApi.cancelSim(jobId).catch((err) => setBanner(issueFromError(err, 'cancel the simulation')))
         }}
       />
 
       <EventConsole events={events} onClearLocal={() => setEvents([])} />
+
+      {issue && (
+        <IssueDialog
+          issue={issue}
+          busy={busyAction !== null}
+          onClose={() => {
+            retryRef.current = null
+            setIssue(null)
+          }}
+          onAction={runIssueAction}
+          onShow={(r) => showOnBoard(r)}
+        />
+      )}
     </div>
+    </LockProvider>
   )
 }

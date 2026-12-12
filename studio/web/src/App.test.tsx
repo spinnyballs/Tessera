@@ -60,9 +60,14 @@ describe('Studio app', () => {
       const be = await start(fx.ercFault())
       expect(pill()).toHaveTextContent(/ERC BLOCKED\s*· 10 ERRORS/)
       const btn = screen.getByTestId('energize-btn')
-      expect(btn).toBeDisabled()
+      expect(btn).toHaveAttribute('aria-disabled', 'true')
       fireEvent.click(btn)
       expect(be.called('POST /api/energize')).toHaveLength(0)
+      // the click explains what blocks it, one entry per ERC error, each with a suggested fix
+      const dialog = await screen.findByTestId('issue-dialog')
+      expect(dialog).toHaveTextContent('Energize blocked by 10 problems')
+      expect(within(dialog).getAllByRole('listitem')).toHaveLength(10)
+      expect(within(dialog).getByTestId('issue-finding-OVERVOLTAGE_RAIL')).toHaveTextContent(/Suggested|Lower the rail/)
     })
 
     it('shows the daemon’s reason when it refuses to energize', async () => {
@@ -86,7 +91,7 @@ describe('Studio app', () => {
       await userEvent.keyboard('{Shift>}{Escape}{/Shift}')
       expect(be.called('POST /api/estop')).toEqual([{ method: 'POST', path: '/api/estop', body: { reason: 'operator_estop' } }])
       await waitFor(() => expect(pill()).toHaveTextContent('E-STOP LATCHED'))
-      expect(screen.getByTestId('energize-btn')).toBeDisabled()
+      expect(screen.getByTestId('energize-btn')).toHaveAttribute('aria-disabled', 'true')
 
       await userEvent.click(screen.getByTestId('clear-estop-btn'))
       await waitFor(() => expect(pill()).toHaveTextContent('DE-ENERGIZED'))
@@ -103,6 +108,102 @@ describe('Studio app', () => {
       await userEvent.click(screen.getByTestId('estop-btn'))
       expect(be.called('POST /api/estop')).toHaveLength(1)
       release()
+    })
+  })
+
+  describe('blocked actions and actionable errors', () => {
+    const interlock = {
+      code: 'INTERLOCK_ENERGIZED',
+      title: 'Locked while the board is energized',
+      message: 'Hardware interlock active: cannot call route_all() while bench is energized.',
+      hint: 'De-energize the bench, make the change, then energize again.',
+      refs: { bays: [], pins: [], nets: [] },
+      actions: [
+        { id: 'de_energize_retry', label: 'De-energize and retry' },
+        { id: 'de_energize', label: 'De-energize' },
+      ],
+      blocking: true,
+    }
+
+    it('a refusal from the daemon opens a popup; "De-energize and retry" fixes it and runs the action again', async () => {
+      const be = await start(fx.ready())
+      let refuse = true
+      be.on('POST /api/route', () => {
+        if (refuse) throw new HttpError(409, interlock.message, interlock)
+        return { state: fx.ready() }
+      })
+      be.on('POST /api/de-energize', () => {
+        refuse = false
+        return { result: {}, state: fx.ready() }
+      })
+      await userEvent.click(screen.getByRole('button', { name: /Route all/ }))
+      const dialog = await screen.findByTestId('issue-dialog')
+      expect(dialog).toHaveTextContent('Locked while the board is energized')
+      expect(dialog).toHaveTextContent('You tried to route')
+      expect(within(dialog).getByTestId('issue-hint')).toHaveTextContent('Suggested fix: De-energize the bench')
+      expect(screen.queryByTestId('error-banner')).toBeNull()
+
+      await userEvent.click(within(dialog).getByTestId('issue-action-de_energize_retry'))
+      await waitFor(() => expect(be.called('POST /api/route')).toHaveLength(2))
+      expect(be.called('POST /api/de-energize')).toHaveLength(1)
+      expect(screen.queryByTestId('issue-dialog')).toBeNull()
+    })
+
+    it('a locked control explains itself instead of doing nothing', async () => {
+      const be = await start(fx.energized())
+      be.on('POST /api/de-energize', () => ({ result: {}, state: fx.ready() }))
+      const shields = screen.getAllByRole('button', { name: /load a lab preset/ })
+      await userEvent.click(shields[0])
+      const dialog = await screen.findByTestId('issue-dialog')
+      expect(dialog).toHaveTextContent("Can't load a lab preset while rails are live.")
+      await userEvent.click(within(dialog).getByTestId('issue-action-de_energize'))
+      await waitFor(() => expect(pill()).toHaveTextContent('DE-ENERGIZED'))
+      expect(be.called('POST /api/de-energize')).toHaveLength(1)
+      // unlocked: the shield is gone
+      expect(screen.queryByRole('button', { name: /load a lab preset/ })).toBeNull()
+    })
+
+    it('Escape closes the popup', async () => {
+      await start(fx.energized())
+      await userEvent.click(screen.getAllByRole('button', { name: /route the board/ })[0])
+      await screen.findByTestId('issue-dialog')
+      await userEvent.keyboard('{Escape}')
+      expect(screen.queryByTestId('issue-dialog')).toBeNull()
+    })
+
+    it('a request error shows its suggested fix and a chip that highlights the bay', async () => {
+      const be = await start(fx.ready())
+      be.on('POST /api/route', () => {
+        throw new HttpError(400, "Bay 'A1' has no tile; seat one before renaming its pins.", {
+          code: 'BAY_EMPTY',
+          title: 'The bay is empty',
+          message: "Bay 'A1' has no tile; seat one before renaming its pins.",
+          hint: 'Seat a tile in the bay first.',
+          refs: { bays: ['A1'], pins: [], nets: [] },
+          actions: [],
+          blocking: false,
+        })
+      })
+      await userEvent.click(screen.getByRole('button', { name: /Route all/ }))
+      const banner = await screen.findByTestId('error-banner')
+      expect(banner).toHaveTextContent('The bay is empty:')
+      expect(within(banner).getByTestId('error-banner-hint')).toHaveTextContent('Suggested fix: Seat a tile in the bay first.')
+      await userEvent.click(within(banner).getByTestId('banner-ref-A1'))
+      expect(screen.getByTestId('bay-card-A1')).toHaveAttribute('data-flash', 'true')
+    })
+
+    it('Energize refused by the daemon lists each problem; Show jumps to it on the board', async () => {
+      const be = await start(fx.ready())
+      const errors = fx.ercFault().erc.errors
+      be.on('POST /api/energize', () => ({ result: { energized: false, erc_passed: false, erc_errors: errors, failed_nets: [] }, state: fx.ready() }))
+      await userEvent.click(screen.getByTestId('energize-btn'))
+      const dialog = await screen.findByTestId('issue-dialog')
+      expect(dialog).toHaveTextContent('Energize blocked by 10 problems')
+      const finding = within(dialog).getAllByTestId('issue-finding-PIN_OVERVOLTAGE')[0]
+      expect(finding).toHaveTextContent('Net swings past a pin rating')
+      await userEvent.click(within(finding).getByRole('button', { name: 'D0.P1' }))
+      expect(screen.queryByTestId('issue-dialog')).toBeNull()
+      expect(document.querySelector('[data-pin="D0.P1"]')).toHaveAttribute('data-flash', 'true')
     })
   })
 

@@ -20,6 +20,8 @@ export class HttpError extends Error {
   constructor(
     public status: number,
     public detail: string,
+    /** The daemon's structured `error` object (studio/backend/errors.py), when the test needs one. */
+    public error?: Record<string, unknown>,
   ) {
     super(detail)
   }
@@ -77,7 +79,7 @@ export function installFakeBackend(init: { state?: BoardStateSnapshot; catalog?:
       try {
         return json(200, await handler(body, url.pathname))
       } catch (err) {
-        if (err instanceof HttpError) return json(err.status, { detail: err.detail })
+        if (err instanceof HttpError) return json(err.status, { detail: err.detail, ...(err.error ? { error: err.error } : {}) })
         throw err
       }
     }),

@@ -5,8 +5,9 @@ from __future__ import annotations
 from pathlib import Path
 from typing import Any, Dict, Optional
 
-from fastapi import FastAPI, HTTPException, Query, WebSocket, WebSocketDisconnect
+from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from fastapi.staticfiles import StaticFiles
 
 from .base import BenchBackend
@@ -36,25 +37,14 @@ from .schemas import (
     SpiceRunRequest,
     SupplySettingsRequest,
 )
-from .simulated import DeckRunError, SimBusyError, SimCancelledError, SimulatedBackend
+from .errors import StudioHTTPError, translate_error
+from .simulated import SimulatedBackend
 from .ws_hub import WebSocketHub
 
 
-def _translate_error(exc: Exception) -> HTTPException:
-    if isinstance(exc, SimCancelledError):
-        # 409 with a "... cancelled ..." detail; Studio shows it as a note, not an error
-        return HTTPException(status_code=409, detail=str(exc), headers={"X-Tessera-Cancelled": "1"})
-    if isinstance(exc, SimBusyError):
-        return HTTPException(status_code=409, detail=str(exc))
-    if isinstance(exc, RuntimeError) and "interlock" in str(exc).lower():
-        return HTTPException(status_code=409, detail=str(exc))
-    if isinstance(exc, DeckRunError):
-        return HTTPException(status_code=422, detail=str(exc))
-    if isinstance(exc, NotImplementedError):
-        return HTTPException(status_code=501, detail=str(exc))
-    if isinstance(exc, ValueError):
-        return HTTPException(status_code=400, detail=str(exc))
-    return HTTPException(status_code=500, detail=str(exc))
+def _translate_error(exc: Exception, **ctx: Optional[str]) -> HTTPException:
+    """Refused request -> HTTP error with the plain ``detail`` plus a structured ``error`` (see errors.py)."""
+    return translate_error(exc, **ctx)
 
 
 def create_app(
@@ -85,6 +75,10 @@ def create_app(
     hub = WebSocketHub()
     active_backend: BenchBackend = backend or SimulatedBackend(load_default_preset=False)
     active_backend.set_broadcaster(hub.broadcast)
+
+    @app.exception_handler(StudioHTTPError)
+    async def _studio_error(_request: Request, exc: StudioHTTPError) -> JSONResponse:
+        return JSONResponse({"detail": exc.detail, "error": exc.error}, status_code=exc.status_code, headers=exc.headers)
 
     app.state.backend = active_backend
     app.state.ws_hub = hub
@@ -125,28 +119,28 @@ def create_app(
         try:
             return await active_backend.place_tile(req)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, bay_id=req.bay_id) from exc
 
     @app.delete("/api/tiles/{bay_id}")
     async def remove_tile(bay_id: str) -> Dict[str, Any]:
         try:
             return await active_backend.remove_tile(bay_id)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, bay_id=bay_id) from exc
 
     @app.put("/api/tiles/{bay_id}/pin-labels")
     async def set_pin_labels(bay_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
         try:
             return await active_backend.set_pin_labels(bay_id, req)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, bay_id=bay_id) from exc
 
     @app.post("/api/rails")
     async def set_rail(req: SetRailRequest) -> Dict[str, Any]:
         try:
             return await active_backend.set_rail(req)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, bay_id=req.bay_id) from exc
 
     @app.delete("/api/rails/{bay_id}")
     async def clear_rail(
@@ -156,21 +150,21 @@ def create_app(
         try:
             return await active_backend.clear_rail(bay_id, rail_name=rail_name)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, bay_id=bay_id) from exc
 
     @app.post("/api/nets")
     async def connect_net(req: ConnectNetRequest) -> Dict[str, Any]:
         try:
             return await active_backend.connect_net(req)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, net_name=req.name) from exc
 
     @app.delete("/api/nets/{net_name}")
     async def disconnect_net(net_name: str) -> Dict[str, Any]:
         try:
             return await active_backend.disconnect_net(net_name)
         except Exception as exc:
-            raise _translate_error(exc) from exc
+            raise _translate_error(exc, net_name=net_name) from exc
 
     @app.post("/api/route")
     async def route_all() -> Dict[str, Any]:

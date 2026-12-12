@@ -36,6 +36,10 @@ ZONE_MAX_OCP_A: Dict[str, float] = {
 }
 
 
+class InterlockError(RuntimeError):
+    """A change was refused because the bench is energized (de-energize or E-STOP first)."""
+
+
 class VirtualBench:
     """High-level semantic hardware controller ready to wrap as an MCP server."""
 

@@ -335,6 +335,38 @@ def test_every_preset_loads_with_known_tiles():
     assert state["erc"]["passed"] is True
 
 
+def test_refused_requests_carry_structured_errors():
+    """Every refusal keeps the plain ``detail`` and adds code, hint, refs and fix actions (errors.py)."""
+    client = _make_client()
+    assert client.post("/api/presets/opamp_feedback_lab").status_code == 200
+    bay = next(iter(client.get("/api/state").json()["seated_tiles"]))
+    assert client.post("/api/energize").json()["result"]["energized"] is True
+
+    r = client.post("/api/rails", json={"bay_id": bay, "rail_name": "GND", "voltage_v": 0.0})
+    assert r.status_code == 409
+    body = r.json()
+    assert body["detail"].startswith("Hardware interlock active")
+    err = body["error"]
+    assert err["code"] == "INTERLOCK_ENERGIZED" and err["blocking"] is True
+    assert err["refs"]["bays"] == [bay]
+    assert {a["id"] for a in err["actions"]} >= {"de_energize", "de_energize_retry"}
+    assert err["hint"]
+
+    r = client.delete("/api/nets/NOPE")
+    assert r.status_code == 409 and r.json()["error"]["refs"]["nets"] == ["NOPE"]
+    assert client.post("/api/de-energize").status_code == 200
+
+    empty = next(b for b in client.get("/api/catalog").json()["board_spec"]["bays"] if b not in client.get("/api/state").json()["seated_tiles"])
+    r = client.put(f"/api/tiles/{empty}/pin-labels", json={"labels": {"1": "X"}})
+    assert r.status_code == 400
+    err = r.json()["error"]
+    assert err["code"] == "BAY_EMPTY" and err["blocking"] is False and err["refs"]["bays"] == [empty]
+
+    r = client.post("/api/design/place", json={"refs": None, "apply": True})
+    assert r.status_code == 400 and r.json()["error"]["code"] == "NO_DESIGN"
+    assert r.json()["error"]["actions"][0]["id"] == "open_import"
+
+
 def test_board_profile_switch_and_interlock(board_profile):
     client = _make_client()
     other = "rev1" if board_profile == "tessera-24" else "tessera-24"
