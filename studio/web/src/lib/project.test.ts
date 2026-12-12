@@ -21,6 +21,15 @@ describe('project files (*.tessera.json)', () => {
     expect(() => parseProject('{"format":"tessera.project","version":1}')).toThrow(/missing tiles/)
   })
 
+  it('closes the undo group even when a step fails, so the half-open project is one undo step', async () => {
+    const be = installFakeBackend()
+    be.on('POST /api/tiles', () => {
+      throw new Error('boom')
+    })
+    await expect(applyProject(buildProject(fx.ready(), 'x'), fx.empty())).rejects.toThrow()
+    expect(be.called('POST /api/history/group').map((c) => (c.body as { action: string }).action)).toEqual(['begin', 'end'])
+  })
+
   it('refuses to open a project while the bench is live', async () => {
     const be = installFakeBackend()
     const p = buildProject(fx.ready(), 'x')
@@ -36,7 +45,10 @@ describe('project files (*.tessera.json)', () => {
     const current = fx.empty()
     current.board_profile = 'rev1'
     await applyProject(p, current)
-    const seq = be.calls.map((c) => `${c.method} ${c.path}`)
+    // the whole open is one undo step: it is wrapped in a history group
+    expect(be.calls[0]).toEqual({ method: 'POST', path: '/api/history/group', body: { action: 'begin', label: 'Open project x' } })
+    expect(be.calls.at(-1)).toEqual({ method: 'POST', path: '/api/history/group', body: { action: 'end', label: '' } })
+    const seq = be.calls.map((c) => `${c.method} ${c.path}`).filter((r) => r !== 'POST /api/history/group')
     const first = (r: string) => seq.indexOf(r)
     expect(seq[0]).toBe('POST /api/board-profile') // profile first, so the bays exist
     expect(first('POST /api/reset')).toBeLessThan(first('POST /api/tiles'))

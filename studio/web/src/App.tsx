@@ -7,6 +7,7 @@ import { EventConsole } from './components/EventConsole'
 import { InstrumentRack } from './components/InstrumentRack'
 import { StudioHeader, type StudioView } from './components/shell/StudioHeader'
 import { TransportBar } from './components/shell/TransportBar'
+import { HistoryControls } from './components/shell/HistoryControls'
 import { MacroSheet } from './components/MacroSheet'
 import { DesignMacroSheet } from './components/DesignMacroSheet'
 import { DeltaAudit } from './components/DeltaAudit'
@@ -23,11 +24,12 @@ import { applyProject, buildProject, downloadText, parseProject, partitionsKey }
 import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
 import { IssueDialog, RefChips } from './components/shell/IssueDialog'
-import { energizeRefusal, issueFromError, lockedIssue, type Issue, type IssueAction, type IssueRefs } from './lib/issues'
+import { energizeRefusal, issueFromError, withUndo, lockedIssue, type Issue, type IssueAction, type IssueRefs } from './lib/issues'
 import { LockProvider, LockShield, type LockApi } from './lib/lock'
 import { isCircuitLocked } from './lib/safety'
 import { moveNetToHv } from './lib/boardActions'
 import type { BoardFocus } from './components/BoardCanvas'
+import { useUndoRedoKeys } from './hooks/useUndoRedoKeys'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord, SimJob } from './types/bench'
 import type { DesignView as DesignData } from './types/design'
 
@@ -267,6 +269,9 @@ export default function App() {
           })
         }
         break
+      case 'undo':
+        void stepHistory('undo')
+        break
       case 'show_erc':
         showOnBoard({ bays: [], pins: [], nets: [], tab: 'erc' })
         break
@@ -281,6 +286,27 @@ export default function App() {
   }, [runAction])
 
   useGlobalEstop(handleEstop)
+
+  // Undo / redo run in the daemon, so they pass the same interlocks as the edits they revert.
+  // A refused step (bench energized, simulation running) surfaces the daemon's reason.
+  const stepHistory = useCallback(
+    (verb: 'undo' | 'redo', count = 1) =>
+      runAction(verb, async () => {
+        let res: { state: BoardStateSnapshot; design: DesignData | null } | null = null
+        for (let i = 0; i < count; i++) res = verb === 'undo' ? await benchApi.undo() : await benchApi.redo()
+        if (!res) return
+        setState(res.state)
+        setDesign(res.design)
+        // undoing a project-tile registration or a board switch changes the tile library
+        setCatalog(await benchApi.getCatalog())
+      }),
+    [runAction],
+  )
+  const canStep = busyAction === null
+  useUndoRedoKeys(
+    () => canStep && state?.history?.can_undo && void stepHistory('undo'),
+    () => canStep && state?.history?.can_redo && void stepHistory('redo'),
+  )
 
   const saveProject = async () => {
     if (!state) return
@@ -325,7 +351,7 @@ export default function App() {
       setDesign(res.design)
       if (res.routing && !res.routing.success) {
         const failed = res.routing.failed.map(([net]) => net)
-        setBanner(unroutedIssue(`Placed, but ${failed.length} net(s) did not route`, failed))
+        setBanner(withUndo(unroutedIssue(`Placed, but ${failed.length} net(s) did not route`, failed), res.state.history))
       }
     })
 
@@ -337,7 +363,7 @@ export default function App() {
       setActiveView('floorplan')
       if (res.routing && !res.routing.success) {
         const failed = res.routing.failed.map(([net]) => net)
-        setBanner(unroutedIssue(`S${index} loaded, but ${failed.length} net(s) did not route`, failed))
+        setBanner(withUndo(unroutedIssue(`S${index} loaded, but ${failed.length} net(s) did not route`, failed), res.state.history))
       }
     })
 
@@ -411,6 +437,16 @@ export default function App() {
         onOpenProject={openProject}
         onSaveProject={saveProject}
         onImport={() => setImportOpen(true)}
+        historyControls={
+          <HistoryControls
+            history={state?.history}
+            busy={busyAction !== null}
+            onUndo={() => void stepHistory('undo')}
+            onRedo={() => void stepHistory('redo')}
+            onUndoSteps={(n) => void stepHistory('undo', n)}
+            onRedoSteps={(n) => void stepHistory('redo', n)}
+          />
+        }
       />
 
       {banner && (
@@ -586,7 +622,14 @@ export default function App() {
               })}
             </div>
           )}
-          <BoardCanvas catalog={catalog} state={state} onAction={runAction} onDesign={setDesign} focus={boardFocus} />
+          <BoardCanvas
+            catalog={catalog}
+            state={state}
+            onAction={runAction}
+            onDesign={setDesign}
+            focus={boardFocus}
+            onHistory={busyAction === null ? (verb) => void stepHistory(verb) : undefined}
+          />
         </div>
       ) : activeView === 'schematic' ? (
         <SchematicView catalog={catalog} state={state} />
@@ -662,7 +705,7 @@ export default function App() {
             const refusal = energizeRefusal(res.result)
             if (refusal) {
               retryRef.current = null
-              setIssue(refusal)
+              setIssue(withUndo(refusal, res.state.history))
             }
           })
         }
@@ -672,7 +715,10 @@ export default function App() {
           if (state.estop_latched) setIssue(lockedIssue(state, 'energize'))
           else if (state.erc.errors.length > 0 || (state.routing?.failed_nets.length ?? 0) > 0)
             setIssue(
-              energizeRefusal({ energized: false, erc_errors: state.erc.errors, failed_nets: state.routing?.failed_nets ?? [] }),
+              withUndo(
+                energizeRefusal({ energized: false, erc_errors: state.erc.errors, failed_nets: state.routing?.failed_nets ?? [] })!,
+                state.history,
+              ),
             )
           else
             setIssue({

@@ -336,10 +336,15 @@ class RoutingResult:
         }
 
 
-def _edge_attrs(*switch_names: str) -> dict:
-    """Compute exact graph edge parasitics strictly from SWITCH_MODELS."""
+#: Branch label for a module's connector onto global lanes (ADR-004). Not a switch model, so the
+#: ERC rating checks skip it; its R/C/L come from the board's ``GlobalLaneModel``.
+MODULE_CONNECTOR = "MODULE_CONNECTOR"
+
+
+def _edge_attrs(*switch_names: str, connector=None, power: bool = False) -> dict:
+    """Compute exact graph edge parasitics strictly from SWITCH_MODELS (plus a module connector)."""
     models = [SWITCH_MODELS[s] for s in switch_names]
-    return {
+    attrs = {
         "switch": switch_names[-1] if switch_names else "DIRECT_TIE",
         "switches": tuple(switch_names),
         "r_on": sum(m.r_on for m in models),
@@ -347,6 +352,12 @@ def _edge_attrs(*switch_names: str) -> dict:
         "l_nh": sum(m.l_nh for m in models),
         "t_pd_ns": sum(m.t_pd_ns for m in models),
     }
+    if connector is not None and (connector.connector_r_ohm or connector.connector_c_pf or connector.connector_l_nh):
+        attrs["switches"] = tuple(switch_names) + (MODULE_CONNECTOR,)
+        attrs["r_on"] += connector.power_connector_r_ohm if power else connector.connector_r_ohm
+        attrs["c_gnd"] += connector.connector_c_pf
+        attrs["l_nh"] += connector.connector_l_nh
+    return attrs
 
 
 class AutoRouter:
@@ -365,6 +376,12 @@ class AutoRouter:
         self._pwr_relay_c_oss_pf: float = SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
         self._adg1414_c_oss_pf: float = SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
         self._hv_abus_lanes: Tuple[str, ...] = tuple(spec.hv_abus_lanes)
+        # Bus search order: module-local lanes first, global lanes (ADR-004) last.
+        self._analog_search: List[str] = (
+            list(spec.local_analog_buses) + list(spec.bridge_lines) + list(spec.global_analog_lanes)
+        )
+        self._bridge_search: List[str] = list(spec.bridge_lines) + list(spec.global_analog_lanes)
+        self._fpga_hubs: Tuple[str, ...] = tuple(spec.fpga_hubs())
         self._hub_total_switched_ports: Dict[str, int] = {
             node: sum(1 for nbr in self.base_graph.neighbors(node) if self.base_graph.edges[node, nbr].get("switches"))
             for node in self.base_graph.nodes
@@ -373,6 +390,10 @@ class AutoRouter:
         self._pin_off_fabric_cache: Dict[Tuple[str, int, Tuple[str, ...]], float] = {}
 
     def _cached_bus_shunt_pf(self, hub: str, switched_eps: Sequence[str]) -> float:
+        if self.spec.hierarchical:
+            return self.spec.bus_shunt_capacitance_pf(
+                hub, switched_eps, total_bus_ports=self._hub_total_switched_ports.get(hub, 0)
+            )
         if hub.startswith("HV_ABUS"):
             n_total = self._hub_total_switched_ports.get(hub, 0)
             return round(self.spec.hv_abus_trace_c_pf + max(0, n_total - len(switched_eps)) * self._adg1414_c_oss_pf, 3)
@@ -410,7 +431,15 @@ class AutoRouter:
             g.add_node(rail, kind="RAIL")
 
         # Shared buses
-        g.add_node("FPGA_CROSSBAR", kind="FPGA")
+        for hub in spec.fpga_hubs():
+            g.add_node(hub, kind="FPGA")
+        hier = spec.hierarchical
+        lanes_model = spec.global_lanes if hier else None
+        inst_ok = (lambda bus: (not hier) or spec.is_global_lane(bus))  # instruments sit on global lanes
+
+        def _xconn(bus: str):
+            """Connector parasitics on a module node's branch onto a global lane."""
+            return lanes_model if (hier and spec.is_global_lane(bus)) else None
         for bus in spec.od_buses:
             g.add_node(bus, kind="OD_BUS")
         for bus in spec.analog_buses:
@@ -440,9 +469,11 @@ class AutoRouter:
         for sc in spec.scope_channels:
             g.add_node(sc, kind="INST", c_load_pf=15.0)
             for bus in spec.analog_buses:
-                g.add_edge(sc, bus, **_edge_attrs("CH446Q_PASS"))
+                if inst_ok(bus):
+                    g.add_edge(sc, bus, **_edge_attrs("CH446Q_PASS"))
             for line in spec.bridge_lines:
-                g.add_edge(sc, line, **_edge_attrs("CH446Q_PASS"))
+                if inst_ok(line):
+                    g.add_edge(sc, line, **_edge_attrs("CH446Q_PASS"))
             # High-voltage Power-Zone scope taps via 40V-rated POWER_RELAY
             for pbus in POWER_BUSES:
                 g.add_edge(sc, pbus, **_edge_attrs("POWER_RELAY"))
@@ -450,15 +481,19 @@ class AutoRouter:
         for awg in spec.awg_channels:
             g.add_node(awg, kind="INST", c_load_pf=5.0)
             for bus in spec.analog_buses:
-                g.add_edge(awg, bus, **_edge_attrs("CH446Q_PASS"))
+                if inst_ok(bus):
+                    g.add_edge(awg, bus, **_edge_attrs("CH446Q_PASS"))
             for line in spec.bridge_lines:
-                g.add_edge(awg, line, **_edge_attrs("CH446Q_PASS"))
+                if inst_ok(line):
+                    g.add_edge(awg, line, **_edge_attrs("CH446Q_PASS"))
 
         g.add_node("DMM_SMU", kind="INST", c_load_pf=10.0)
         for bus in spec.analog_buses:
-            g.add_edge("DMM_SMU", bus, **_edge_attrs("CH446Q_PASS"))
+            if inst_ok(bus):
+                g.add_edge("DMM_SMU", bus, **_edge_attrs("CH446Q_PASS"))
         for line in spec.bridge_lines:
-            g.add_edge("DMM_SMU", line, **_edge_attrs("CH446Q_PASS"))
+            if inst_ok(line):
+                g.add_edge("DMM_SMU", line, **_edge_attrs("CH446Q_PASS"))
 
         # Electronic Load connects ONLY to Power Zone relay buses (unsafe CH446Q ABUS edges removed)
         g.add_node("ELOAD", kind="INST", c_load_pf=20.0)
@@ -467,22 +502,25 @@ class AutoRouter:
 
         # Internal FPGA BRAM Logic Analyzer tap
         g.add_node("LOGIC_ANALYZER", kind="INST", c_load_pf=0.0)
-        g.add_edge("LOGIC_ANALYZER", "FPGA_CROSSBAR", **_edge_attrs())
+        for hub in spec.fpga_hubs():
+            g.add_edge("LOGIC_ANALYZER", hub, **_edge_attrs())
 
         for rc in spec.rc_blocks:
             for term in ("T1", "T2"):
                 node = f"{rc}.{term}"
                 g.add_node(node, kind="RC_BANK")
                 for bus in spec.analog_buses:
-                    g.add_edge(node, bus, **_edge_attrs("CH446Q_PASS"))
+                    if spec.bus_reaches(bus, node):
+                        g.add_edge(node, bus, **_edge_attrs("CH446Q_PASS", connector=_xconn(bus)))
                 for line in spec.bridge_lines:
-                    g.add_edge(node, line, **_edge_attrs("CH446Q_PASS"))
+                    if spec.bus_reaches(line, node):
+                        g.add_edge(node, line, **_edge_attrs("CH446Q_PASS"))
 
         # Sparse +/-15 V ADG1414 HV_ABUS express lanes (one SPST per tap per lane).
         # Bay pin taps are wired below with the pogo contact in series.
-        for tap in spec.hv_abus_taps():
-            if tap in g and g.nodes[tap].get("kind") in {"INST", "RC_BANK"}:
-                for hv in spec.hv_abus_lanes:
+        for hv in spec.hv_abus_lanes:
+            for tap in spec.hv_lane_taps(hv):
+                if tap in g and g.nodes[tap].get("kind") in {"INST", "RC_BANK"}:
                     g.add_edge(tap, hv, **_edge_attrs("ADG1414_HV"))
 
         # Bays and pins
@@ -505,50 +543,64 @@ class AutoRouter:
                             )
 
                 if p in bay.fpga_pins:
+                    fpga_hub = "FPGA_CROSSBAR" if not hier else f"FPGA_CROSSBAR_M{bay.module}"
                     g.add_edge(
                         pin_node,
-                        "FPGA_CROSSBAR",
+                        fpga_hub,
                         **_edge_attrs("POGO_CONTACT", "FPGA_IO_BUFFER"),
                     )
 
                 if p in bay.od_pins:
                     for obus in spec.od_buses:
-                        g.add_edge(
-                            pin_node,
-                            obus,
-                            **_edge_attrs("POGO_CONTACT", "CB3Q_FET_BUS"),
-                        )
+                        if spec.bus_reaches(obus, pin_node):
+                            g.add_edge(
+                                pin_node,
+                                obus,
+                                **_edge_attrs("POGO_CONTACT", "CB3Q_FET_BUS", connector=_xconn(obus)),
+                            )
 
                 if p in bay.analog_pins:
                     for abus in spec.analog_buses:
-                        g.add_edge(
-                            pin_node,
-                            abus,
-                            **_edge_attrs("POGO_CONTACT", "CH446Q_PASS"),
-                        )
+                        if spec.bus_reaches(abus, pin_node):
+                            g.add_edge(
+                                pin_node,
+                                abus,
+                                **_edge_attrs("POGO_CONTACT", "CH446Q_PASS", connector=_xconn(abus)),
+                            )
 
                 if p in bay.bridge_pins:
                     for line in spec.bridge_lines:
-                        g.add_edge(
-                            pin_node,
-                            line,
-                            **_edge_attrs("POGO_CONTACT", "CH446Q_PASS"),
-                        )
+                        if spec.bus_reaches(line, pin_node):
+                            g.add_edge(
+                                pin_node,
+                                line,
+                                **_edge_attrs("POGO_CONTACT", "CH446Q_PASS"),
+                            )
+                    # Hierarchical: digital/power bridge pins also tap the global analog lanes,
+                    # so a mixed or digital net can cross modules (ADR-004).
+                    if p not in bay.analog_pins:
+                        for glane in spec.global_analog_lanes:
+                            g.add_edge(
+                                pin_node,
+                                glane,
+                                **_edge_attrs("POGO_CONTACT", "CH446Q_PASS", connector=_xconn(glane)),
+                            )
 
                 if p in bay.hv_abus_pins:
                     for hv in spec.hv_abus_lanes:
-                        g.add_edge(
-                            pin_node,
-                            hv,
-                            **_edge_attrs("POGO_CONTACT", "ADG1414_HV"),
-                        )
+                        if spec.bus_reaches(hv, pin_node):
+                            g.add_edge(
+                                pin_node,
+                                hv,
+                                **_edge_attrs("POGO_CONTACT", "ADG1414_HV", connector=_xconn(hv)),
+                            )
 
                 if p in bay.power_relay_pins:
                     for pbus in POWER_BUSES:
                         g.add_edge(
                             pin_node,
                             pbus,
-                            **_edge_attrs("POWER_CONTACT", "POWER_RELAY"),
+                            **_edge_attrs("POWER_CONTACT", "POWER_RELAY", connector=lanes_model, power=True),
                         )
         return g
 
@@ -920,7 +972,7 @@ class AutoRouter:
                 # Path C: Signal-level AGND reference via analog crosspoint (ABUS / BRIDGE)
                 if target_rail == "GND":
                     chosen = None
-                    for b in self.spec.analog_buses + self.spec.bridge_lines:
+                    for b in self._analog_search:
                         if b not in used_buses and all(en in adj[b] for en in ep_nodes):
                             chosen = b
                             break
@@ -1013,8 +1065,24 @@ class AutoRouter:
                 continue
 
             if nclass == "DIGITAL_PUSH_PULL":
-                fpga_adj = adj["FPGA_CROSSBAR"]
-                if not all(en in fpga_adj for en in ep_nodes):
+                fpga_hub = next((h for h in self._fpga_hubs if all(en in adj[h] for en in ep_nodes)), None)
+                if fpga_hub is None and len(self._fpga_hubs) > 1:
+                    # Hierarchical board: one FPGA per module and no FPGA-to-FPGA links (ADR-004).
+                    # A digital net across modules rides a global analog lane from bridge pins.
+                    lane = next((b for b in self.spec.global_analog_lanes
+                                 if b not in used_buses and all(en in adj[b] for en in ep_nodes)), None)
+                    if lane is None:
+                        failed.append((net.name, "Digital net spans modules: no FPGA link between modules and "
+                                       "no free global lane reaching all endpoints (use bridge pins P6-P8)"))
+                        continue
+                    used_buses.add(lane)
+                    used_exclusive_nodes.update(excl_nodes)
+                    if collect_allocations:
+                        allocations.append(self._build_allocation(
+                            net_name=net.name, resolved_class="MIXED_BRIDGE", resource=lane,
+                            buses_allocated=[lane], hub=lane, ep_nodes=ep_nodes))
+                    continue
+                if fpga_hub is None:
                     failed.append((net.name, "Not all endpoints connect to FPGA_CROSSBAR"))
                     continue
                 used_exclusive_nodes.update(excl_nodes)
@@ -1026,7 +1094,7 @@ class AutoRouter:
                             resolved_class=nclass,
                             resource="FPGA_CROSSBAR",
                             buses_allocated=[f"FPGA_NET_{fpga_net_idx}"],
-                            hub="FPGA_CROSSBAR",
+                            hub=fpga_hub,
                             ep_nodes=ep_nodes,
                             active_buffered=True,
                         )
@@ -1035,7 +1103,7 @@ class AutoRouter:
 
             if nclass == "MIXED_BRIDGE":
                 chosen = None
-                for b in self.spec.bridge_lines:
+                for b in self._bridge_search:
                     if b not in used_buses and all(en in adj[b] for en in ep_nodes):
                         chosen = b
                         break
@@ -1077,7 +1145,7 @@ class AutoRouter:
                         chosen = b
                         break
                 if chosen is None:
-                    failed.append((net.name, "HV_ABUS exhaustion (both ADG1414 HV_ABUS lanes occupied)"))
+                    failed.append((net.name, "HV_ABUS exhaustion (every ADG1414 HV_ABUS lane reaching these endpoints is occupied)"))
                     continue
                 used_buses.add(chosen)
                 used_exclusive_nodes.update(excl_nodes)
@@ -1094,9 +1162,9 @@ class AutoRouter:
                     )
                 continue
 
-            # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE if ABUS exhausted
+            # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE, then (hierarchical) global lanes
             chosen = None
-            for b in self.spec.analog_buses + self.spec.bridge_lines:
+            for b in self._analog_search:
                 if b not in used_buses and all(en in adj[b] for en in ep_nodes):
                     chosen = b
                     break

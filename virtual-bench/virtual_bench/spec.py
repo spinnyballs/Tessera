@@ -1036,6 +1036,55 @@ ADG1414_SWITCHES_PER_IC: int = 8
 
 
 @dataclass
+class GlobalLaneModel:
+    """Global lanes of a hierarchical (module-style) fabric (ADR-004).
+
+    A hierarchical board is ``num_modules`` copies of the Rev-1 module fabric (local ABUS, BRIDGE,
+    HV_ABUS, OD_BUS, FPGA crossbar and RC banks), joined by a few **global lanes** that every module
+    taps directly, plus the bench instruments. The same model serves both 24-bay builds:
+
+    - three modules on a backplane: ``connector_*`` > 0 (one connector crossing per module tap);
+    - one board with module-style wiring: ``connector_*`` = 0, lanes run on the same PCB.
+
+    Capacitances are per lane. ``stub_c_pf_per_module`` is the lane trace inside one module,
+    ``run_c_pf_per_pitch`` the trace between two adjacent modules (backplane or on-board), so one
+    lane's trace C is ``N * stub + (N - 1) * run + N * connector_c``. Connector R/L sit in series on
+    every module's branch onto a global lane; instruments sit on the lanes without a connector.
+    """
+
+    name: str = "backplane"
+    num_abus: int = 8
+    num_hv: int = 2
+    num_od: int = 2
+    stub_c_pf_per_module: float = 8.0
+    run_c_pf_per_pitch: float = 8.0
+    connector_c_pf: float = 1.0
+    connector_r_ohm: float = 0.02
+    connector_l_nh: float = 5.0
+    #: Series R of the power-bus contacts per module (several pins in parallel at 5 A).
+    power_connector_r_ohm: float = 0.005
+    #: The bench instruments (scope, AWG, DMM) reach the board only through the global lanes.
+    instruments_on_lanes: bool = True
+
+    def trace_c_pf(self, num_modules: int) -> float:
+        n = max(1, int(num_modules))
+        return n * self.stub_c_pf_per_module + (n - 1) * self.run_c_pf_per_pitch + n * self.connector_c_pf
+
+    def to_dict(self) -> dict:
+        return asdict(self)
+
+
+#: Three Rev-1 modules on a backplane (ADR-004 option B). Estimates until #15 measures a 2-slot
+#: backplane: 100 mm module pitch at ~0.8 pF/cm, 2.54 mm box-header contacts ~1 pF / 20 mOhm / 5 nH.
+BACKPLANE_LANES = GlobalLaneModel(name="backplane")
+#: One board with module-style wiring (ADR-004 option A'): no connectors. Trace values are
+#: placeholders for the one-board thread to replace from its A4 floorplan.
+ONBOARD_LANES = GlobalLaneModel(
+    name="onboard", connector_c_pf=0.0, connector_r_ohm=0.0, connector_l_nh=0.0, power_connector_r_ohm=0.0
+)
+
+
+@dataclass
 class BoardSpec:
     """Parameterized architecture of the Rev-1 8-Bay Zoned Programmable Matrix."""
 
@@ -1072,6 +1121,10 @@ class BoardSpec:
     num_hv_abus: int = REV1_HV_ABUS_COUNT
     hv_abus_instruments: List[str] = field(default_factory=lambda: list(REV1_HV_ABUS_INSTRUMENTS))
     hv_abus_trace_c_pf: float = REV1_HV_ABUS_TRACE_C_PF
+    #: ``flat``: one shared matrix, every pin reaches every lane (Rev-1, provisional tessera-24).
+    #: ``hierarchical``: per-module local fabric plus ``global_lanes`` (ADR-004).
+    fabric: str = "flat"
+    global_lanes: Optional[GlobalLaneModel] = None
 
     def __post_init__(self) -> None:
         self.bridge_pins_per_digital_bay = max(0, min(4, int(self.bridge_pins_per_digital_bay)))
@@ -1087,13 +1140,93 @@ class BoardSpec:
         ids = [b.bay_id for b in self.bays.values() if b.zone == zone]
         return sorted(ids, key=lambda b: int(b[1:]) if b[1:].isdigit() else 0)
 
+    # -- hierarchical fabric (ADR-004) ------------------------------------------------------
     @property
-    def analog_buses(self) -> List[str]:
+    def hierarchical(self) -> bool:
+        return self.fabric == "hierarchical" and self.global_lanes is not None
+
+    @property
+    def local_analog_buses(self) -> List[str]:
         return [f"ABUS{i}" for i in range(self.num_analog_buses)]
 
     @property
+    def global_analog_lanes(self) -> List[str]:
+        return [f"ABUS_G{i}" for i in range(self.global_lanes.num_abus)] if self.hierarchical else []
+
+    @property
+    def global_hv_lanes(self) -> List[str]:
+        return [f"HV_ABUS_G{i}" for i in range(self.global_lanes.num_hv)] if self.hierarchical else []
+
+    @property
+    def global_od_lanes(self) -> List[str]:
+        return [f"OD_BUS_G{i}" for i in range(self.global_lanes.num_od)] if self.hierarchical else []
+
+    @staticmethod
+    def is_global_lane(bus_name: str) -> bool:
+        return "_G" in bus_name and bus_name.split("_G")[-1].isdigit()
+
+    def _per_module(self, total: int) -> int:
+        return max(1, total // max(1, self.num_modules))
+
+    def bus_module(self, bus_name: str) -> Optional[int]:
+        """Module that owns a local lane, or None (flat fabric, global lanes, power buses)."""
+        if not self.hierarchical or self.is_global_lane(bus_name):
+            return None
+        for prefix, total in (("HV_ABUS", self.num_hv_abus), ("ABUS", self.num_analog_buses),
+                              ("BRIDGE", self.num_bridge_lines), ("OD_BUS", self.num_od_buses)):
+            if bus_name.startswith(prefix):
+                tail = bus_name[len(prefix):]
+                if tail.isdigit():
+                    return int(tail) // self._per_module(total)
+                return None
+        return None
+
+    def node_module(self, node_id: str) -> Optional[int]:
+        """Module of a bay pin or RC-bank terminal; None for instruments, rails and the flat fabric."""
+        if not self.hierarchical:
+            return None
+        head = node_id.split(".")[0]
+        if head in self.bays:
+            return self.bays[head].module
+        if head in self.rc_blocks:
+            return self.rc_blocks.index(head) // self._per_module(len(self.rc_blocks))
+        return None
+
+    def bus_reaches(self, bus_name: str, node_id: str) -> bool:
+        """Whether ``node_id`` has a switch onto ``bus_name`` (module locality; flat: always)."""
+        if not self.hierarchical:
+            return True
+        owner = self.bus_module(bus_name)
+        mod = self.node_module(node_id)
+        if owner is None:  # global lane
+            return True
+        return mod is not None and mod == owner
+
+    def fpga_hubs(self) -> List[str]:
+        """FPGA crossbar hub node per module (one FPGA per module on a hierarchical board)."""
+        if not self.hierarchical:
+            return ["FPGA_CROSSBAR"]
+        return [f"FPGA_CROSSBAR_M{m}" for m in range(self.num_modules)]
+
+    def module_lanes(self, module: int) -> Dict[str, List[str]]:
+        """Local lanes of one module."""
+        def _own(names: List[str]) -> List[str]:
+            return [b for b in names if self.bus_module(b) == module]
+        return {
+            "ABUS": _own(self.local_analog_buses),
+            "BRIDGE": _own([f"BRIDGE{i}" for i in range(self.num_bridge_lines)]),
+            "HV_ABUS": _own([f"HV_ABUS{i}" for i in range(self.num_hv_abus)]),
+            "OD_BUS": _own([f"OD_BUS{i}" for i in range(self.num_od_buses)]),
+        }
+
+    @property
+    def analog_buses(self) -> List[str]:
+        """Local ABUS lanes, then global ABUS lanes (empty on a flat fabric)."""
+        return self.local_analog_buses + self.global_analog_lanes
+
+    @property
     def od_buses(self) -> List[str]:
-        return [f"OD_BUS{i}" for i in range(self.num_od_buses)]
+        return [f"OD_BUS{i}" for i in range(self.num_od_buses)] + self.global_od_lanes
 
     @property
     def bridge_lines(self) -> List[str]:
@@ -1101,7 +1234,31 @@ class BoardSpec:
 
     @property
     def hv_abus_lanes(self) -> List[str]:
-        return [f"HV_ABUS{i}" for i in range(self.num_hv_abus)]
+        return [f"HV_ABUS{i}" for i in range(self.num_hv_abus)] + self.global_hv_lanes
+
+    def hv_lane_taps(self, lane: str) -> List[str]:
+        """Graph nodes with an ADG1414 SPST onto one HV lane."""
+        if not self.hierarchical:
+            return self.hv_abus_taps()
+        own = self.bus_module(lane)
+        taps: List[str] = []
+        for bay in self.bays.values():
+            if own is None or bay.module == own:
+                taps.extend(f"{bay.bay_id}.P{p}" for p in bay.hv_abus_pins)
+        if own is not None:
+            for rc in self.rc_blocks:
+                if self.node_module(rc) == own:
+                    taps.extend((f"{rc}.T1", f"{rc}.T2"))
+        else:
+            taps.extend(i for i in self.hv_abus_instruments
+                        if i in self.scope_channels or i in self.awg_channels or i == "DMM_SMU")
+        return taps
+
+    def hv_lanes_per_pin(self) -> int:
+        """HV lanes (ADG1414 switches) hanging on one HV-tapped bay pin."""
+        if not self.hierarchical:
+            return self.num_hv_abus
+        return self._per_module(self.num_hv_abus) + len(self.global_hv_lanes)
 
     def hv_abus_taps(self) -> List[str]:
         """Graph node IDs with an ADG1414 SPST onto every ``HV_ABUS`` lane.
@@ -1109,6 +1266,11 @@ class BoardSpec:
         Rev-1.1: A0-A2 output-capable primary pins (P1/P6/P7), RC0-RC1 terminals,
         SCOPE_CH1-CH2, and AWG1 (16 taps).
         """
+        if self.hierarchical:
+            seen: List[str] = []
+            for lane in self.hv_abus_lanes:
+                seen.extend(t for t in self.hv_lane_taps(lane) if t not in seen)
+            return seen
         if self.num_hv_abus <= 0:
             return []
         taps: List[str] = []
@@ -1125,11 +1287,50 @@ class BoardSpec:
 
     def adg1414_switch_count(self) -> int:
         """Total ADG1414 SPST switches (one per HV tap per HV_ABUS lane)."""
+        if self.hierarchical:
+            return sum(len(self.hv_lane_taps(lane)) for lane in self.hv_abus_lanes)
         return len(self.hv_abus_taps()) * self.num_hv_abus
 
     def adg1414_ic_count(self) -> int:
-        """ADG1414 octal SPST IC count (SPI daisy-chained)."""
+        """ADG1414 octal SPST IC count (SPI daisy-chained).
+
+        Hierarchical: packed per module (its local lanes plus its taps onto the global lanes) and
+        once for the instrument taps on the global lanes.
+        """
+        if self.hierarchical:
+            per_ic = ADG1414_SWITCHES_PER_IC
+            n_global = len(self.global_hv_lanes)
+            total = 0
+            for m in range(self.num_modules):
+                local = sum(len(self.hv_lane_taps(l)) for l in self.module_lanes(m)["HV_ABUS"])
+                pins = sum(len(b.hv_abus_pins) for b in self.bays.values() if b.module == m)
+                total += math.ceil((local + pins * n_global) / per_ic)
+            n_inst = len([i for i in self.hv_abus_instruments
+                          if i in self.scope_channels or i in self.awg_channels or i == "DMM_SMU"])
+            return total + math.ceil(n_inst * n_global / per_ic)
         return math.ceil(self.adg1414_switch_count() / ADG1414_SWITCHES_PER_IC)
+
+    def _hier_planes(self) -> List[Tuple[str, List[str], int]]:
+        """Hierarchical CH446Q planes: ``(bank prefix, ports, bus count)`` per module and for instruments."""
+        n_g = len(self.global_analog_lanes)
+        planes: List[Tuple[str, List[str], int]] = []
+        for m in range(self.num_modules):
+            lanes = self.module_lanes(m)
+            full: List[str] = []
+            bridge_only: List[str] = []
+            for bay in self.bays.values():
+                if bay.module != m:
+                    continue
+                full.extend(f"{bay.bay_id}.P{p}" for p in bay.analog_pins)
+                bridge_only.extend(f"{bay.bay_id}.P{p}" for p in bay.bridge_pins if p not in bay.analog_pins)
+            for rc in self.rc_blocks:
+                if self.node_module(rc) == m:
+                    full.extend((f"{rc}.T1", f"{rc}.T2"))
+            planes.append((f"U_CH446Q_M{m}_FULL", full, len(lanes["ABUS"]) + len(lanes["BRIDGE"]) + n_g))
+            planes.append((f"U_CH446Q_M{m}_BR", bridge_only, len(lanes["BRIDGE"]) + n_g))
+        inst = list(self.scope_channels) + list(self.awg_channels) + ["DMM_SMU", "GND"]
+        planes.append(("U_CH446Q_INST", inst, n_g))
+        return planes
 
     def total_crosspoint_switches(self) -> int:
         """Compute exact CH446Q switch crosspoints required for this configuration.
@@ -1137,8 +1338,13 @@ class BoardSpec:
         Analog bay pins, RC terminals, and analog instruments connect to all
         ``(ABUS + BRIDGE)`` lines; non-analog bridge pins (Digital and Power
         CTRL_FB pins) connect only to ``BRIDGE`` lines (avoiding double-counting
-        Analog pins).
+        Analog pins). Hierarchical: per module, pins reach only their module's lanes plus
+        the global lanes; instruments reach only the global lanes.
         """
+        if self.hierarchical:
+            # instrument plane counted like the flat fabric: scope + AWG ports (DMM/GND taps excluded)
+            return sum(len([p for p in ports if p not in ("DMM_SMU", "GND")]) * n_bus
+                       for _, ports, n_bus in self._hier_planes())
         analog_pin_count = sum(len(b.analog_pins) for b in self.bays.values())
         non_analog_bridge_pins = sum(
             len([p for p in b.bridge_pins if p not in b.analog_pins])
@@ -1164,6 +1370,10 @@ class BoardSpec:
             tile_8x16 = math.ceil(n_ports / 8) * math.ceil(n_buses / 16)
             return min(tile_16x8, tile_8x16)
 
+        if self.hierarchical:
+            return sum(_pack_plane(len([p for p in ports if p not in ("DMM_SMU", "GND")]), n_bus)
+                       for _, ports, n_bus in self._hier_planes())
+
         analog_pin_count = sum(len(b.analog_pins) for b in self.bays.values())
         non_analog_bridge_pins = sum(
             len([p for p in b.bridge_pins if p not in b.analog_pins])
@@ -1185,7 +1395,24 @@ class BoardSpec:
         For the frozen Rev-1 baseline (12 ABUS + 4 BRIDGE, 3 digital bridge pins/bay),
         this yields 5 full-plane 8x16 ICs (``U_CH446Q_FULL_0``..``4``) and 1 bridge-only
         16x8 IC (``U_CH446Q_BR_0``), matching ``ch446q_ic_count() == 6``.
+        Hierarchical boards name banks per module (``U_CH446Q_M1_FULL_0``) plus the instrument
+        plane on the global lanes (``U_CH446Q_INST_0``); the last two lists then hold every
+        full-plane bank and every bridge/instrument bank.
         """
+        if self.hierarchical:
+            p2b: Dict[str, str] = {}
+            fulls: List[str] = []
+            others: List[str] = []
+            for prefix, ports, n_bus in self._hier_planes():
+                width = 8 if n_bus <= 16 else 16
+                for idx, node_id in enumerate(ports):
+                    bank = f"{prefix}_{idx // width}"
+                    p2b[node_id] = bank
+                    dest = fulls if "_FULL" in prefix else others
+                    if bank not in dest:
+                        dest.append(bank)
+            return p2b, fulls, others
+
         full_ports: List[str] = []
         for bay in self.bays.values():
             for p in bay.analog_pins:
@@ -1235,6 +1462,17 @@ class BoardSpec:
     def ch446q_bus_banks(self, bus_name: str) -> List[str]:
         """Return all physical CH446Q IC banks whose bus pins tie onto ``bus_name``."""
         _, full_banks, bridge_banks = self._ch446q_plane_partitions()
+        if self.hierarchical:
+            if self.is_global_lane(bus_name) and bus_name.startswith("ABUS"):
+                return list(full_banks) + list(bridge_banks)
+            m = self.bus_module(bus_name)
+            if m is None:
+                return []
+            if bus_name.startswith("ABUS"):
+                return [b for b in full_banks if b.startswith(f"U_CH446Q_M{m}_")]
+            if bus_name.startswith("BRIDGE"):
+                return [b for b in list(full_banks) + list(bridge_banks) if b.startswith(f"U_CH446Q_M{m}_")]
+            return []
         if bus_name.startswith("ABUS"):
             return list(full_banks)
         if bus_name.startswith("BRIDGE"):
@@ -1255,6 +1493,23 @@ class BoardSpec:
         - ``PWR_*``: copper pour cap + open POWER_RELAY ports * ``POWER_RELAY.c_oss``
         - ``FPGA_CROSSBAR`` / ``RAIL_*``: 0.0 pF (active buffered or direct rail)
         """
+        if self.hierarchical and self.is_global_lane(bus_name):
+            lanes = self.global_lanes
+            trace = lanes.trace_c_pf(self.num_modules)
+            if bus_name.startswith("ABUS"):
+                banks = self.ch446q_bus_banks(bus_name)
+                port_to_bank, _, _ = self._ch446q_plane_partitions()
+                active = {port_to_bank[ep] for ep in active_endpoints if ep in port_to_bank} & set(banks)
+                return round(trace + max(0, len(banks) - len(active)) * SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12, 3)
+            if bus_name.startswith("HV_ABUS"):
+                n_total = total_bus_ports if total_bus_ports > 0 else len(self.hv_lane_taps(bus_name))
+                n_inactive = max(0, n_total - len(active_endpoints))
+                return round(trace + n_inactive * SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12, 3)
+            if bus_name.startswith("OD_BUS"):
+                n_total = total_bus_ports if total_bus_ports > 0 else sum(len(b.od_pins) for b in self.bays.values())
+                n_inactive = max(0, n_total - len(active_endpoints))
+                return round(trace + n_inactive * SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12, 3)
+
         if bus_name.startswith("ABUS"):
             banks = self.ch446q_bus_banks(bus_name)
             port_to_bank, _, _ = self._ch446q_plane_partitions()
@@ -1273,13 +1528,15 @@ class BoardSpec:
 
         if bus_name.startswith("HV_ABUS"):
             # Every tap hangs one ADG1414 drain on the lane; open switches add C_D(off).
-            n_total = total_bus_ports if total_bus_ports > 0 else len(self.hv_abus_taps())
+            n_total = total_bus_ports if total_bus_ports > 0 else len(self.hv_lane_taps(bus_name))
             n_inactive = max(0, n_total - len(active_endpoints))
             c_oss_pf = SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
             return round(self.hv_abus_trace_c_pf + n_inactive * c_oss_pf, 3)
 
         if bus_name.startswith("OD_BUS"):
-            n_total = total_bus_ports if total_bus_ports > 0 else sum(len(b.od_pins) for b in self.bays.values())
+            m = self.bus_module(bus_name)
+            n_total = total_bus_ports if total_bus_ports > 0 else sum(
+                len(b.od_pins) for b in self.bays.values() if m is None or b.module == m)
             n_inactive = max(0, n_total - len(active_endpoints))
             c_oss_pf = SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12
             return round(self.od_bus_trace_c_pf + n_inactive * c_oss_pf, 3)
@@ -1325,8 +1582,8 @@ class BoardSpec:
         )
         # HV_ABUS taps: one ADG1414 source per lane stays on the pin; all are open unless
         # this branch itself routes over an HV lane (then the other lane's switch is open).
-        if pin_num in bay.hv_abus_pins and self.num_hv_abus > 0:
-            n_open = self.num_hv_abus - (1 if "ADG1414_HV" in active_set else 0)
+        if pin_num in bay.hv_abus_pins and self.hv_lanes_per_pin() > 0:
+            n_open = self.hv_lanes_per_pin() - (1 if "ADG1414_HV" in active_set else 0)
             c_off_pf += n_open * SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
         return round(c_off_pf, 3)
 
@@ -1358,11 +1615,14 @@ def build_default_board_spec(
 PROFILE_REV1: str = "rev1"
 #: Target board: 24 bays, 9D + 9A + 6P (ADR-002). Studio default.
 PROFILE_TESSERA24: str = "tessera-24"
+#: ADR-004 option B: three Rev-1 modules on a backplane (hierarchical fabric).
+PROFILE_TESSERA24_MODULAR: str = "tessera-24-modular"
 DEFAULT_STUDIO_PROFILE: str = PROFILE_TESSERA24
 
 BOARD_PROFILES: Dict[str, str] = {
     PROFILE_REV1: "Rev-1 8-bay proof board (3D + 3A + 2P)",
     PROFILE_TESSERA24: "Tessera 24-bay board (9D + 9A + 6P)",
+    PROFILE_TESSERA24_MODULAR: "Tessera 24-bay, 3 modules on a backplane (ADR-004 option B)",
 }
 
 
@@ -1394,10 +1654,56 @@ def build_tessera24_board_spec(
     )
 
 
+def build_hierarchical_board_spec(
+    num_modules: int = 3,
+    lanes: Optional[GlobalLaneModel] = None,
+    *,
+    profile_id: str = "hierarchical",
+    name: Optional[str] = None,
+    bridge_pins_per_digital_bay: int = REV1_DIGITAL_BRIDGE_PINS_PER_BAY,
+) -> BoardSpec:
+    """Build ``num_modules`` Rev-1 modules joined by global lanes (ADR-004 hierarchical fabric).
+
+    Each module keeps the Rev-1 local fabric (12 ABUS, 4 BRIDGE, 2 HV_ABUS, 2 OD_BUS, its own
+    FPGA crossbar and two RC banks). ``lanes`` adds global ``ABUS_G*``/``HV_ABUS_G*``/``OD_BUS_G*``
+    lanes that every module taps directly (a cross-module path is still two switches) and that
+    carry the bench instruments: one 4-channel scope, a 2-channel AWG and the DMM, as on Rev-1.
+    The same builder makes both 24-bay builds; only ``lanes`` differs
+    (``BACKPLANE_LANES`` vs. ``ONBOARD_LANES``).
+    """
+    n = max(1, int(num_modules))
+    lanes = lanes or BACKPLANE_LANES
+    return BoardSpec(
+        name=name or f"{8 * n}-bay hierarchical ({n} x Rev-1 module, {lanes.name} lanes)",
+        num_analog_buses=REV1_ANALOG_BUS_COUNT * n,
+        num_od_buses=REV1_OD_BUS_COUNT * n,
+        num_bridge_lines=REV1_BRIDGE_LINE_COUNT * n,
+        bridge_pins_per_digital_bay=bridge_pins_per_digital_bay,
+        bays=_build_bays(n, bridge_pins_per_digital_bay),
+        rc_blocks=[f"RC{i}" for i in range(2 * n)],
+        num_hv_abus=REV1_HV_ABUS_COUNT * n,
+        hv_abus_instruments=list(REV1_HV_ABUS_INSTRUMENTS),
+        profile_id=profile_id,
+        num_modules=n,
+        fabric="hierarchical",
+        global_lanes=lanes,
+    )
+
+
+def build_tessera24_modular_board_spec() -> BoardSpec:
+    """ADR-004 option B: three Rev-1 modules on a backplane."""
+    return build_hierarchical_board_spec(
+        3, BACKPLANE_LANES, profile_id=PROFILE_TESSERA24_MODULAR,
+        name="Tessera 24-Bay, 3 modules on a backplane",
+    )
+
+
 def build_board_spec(profile: str = PROFILE_REV1) -> BoardSpec:
-    """Build a board spec by profile ID (``rev1`` or ``tessera-24``)."""
+    """Build a board spec by profile ID (see ``BOARD_PROFILES``)."""
     if profile == PROFILE_REV1:
         return build_default_board_spec()
     if profile == PROFILE_TESSERA24:
         return build_tessera24_board_spec()
+    if profile == PROFILE_TESSERA24_MODULAR:
+        return build_tessera24_modular_board_spec()
     raise ValueError(f"Unknown board profile '{profile}'. Available: {list(BOARD_PROFILES)}")

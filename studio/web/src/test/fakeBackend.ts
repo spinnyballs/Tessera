@@ -59,6 +59,7 @@ export function installFakeBackend(init: { state?: BoardStateSnapshot; catalog?:
     ['POST /api/estop/clear', withState],
     ['POST /api/reset', withState],
     ['POST /api/tiles', withState],
+    ['POST /api/history/group', () => ({ history: be.state.history })],
   ])
 
   vi.stubGlobal(

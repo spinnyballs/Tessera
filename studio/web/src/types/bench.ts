@@ -262,6 +262,34 @@ export interface BoardStateSnapshot {
   supply?: SupplyState
   telemetry: Record<string, BayTelemetry>
   recent_events: EventRecord[]
+  /** Undo/redo history (absent from daemons older than the history feature). */
+  history?: HistoryInfo
+}
+
+/** One undoable edit, as the daemon names it ("Place OPA172_OPAMP in A0"). */
+export interface HistoryStep {
+  label: string
+  domains: string[]
+  /** Allowed while energized (pin renames, design-only edits). */
+  live_ok: boolean
+  at: string
+}
+
+/** Undo/redo state for the toolbar. Lists are newest first. */
+export interface HistoryInfo {
+  can_undo: boolean
+  can_redo: boolean
+  undo: HistoryStep[]
+  redo: HistoryStep[]
+  undo_count: number
+  redo_count: number
+  /** Why the next undo would be refused right now (energized, simulation running), else null. */
+  undo_blocked: string | null
+  redo_blocked: string | null
+  /** Label of an open group (a project being opened), else null. */
+  grouping: string | null
+  /** What is never undoable, said in one sentence. */
+  not_undoable: string
 }
 
 export interface SpiceExportResponse {

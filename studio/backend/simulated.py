@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import asyncio
 from collections import deque
+import copy
 from datetime import datetime, timezone
 import json
 import os
@@ -54,6 +55,7 @@ from virtual_bench.spice_sim import (  # noqa: E402
 
 from .base import BenchBackend, BroadcastCallback
 from .design_workspace import DesignWorkspace
+from .history import ALL_DOMAINS, History, HistoryEntry
 from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
     DesignImportRequest,
@@ -360,6 +362,8 @@ class SimulatedBackend(BenchBackend):
         #: Imported design pipeline workspace (ADR-002) and what of it is on the board now.
         self._design: Optional[DesignWorkspace] = None
         self._active_design: Optional[str] = None
+        #: Undo/redo of board and design edits (history.py).
+        self._history = History()
 
         self._record_event_sync(
             "INFO",
@@ -433,12 +437,159 @@ class SimulatedBackend(BenchBackend):
             supply=raw["supply"],
             telemetry=raw["telemetry"],
             recent_events=list(self._events)[-60:],
+            history=self._history_summary(),
         )
 
     async def _broadcast_snapshot(self) -> BoardStateSnapshot:
         snap = self._build_snapshot_sync()
         await self._emit("state_snapshot", snap.model_dump())
         return snap
+
+    # ------------------------------------------------------------------
+    # Undo / redo (history.py)
+    # ------------------------------------------------------------------
+
+    def _history_summary(self) -> Dict[str, Any]:
+        return self._history.summary(energized=self._bench.power_enabled, sim_busy=self._sim_lock.locked())
+
+    def _capture(self, domains) -> Dict[str, Any]:
+        """Copy the state of ``domains`` (board, labels, design) so it can be put back later."""
+        snap: Dict[str, Any] = {}
+        b = self._bench
+        if "board" in domains:
+            snap["board"] = {
+                "spec": b.spec,
+                "tiles": dict(b.seated_tiles),
+                "rails": copy.deepcopy(b.bay_rails),
+                "ocp": copy.deepcopy(b.bay_ocp_limits),
+                "nets": copy.deepcopy(b.nets),
+                "pin_labels": copy.deepcopy(b.pin_labels),
+                # routes are replaced, never edited in place, so the object itself can be kept
+                "routing": b.last_routing,
+                "supply": copy.deepcopy(b.supply),
+                "active_preset": self._active_preset,
+                "active_design": self._active_design,
+            }
+        elif "labels" in domains:
+            snap["labels"] = copy.deepcopy(b.pin_labels)
+        if "design" in domains:
+            ws = self._design
+            # which design (Sub-CCT) is on the board goes with the design when the board is not recorded
+            snap["design_on_board"] = self._active_design
+            snap["design"] = None if ws is None else {
+                "ws": ws,
+                # the parsed design and its map are never edited in place; the rest is copied
+                "map": ws._map,
+                "fields": copy.deepcopy({
+                    "overrides": ws.overrides,
+                    "rail_voltages": ws.rail_voltages,
+                    "placement": ws.placement,
+                    "partition": ws.partition,
+                    "evaluation": ws.evaluation,
+                    "recombination": ws.recombination,
+                    "loop_local": ws.loop_local,
+                    "project_tiles": ws.project_tiles,
+                }),
+            }
+        return snap
+
+    def _restore(self, snap: Dict[str, Any]) -> None:
+        """Put back a :meth:`_capture` snapshot. Power, E-STOP and running jobs are never touched."""
+        if "design" in snap:
+            d = snap["design"]
+            if d is None:
+                from virtual_bench.project_tiles import set_records
+
+                set_records([])
+                self._design = None
+            else:
+                ws: DesignWorkspace = d["ws"]
+                for k, v in copy.deepcopy(d["fields"]).items():
+                    setattr(ws, k, v)
+                ws._map = d["map"]
+                self._design = ws
+                ws.sync_project_tiles()
+        if "board" in snap:
+            s = snap["board"]
+            if s["spec"] is not self._bench.spec:
+                self._bench = VirtualBench(s["spec"])
+            b = self._bench
+            # a project tile's catalog entry may have been rebuilt (pin labels): seat the current one
+            b.seated_tiles = {bay: TILE_LIBRARY.get(t.part_id, t) for bay, t in s["tiles"].items()}
+            b.bay_rails = copy.deepcopy(s["rails"])
+            b.bay_ocp_limits = copy.deepcopy(s["ocp"])
+            b.nets = copy.deepcopy(s["nets"])
+            b.pin_labels = copy.deepcopy(s["pin_labels"])
+            b.last_routing = s["routing"]
+            b.supply = copy.deepcopy(s["supply"])
+            b.last_power_up = None
+            self._active_preset = s["active_preset"]
+            self._active_design = s["active_design"]
+        elif "labels" in snap:
+            self._bench.pin_labels = copy.deepcopy(snap["labels"])
+        if "design" in snap and "board" not in snap:
+            self._active_design = snap.get("design_on_board", self._active_design)
+            for bay, t in list(self._bench.seated_tiles.items()):
+                if t.part_id in TILE_LIBRARY:
+                    self._bench.seated_tiles[bay] = TILE_LIBRARY[t.part_id]
+
+    def _record(self, label: str, domains, before: Dict[str, Any], *, live_ok: bool = False) -> None:
+        self._history.push(label, frozenset(domains), before, live_ok=live_ok)
+
+    async def get_history(self) -> Dict[str, Any]:
+        return self._history_summary()
+
+    async def _step_history(self, verb: str) -> Dict[str, Any]:
+        src, dst = (
+            (self._history.undo_stack, self._history.redo_stack)
+            if verb == "undo"
+            else (self._history.redo_stack, self._history.undo_stack)
+        )
+        async with self._state_lock:
+            self._history.end_group()
+            if not src:
+                raise ValueError(f"Nothing to {verb}.")
+            entry = src[-1]
+            reason = self._history.blocked_reason(entry, verb, self._bench.power_enabled, self._sim_lock.locked())
+            if reason is not None:
+                # "interlock" -> HTTP 409, like the edit itself would get
+                if self._sim_lock.locked() and "design" in entry.domains:
+                    raise SimBusyError(reason)
+                raise InterlockError(f"Hardware interlock active: {reason}")
+            current = self._capture(entry.domains)
+            self._restore(entry.snapshot)
+            src.pop()
+            dst.append(HistoryEntry(entry.label, entry.domains, entry.live_ok, current))
+            await self._log_and_broadcast_event(
+                "INFO",
+                "history",
+                f"{'Undid' if verb == 'undo' else 'Redid'}: {entry.label}.",
+                {"verb": verb, "label": entry.label, "domains": sorted(entry.domains)},
+            )
+            snap = await self._broadcast_snapshot()
+        design = await asyncio.to_thread(self._design.view) if self._design is not None else None
+        return {"undone" if verb == "undo" else "redone": entry.label, "entry": entry.public(),
+                "state": snap.model_dump(), "design": design, "history": snap.history}
+
+    async def undo(self) -> Dict[str, Any]:
+        """Revert the newest recorded edit."""
+        return await self._step_history("undo")
+
+    async def redo(self) -> Dict[str, Any]:
+        """Re-apply the newest undone edit."""
+        return await self._step_history("redo")
+
+    async def history_group(self, action: str, label: str = "") -> Dict[str, Any]:
+        """Begin/end a group: every edit in between becomes one undo step (opening a project)."""
+        async with self._state_lock:
+            if action == "begin":
+                self._history.begin_group(label or "Several edits", self._capture(ALL_DOMAINS))
+            elif action == "end":
+                self._history.end_group()
+            else:
+                raise ValueError("History group action must be 'begin' or 'end'.")
+            snap = await self._broadcast_snapshot()
+        return {"history": snap.history}
 
     def _auto_route_if_nets_sync(self) -> None:
         if self._bench.nets and not self._bench.power_enabled:
@@ -540,6 +691,10 @@ class SimulatedBackend(BenchBackend):
             "num_hv_abus": spec.num_hv_abus,
             "hv_abus_taps": spec.hv_abus_taps(),
             "adg1414_ic_count": spec.adg1414_ic_count(),
+            # ADR-004: flat (one shared matrix) or hierarchical (per-module lanes + global lanes)
+            "fabric": spec.fabric,
+            "global_lanes": spec.global_lanes.to_dict() if spec.hierarchical else None,
+            "bay_modules": {bid: bay.module for bid, bay in spec.bays.items()},
         }
         return CatalogResponse(
             backend_mode=self.backend_mode,
@@ -576,8 +731,10 @@ class SimulatedBackend(BenchBackend):
 
     async def place_tile(self, req: PlaceTileRequest) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             res = self._bench.place_tile(req.bay_id, req.part_id)
             self._auto_route_if_nets_sync()
+            self._record(f"Place {req.part_id} in {req.bay_id}", {"board"}, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "board",
@@ -589,8 +746,11 @@ class SimulatedBackend(BenchBackend):
 
     async def remove_tile(self, bay_id: str) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             res = self._bench.remove_tile(bay_id)
             self._auto_route_if_nets_sync()
+            if res["removed"]:
+                self._record(f"Remove {res['part_id']} from {bay_id}", {"board"}, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "board",
@@ -612,12 +772,14 @@ class SimulatedBackend(BenchBackend):
                     raise ValueError(f"'{tile.part_id}' in '{bay_id}' has no pin P{k}.")
                 clean_pin_label(v)
             changed = []
+            before = self._capture({"labels"})
             for k, v in sorted(req.labels.items(), key=lambda kv: int(kv[0])):
-                before = self._bench.pin_label(bay_id, int(k))
+                old_label = self._bench.pin_label(bay_id, int(k))
                 res = self._bench.set_pin_label(bay_id, int(k), v)
-                if res["label"] != before:
-                    changed.append(f"P{k} {before} → {res['label']}")
+                if res["label"] != old_label:
+                    changed.append(f"P{k} {old_label} → {res['label']}")
             if changed:
+                self._record(f"Rename pins on {bay_id}", {"labels"}, before, live_ok=True)
                 await self._log_and_broadcast_event(
                     "INFO", "board", f"Renamed pins on {bay_id} ({tile.part_id}): {', '.join(changed)}.",
                     {"bay_id": bay_id, "labels": dict(req.labels)},
@@ -627,12 +789,14 @@ class SimulatedBackend(BenchBackend):
 
     async def set_rail(self, req: SetRailRequest) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             res = self._bench.set_rail(
                 req.bay_id,
                 req.rail_name,
                 req.voltage_v,
                 current_limit_a=req.current_limit_a,
             )
+            self._record(f"Set {req.bay_id}.{res['rail']} to {res['voltage_v']:g} V", {"board"}, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "rails",
@@ -644,7 +808,9 @@ class SimulatedBackend(BenchBackend):
 
     async def set_supply(self, settings: Dict[str, Any]) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             res = self._bench.set_supply(settings)
+            self._record("Change bench supply settings", {"board"}, before)
             mode = f"soft start {res['ramp_ms']:g} ms" if res["soft_start"] else "soft start off"
             await self._log_and_broadcast_event(
                 "INFO",
@@ -658,7 +824,10 @@ class SimulatedBackend(BenchBackend):
 
     async def clear_rail(self, bay_id: str, rail_name: Optional[str] = None) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             res = self._bench.clear_rail(bay_id, rail_name)
+            if res["cleared_rails"]:
+                self._record(f"Clear {', '.join(res['cleared_rails'])} on {bay_id}", {"board"}, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "rails",
@@ -678,8 +847,11 @@ class SimulatedBackend(BenchBackend):
                 max_voltage_v=req.max_voltage_v,
                 min_voltage_v=req.min_voltage_v,
             )
+            before = self._capture({"board"})
+            existed = any(n.name == req.name for n in self._bench.nets)
             res = self._bench.connect_net(net)
             self._auto_route_if_nets_sync()
+            self._record(f"{'Edit' if existed else 'Connect'} net {req.name}", {"board"}, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "router",
@@ -691,8 +863,11 @@ class SimulatedBackend(BenchBackend):
 
     async def disconnect_net(self, net_name: str) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             res = self._bench.disconnect_net(net_name)
             self._auto_route_if_nets_sync()
+            if res["removed"]:
+                self._record(f"Delete net {net_name}", {"board"}, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "router",
@@ -876,9 +1051,12 @@ class SimulatedBackend(BenchBackend):
 
     async def reset_board(self) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             if self._bench.power_enabled:
                 self._bench.de_energize()
             self._bench.clear_board()
+            if before["board"]["tiles"] or before["board"]["nets"] or before["board"]["rails"]:
+                self._record("Clear the board", {"board"}, before)
             self._estop_latched = False
             self._estop_reason = None
             self._active_preset = None
@@ -900,12 +1078,14 @@ class SimulatedBackend(BenchBackend):
                 raise InterlockError(
                     "Hardware interlock active: cannot change the board profile while the bench is energized."
                 )
+            before = self._capture(ALL_DOMAINS)
             self._bench = VirtualBench(build_board_spec(profile_id))
             self._active_preset = None
             self._active_design = None
             if self._design is not None:
                 self._design.placement = None
                 self._design.partition = None
+            self._record(f"Switch board to {self._bench.spec.name}", ALL_DOMAINS, before)
             await self._log_and_broadcast_event(
                 "INFO",
                 "board",
@@ -917,8 +1097,10 @@ class SimulatedBackend(BenchBackend):
 
     async def load_preset(self, preset_id: str) -> Dict[str, Any]:
         async with self._state_lock:
+            before = self._capture({"board"})
             self._apply_preset_sync(preset_id)
             preset = PRESETS[preset_id]
+            self._record(f"Load preset \u201c{preset['name']}\u201d", {"board"}, before)
             sev: EventSeverity = "WARN" if preset.get("has_intentional_fault") else "INFO"
             await self._log_and_broadcast_event(
                 sev,
@@ -1307,7 +1489,9 @@ class SimulatedBackend(BenchBackend):
         await asyncio.to_thread(ws.sync_project_tiles)
         view = await asyncio.to_thread(ws.view)
         async with self._state_lock:
+            before = self._capture({"design"})
             self._design = ws
+            self._record(f"Import design {ws.name}", {"design"}, before, live_ok=True)
             s = view["map"]["summary"]["classes"]
             await self._log_and_broadcast_event(
                 "INFO",
@@ -1316,6 +1500,7 @@ class SimulatedBackend(BenchBackend):
                 f"{s['TILE']} tile parts, {s['PASSIVE']} passives, {s['BLANK']} waiting for blank tiles.",
                 {"design": ws.name, "summary": view["map"]["summary"]},
             )
+            await self._broadcast_snapshot()
         return view
 
     async def get_design(self) -> Dict[str, Any]:
@@ -1326,7 +1511,11 @@ class SimulatedBackend(BenchBackend):
 
     async def update_design_settings(self, req: DesignSettingsRequest) -> Dict[str, Any]:
         ws = self._require_design()
-        ws.update_settings(req.overrides, req.rail_voltages)
+        async with self._state_lock:
+            before = self._capture({"design"})
+            ws.update_settings(req.overrides, req.rail_voltages)
+            self._record("Change design part classes and rail voltages", {"design"}, before, live_ok=True)
+            await self._broadcast_snapshot()
         return {"design": await asyncio.to_thread(ws.view)}
 
     async def place_design(self, req: DesignPlaceRequest) -> Dict[str, Any]:
@@ -1334,6 +1523,7 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if req.apply and self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before placing a design on the board.")
+            before = self._capture(ALL_DOMAINS if req.apply else {"design"})
             pl = ws.place(self._bench.spec, req.refs)
             result: Dict[str, Any] = {"placement": pl.to_dict()}
             if req.apply:
@@ -1345,6 +1535,7 @@ class SimulatedBackend(BenchBackend):
                 self._active_preset = None
                 self._active_design = ws.name
                 routed = result.get("routing", {})
+                self._record(f"Place design {ws.name} on the board", ALL_DOMAINS, before)
                 await self._log_and_broadcast_event(
                     "INFO" if routed.get("success", True) else "WARN",
                     "design",
@@ -1352,6 +1543,8 @@ class SimulatedBackend(BenchBackend):
                     f"({len(routed.get('failed', []))} unrouted), {len(pl.unplaced)} parts did not fit.",
                     {"design": ws.name, "unplaced": len(pl.unplaced)},
                 )
+            else:
+                self._record(f"Plan placement of {ws.name}", {"design"}, before, live_ok=True)
             snap = await self._broadcast_snapshot()
         result["state"] = snap.model_dump()
         result["design"] = await asyncio.to_thread(ws.view)
@@ -1360,8 +1553,19 @@ class SimulatedBackend(BenchBackend):
     async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:
         ws = self._require_design()
         spec = self._bench.spec
+        before = self._capture({"design"})
+        loop_before = ws.loop_local
         part = await asyncio.to_thread(ws.split, spec, req.assign, verify=req.verify, loop_local=req.project_tiles)
         s = part.summary()
+        if req.project_tiles is not None and bool(req.project_tiles) != loop_before:
+            label = f"Turn project tiles {'on' if req.project_tiles else 'off'}"
+        elif req.assign:
+            label = f"Move parts between Sub-CCTs of {ws.name}"
+        else:
+            label = f"Split {ws.name} into Sub-CCTs"
+        async with self._state_lock:
+            self._record(label, {"design"}, before, live_ok=True)
+            await self._broadcast_snapshot()
         await self._log_and_broadcast_event(
             "INFO" if part.feasible else "WARN",
             "design",
@@ -1453,6 +1657,7 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before loading a Sub-CCT.")
+            before = self._capture(ALL_DOMAINS)
             pl = await asyncio.to_thread(ws.subcct_placement, self._bench.spec, index)
             from virtual_bench.placer import apply_placement
 
@@ -1461,6 +1666,7 @@ class SimulatedBackend(BenchBackend):
             result: Dict[str, Any] = apply_placement(self._bench, pl)
             self._active_preset = None
             self._active_design = f"{ws.name} · S{index}"
+            self._record(f"Load S{index} of {ws.name} on the board", ALL_DOMAINS, before)
             routed = result.get("routing", {})
             erc = result.get("erc", {})
             ok = routed.get("success", True) and erc.get("passed", True)
@@ -1493,9 +1699,14 @@ class SimulatedBackend(BenchBackend):
         return {"workspace": self._design.to_dict() if self._design else None}
 
     async def restore_design(self, req: DesignRestoreRequest) -> Dict[str, Any]:
+        async with self._state_lock:
+            before = self._capture({"design"})
         ws = await asyncio.to_thread(DesignWorkspace.from_dict, req.workspace)
-        self._design = ws
-        await self._log_and_broadcast_event("INFO", "design", f"Restored design '{ws.name}' from the project.", {"design": ws.name})
+        async with self._state_lock:
+            self._design = ws
+            self._record(f"Open design {ws.name}", {"design"}, before, live_ok=True)
+            await self._log_and_broadcast_event("INFO", "design", f"Restored design '{ws.name}' from the project.", {"design": ws.name})
+            await self._broadcast_snapshot()
         return {"design": await asyncio.to_thread(ws.view)}
 
     async def project_tiles(self) -> Dict[str, Any]:
@@ -1511,11 +1722,13 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before registering a project tile.")
+            before = self._capture({"design"})
             rec = await asyncio.to_thread(ws.register_project_tile, req.group, values=req.values,
                                           height_mm=req.height_mm, board=req.board, note=req.note)
             view = await asyncio.to_thread(ws.project_tile_view)
             entry = next((g for g in view["groups"] if g["group"] == req.group), None)
             ok = bool(entry and entry["check"] and entry["check"]["ok"])
+            self._record(f"Register project tile for {req.group}", {"design"}, before)
             await self._log_and_broadcast_event(
                 "INFO" if ok else "WARN",
                 "design",
@@ -1525,6 +1738,7 @@ class SimulatedBackend(BenchBackend):
                 + ("." if ok else ". Its values do not match the design: ENERGIZE will be blocked until it does."),
                 {"design": ws.name, "tile": rec.id, "group": req.group},
             )
+            await self._broadcast_snapshot()
         return {"record": rec.to_dict(), "design": await asyncio.to_thread(ws.view)}
 
     async def set_project_tile_pin_labels(self, tile_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
@@ -1532,7 +1746,9 @@ class SimulatedBackend(BenchBackend):
         are not electrical. Allowed while energized; seated copies of the tile pick the labels up."""
         ws = self._require_design()
         async with self._state_lock:
+            before = self._capture({"design"})
             rec = await asyncio.to_thread(ws.set_project_tile_pin_labels, tile_id, dict(req.labels))
+            self._record(f"Rename pins on project tile {tile_id}", {"design"}, before, live_ok=True)
             for bay, t in list(self._bench.seated_tiles.items()):
                 if t.part_id == tile_id and tile_id in TILE_LIBRARY:
                     self._bench.seated_tiles[bay] = TILE_LIBRARY[tile_id]
@@ -1547,9 +1763,12 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before removing a project tile.")
+            before = self._capture({"design"})
             await asyncio.to_thread(ws.remove_project_tile, tile_id)
+            self._record(f"Remove project tile {tile_id}", {"design"}, before)
             await self._log_and_broadcast_event("INFO", "design", f"Removed project tile {tile_id} from the project.",
                                                 {"design": ws.name, "tile": tile_id})
+            await self._broadcast_snapshot()
         return {"design": await asyncio.to_thread(ws.view)}
 
     def _project_tile_gate_sync(self) -> List[Dict[str, Any]]:
@@ -1572,10 +1791,15 @@ class SimulatedBackend(BenchBackend):
     async def clear_design(self) -> Dict[str, Any]:
         from virtual_bench.project_tiles import set_records
 
-        set_records([])
-        self._design = None
         async with self._state_lock:
+            before = self._capture({"design"})
+            name = self._design.name if self._design is not None else None
+            set_records([])
+            self._design = None
             self._active_design = None
+            if name is not None:
+                # the board keeps its tiles; only the design workspace goes (the label comes back on undo)
+                self._record(f"Close design {name}", {"design"}, before, live_ok=True)
             await self._broadcast_snapshot()
         return {"design": None}
 

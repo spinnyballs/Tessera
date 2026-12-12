@@ -24,6 +24,7 @@ export type IssueActionId =
   | 'route_all'
   | 'move_net_hv'
   | 'show_erc'
+  | 'undo'
 
 export interface IssueAction {
   id: IssueActionId
@@ -140,6 +141,7 @@ const ACTION_LABELS: Record<IssueActionId, string> = {
   route_all: 'Route all',
   move_net_hv: 'Move to HV_ABUS',
   show_erc: 'Open ERC panel',
+  undo: 'Undo last change',
 }
 
 export function issueFromErc(e: ERCIssue): Issue {
@@ -189,6 +191,12 @@ export function issueFromError(err: unknown, attempted?: string): Issue {
     blocking: false,
     attempted,
   }
+}
+
+/** Offer to undo the last edit (e.g. the one that broke ERC or routing), when the daemon has one. */
+export function withUndo(issue: Issue, history: { can_undo: boolean; undo: Array<{ label: string }> } | undefined): Issue {
+  if (!history?.can_undo || !history.undo[0]) return issue
+  return { ...issue, actions: [...issue.actions, { id: 'undo', label: `Undo “${history.undo[0].label}”` }] }
 }
 
 /** The local "this control is locked" issue, shown before anything is sent to the daemon. */

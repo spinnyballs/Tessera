@@ -7,7 +7,9 @@ import {
   Crosshair,
   Lightbulb,
   Pencil,
+  Redo2,
   Route,
+  Undo2,
   Unlink,
   CheckCircle2,
   Code2,
@@ -51,6 +53,8 @@ interface BoardCanvasProps {
   onDesign?: (d: DesignView) => void
   /** Jump to and highlight what an error is about (from an error banner or the blocked-action dialog). */
   focus?: BoardFocus | null
+  /** Undo / redo one step (the daemon's history); absent while another action runs. */
+  onHistory?: (verb: 'undo' | 'redo') => void
 }
 
 /** A request to show bays / pins / nets on the floorplan. A new `nonce` re-runs it. */
@@ -100,7 +104,7 @@ function endpointKey(ep: EndpointTuple): string {
   return target.toUpperCase()
 }
 
-export function BoardCanvas({ catalog, state, onAction, onDesign, focus }: BoardCanvasProps) {
+export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHistory }: BoardCanvasProps) {
   const { block } = useLock()
   // The board only locks while rails are live (fixing things with E-STOP latched is allowed).
   const locked = state.power_enabled
@@ -539,6 +543,25 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus }: Board
         onSelect: () => showRefs({ bays: [], pins: [], nets: [] }, 'erc'),
       },
     ]
+    const hist = state.history
+    if (onHistory && hist && (hist.can_undo || hist.can_redo)) {
+      items.push({ kind: 'separator' })
+      const step = (verb: 'undo' | 'redo') => {
+        const top = verb === 'undo' ? hist.undo[0] : hist.redo[0]
+        const can = verb === 'undo' ? hist.can_undo : hist.can_redo
+        const label = `${verb === 'undo' ? 'Undo' : 'Redo'}${top ? ` “${top.label}”` : ''}`
+        const keys = verb === 'undo' ? 'Ctrl+Z' : 'Ctrl+Shift+Z'
+        if (!can) return { label, icon: verb === 'undo' ? <Undo2 className="h-3.5 w-3.5" /> : <Redo2 className="h-3.5 w-3.5" />, disabled: `Nothing to ${verb}`, onSelect: () => undefined } as MenuItem
+        // steps that change the circuit are refused while energized; the lock explains it
+        const live = !!top?.live_ok
+        return guarded(label, `${verb} “${top?.label ?? ''}”`, () => onHistory(verb), {
+          icon: verb === 'undo' ? <Undo2 className="h-3.5 w-3.5" /> : <Redo2 className="h-3.5 w-3.5" />,
+          hint: keys,
+          ...(live ? { locked: false, onSelect: () => onHistory(verb) } : {}),
+        })
+      }
+      items.push(step('undo'), step('redo'))
+    }
     if (draftEndpoints.length)
       items.push({ label: 'Clear new-net selection', icon: <X className="h-3.5 w-3.5" />, onSelect: () => setDraftEndpoints([]) })
     if (Object.values(hiddenFabric).some(Boolean))

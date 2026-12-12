@@ -8,7 +8,7 @@ import { installFakeBackend } from '../test/fakeBackend'
 import type { BoardStateSnapshot } from '../types/bench'
 
 /** onAction as App wires it: run the action, report errors. */
-function setup(state: BoardStateSnapshot, focus?: BoardFocus) {
+function setup(state: BoardStateSnapshot, focus?: BoardFocus, onHistory?: (v: 'undo' | 'redo') => void) {
   const be = installFakeBackend({ state })
   const onAction = vi.fn(async (_label: string, fn: () => Promise<void>) => {
     await fn()
@@ -17,7 +17,7 @@ function setup(state: BoardStateSnapshot, focus?: BoardFocus) {
   const locked = state.power_enabled || state.estop_latched
   const ui = (f?: BoardFocus) => (
     <LockProvider value={{ locked, reason: 'Locked while energized', block }}>
-      <BoardCanvas catalog={fx.catalog()} state={state} onAction={onAction} focus={f} />
+      <BoardCanvas catalog={fx.catalog()} state={state} onAction={onAction} focus={f} onHistory={onHistory} />
     </LockProvider>
   )
   const r = render(ui(focus))
@@ -198,6 +198,24 @@ describe('BoardCanvas (floorplan)', () => {
       expect(menu).toHaveTextContent(net.name)
       await userEvent.click(within(menu).getAllByRole('menuitem', { name: 'Disconnect net' })[0])
       expect(be.calls.some((c) => c.method === 'DELETE' && c.path.startsWith('/api/nets/'))).toBe(true)
+    })
+
+    it('offers Undo of the last edit on the board, locked while energized', async () => {
+      const onHistory = vi.fn()
+      setup(fx.ready(), undefined, onHistory)
+      fireEvent.contextMenu(screen.getByText('Routing overlay'))
+      await userEvent.click(within(screen.getByTestId('context-menu')).getByRole('menuitem', { name: /^Undo “Load preset/ }))
+      expect(onHistory).toHaveBeenCalledWith('undo')
+      expect(within(screen.queryByTestId('context-menu') ?? document.body).queryByRole('menuitem', { name: /^Redo/ })).toBeNull()
+    })
+
+    it('an Undo that would change the energized board explains the lock instead', async () => {
+      const onHistory = vi.fn()
+      const { block } = setup(fx.energized(), undefined, onHistory)
+      fireEvent.contextMenu(screen.getByText('Routing overlay'))
+      await userEvent.click(within(screen.getByTestId('context-menu')).getByRole('menuitem', { name: /^Undo/ }))
+      expect(onHistory).not.toHaveBeenCalled()
+      expect(block).toHaveBeenCalledWith(expect.stringMatching(/^undo “Load preset/), undefined)
     })
 
     it('closes on Escape', async () => {

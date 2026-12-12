@@ -45,6 +45,8 @@ def _merge(a: Dict[str, List[str]], b: Dict[str, List[str]]) -> Dict[str, List[s
 
 # (pattern, code, title, hint, refs-from-match, actions). First match wins.
 _VALUE_RULES: List[tuple] = [
+    (r"Nothing to (undo|redo)", "NOTHING_TO_{0}", "Nothing to {0}",
+     "The history is empty in that direction.", lambda m: _refs(), []),
     (r"Unknown bay '([^']+)'", "UNKNOWN_BAY", "No such bay",
      "That bay is not on this board profile. Pick a bay shown on the floorplan, or switch the board profile.",
      lambda m: _refs(), []),
@@ -142,7 +144,8 @@ def classify_error(exc: Exception, *, bay_id: Optional[str] = None, pin: Optiona
         for pattern, code, title, hint, refs_fn, actions in _VALUE_RULES:
             m = re.search(pattern, msg)
             if m:
-                return 400, make(code, title, hint.format(*m.groups()), refs_fn(m), list(actions)), None
+                g = m.groups()
+                return 400, make(code.format(*(x.upper() for x in g)), title.format(*g), hint.format(*g), refs_fn(m), list(actions)), None
         return 400, make("INVALID_REQUEST", "Request refused", "Check the highlighted values and try again."), None
     if isinstance(exc, RuntimeError) and re.search(r"iverilog|vvp|ngspice.*not found", msg):
         return 500, make("TOOL_MISSING", "Simulator not installed",

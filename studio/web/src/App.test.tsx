@@ -192,6 +192,16 @@ describe('Studio app', () => {
       expect(screen.getByTestId('bay-card-A1')).toHaveAttribute('data-flash', 'true')
     })
 
+    it('a refused Energize offers to undo the last edit', async () => {
+      const be = await start(fx.ready())
+      be.on('POST /api/energize', () => ({ result: { energized: false, erc_errors: fx.ercFault().erc.errors.slice(0, 1) }, state: fx.ready() }))
+      be.on('POST /api/history/undo', () => ({ undone: 'x', state: fx.empty(), design: null, history: fx.empty().history }))
+      await userEvent.click(screen.getByTestId('energize-btn'))
+      const dialog = await screen.findByTestId('issue-dialog')
+      await userEvent.click(within(dialog).getByTestId('issue-action-undo'))
+      await waitFor(() => expect(be.called('POST /api/history/undo')).toHaveLength(1))
+    })
+
     it('Energize refused by the daemon lists each problem; Show jumps to it on the board', async () => {
       const be = await start(fx.ready())
       const errors = fx.ercFault().erc.errors

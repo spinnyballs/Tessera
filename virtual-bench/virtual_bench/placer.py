@@ -106,8 +106,17 @@ class _Bays:
         self.spec = spec
         self.used: Set[str] = set()
 
-    def take(self, zone: str, footprint: int) -> Optional[Tuple[str, Optional[str]]]:
-        for bid in self.spec.zone_bays(zone):  # type: ignore[arg-type]
+    def _module_key(self, bid: str, score: Optional[Dict[int, float]]) -> Tuple[float, int]:
+        """Hierarchical boards (ADR-004): best-connected module first, then fill modules in order."""
+        if not self.spec.hierarchical:
+            return (0.0, 0)
+        m = self.spec.bays[bid].module
+        return (-(score or {}).get(m, 0.0), m)
+
+    def take(self, zone: str, footprint: int,
+             score: Optional[Dict[int, float]] = None) -> Optional[Tuple[str, Optional[str]]]:
+        order = sorted(self.spec.zone_bays(zone), key=lambda b: (self._module_key(b, score), int(b[1:])))  # type: ignore[arg-type]
+        for bid in order:
             if bid in self.used:
                 continue
             if footprint >= 2:
@@ -123,15 +132,94 @@ class _Bays:
             return bid, None
         return None
 
-    def take_single_prefer_unpaired(self, zone: str) -> Optional[str]:
-        """1U parts go to bays without a free 2U partner first, keeping pairs for 2U tiles."""
+    def take_single_prefer_unpaired(self, zone: str, score: Optional[Dict[int, float]] = None) -> Optional[str]:
+        """1U parts go to bays without a free 2U partner first, keeping pairs for 2U tiles.
+
+        Hierarchical boards (ADR-004): the module sharing the most nets with the part (``score``)
+        comes first, then modules fill in order, so nets stay on the module's local lanes and only
+        what does not fit crosses on the global lanes.
+        """
         ids = [b for b in self.spec.zone_bays(zone) if b not in self.used]  # type: ignore[arg-type]
-        ids.sort(key=lambda b: (self.spec.bays[b].span_2u_partner is not None
+        ids.sort(key=lambda b: (self._module_key(b, score),
+                                self.spec.bays[b].span_2u_partner is not None
                                 and self.spec.bays[b].span_2u_partner not in self.used, int(b[1:])))
         if not ids:
             return None
         self.used.add(ids[0])
         return ids[0]
+
+
+def _refine_modules(spec: BoardSpec, pl: Placement, nets_of: Dict[str, Set[str]], max_rounds: int = 40) -> None:
+    """Swap the contents of 1U bays between modules while that cuts fewer signal nets (ADR-004).
+
+    Greedy placement fills modules in order; this pass moves tiles so connected parts share a
+    module and its local lanes. Bays of a 2U span and blank reservations stay put. Cost: for every
+    signal net, the number of modules it touches minus one (instrument taps are global anyway).
+    """
+    fixed = set(pl.spans) | set(pl.spans.values())
+    fixed |= {s["bay"] for s in pl.sites.values() if s.get("type") == "blank" and s.get("bay")}
+    net_refs: Dict[str, List[str]] = {}
+    for r, ns in nets_of.items():
+        for n in ns:
+            net_refs.setdefault(n, []).append(r)
+    net_refs = {n: rs for n, rs in net_refs.items() if len(rs) > 1}
+
+    def mod(r: str, bay_map: Dict[str, str]) -> Optional[int]:
+        site = pl.sites[r]
+        if site.get("bay") in spec.bays:
+            return spec.bays[bay_map.get(site["bay"], site["bay"])].module
+        if site.get("rc"):
+            return spec.node_module(site["rc"])
+        return None
+
+    def cost(bay_map: Dict[str, str], nets: Iterable[str]) -> int:
+        total = 0
+        for n in nets:
+            ms = {mod(r, bay_map) for r in net_refs[n]} - {None}
+            total += max(0, len(ms) - 1)
+        return total
+
+    refs_on: Dict[str, List[str]] = {}
+    for r, site in pl.sites.items():
+        if site.get("bay") in spec.bays:
+            refs_on.setdefault(site["bay"], []).append(r)
+    cands = [b for b in spec.bays if b not in fixed]
+    for _ in range(max_rounds):
+        best: Tuple[int, Optional[Tuple[str, str]]] = (0, None)
+        for i, a in enumerate(cands):
+            for b in cands[i + 1:]:
+                if spec.bays[a].zone != spec.bays[b].zone or spec.bays[a].module == spec.bays[b].module:
+                    continue
+                if not refs_on.get(a) and not refs_on.get(b):
+                    continue
+                touched = {n for r in refs_on.get(a, []) + refs_on.get(b, []) for n in nets_of.get(r, ()) if n in net_refs}
+                if not touched:
+                    continue
+                gain = cost({}, touched) - cost({a: b, b: a}, touched)
+                if gain > best[0]:
+                    best = (gain, (a, b))
+        if best[1] is None:
+            break
+        a, b = best[1]
+        _swap_bays(pl, a, b)
+        refs_on[a], refs_on[b] = refs_on.get(b, []), refs_on.get(a, [])
+
+
+def _swap_bays(pl: Placement, a: str, b: str) -> None:
+    """Exchange everything seated in bays ``a`` and ``b`` (tiles, sites, rails, project tiles)."""
+    sw = {a: b, b: a}
+    pl.tiles = {sw.get(k, k): v for k, v in pl.tiles.items()}
+    pl.rails = {sw.get(k, k): v for k, v in pl.rails.items()}
+    for site in pl.sites.values():
+        if site.get("bay") in sw:
+            site["bay"] = sw[site["bay"]]
+    for rec in pl.project_tiles.values():
+        if rec.get("bay") in sw:
+            rec["bay"] = sw[rec["bay"]]
+    for iss in pl.issues:
+        if f"in bay {a} " in iss.message or f"in bay {b} " in iss.message:
+            iss.message = (iss.message.replace(f"in bay {a} ", "in bay \0 ").replace(f"in bay {b} ", f"in bay {a} ")
+                           .replace("in bay \0 ", f"in bay {b} "))
 
 
 def place_parts(
@@ -203,10 +291,47 @@ def place_parts(
         instances.append((tdef.part_id, [by_ref[a] for a in g.amps]))
     group_of_pid = {pid: g for g in loop_groups for pid in [project_ids[g.key]]}
     instances.sort(key=lambda it: (-TILE_LIBRARY[it[0]].footprint_u, it[1][0].ref))
+
+    # Hierarchical boards (ADR-004): score each module by the signal nets it already holds, so
+    # connected parts land in one module and share its local lanes.
+    def _signal_nets(refs: Iterable[str]) -> Set[str]:
+        out: Set[str] = set()
+        for r in refs:
+            q = by_ref.get(r)
+            for nd in (q.nodes if q else []):
+                n = dmap.node_net.get(nd)
+                if n is not None and dmap.nets[n].kind not in ("ground", "rail", "power"):
+                    out.add(n)
+        return out
+
+    def _site_module(site: dict) -> Optional[int]:
+        if site.get("bay") in spec.bays:
+            return spec.bays[site["bay"]].module
+        if site.get("rc"):
+            return spec.node_module(site["rc"])
+        return None
+
+    def module_score(nets: Set[str]) -> Optional[Dict[int, float]]:
+        if not spec.hierarchical or not nets:
+            return None
+        score: Dict[int, float] = {}
+        for r, site in pl.sites.items():
+            m = _site_module(site)
+            if m is not None:
+                shared = len(nets & _signal_nets([r]))
+                if shared:
+                    score[m] = score.get(m, 0.0) + shared
+        return score
+
+    def _inst_nets(ps: List[MappedPart], pid: str) -> Set[str]:
+        g = group_of_pid.get(pid)
+        return _signal_nets([p.ref for p in ps] + (list(g.passives) if g is not None else []))
+
     for pid, ps in instances:
         tile = TILE_LIBRARY[pid]
-        got = bays.take(tile.preferred_zone, tile.footprint_u) if tile.footprint_u >= 2 else (
-            (lambda b: (b, None) if b else None)(bays.take_single_prefer_unpaired(tile.preferred_zone)))
+        sc = module_score(_inst_nets(ps, pid))
+        got = bays.take(tile.preferred_zone, tile.footprint_u, sc) if tile.footprint_u >= 2 else (
+            (lambda b: (b, None) if b else None)(bays.take_single_prefer_unpaired(tile.preferred_zone, sc)))
         if got is None:
             for p in ps:
                 pl.unplaced.append({"ref": p.ref, "reason": f"no free {tile.preferred_zone.lower()} bay for {pid}"
@@ -304,7 +429,7 @@ def place_parts(
         if p.cls != "BLANK":
             continue
         zone = p.zone or "ANALOG"
-        b = bays.take_single_prefer_unpaired(zone)
+        b = bays.take_single_prefer_unpaired(zone, module_score(_signal_nets([p.ref])))
         if b is None:
             pl.unplaced.append({"ref": p.ref, "reason": f"no free {zone.lower()} bay to reserve for its blank tile"})
             continue
@@ -321,8 +446,8 @@ def place_parts(
     def ends(p: MappedPart) -> Tuple[str, str]:
         return dmap.node_net[p.nodes[0]], dmap.node_net[p.nodes[1]]
 
-    def new_ptile(pid: str) -> Optional[str]:
-        b = bays.take_single_prefer_unpaired("ANALOG")
+    def new_ptile(pid: str, refs: Sequence[str] = ()) -> Optional[str]:
+        b = bays.take_single_prefer_unpaired("ANALOG", module_score(_signal_nets(refs)))
         if b is None:
             return None
         pl.tiles[b] = pid
@@ -344,7 +469,7 @@ def place_parts(
                         "warning", f"PASSIVE_MATRIX_RATIO: {p.ref} ({p.value:g} Ohm) sets a ratio at '{tap}' and is "
                         f"under 100x the matrix route resistance; expect a few % error.", p.ref))
             continue
-        b = new_ptile("PT_S4")
+        b = new_ptile("PT_S4", [p.ref for p in on_tap])
         if b is None:
             break
         positions = TILE_LIBRARY["PT_S4"].positions
@@ -376,7 +501,14 @@ def place_parts(
             continue
         placed = False
         if p.value is not None and p.kind in ("R", "C") and p.ref not in sens:
-            for rc in list(free_rc):
+            rc_score = module_score(_signal_nets([p.ref])) or {}
+            rc_order = sorted(free_rc, key=lambda b: (-rc_score.get(spec.node_module(b), 0.0)
+                                                      if spec.hierarchical else 0.0, free_rc.index(b)))
+            if spec.hierarchical and rc_score:
+                # a bank in a module the part does not touch would put its nets on global lanes;
+                # a passive tile next to its neighbours keeps them local instead
+                rc_order = [b for b in rc_order if rc_score.get(spec.node_module(b), 0.0) > 0]
+            for rc in rc_order:
                 vals = spec.rc_block_values.get(rc, {})
                 options = vals.get("r_ohms", []) if p.kind == "R" else vals.get("c_farads", [])
                 if any(_near(p.value, o) for o in options):
@@ -402,7 +534,7 @@ def place_parts(
                 slot = (bay_id, free.pop(0))
                 break
         if slot is None:
-            b = new_ptile(pid)
+            b = new_ptile(pid, [p.ref])
             if b is None:
                 pl.unplaced.append({"ref": p.ref, "reason": "no free analog bay for a passive tile"})
                 continue
@@ -421,6 +553,10 @@ def place_parts(
             pl.issues.append(ImportIssue(
                 "warning", f"PASSIVE_VALUE_RANGE: {p.ref} = {p.value:g} is outside the socketed THT range "
                 f"({lo_hi[0]:g}-{lo_hi[1]:g}); use an SMT passive tile.", p.ref))
+
+    # ------------------------------------------------------------------ module refinement (ADR-004)
+    if spec.hierarchical:
+        _refine_modules(spec, pl, {r: _signal_nets([r]) for r in pl.sites})
 
     # ------------------------------------------------------------------ rails
     for p in tiles:

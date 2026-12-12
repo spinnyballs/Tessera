@@ -192,6 +192,22 @@ class BenchBackend(ABC):
     async def clear_design(self) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
+    # ------------------------------------------------------------------
+    # Undo / redo of board and design edits. Optional for hardware backends.
+    # ------------------------------------------------------------------
+
+    async def get_history(self) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend has no undo history.")
+
+    async def undo(self) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend has no undo history.")
+
+    async def redo(self) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend has no undo history.")
+
+    async def history_group(self, action: str, label: str = "") -> Dict[str, Any]:  # pragma: no cover
+        raise NotImplementedError("This backend has no undo history.")
+
     async def project_tiles(self) -> Dict[str, Any]:  # pragma: no cover
         raise NotImplementedError("This backend does not support project tiles.")
 

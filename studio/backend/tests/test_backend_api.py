@@ -55,7 +55,7 @@ def test_health_and_catalog_contract(board_profile):
     assert data["backend_mode"] == "SIMULATED"
     bs = data["board_spec"]
     assert bs["profile_id"] == board_profile
-    assert {p["id"] for p in bs["profiles"]} == set(PROFILES)
+    assert set(PROFILES) <= {p["id"] for p in bs["profiles"]}
     if board_profile == "rev1":
         assert len(bs["bays"]) == 8
         assert [len(bs["zone_bays"][z]) for z in ("DIGITAL", "ANALOG", "POWER")] == [3, 3, 2]
@@ -354,6 +354,9 @@ def test_refused_requests_carry_structured_errors():
 
     r = client.delete("/api/nets/NOPE")
     assert r.status_code == 409 and r.json()["error"]["refs"]["nets"] == ["NOPE"]
+    # undo is interlocked like the edit it reverts, and says so the same way
+    r = client.post("/api/history/undo")
+    assert r.status_code == 409 and r.json()["error"]["code"] == "INTERLOCK_ENERGIZED"
     assert client.post("/api/de-energize").status_code == 200
 
     empty = next(b for b in client.get("/api/catalog").json()["board_spec"]["bays"] if b not in client.get("/api/state").json()["seated_tiles"])
@@ -975,3 +978,20 @@ def test_slow_sim_mode_lets_a_quick_run_be_cancelled(board_profile, monkeypatch)
     assert any("Slow-sim test mode" in m for m in events)
     monkeypatch.delenv("TESSERA_SIM_DELAY_S")
     assert _make_client().get("/api/health").json()["sim_delay_s"] == 0.0
+
+
+def test_modular_profile_serves_its_hierarchical_fabric():
+    """ADR-004: the three-module board is a selectable profile with per-module and global lanes."""
+    from studio.backend.simulated import SimulatedBackend
+    import asyncio
+
+    be = SimulatedBackend()
+    asyncio.run(be.set_board_profile("tessera-24-modular"))
+    cat = asyncio.run(be.get_catalog()) if hasattr(be, "get_catalog") else None
+    spec = be._bench.spec
+    assert spec.profile_id == "tessera-24-modular" and spec.hierarchical
+    assert len(spec.bays) == 24 and spec.global_analog_lanes
+    if cat is not None:
+        bs = cat["board_spec"] if isinstance(cat, dict) else cat.board_spec
+        assert bs["profile_id"] == "tessera-24-modular" and bs["fabric"] == "hierarchical"
+        assert bs["global_lanes"]["num_abus"] == 8 and bs["bay_modules"]["A3"] == 1
