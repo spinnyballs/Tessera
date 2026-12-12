@@ -89,7 +89,9 @@ What this shows:
 - On both module builds the dual-fan uses **all 8 global analog lanes**, so the old feed (a global net there) cannot
   stack at all. Stacking on module boards needs global-lane headroom (see #13 below).
 - Not caused by this change (same with stacking off): on both module builds `temp_s1` reads `+4.4 %` (A4) and
-  `+5.0 %` (modular), against `+0.14 %` on the flat 24. Worth its own look before ADR-004 is decided.
+  `+5.0 %` (modular), against `+0.14 %` on the flat 24. Explained in
+  [ADR-004, research re-run §4](../../ADR-004-24-bay-board-build.md#4-the-dual-fan-ina-reading-on-the-module-builds):
+  a settling effect on unequal input lanes, on top of a static reference-pin drop that every board has.
 
 ## 3. Sticky re-routes
 
