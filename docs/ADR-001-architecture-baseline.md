@@ -43,7 +43,7 @@ Two key architectural questions needed to be resolved before transitioning from 
 | **Power Zone (`P0`–`P1`)** | `-40.0 V` to `+40.0 V`, `VIN_PWR` + `PGND` pads | `P1`–`P4` `5 A / 40 V` relay contacts; `P5`–`P6` bridged `CTRL_FB` |
 | **`POGO_CONTACT`** | `30 mΩ`, `1.5 pF`, `2.5 nH`, `3 A / ±36 V` | Signal bay spring-leaf / pogo contact |
 | **`POWER_CONTACT`** | `12 mΩ`, `2.5 pF`, `1.5 nH`, `5 A / ±40 V` | Paired heavy Power Zone `P1`–`P4` contact |
-| **`CH446Q_PASS`** | `65 Ω`, `22 pF` (`C_gnd`), `12 pF` (`C_oss`), `3.0 nH`, `25 mA / ±6 V` (Rev-1.1; was `±12 V`) | `6` `8×16` ICs (`5` full-plane + `1` bridge-only, `596` crosspoints), `VDD/VEE = +6 V/−6 V` |
+| **`CH446Q_PASS`** | `65 Ω`, `22 pF` (`C_gnd`), `12 pF` (`C_oss`), `3.0 nH`, `15 mA / ±6 V` (Rev-1.1; was `±12 V`). 15 mA per switch is the datasheet absolute maximum (was 25 mA until the 2026-12 audit, SIM-02); ERC warns above a 10 mA design limit and checks the 100 mA per-chip total | `6` `8×16` ICs (`5` full-plane + `1` bridge-only, `596` crosspoints), `VDD/VEE = +6 V/−6 V` |
 | **`ADG1414_HV`** (Rev-1.1) | `9.5 Ω`, `32 pF` (`C_on`), `8 pF` (`C_off`), `2.0 nH`, `67 mA / ±15 V` | `4` SPI daisy-chained octal SPST ICs, `2` lanes (`HV_ABUS0`–`HV_ABUS1`) × `16` taps = `32` switches |
 | **`CB3Q_FET_BUS`** | `5 Ω`, `6 pF` (`C_gnd`), `3.5 pF` (`C_oss`), `1.8 nH`, `0.25 ns`, `64 mA / 0..5 V` | Dedicated `OD_BUS0`–`OD_BUS1` for I²C / 1-Wire |
 | **`FPGA_IO_BUFFER`** | `100 Ω`, `8 pF` (`C_gnd`), `6 pF` (`C_oss`), `3.5 nH`, `5.0 ns`, `24 mA / -0.3..3.6 V` | Active 1:N buffered crossbar + `100 Ω` series protection |

@@ -265,7 +265,7 @@ export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'N/A'
 export interface EvalRow {
   id: string
   label: string
-  kind: 'meas' | 'port'
+  kind: 'meas' | 'port' | 'stress'
   unit?: string
   whole: number | null
   isolated: number | null
