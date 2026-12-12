@@ -172,8 +172,8 @@ The shared hierarchical fabric model is built in option B's thread (`GlobalLaneM
 The shared model counts the tap switch capacitance per switch, so its lane figures differ from the hand estimate in §2
 (which folds `4 pF` per tap into the trace term); the comparison between the builds is the same.
 
-The `tessera-24-a4` profile is ready and tested on top of the shared model (PR 79). It goes into this PR once PR 79
-merges, so this PR does not carry PR 79's changes.
+Select it in Studio or with `TESSERA_BOARD_PROFILE=tessera-24-a4`; it is built by `build_tessera24_a4_board_spec()`
+in `spec.py` (`A4_LANES`, `A4_MODULE_PITCH_MM`).
 The Studio default stays the flat provisional `tessera-24` until Roshan picks a build.
 
 ## Open questions
