@@ -73,7 +73,7 @@ jobs:
           pip install -r studio/backend/requirements.txt
 
       - name: Run BenchBackend FastAPI & WebSocket integration suite
-        run: pytest -v studio/backend/tests/test_backend_api.py
+        run: pytest -v studio/backend/tests
 
       - name: Frontend test fixtures still match the backend's responses
         run: python studio/web/scripts/capture_fixtures.py --check

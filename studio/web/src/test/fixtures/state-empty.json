@@ -12,6 +12,18 @@
  },
  "estop_latched": false,
  "estop_reason": null,
+ "history": {
+  "can_redo": false,
+  "can_undo": false,
+  "grouping": null,
+  "not_undoable": "Energize, de-energize and E-STOP are not undoable; nor are simulations and instrument runs.",
+  "redo": [],
+  "redo_blocked": null,
+  "redo_count": 0,
+  "undo": [],
+  "undo_blocked": null,
+  "undo_count": 0
+ },
  "nets": [],
  "pin_labels": {},
  "power_enabled": false,
@@ -25,7 +37,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-11T22:36:24.016+00:00"
+   "timestamp": "2026-12-12T00:18:35.923+00:00"
   }
  ],
  "routing": null,

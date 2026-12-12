@@ -3092,7 +3092,7 @@
   {
    "amp_channels": 0,
    "apriltag_id": 208,
-   "description": "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered to its own pin or the bay GND pad. Dividers with their filter caps, RC low-pass to ground, star networks: the common node stays on the tile and needs no route of its own unless something else uses it (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
+   "description": "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered to its own pin, the bay GND pad or the bay VPOS/VNEG rail pad. Dividers with their filter caps, RC low-pass to ground, star networks: the common node stays on the tile and needs no route of its own unless something else uses it (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
    "header_class": "",
@@ -3108,7 +3108,7 @@
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "X1_B",
-     "notes": "B end of position 1 (jumper: this pin or the GND pad)",
+     "notes": "B end of position 1 (jumper: this pin, the GND pad or the VPOS/VNEG rail pad)",
      "overvoltage_tolerant": false,
      "pin_num": 1,
      "role": "ANALOG_IO"
@@ -3120,7 +3120,7 @@
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "X4_B",
-     "notes": "B end of position 4 (jumper: this pin or the GND pad)",
+     "notes": "B end of position 4 (jumper: this pin, the GND pad or the VPOS/VNEG rail pad)",
      "overvoltage_tolerant": false,
      "pin_num": 2,
      "role": "ANALOG_IO"
@@ -3132,7 +3132,7 @@
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "X3_B",
-     "notes": "B end of position 3 (jumper: this pin or the GND pad)",
+     "notes": "B end of position 3 (jumper: this pin, the GND pad or the VPOS/VNEG rail pad)",
      "overvoltage_tolerant": false,
      "pin_num": 3,
      "role": "ANALOG_IO"
@@ -3180,7 +3180,7 @@
      "max_v": 15.0,
      "min_v": -15.0,
      "name": "X2_B",
-     "notes": "B end of position 2 (jumper: this pin or the GND pad)",
+     "notes": "B end of position 2 (jumper: this pin, the GND pad or the VPOS/VNEG rail pad)",
      "overvoltage_tolerant": false,
      "pin_num": 7,
      "role": "ANALOG_IO"
@@ -3217,7 +3217,9 @@
     ]
    ],
    "power_pads": [
-    "GND"
+    "GND",
+    "VPOS",
+    "VNEG"
    ],
    "preferred_zone": "ANALOG",
    "project_tile": "",

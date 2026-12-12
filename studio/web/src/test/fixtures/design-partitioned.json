@@ -4974,7 +4974,7 @@
       "model": "XFAN2",
       "net": "tach2",
       "sim_only": false,
-      "tap": "AWG4",
+      "tap": "AWG3",
       "to": [],
       "weight": 0.0
      }
@@ -5032,7 +5032,7 @@
     ],
     "routing": {
      "failed": [],
-     "routed": 25,
+     "routed": 24,
      "success": true
     },
     "unplaced": [],

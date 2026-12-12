@@ -149,6 +149,8 @@ class BoardStateSnapshot(BaseModel):
     supply: Dict[str, Any] = Field(default_factory=dict)
     telemetry: Dict[str, Any] = Field(default_factory=dict)
     recent_events: List[EventRecord] = Field(default_factory=list)
+    #: Undo/redo: newest-first labels, counts, and why the next undo/redo is blocked (history.py)
+    history: Dict[str, Any] = Field(default_factory=dict)
 
 
 class ExpectedTransientModel(BaseModel):
@@ -292,3 +294,10 @@ class SimCancelRequest(BaseModel):
     """Cancel the running simulation job (issue #67)."""
 
     job_id: Optional[str] = Field(default=None, max_length=32, description="Only cancel this job; default: whatever runs")
+
+
+class HistoryGroupRequest(BaseModel):
+    """Fold every edit between ``begin`` and ``end`` into one undo step (e.g. opening a project)."""
+
+    action: Literal["begin", "end"]
+    label: str = Field(default="", max_length=120)

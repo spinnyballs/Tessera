@@ -4974,7 +4974,7 @@
       "model": "XFAN2",
       "net": "tach2",
       "sim_only": false,
-      "tap": "AWG4",
+      "tap": "AWG3",
       "to": [],
       "weight": 0.0
      }
@@ -5032,7 +5032,7 @@
     ],
     "routing": {
      "failed": [],
-     "routed": 25,
+     "routed": 24,
      "success": true
     },
     "unplaced": [],
@@ -5103,11 +5103,11 @@
      "group": "XINA",
      "ok": false,
      "problems": [
-      "XINA (PRJ-683D14): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-683D14): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-683D14): XINA.RG was built as 330, the design has 150."
+      "XINA (PRJ-85467E): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-85467E): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-85467E): XINA.RG was built as 330, the design has 150."
      ],
-     "tile": "PRJ-683D14"
+     "tile": "PRJ-85467E"
     },
     "expected": [
      {
@@ -5287,7 +5287,7 @@
      "group": "XINA",
      "header_class": "OPAMP4",
      "height_mm": 12.0,
-     "id": "PRJ-683D14",
+     "id": "PRJ-85467E",
      "note": "",
      "parts": [
       {
@@ -5362,7 +5362,7 @@
        "role": "out"
       }
      },
-     "registered_at": "2026-12-11T22:36:24Z",
+     "registered_at": "2026-12-12T00:18:36Z",
      "supersedes": null,
      "topology": "ina_3oa"
     },
@@ -5480,7 +5480,7 @@
     "group": "XINA",
     "header_class": "OPAMP4",
     "height_mm": 12.0,
-    "id": "PRJ-683D14",
+    "id": "PRJ-85467E",
     "note": "",
     "parts": [
      {
@@ -5555,7 +5555,7 @@
       "role": "out"
      }
     },
-    "registered_at": "2026-12-11T22:36:24Z",
+    "registered_at": "2026-12-12T00:18:36Z",
     "supersedes": null,
     "topology": "ina_3oa"
    }

@@ -108,6 +108,27 @@
  },
  "estop_latched": false,
  "estop_reason": null,
+ "history": {
+  "can_redo": false,
+  "can_undo": true,
+  "grouping": null,
+  "not_undoable": "Energize, de-energize and E-STOP are not undoable; nor are simulations and instrument runs.",
+  "redo": [],
+  "redo_blocked": null,
+  "redo_count": 0,
+  "undo": [
+   {
+    "at": "2026-12-12T00:18:35+00:00",
+    "domains": [
+     "board"
+    ],
+    "label": "Load preset \u201cDemo: 12V ERC Fault \u2192 Fix \u2192 Energize\u201d",
+    "live_ok": false
+   }
+  ],
+  "undo_blocked": null,
+  "undo_count": 1
+ },
  "nets": [
   {
    "endpoints": [
@@ -215,7 +236,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-11T22:36:24.016+00:00"
+   "timestamp": "2026-12-12T00:18:35.923+00:00"
   },
   {
    "data": {
@@ -226,7 +247,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-11T22:36:24.067+00:00"
+   "timestamp": "2026-12-12T00:18:35.969+00:00"
   }
  ],
  "routing": {
