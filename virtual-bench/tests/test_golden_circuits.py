@@ -5,7 +5,7 @@ the full Studio path (import, partition, evaluate with switch models, recombine 
 
 * ``test_ngspice_matches_hand``: every deck, fast (a few seconds), runs in CI.
 * ``test_studio_board_matches_hand``: Rev-1 for the quick circuits by default; every profile and
-  the switching converters with ``--run-slow`` (about 15 minutes).
+  the switching converters with ``--run-slow`` (about 17 minutes).
 * Known gaps are ``xfail(strict=True)`` with the finding ID from the write-up, so fixing one
   makes its test XPASS and fail: then move the limit, not the circuit.
 """

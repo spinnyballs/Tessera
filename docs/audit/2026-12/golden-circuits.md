@@ -40,7 +40,7 @@ Run it:
 ```
 cd virtual-bench
 pytest tests/test_golden_circuits.py              # ~20 s: ngspice vs hand + Rev-1 board for the quick circuits
-pytest tests/test_golden_circuits.py --run-slow   # all 4 profiles + converters, ~45 min (the A4 buck alone ~15 min, G-10)
+pytest tests/test_golden_circuits.py --run-slow   # all 4 profiles + converters, ~17 min (the A4 buck is most of it, G-10)
 python scripts/golden_report.py --json r.json --markdown r.md
 ```
 
@@ -360,7 +360,7 @@ below.
 2. Extend the loop-local rule and add the path-impedance warning (G-4). Then re-baseline
    `KNOWN_BOARD_GAPS`: the G-4 entries should XPASS.
 3. Replace or annotate the TPS5430 macro (G-7) before more ripple work.
-4. Add a nightly CI job that runs `--run-slow` (about 45 min) and uploads `golden_report.py` output as
+4. Add a nightly CI job that runs `--run-slow` (about 17 min) and uploads `golden_report.py` output as
    an artifact. The default per-PR run stays ~20 s.
 5. Add AC goldens once the Sub-CCT path supports `.ac` replay, plus stored-waveform goldens for the
    dual-fan reference design.
