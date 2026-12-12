@@ -248,8 +248,8 @@ Shared (both builds):
 
 Option B (three modules on a backplane):
 
-4. New P1 issue: backplane and module connector (pinout, lane count, E-stop chain, power entry, loopback test module).
-5. Update #13 so Rev-1 is designed as module 1 (connector footprint, global-lane taps, slot ID, E-stop chain).
+4. Backplane and module connector: #83 (pinout, lane count, E-stop chain, power entry, loopback test module).
+5. #13 now designs Rev-1 as module 1 (global-lane taps for both builds; connector footprint, slot ID and E-stop chain for B).
 
 Option A′ (one board): the floorplan, on-board lane parasitics and its profile are developed in their own thread.
 
