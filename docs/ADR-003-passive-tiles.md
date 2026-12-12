@@ -1,7 +1,8 @@
 # ADR-003: Passive Tiles and Loop-Local Passives
 
 - **Status:** Accepted (PR #62); §4b loop-part options and project tiles added in PR #64; **implemented in the
-  twin and Studio** (sub-phase 0.11, issue #65, see [Implementation](#implementation-011-issue-65))
+  twin and Studio** (sub-phase 0.11, issue #65, see [Implementation](#implementation-011-issue-65)). One follow-up open: the settled
+  dual-fan INA reading is `+3.2 %` high (reference-pin switch hop, see the end of Implementation)
 - **Date:** 2026-12-10
 - **Scope:** Tile library (Phase 1.2 hardware), virtual-bench twin (`spec.py`, `design_map.py`, `partitioner.py`, `placer.py`, `subcct_deck.py`, `erc.py`), Studio Design tab, Phase 3 swapper
 - **Related:** [ADR-001](ADR-001-architecture-baseline.md) (tile schema, fabric), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (import pipeline, dual-fan findings), check deck in [`designs/passive-tiles/`](designs/passive-tiles/README.md)
@@ -497,6 +498,15 @@ CH446Q switches, and `130 Ω` in series with the top resistor pulls the `0.25 V`
 divider's top resistor is now jumpered to the bay's `VPOS` pad, set to 3.3 V (see *`PT-S4` rail pad* above), and
 segment 1 reads `+0.14 %`. The `avdd` and 12 V ripple seen in the first runs were simulation artifacts, fixed for
 #66 (ADR-002 §8).
+
+**Open (found 2026-12-12 in the ADR-004 re-run, PR 89):** the `+0.14 %` is the first reading, taken 6–8 ms after
+power-up while the INA's `2.5 V` common-mode reference is still charging. Once it has settled, `temp_s1` reads
+**`+3.2 %` high on every board** (flat, B and A′ alike, `258.99 mV`). The INA reference pin is one `65 Ω` switch hop
+from the lane its buffer regulates, and the difference stage pulls `(VCM − VREF) / 20 kΩ` through it, `+7 to 8 mV` at
+the output; on the flat board a settling error of the opposite sign hides it in the first reading. So the exit check
+(INA within 1 %) passes on a cancellation. Fixes, not yet built: sense the reference at the pin (Kelvin tap), or put
+the reference buffer on the project tile so the pin never crosses the matrix; then re-check with settled readings.
+Details in [ADR-004 §4](ADR-004-24-bay-board-build.md#4-the-dual-fan-ina-reading-on-the-module-builds).
 
 On **Rev-1** the dual-fan design now fits (5 Sub-CCTs); with loop parts on the matrix it did not.
 
