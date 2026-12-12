@@ -95,10 +95,10 @@ BUILDS = (
 STACK_PRESETS = ("off", "dc", "all")
 
 
-def build_24(profile: str, n_lanes: int = 8) -> BoardSpec:
+def build_24(profile: str, n_lanes: int | None = None) -> BoardSpec:
     """A 24-bay profile, with the global analog lane count changed for the two module-style builds."""
     spec = build_board_spec(profile)
-    if spec.global_lanes is not None and n_lanes != spec.global_lanes.num_abus:
+    if spec.global_lanes is not None and n_lanes is not None and n_lanes != spec.global_lanes.num_abus:
         spec.global_lanes = replace(spec.global_lanes, num_abus=n_lanes)
     return spec
 
@@ -139,7 +139,7 @@ def cross_module_nets() -> None:
                 mods = {_module_of(e, flat) for e in net.get("endpoints", [])} - {None}
                 crossing += len(mods) > 1
         print(f"{name}: flat tessera-24 placer spreads parts: {crossing}/{total} nets would cross modules")
-        for n_lanes in (6, 8, 12):
+        for n_lanes in (6, 8, 12, 16):
             spec = build_hierarchical_board_spec(3, replace(BACKPLANE_LANES, num_abus=n_lanes),
                                                  profile_id=PROFILE_TESSERA24_MODULAR)
             p = partition_design(dmap, spec)
@@ -167,22 +167,24 @@ def hierarchical_counts() -> None:
               f"global lane idle {s.bus_shunt_capacitance_pf('ABUS_G0', []):.0f} pF (backplane)")
     for n in (6, 12):
         s = build_hierarchical_board_spec(n, BACKPLANE_LANES)
-        print(f"{8 * n} bays hierarchical (8 lanes): {s.ch446q_ic_count()} CH446Q, {s.adg1414_ic_count()} ADG1414, "
+        print(f"{8 * n} bays hierarchical ({BACKPLANE_LANES.num_abus} lanes): {s.ch446q_ic_count()} CH446Q, {s.adg1414_ic_count()} ADG1414, "
               f"global lane idle {s.bus_shunt_capacitance_pf('ABUS_G0', []):.0f} pF")
 
 
 def lane_count_table() -> None:
     """Fabric size against the global lane count, with each build's lane capacitance."""
     print("\n== Research re-run 1: global lane count (both builds share the switch counts) ==")
-    print("lanes  crosspoints  CH446Q  ADG1414  lane_idle_pF(B)  lane_idle_pF(A')  HV_lane_idle_pF(B/A')")
-    for n in (6, 8, 10, 12, 14, 16):
+    print("lanes  crosspoints  CH446Q  chips/pin  ADG1414  lane_idle_pF(B)  lane_idle_pF(A')  HV_lane_idle_pF(B/A')")
+    for n in (6, 8, 10, 12, 14, 16, 18, 20, 24):
         b, a = (build_24(prof, n) for _, prof, _ in BUILDS)
-        print(f"{n:5d}  {b.total_crosspoint_switches():11d}  {b.ch446q_ic_count():6d}  {b.adg1414_ic_count():7d}  "
+        n_bus = max(nb for bank, _, nb in b._hier_planes() if bank.endswith("_FULL"))
+        print(f"{n:5d}  {b.total_crosspoint_switches():11d}  {b.ch446q_ic_count():6d}  {-(-n_bus // 8):9d}  {b.adg1414_ic_count():7d}  "
               f"{b.bus_shunt_capacitance_pf('ABUS_G0', []):15.0f}  {a.bus_shunt_capacitance_pf('ABUS_G0', []):16.0f}  "
               f"{b.bus_shunt_capacitance_pf('HV_ABUS_G0', []):.0f} / {a.bus_shunt_capacitance_pf('HV_ABUS_G0', []):.0f}")
-    print("(CH446Q are 8x16: a module's 28 analog ports need 2 chips per 8 lanes, so 9-16 global lanes on top of "
-          "the 16 local ones cost the same 31-34 chips; the lane idle C drops at 14+ only because the packing "
-          "turns the chips and fewer of them hang on one lane)")
+    print("(CH446Q are 8x16, so the chip count steps at 9, 13, 17 and 21 global lanes. chips/pin = chips that hang "
+          "on every analog pin of a module (16 local lanes + the global ones, 8 per chip): the twin does not "
+          "model that pin loading, so its overshoot numbers are optimistic above 16 lanes. The lane idle C drops "
+          "at 14+ only because the packing turns the chips and fewer of them hang on one lane.)")
 
 
 def _pack(n_ports: int, n_buses: int) -> int:
@@ -207,7 +209,7 @@ def selftest_hardware() -> None:
     print("build        lanes  case                                   inst_ports  module_ports  CH446Q  crosspoints")
     for label, prof, _ in BUILDS:
         per_module_ref = 2 if prof == PROFILE_TESSERA24_MODULAR else 0
-        for n in (8, 12):
+        for n in (8, 12, 16, 20):
             spec = build_24(prof, n)
             planes = spec._hier_planes()
             base_inst = len(spec.scope_channels) + len(spec.awg_channels)
@@ -247,9 +249,9 @@ def stacking_lane_use() -> None:
     print("\n== Research re-run 2: dual-fan S2 lane use with path stacking ==")
     print("build        lanes  preset  fits  lanes_used  global_used(inst)  stacked                         spare")
     dmap = _load("dual_fan")
-    rows = [("flat 24", "tessera-24", None)] + [(lab, prof, n) for lab, prof, _ in BUILDS for n in (8, 12)]
+    rows = [("flat 24", "tessera-24", None)] + [(lab, prof, n) for lab, prof, _ in BUILDS for n in (8, 12, 16)]
     for label, prof, n in rows:
-        spec = build_24(prof, n or 8)
+        spec = build_24(prof, n)
         part, sc = _s2(dmap, spec)
         inst_names = spec.scope_channels + spec.awg_channels + ["DMM_SMU"]
         for preset in STACK_PRESETS:

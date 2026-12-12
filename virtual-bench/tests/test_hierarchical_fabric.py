@@ -26,12 +26,13 @@ def test_modular_profile_keeps_bays_and_flat_profile_is_unchanged():
     # the provisional flat profile is untouched
     assert (flat.total_crosspoint_switches(), flat.ch446q_ic_count(), flat.adg1414_ic_count()) == (5364, 44, 36)
     assert flat.fabric == "flat" and not flat.global_analog_lanes
-    # the hierarchical fabric is far smaller and has one bench's instruments
-    assert mod.ch446q_ic_count() < flat.ch446q_ic_count() / 1.5
+    # the hierarchical fabric is smaller (16 global lanes, ADR-004 re-run) and has one bench's instruments
+    assert (mod.total_crosspoint_switches(), mod.ch446q_ic_count()) == (3564, 34)
+    assert mod.total_crosspoint_switches() < flat.total_crosspoint_switches() / 1.5
     assert mod.adg1414_ic_count() < flat.adg1414_ic_count() / 1.5
     assert mod.scope_channels == ["SCOPE_CH1", "SCOPE_CH2", "SCOPE_CH3", "SCOPE_CH4"]
     assert mod.awg_channels == ["AWG1", "AWG2"]
-    assert mod.global_analog_lanes == [f"ABUS_G{i}" for i in range(8)]
+    assert mod.global_analog_lanes == [f"ABUS_G{i}" for i in range(16)]
     assert mod.fpga_hubs() == ["FPGA_CROSSBAR_M0", "FPGA_CROSSBAR_M1", "FPGA_CROSSBAR_M2"]
 
 

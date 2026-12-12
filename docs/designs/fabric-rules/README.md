@@ -129,7 +129,7 @@ A table of measured switch resistance per board, kept apart from user settings:
 | Item | Issue | Why |
 | :-- | :-- | :-- |
 | **Kelvin (force + sense) pairs on the DMM/SMU tap**, and a sense return to the bay pads | #13 | The force/sense rule's hardware fix for any source that must hold a voltage at a load over the matrix. Rev-1 taps are force-only. |
-| **Global-lane headroom on module builds**: 12 lanes rather than 8, or keep 2 free (`reserve_global_lanes`) | #13, #83, ADR-004 | The dual-fan uses all 8 global analog lanes on both module builds, so no cross-module net can stack. |
+| **Global-lane headroom on module builds**: decided, 16 lanes (ADR-004 re-run), and 2 kept free (`reserve_global_lanes`) | #13, #83, ADR-004 | The dual-fan uses all 8 global analog lanes on both module builds, so no cross-module net can stack. |
 | **~25 % spare local crosspoints per module** (Jumperless lesson 2.1) | #13 | Stacking only uses free lanes; the flat 24 has 22 local spare for the dual-fan S2. |
 | **Filter-cap returns on bay GND pads** (PT-G4 next to the RC banks, or RC-bank ground on a pad) | #13 | The RC-bank ground return over an ABUS is the biggest remaining dual-fan ripple error. |
 | **Fabric self-test that writes the calibration table**: per lane and per crosspoint `R_on`, inject from a DAC, read with an ADC, fit; store per board (serial + revision) apart from user state, untouched by reset | #14 | The table format above is what the self-test should produce. |

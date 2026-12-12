@@ -994,4 +994,4 @@ def test_modular_profile_serves_its_hierarchical_fabric():
     if cat is not None:
         bs = cat["board_spec"] if isinstance(cat, dict) else cat.board_spec
         assert bs["profile_id"] == "tessera-24-modular" and bs["fabric"] == "hierarchical"
-        assert bs["global_lanes"]["num_abus"] == 8 and bs["bay_modules"]["A3"] == 1
+        assert bs["global_lanes"]["num_abus"] == 16 and bs["bay_modules"]["A3"] == 1
