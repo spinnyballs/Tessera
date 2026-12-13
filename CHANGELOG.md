@@ -30,6 +30,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   enforced yet.
 - Dependabot for pip, npm, Cargo and GitHub Actions; `CONTRIBUTING.md`, `AGENTS.md` and this
   changelog.
+- `LICENSE` (MIT for software and RTL, with CC BY 4.0 for docs and CERN-OHL-P-2.0 planned for
+  Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
 - User guide: all 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
