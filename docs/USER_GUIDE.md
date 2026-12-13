@@ -447,7 +447,7 @@ The **System Macro Sheet** tab shows the same story on one page: each Sub-CCT as
 
 The dual-fan design first **failed badly** on the board. That was a useful result: it found a real weakness in how designs are placed, before any hardware was built, and led to project tiles (step 4b).
 
-Today's scorecard (2026-12-13, ngspice 47), in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rail averages and start-up times pass. S1 is WARN and S2 is FAIL. S2 fails on four ripple rows: three are small ripple on the thermocouple amplifier (millivolts on the INA output, microvolts after its filter), and one is the 12 V ripple, which reads 30 % high on the board with ngspice 47 (Finding 3). One static offset is also open (Finding 2). Here is what each finding means.
+Today's scorecard (2026-12-13, ngspice 47), in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rail averages and start-up times pass. S1 is WARN and S2 is FAIL. S2 fails on four ripple rows: three are small readings on the thermocouple amplifier (millivolts on the INA output, microvolts after its filter) that move no temperature, explained in [the S2 ripple note](audit/2026-12/s2-temp-ripple.md), and one is the 12 V ripple, which reads 30 % high on the board with ngspice 47 (Finding 3). One static offset is also open (Finding 2). Here is what each finding means.
 
 ### Finding 1 (fixed by project tiles): the thermocouple amplifier (INA) read low and oscillated
 
@@ -482,8 +482,8 @@ Earlier runs showed the 12 V ripple doubling on the board and the analog rail `a
 | Row | Reference | Isolated | Board | What it is |
 | :-- | :-- | :-- | :-- | :-- |
 | S2 `v12_pp` (12 V ripple) | 49.9 mV | 50.4 mV | 64.7 mV (+30 %) | Only on the board, only on ngspice 47 (Finding 3) |
-| S2 `temp_amp_pp_s1` (INA output ripple) | 1.6 mV | 1.6 mV | 2.3 mV (+44 %) | The matrix: a few millivolts of ripple from the analog rail; the readings themselves pass |
-| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 13 µV, 11 µV | 84 µV, 85 µV | Microvolt ripple, already off in the isolated run. The filter caps on the RC banks return to ground through about 130 Ω of switches; not fixed yet |
+| S2 `temp_amp_pp_s1` (INA output, segment 1) | 1.6 mV | 1.6 mV | 4.0 mV | Not ripple: the reference still settling after power-up. On the board the INA also leaks some of its rising 2.5 V common-mode voltage through the switch in front of its reference pin (Finding 2) |
+| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 176 µV, 19 µV | 1.7 mV, 0.29 mV | Fan-2 PWM coupling through the design's 0.5 pF `CPAR`. The isolated run now matches; on the board the thermocouple is an AWG with 50 Ω behind it, so the same coupling makes about 10 times the spike. Far below one ADC code's worth of temperature |
 
 The warnings: S1 `v5_pp` (+4.7 %) and `avdd_pp` (+7.6 %; its isolated run is already 22 % off, so that one is the split, not the matrix), fan-2 duty in segments 2 and 3 (+3 %), and the `pwm2` waveform handed from S2 to S1 (6.6 % RMS error). One switch check also warns: the tach line that AWG2 drives into S2 peaks at 15.9 mA through a `CH446Q`, just over its 15 mA rating (the design limit is 10 mA). Studio's advice is to move that load onto a Power Zone path or a project tile.
 
