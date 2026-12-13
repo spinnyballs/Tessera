@@ -50,6 +50,7 @@ function pct(v: number | null | undefined): string {
 function portText(p: EvalPort): string {
   if (p.direction === 'drive') {
     if (p.replay === 'missing' || !p.replay) return 'default source'
+    if (p.kind === 'coupling') return `coupling, sim-only replay, ${p.replay.points} pts${p.replay.model ? ` (${p.replay.model})` : ''}`
     return `PWL replay, ${p.replay.points} pts${p.replay.model ? ` (${p.replay.model})` : ''}`
   }
   if (p.direction === 'bidir') return 'bus, not replayed'
@@ -197,7 +198,10 @@ export function EvaluationPanel({ name, partition, evaluation, busy, simBusy, on
                 {shown && (
                   <ul className="font-mono text-[11px] text-panel-400 space-y-0.5">
                     {sc.ports.map((p) => (
-                      <li key={`${p.net}-${p.direction}`} className={p.sim_only && p.kind !== 'virtual' ? 'text-safety-warn' : ''}>
+                      <li
+                        key={`${p.net}-${p.direction}`}
+                        className={p.sim_only && p.kind !== 'virtual' && p.kind !== 'coupling' ? 'text-safety-warn' : ''}
+                      >
                         {p.direction === 'drive' ? '←' : p.direction === 'observe' ? '→' : '↔'} {p.net} · {portText(p)}
                       </li>
                     ))}

@@ -69,6 +69,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   a hint instead of crashing ngspice. A Sub-CCT run that does not finish is now a FAIL row
   ("Board run" / "Isolated run"), and the card no longer says "Every metric within 2 %" unless the
   Sub-CCT passed.
+- Δ audit keeps a design's stray coupling capacitors coupling. A parasitic such as the dual-fan
+  `CPAR` (fan 2's switch node onto the thermocouple lead) went to both Sub-CCTs with its far end
+  floating, so S2 had no PWM coupling (isolated `temp_amp_pp_s4` 1.3 µV against 169 µV in the whole
+  design). The far end is now replayed from the whole run through a sim-only `coupling` port (no
+  instrument tap, no SIM-ONLY warning, no partition cost; isolated 175 µV); recombine keeps one copy
+  of the capacitor and counts no cable for it. Studio lists these ports as "coupling, sim-only replay".
 
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 

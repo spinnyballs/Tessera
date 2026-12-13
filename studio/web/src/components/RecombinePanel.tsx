@@ -57,8 +57,11 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
       ) : (
         <>
           <p className="text-[11.5px] text-panel-400">
-            {rc.subccts.length} boards, {rc.boundary_nets.length} cable{rc.boundary_nets.length === 1 ? '' : 's'} · {rc.rows.length} .meas ·
-            run {rc.recombined_s.toFixed(0)} s{rc.dropped.length ? ` · ${rc.dropped.length} not measurable` : ''}
+            {rc.subccts.length} boards, {rc.boundary_nets.length} cable{rc.boundary_nets.length === 1 ? '' : 's'}
+            {rc.coupling_nets?.length
+              ? ` + ${rc.coupling_nets.length} coupling link${rc.coupling_nets.length === 1 ? '' : 's'} (sim-only)`
+              : ''}{' '}
+            · {rc.rows.length} .meas · run {rc.recombined_s.toFixed(0)} s{rc.dropped.length ? ` · ${rc.dropped.length} not measurable` : ''}
           </p>
           {rows.length > 0 ? (
             <table className="w-full font-mono text-[11.5px]">

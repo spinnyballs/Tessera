@@ -132,12 +132,15 @@ export interface BoundaryPortInfo {
   net: string
   /** drive: replayed into this Sub-CCT; observe: measured out of it; bidir: a bus that cannot be replayed */
   direction: 'drive' | 'observe' | 'bidir'
-  kind: 'signal' | 'power' | 'virtual' | 'bus' | 'rail'
+  /** coupling: the far end of a stray coupling capacitor, replayed in simulation only (never an instrument) */
+  kind: 'signal' | 'power' | 'virtual' | 'bus' | 'rail' | 'coupling'
   weight: number
   from: number[]
   to: number[]
   tap: string | null
   sim_only: boolean
+  /** the model (off-board part or coupling capacitor) whose net this port replays */
+  model?: string
 }
 
 export interface SubCctInfo {
@@ -278,6 +281,8 @@ export interface RecombinationInfo {
   profile: string
   subccts: number[]
   boundary_nets: string[]
+  /** nets wired only so a stray coupling capacitor sees both ends (simulation only, no cable) */
+  coupling_nets?: string[]
   ports: Record<string, Record<string, string>>
   rows: Array<{
     id: string

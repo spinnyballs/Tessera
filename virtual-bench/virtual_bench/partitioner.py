@@ -76,8 +76,9 @@ class SubCct:
         return f"S{self.index}"
 
     def boundary(self) -> List[BoundaryPort]:
+        # a coupling port is replayed in simulation only: it takes no instrument tap
         return [BoundaryPort(p["net"], "drive" if p["direction"] == "drive" else "observe", p["kind"])
-                for p in self.ports if p["direction"] in ("drive", "observe")]
+                for p in self.ports if p["direction"] in ("drive", "observe") and p["kind"] != "coupling"]
 
     def to_dict(self, *, placement: bool = False) -> dict:
         d = {
@@ -127,7 +128,7 @@ class Partition:
         return {
             "profile": self.profile, "method": self.method, "subccts": len(self.subccts),
             "boundary_nets": len(self.cut_nets), "ports": len(ports),
-            "sim_only_ports": sum(1 for p in ports if p.get("sim_only")),
+            "sim_only_ports": sum(1 for p in ports if p.get("sim_only") and p["kind"] != "coupling"),
             "loops": len(self.loops), "cost": round(self.cost, 2), "feasible": self.feasible, "verified": self.verified,
             "project_tiles": self.loop_local,
         }
@@ -598,6 +599,28 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
                 ports.setdefault(g, []).append({"net": net, "direction": "drive", "kind": "signal", "weight": 0.0,
                                                 "from": [g0], "to": [], "model": ref})
 
+    # A stray coupling capacitor goes to every Sub-CCT it touches, but in each its far end can sit on a
+    # net none of that Sub-CCT's own parts touch (a fan's PWM switch node seen from the thermocouple
+    # side), where it would float and couple nothing. Replay that net from the whole run, in
+    # simulation only (no instrument, no cost), so the Δ audit compares the same circuit.
+    own_nets: Dict[int, Set[str]] = {}
+    for g in attached:
+        own = [r for r, gg in assign.items() if gg == g] + [r for r in attached[g] if flow.by_ref[r].cls != "PARASITIC"]
+        own_nets[g] = {n for r in own for n in phys_nets(flow.by_ref[r])}
+    for g in sorted(attached):
+        for ref in attached[g]:
+            p = flow.by_ref[ref]
+            if p.cls != "PARASITIC" or p.kind != "C" or not phys_nets(p) & own_nets[g]:
+                continue
+            for net in sorted(phys_nets(p) - own_nets[g]):
+                if any(pt["net"] == net for pt in ports.get(g, [])):
+                    continue
+                src = {group_of[flow.unit_of[r]] for r in flow.unit_drivers.get(net, ()) if r in flow.unit_of} - {g}
+                src = src or {h for h, ns in own_nets.items() if h != g and net in ns}
+                if src:
+                    ports.setdefault(g, []).append({"net": net, "direction": "drive", "kind": "coupling", "weight": 0.0,
+                                                    "from": sorted(src), "to": [], "model": ref})
+
     budget = {
         "DIGITAL": len(spec.zone_bays("DIGITAL")), "ANALOG": len(spec.zone_bays("ANALOG")),
         "POWER": len(spec.zone_bays("POWER")), "awg": len(spec.awg_channels), "scope": len(spec.scope_channels),
@@ -625,7 +648,7 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
             t = taps.get(p["net"])
             if p["direction"] == "bidir":
                 p["tap"], p["sim_only"] = None, True
-            elif p["kind"] == "virtual":
+            elif p["kind"] in ("virtual", "coupling"):
                 p["tap"], p["sim_only"] = None, True
             elif t is not None:
                 p["tap"], p["sim_only"] = t["instrument"], bool(t["sim_only"])
@@ -633,7 +656,8 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
                 p["tap"], p["sim_only"] = "VOUT_PWR", False
             else:
                 p["tap"], p["sim_only"] = None, False
-        upstream = sorted({src for p in sc.ports if p["direction"] == "drive" for src in p.get("from", [])})
+        upstream = sorted({src for p in sc.ports if p["direction"] == "drive" and p["kind"] != "coupling"
+                           for src in p.get("from", [])})
         sc.upstream = upstream
         if not sc.fits:
             feasible = False
@@ -659,7 +683,7 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
                     "warning", f"S{g}: source {t['reason']} on net '{t['net']}' gets no instrument (the {spec.profile_id} "
                     f"board has {n_awg} AWG channel(s), all taken): it is simulated as an ideal source and the "
                     "board results for that net are partly simulated.", f"S{g}"))
-        sim_only = [p["net"] for p in sc.ports if p.get("sim_only") and p["kind"] != "virtual"]
+        sim_only = [p["net"] for p in sc.ports if p.get("sim_only") and p["kind"] not in ("virtual", "coupling")]
         if sim_only:
             issues.append(ImportIssue("warning", f"S{g}: {len(sim_only)} boundary port(s) have no free tap or cannot be "
                                       f"replayed and run SIM-ONLY: {', '.join(sim_only[:8])}", f"S{g}"))

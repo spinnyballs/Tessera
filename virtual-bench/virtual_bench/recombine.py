@@ -13,7 +13,9 @@ the recombination is not run.
 
 Port wiring: a driven port connects at the node its replay source would drive (the AWG tap in
 matrix mode, without the AWG's 50 Ohm, since a cable replaces the AWG), an observed port at its
-probe node (the scope tap). Buses and simulation-only data links connect at their net node.
+probe node (the scope tap). Buses and simulation-only data links connect at their net node. A
+stray coupling capacitor that every Sub-CCT it touches carried (its far end replayed through a
+coupling port) stays on one board, wired to the net it couples into; that net is not a cable.
 """
 
 from __future__ import annotations
@@ -46,6 +48,8 @@ class RecombinedDeck:
     dropped: List[str] = field(default_factory=list)
     nets: List[str] = field(default_factory=list)  # top-level boundary nets
     deduped: Dict[int, List[str]] = field(default_factory=dict)  # shared sources left to another board
+    #: nets wired only so a stray coupling capacitor sees both its ends (simulation only, no cable)
+    coupling: List[str] = field(default_factory=list)
 
 
 def _tokens(lines: Sequence[str]) -> Set[str]:
@@ -135,6 +139,11 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
     elems_in: Dict[int, Set[str]] = {}
     boundary: Set[str] = set()
     exclude, no_bench, cabled = _shared_supply_plan(dmap, part)
+    # a stray coupling capacitor goes to every Sub-CCT it touches, its far end replayed through a
+    # coupling port: once the boards are wired together one copy is enough
+    for m in sorted({p["model"] for sc in part.subccts for p in sc.ports if p["kind"] == "coupling"}):
+        for g in [sc.index for sc in part.subccts if m in sc.attached][1:]:
+            exclude.setdefault(g, set()).add(m)
     rec.deduped = {k: sorted(v) for k, v in exclude.items() if v}
     for sc in part.subccts:
         deck = build_subcct_deck(dmap, spec, sc, mode=mode, keep_meas=False, analyses=[],
@@ -142,11 +151,14 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         if not defs:
             defs = list(deck.defs)
         at: Dict[str, str] = {}
+        gone = {p["net"] for p in sc.ports if p["kind"] == "coupling" and p.get("model") in exclude.get(sc.index, ())}
         for src in deck.sources:
-            if src.get("kind") != "rail":
+            if src.get("kind") != "rail" and src["net"] not in gone:
                 at[src["net"]] = src["node"]
         for p in sc.ports:
             net = p["net"]
+            if net in gone:
+                continue
             if p["direction"] == "observe":
                 at[net] = deck.probe.get(net, net)
             elif p["direction"] == "bidir" or net not in at:
@@ -158,11 +170,14 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         for net in cabled:
             if net not in at and net in toks0:
                 at[net] = net
-        # outputs of an off-board model that lives here and is replayed into other Sub-CCTs (a tach)
+        # outputs of an off-board model that lives here and is replayed into other Sub-CCTs (a tach),
+        # and nets replayed into another Sub-CCT for a coupling capacitor that lives there
         toks = _tokens(body)
         for other in part.subccts:
             for p in other.ports:
                 if p.get("model") and sc.index in p.get("from", []) and p["net"] not in at and p["net"] in toks:
+                    if p["kind"] == "coupling" and p["model"] in exclude.get(other.index, ()):
+                        continue
                     at[p["net"]] = p["net"]
         port_nodes = list(dict.fromkeys(at.values()))
         if "0" in port_nodes:
@@ -180,7 +195,10 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         boundary.update(nets_of_node[n] for n in port_nodes)
         nodes_in[sc.index] = _tokens(body)
         elems_in[sc.index] = _elements(body)
-    rec.nets = sorted(boundary)
+    coupled = {p["net"] for sc in part.subccts for p in sc.ports if p["kind"] == "coupling"} - set(cabled) - {
+        p["net"] for sc in part.subccts for p in sc.ports if p["kind"] != "coupling"}
+    rec.nets = sorted(boundary - coupled)
+    rec.coupling = sorted(boundary & coupled)
 
     owner: Dict[str, int] = {}
     for sc in part.subccts:
@@ -329,7 +347,8 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         rows.append(row)
     return {
         "format": "tessera.recombination", "version": 1, "profile": part.profile, "mode": mode,
-        "subccts": [sc.index for sc in part.subccts], "boundary_nets": rec.nets, "ports": {str(k): v for k, v in rec.ports.items()},
+        "subccts": [sc.index for sc in part.subccts], "boundary_nets": rec.nets,
+        "coupling_nets": rec.coupling, "ports": {str(k): v for k, v in rec.ports.items()},
         "rows": rows, "dropped": rec.dropped, "verdict": _worst([r["verdict"] for r in rows]),
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "elapsed_s": round(time.perf_counter() - t0, 2), "recombined_s": res["elapsed_s"], "whole_s": whole_s,
