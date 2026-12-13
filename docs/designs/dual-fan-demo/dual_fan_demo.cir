@@ -120,7 +120,10 @@ Ben  en gnd V=(v(ena,gnd) > 1.3 && v(vin,gnd) > 5.3) ? 1 : 0
 Gss  gnd ss value={v(en,gnd) > 0.5 ? (v(ss,gnd) < 1.221 ? 1.221*1n/TSS : 0) : -1m*v(ss,gnd)}
 Css  ss gnd 1n
 Rss  ss gnd 1G
-Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 0 {1/FSW})
+* Sawtooth: rise, hold the top for 5 ns, reset at the period (TR + PW = period, so the fall time is
+* never used). The width is never written as 0: up to ngspice 45 that means "hold to TSTOP, no
+* breakpoints", from 46 "zero width" (docs/investigations/2026-12-ngspice-pulse-zero-width.md).
+Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 5n {1/FSW})
 Bduty duty gnd V=v(en,gnd)*min(1.1*VNOM/max(v(vin,gnd), 1), 0.87)
 * sample (FB < reference) for 20 ns at each clock edge and hold it for the cycle
 Vclk clk gnd PULSE(0 1 0 1n 1n 20n {1/FSW})
@@ -270,7 +273,9 @@ Btc  t_c gnd V=v(tcj_c,gnd) + ((v(code_t,gnd)*LSB - VREF)/G)/SEEB
 Blux lux_m gnd V=max(v(code_l,gnd)*LSB/RTIA/RESP, 0)
 Bd1  d1 gnd V=0.25 + 0.75*min(max((v(t_c,gnd)-30)/30, 0), 1)
 Bd2  d2 gnd V=min(max((v(t_c,gnd)-35)/25, 0), 1)*(0.4 + 0.6*min(max((v(lux_m,gnd)-100)/400, 0), 1))
-Vrmp rmp gnd PULSE(0 1 0 {1/FPWM-10n} 10n 0 {1/FPWM})
+* sawtooth: rise, hold 10 ns, reset on a breakpoint at the period (never a PULSE width of 0: its
+* meaning changed in ngspice 46, and without the breakpoint the fan turn-on edge is stepped over)
+Vrmp rmp gnd PULSE(0 1 0 {1/FPWM-10n} 10n 10n {1/FPWM})
 Bp1  p1 gnd V=v(d1,gnd) > v(rmp,gnd) ? v(vdd,gnd) : 0
 Bp2  p2 gnd V=v(d2,gnd) > v(rmp,gnd) ? v(vdd,gnd) : 0
 Rp1  p1 pwm1 50
