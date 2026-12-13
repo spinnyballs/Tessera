@@ -20,6 +20,7 @@ const ZONE_SHORT: Record<string, string> = { DIGITAL: 'D', ANALOG: 'A', POWER: '
 
 function portLabel(p: BoundaryPortInfo): string {
   if (p.direction === 'bidir') return 'bus'
+  if (p.kind === 'coupling') return 'coupling'
   if (p.kind === 'virtual') return p.direction === 'drive' ? 'data in' : 'data out'
   if (p.kind === 'power') return p.direction === 'drive' ? 'supply in' : 'load out'
   return p.direction === 'drive' ? 'in' : 'out'
@@ -71,12 +72,12 @@ function SubCctCard({ sc, budget, active, busy, locked, onLoad, onSimulate, onDo
       {sc.ports.length > 0 && (
         <ul className="font-mono text-[11.5px] space-y-0.5">
           {sc.ports.map((p) => (
-            <li key={p.net} className={p.sim_only && p.kind !== 'virtual' ? 'text-safety-warn' : 'text-panel-300'}>
+            <li key={p.net} className={p.sim_only && p.kind !== 'virtual' && p.kind !== 'coupling' ? 'text-safety-warn' : 'text-panel-300'}>
               <span className="inline-block w-16 text-panel-400">{portLabel(p)}</span>
               {p.net}
               <span className="text-panel-500">
                 {' '}
-                · {p.tap ?? 'SIM-ONLY'}
+                · {p.kind === 'coupling' ? `sim-only replay${p.model ? ` (${p.model})` : ''}` : (p.tap ?? 'SIM-ONLY')}
                 {p.direction === 'drive' && p.from.length ? ` ← S${p.from.join(', S')}` : ''}
                 {p.direction === 'observe' && p.to.length ? ` → S${p.to.join(', S')}` : ''}
               </span>

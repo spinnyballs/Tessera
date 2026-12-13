@@ -3,6 +3,9 @@
 Part of the holistic Studio audit (`docs/audit/2026-12/`). Question asked: **when Studio imports a
 circuit whose answer we already know, does it get that answer, and when it does not, why?**
 
+*Extended 2026-12-13 with seven switching-ripple and dynamic circuits and a stress layer:
+see [ripple-stress.md](ripple-stress.md). The tables below are the original 16 circuits.*
+
 ## Summary
 
 1. Plain ngspice matches the hand calculation on 14 of 16 golden circuits to within 0.1-1 %

@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { FileText, Merge } from 'lucide-react'
 import type { EvalVerdict, PartitionInfo, RecombinationInfo } from '../types/design'
+import { SpikeMark, bandLabel, isActive } from './BandFilter'
 
 interface RecombinePanelProps {
   partition: PartitionInfo | null
@@ -57,8 +58,11 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
       ) : (
         <>
           <p className="text-[11.5px] text-panel-400">
-            {rc.subccts.length} boards, {rc.boundary_nets.length} cable{rc.boundary_nets.length === 1 ? '' : 's'} · {rc.rows.length} .meas ·
-            run {rc.recombined_s.toFixed(0)} s{rc.dropped.length ? ` · ${rc.dropped.length} not measurable` : ''}
+            {rc.subccts.length} boards, {rc.boundary_nets.length} cable{rc.boundary_nets.length === 1 ? '' : 's'}
+            {rc.coupling_nets?.length
+              ? ` + ${rc.coupling_nets.length} coupling link${rc.coupling_nets.length === 1 ? '' : 's'} (sim-only)`
+              : ''}{' '}
+            · {rc.rows.length} .meas · run {rc.recombined_s.toFixed(0)} s{rc.dropped.length ? ` · ${rc.dropped.length} not measurable` : ''}
           </p>
           {rows.length > 0 ? (
             <table className="w-full font-mono text-[11.5px]">
@@ -73,8 +77,26 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
               </thead>
               <tbody>
                 {rows.map((r) => (
-                  <tr key={r.id} className="border-t border-panel-850">
-                    <td className="py-0.5 pr-2 text-panel-200">{r.label}</td>
+                  <tr
+                    key={r.id}
+                    className="border-t border-panel-850"
+                    title={
+                      r.raw
+                        ? [
+                            `scored in ${bandLabel(r.band)}`,
+                            `ngspice's .meas: whole ${num(r.raw.whole)}, recombined ${num(r.raw.recombined)}`,
+                            r.note,
+                          ]
+                            .filter(Boolean)
+                            .join(' · ')
+                        : r.note
+                    }
+                  >
+                    <td className="py-0.5 pr-2 text-panel-200">
+                      {r.label}
+                      {isActive(r.band) && <span className="ml-1 text-signal-300">∿</span>}
+                      {r.spike && <SpikeMark spike={r.spike} />}
+                    </td>
                     <td className="py-0.5 pr-2 text-right text-panel-300">{num(r.whole)}</td>
                     <td className="py-0.5 pr-2 text-right text-panel-300">{num(r.recombined)}</td>
                     <td className="py-0.5 pr-2 text-right text-panel-200">

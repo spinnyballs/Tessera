@@ -1,0 +1,17 @@
+* Golden: OPA172 follower, large-signal step (slew rate) and small-signal step (bandwidth)
+* 4 V step: the output slews at SR = 10 V/us, so 20 % -> 80 % (2.4 V) takes 240 ns
+* 20 mV step: single-pole response at GBW = 10 MHz, 10 % -> 90 % rise = 0.35/GBW = 35.0 ns
+.include golden_models.lib
+VP   vp 0 5
+VN   vn 0 -5
+VIN  in 0 PULSE(-2 2 10u 1n 1n 50u 100u)
+XU1  in out vp vn out OPA172
+RL   out 0 10k
+VSS  ins 0 PULSE(-10m 10m 10u 1n 1n 50u 100u)
+XU2  ins outs vp vn outs OPA172
+RL2  outs 0 10k
+.tran 1n 40u 0 1n
+.meas tran t_slew TRIG v(out) VAL=-1.2 RISE=1 TARG v(out) VAL=1.2 RISE=1
+.meas tran slew_v_per_us PARAM='2.4/t_slew*1e-6'
+.meas tran t_rise TRIG v(outs) VAL=-8m RISE=1 TARG v(outs) VAL=8m RISE=1
+.end

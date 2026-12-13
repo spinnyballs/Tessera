@@ -1,0 +1,10 @@
+* Golden: the same PWM filter at a ten times lower impedance, 1 k / 1 uF (tau = 1 ms)
+* Average = D V = 1.320 V; ripple = 79.18 mV pp (see pwm_rc_ripple.cir)
+* Same answer as the 10 k version, so any difference on the board is path resistance.
+VPWM in 0 PULSE(0 3.3 0 10n 10n 39.99u 100u)
+R1   in out 1k
+C1   out 0 1u
+.tran 100n 14m 0 100n
+.meas tran vavg AVG v(out) FROM=12m TO=14m
+.meas tran ripple_pp PP v(out) FROM=12m TO=14m
+.end

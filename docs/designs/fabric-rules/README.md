@@ -85,7 +85,9 @@ What this shows:
 - Stacking does what the research says for DC: the old-feed INA offset halves (`−1.23 → −0.55 %`), in line with the
   force/sense rule's prediction (shared R `130 → 65 Ω`). The pad feed (PR 80) is still the better fix (`+0.14 %`).
 - The RC-bank ground return on three paths cuts the `temp_out` ripple error 2.3× on the flat board. It is still far
-  off; the rule now names the fix (return the filter caps on a bay GND pad).
+  off; the rule now names the fix (return the filter caps on a bay GND pad). The placer now does this
+  itself when an analog bay is left over (step 4: grounded RC-bank parts move to a PT-G4), so on
+  `tessera-24` S2 has no `GND_RETURN` lane; the RC bank stays the fallback when no bay is free.
 - On both module builds the dual-fan uses **all 8 global analog lanes**, so the old feed (a global net there) cannot
   stack at all. Stacking on module boards needs global-lane headroom (see #13 below).
 - Not caused by this change (same with stacking off): on both module builds `temp_s1` reads `+4.4 %` (A4) and
@@ -131,7 +133,7 @@ A table of measured switch resistance per board, kept apart from user settings:
 | **Kelvin (force + sense) pairs on the DMM/SMU tap**, and a sense return to the bay pads | #13 | The force/sense rule's hardware fix for any source that must hold a voltage at a load over the matrix. Rev-1 taps are force-only. |
 | **Global-lane headroom on module builds**: decided, 16 lanes (ADR-004 re-run), and 2 kept free (`reserve_global_lanes`) | #13, #83, ADR-004 | The dual-fan uses all 8 global analog lanes on both module builds, so no cross-module net can stack. |
 | **~25 % spare local crosspoints per module** (Jumperless lesson 2.1) | #13 | Stacking only uses free lanes; the flat 24 has 22 local spare for the dual-fan S2. |
-| **Filter-cap returns on bay GND pads** (PT-G4 next to the RC banks, or RC-bank ground on a pad) | #13 | The RC-bank ground return over an ABUS is the biggest remaining dual-fan ripple error. |
+| **Filter-cap returns on bay GND pads** (PT-G4 next to the RC banks, or RC-bank ground on a pad) | #13 | The RC-bank ground return over an ABUS is the biggest remaining dual-fan ripple error. The placer uses a spare bay's PT-G4 when it has one; an RC-bank ground on a pad would fix the no-spare-bay case. |
 | **Fabric self-test that writes the calibration table**: per lane and per crosspoint `R_on`, inject from a DAC, read with an ADC, fit; store per board (serial + revision) apart from user state, untouched by reset | #14 | The table format above is what the self-test should produce. |
 | **Golden reference resistor on reserved crosspoints** so the self-test needs no external meter | #13, #14 | Georgia Tech SoC FPAA lesson. |
 | **Back-port measured `R_on` within ±15 %** through this table rather than by editing `spec.py` | #15 | Keeps the datasheet model and each board's numbers separate. |

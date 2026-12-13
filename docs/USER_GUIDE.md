@@ -421,9 +421,23 @@ What it does:
 
 A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
 
-**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning and S2's `temp_amp_pp_s4` are the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
+**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning is the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
 
 Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
+
+**Ripple band.** A peak-to-peak (`PP`) or `RMS` `.meas` in ngspice reads every point of the waveform, so a nanosecond switching spike or a slow start-up drift can decide a ripple verdict. The **Ripple band** menu above the table sets the frequency band those rows are scored in, like the bandwidth limit and AC coupling on a scope:
+
+- **Full band (off)**: ngspice's own value.
+- **Scope 20 MHz** (the default for a new design): a 20 MHz low-pass, what a scope with its bandwidth limit on would show.
+- **Ripple only, 2 kHz to 20 MHz**: also removes drift and settling slower than 2 kHz.
+- **Custom band**: your own high-pass and low-pass corners (either can be off).
+
+**per-row band…** gives one row its own band (or full band) instead. The band applies to every run (whole, isolated and board) and to **Recombine**, and is saved with the design. Rows scored in a band show **∿**; hover one to see the full-band values next to the band it was scored in. Each side of the band is a second-order filter with its −3 dB point at the corner you set, so keep the high-pass corner well below the ripple you want to see (at 5 times the corner the filter takes 1.6 % off, at 10 times 0.4 %). The band needs a `.meas tran … PP|RMS v(node) FROM=… TO=…` (or `i(…)`) row, so expressions and `v(a,b)` stay full band.
+
+Two checks run on those rows whatever band you pick:
+
+- **⚡ Fast spike.** When a PP row's full-band value is more than 1.2 times its value below 20 MHz, the row gets a ⚡ and its tooltip says which run, when and how wide (for example *1.5 ns spike at 12.0 ms in the board run*). Board decks have no trace inductance, so an event that fast is beyond the board model: the simulation shows it, and only the real board can say whether it is there. The ⚡ does not change the verdict; with the default 20 MHz band the spike is already out of the score.
+- **Zero-length rows.** At tight time steps ngspice (47 especially) writes several rows at one instant that hold rejected trial values, and its own `.meas` counts them. Studio leaves them out of the row's value and says so in the tooltip.
 
 ### Step 7: recombine and get the report
 
@@ -447,7 +461,7 @@ The **System Macro Sheet** tab shows the same story on one page: each Sub-CCT as
 
 The dual-fan design first **failed badly** on the board. That was a useful result: it found a real weakness in how designs are placed, before any hardware was built, and led to project tiles (step 4b).
 
-Today's scorecard (2026-12-13, ngspice 47), in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rail averages and start-up times pass. S1 is WARN and S2 is FAIL. S2 fails on four ripple rows: three are small ripple on the thermocouple amplifier (millivolts on the INA output, microvolts after its filter), and one is the 12 V ripple, which reads 30 % high on the board with ngspice 47 (Finding 3). One static offset is also open (Finding 2). Here is what each finding means.
+Today's scorecard (2026-12-13, ngspice 47), in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rail averages and start-up times pass. S1 is WARN and S2 is FAIL. S2 fails on four ripple rows: three are small readings on the thermocouple amplifier (millivolts on the INA output, microvolts after its filter) that move no temperature, explained in [the S2 ripple note](audit/2026-12/s2-temp-ripple.md), and one is the 12 V ripple, which reads 30 % high on the board with ngspice 47 (Finding 3). One static offset is also open (Finding 2). Here is what each finding means.
 
 ### Finding 1 (fixed by project tiles): the thermocouple amplifier (INA) read low and oscillated
 
@@ -481,9 +495,9 @@ Earlier runs showed the 12 V ripple doubling on the board and the analog rail `a
 
 | Row | Reference | Isolated | Board | What it is |
 | :-- | :-- | :-- | :-- | :-- |
-| S2 `v12_pp` (12 V ripple) | 49.2 mV | 50.4 mV | 64.1 mV (+30 %) | A 1.5 ns fan turn-on spike across the board's 12 V path; about −6 % in a 20 MHz bandwidth (Finding 3) |
-| S2 `temp_amp_pp_s1` (INA output ripple) | 1.6 mV | 1.6 mV | 2.3 mV (+44 %) | The matrix: a few millivolts of ripple from the analog rail; the readings themselves pass |
-| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 13 µV, 11 µV | 84 µV, 85 µV | Microvolt ripple, already off in the isolated run. The filter caps on the RC banks return to ground through about 130 Ω of switches; not fixed yet |
+| S2 `v12_pp` (12 V ripple) | 49.2 mV | 50.4 mV | 64.1 mV (+30 %) | A 1.5 ns fan turn-on spike across the board's 12 V path; −5 % (WARN) in a 20 MHz bandwidth, which is how Studio now scores it by default, with a ⚡ flag on the row (Finding 3) |
+| S2 `temp_amp_pp_s1` (INA output, segment 1) | 1.6 mV | 1.6 mV | 4.0 mV | Not ripple: the reference still settling after power-up. On the board the INA also leaks some of its rising 2.5 V common-mode voltage through the switch in front of its reference pin (Finding 2). With the **Ripple only** band (2 kHz to 20 MHz) the drift drops out and the row reads +5.5 % (WARN) |
+| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 176 µV, 19 µV | 1.7 mV, 0.29 mV | Fan-2 PWM coupling through the design's 0.5 pF `CPAR`. The isolated run now matches; on the board the thermocouple is an AWG with 50 Ω behind it, so the same coupling makes about 10 times the spike. Far below one ADC code's worth of temperature |
 
 The warnings: S1 `v5_pp` (+4.7 %) and `avdd_pp` (+7.6 %; its isolated run is already 22 % off, so that one is the split, not the matrix), fan-2 duty in segments 2 and 3 (+3 %), and the `pwm2` waveform handed from S2 to S1 (6.6 % RMS error). One switch check also warns: the tach line that AWG2 drives into S2 peaks at 15.9 mA through a `CH446Q`, just over its 15 mA rating (the design limit is 10 mA). Studio's advice is to move that load onto a Power Zone path or a project tile.
 

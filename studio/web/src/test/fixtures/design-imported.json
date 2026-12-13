@@ -1,4 +1,19 @@
 {
+ "band": {
+  "default": {
+   "f_hi": 20000000.0,
+   "f_lo": null
+  },
+  "rows": {}
+ },
+ "band_rows": [
+  "v12_pp",
+  "v5_pp",
+  "avdd_pp",
+  "temp_amp_pp_s1",
+  "temp_amp_pp_s4",
+  "temp_out_pp_s4"
+ ],
  "evaluation": null,
  "map": {
   "issues": [

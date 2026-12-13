@@ -204,9 +204,9 @@ def build_subcct_deck(
             for k in keys:
                 node_of_key[k] = dn
             continue
-        rails = [k for k in keys if parse_endpoint([k, "RAIL"], spec).kind == "RAIL"]
+        rail_keys = [k for k in keys if parse_endpoint([k, "RAIL"], spec).kind == "RAIL"]
         insts = [k for k in keys if k in used_inst]
-        anchor = (rails or insts or [k for k in keys if k not in boundary_tap.values()] or keys)[0]
+        anchor = (rail_keys or insts or [k for k in keys if k not in boundary_tap.values()] or keys)[0]
         for k in keys:
             node_of_key.setdefault(k, dn if k == anchor else _ident(k))
     for g in _RAILS_GROUND:
