@@ -24,7 +24,21 @@ function num(v: number | null | undefined, unit = ''): string {
   if (v === null || v === undefined || !Number.isFinite(v)) return '—'
   const a = Math.abs(v)
   const [k, s] =
-    a === 0 ? [1, ''] : a >= 1e6 ? [1e-6, 'M'] : a >= 1e3 ? [1e-3, 'k'] : a >= 1 ? [1, ''] : a >= 1e-3 ? [1e3, 'm'] : a >= 1e-6 ? [1e6, 'µ'] : a >= 1e-9 ? [1e9, 'n'] : [1e12, 'p']
+    a === 0
+      ? [1, '']
+      : a >= 1e6
+        ? [1e-6, 'M']
+        : a >= 1e3
+          ? [1e-3, 'k']
+          : a >= 1
+            ? [1, '']
+            : a >= 1e-3
+              ? [1e3, 'm']
+              : a >= 1e-6
+                ? [1e6, 'µ']
+                : a >= 1e-9
+                  ? [1e9, 'n']
+                  : [1e12, 'p']
   return `${Number((v * k).toPrecision(4))}${s || unit ? ' ' : ''}${s}${unit}`
 }
 
@@ -43,7 +57,11 @@ function portText(p: EvalPort): string {
   if (!l) return 'no load'
   if (l.model === 'none') return 'no load (no current crosses)'
   if (l.model === 'current') return `current replay, ${l.points ?? 0} pts`
-  const parts = [l.R ? `R ${num(l.R, 'Ω')}` : null, l.Cs ? `${num(l.Rs ?? 0, 'Ω')} + ${num(l.Cs, 'F')}` : null, l.C ? `C ${num(l.C, 'F')}` : null]
+  const parts = [
+    l.R ? `R ${num(l.R, 'Ω')}` : null,
+    l.Cs ? `${num(l.Rs ?? 0, 'Ω')} + ${num(l.Cs, 'F')}` : null,
+    l.C ? `C ${num(l.C, 'F')}` : null,
+  ]
   return `load ${parts.filter(Boolean).join(' ‖ ') || 'bias only'}${l.fit_nrmse !== undefined ? ` (fit ${(l.fit_nrmse * 100).toFixed(1)} %)` : ''}`
 }
 
@@ -100,15 +118,15 @@ export function EvaluationPanel({ name, partition, evaluation, busy, simBusy, on
       </div>
       {!ev ? (
         <p className="text-[12px] text-panel-400">
-          Runs the whole design once with ammeters at the cuts, then each Sub-CCT alone with its inputs replayed (PWL) and its
-          outputs loaded like the design loads them, once as drawn and once through the routed board. PASS within{' '}
-          {2} %, WARN within 10 %. A whole run of a large design can take minutes.
+          Runs the whole design once with ammeters at the cuts, then each Sub-CCT alone with its inputs replayed (PWL) and its outputs
+          loaded like the design loads them, once as drawn and once through the routed board. PASS within {2} %, WARN within 10 %. A whole
+          run of a large design can take minutes.
         </p>
       ) : (
         <p className="text-[11.5px] text-panel-400">
-          {ev.analyses.join(' · ') || 'design analyses'} · whole design {ev.whole.elapsed_s.toFixed(0)} s · total{' '}
-          {ev.elapsed_s.toFixed(0)} s. Isolated = the cut as drawn; Board = through the routed matrix. Δ is Board vs whole design
-          (bands {ev.bands.pass_pct} / {ev.bands.warn_pct} %).
+          {ev.analyses.join(' · ') || 'design analyses'} · whole design {ev.whole.elapsed_s.toFixed(0)} s · total {ev.elapsed_s.toFixed(0)}{' '}
+          s. Isolated = the cut as drawn; Board = through the routed matrix. Δ is Board vs whole design (bands {ev.bands.pass_pct} /{' '}
+          {ev.bands.warn_pct} %).
         </p>
       )}
       <label className="flex items-center gap-2 text-[11.5px] text-panel-400">

@@ -1,9 +1,9 @@
-@import "tailwindcss";
-@import "@fontsource/barlow-semi-condensed/400.css";
-@import "@fontsource/barlow-semi-condensed/500.css";
-@import "@fontsource/barlow-semi-condensed/600.css";
-@import "@fontsource/barlow-semi-condensed/700.css";
-@import "@fontsource-variable/jetbrains-mono";
+@import 'tailwindcss';
+@import '@fontsource/barlow-semi-condensed/400.css';
+@import '@fontsource/barlow-semi-condensed/500.css';
+@import '@fontsource/barlow-semi-condensed/600.css';
+@import '@fontsource/barlow-semi-condensed/700.css';
+@import '@fontsource-variable/jetbrains-mono';
 
 /*
  * Tessera Studio design tokens.
@@ -14,16 +14,17 @@
  * power = rose) and safety state (locked tokens below).
  */
 @theme {
-  --font-sans: "Barlow Semi Condensed", ui-sans-serif, system-ui, sans-serif;
-  --font-mono: "JetBrains Mono Variable", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  --font-sans: 'Barlow Semi Condensed', ui-sans-serif, system-ui, sans-serif;
+  --font-mono: 'JetBrains Mono Variable', ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
 
   /* Graphite panel neutrals (replaces slate) */
   --color-panel-50: #f2f3ef;
   --color-panel-100: #e3e5df;
   --color-panel-200: #c8cbc2;
   --color-panel-300: #a7aba0;
-  --color-panel-400: #878b80;
-  --color-panel-500: #696d63;
+  /* 400/500 carry secondary text: >= 4.5:1 on panel-875..950 (WCAG AA, audit UX-05) */
+  --color-panel-400: #9a9e93;
+  --color-panel-500: #858a7e;
   --color-panel-600: #50544b;
   --color-panel-700: #3b3e38;
   --color-panel-800: #2a2d28;
@@ -89,18 +90,18 @@
     font-family: var(--font-sans);
     font-size: 14px;
     overflow: hidden;
-    font-feature-settings: "tnum" 1;
+    font-feature-settings: 'tnum' 1;
   }
   code,
   pre,
   .font-mono {
     font-family: var(--font-mono);
-    font-feature-settings: "zero" 1;
+    font-feature-settings: 'zero' 1;
   }
   button:focus-visible,
   select:focus-visible,
   input:focus-visible,
-  [role="button"]:focus-visible {
+  [role='button']:focus-visible {
     outline: 2px solid var(--color-signal-400);
     outline-offset: 1px;
   }
@@ -149,8 +150,7 @@
   /* Baseboard surface: a faint 2.54 mm-pitch style grid behind the bays. */
   .baseboard {
     background-color: var(--color-panel-925);
-    background-image:
-      radial-gradient(circle at center, var(--color-panel-800) 1px, transparent 1.4px);
+    background-image: radial-gradient(circle at center, var(--color-panel-800) 1px, transparent 1.4px);
     background-size: 16px 16px;
     background-position: 8px 8px;
   }
@@ -176,9 +176,25 @@
     background-image:
       linear-gradient(to right, rgb(255 255 255 / 0.045) 1px, transparent 1px),
       linear-gradient(to bottom, rgb(255 255 255 / 0.045) 1px, transparent 1px),
-      linear-gradient(to right, transparent calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% + 0.5px), transparent calc(50% + 0.5px)),
-      linear-gradient(to bottom, transparent calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% - 0.5px), rgb(255 255 255 / 0.09) calc(50% + 0.5px), transparent calc(50% + 0.5px));
-    background-size: 10% 12.5%, 10% 12.5%, 100% 100%, 100% 100%;
+      linear-gradient(
+        to right,
+        transparent calc(50% - 0.5px),
+        rgb(255 255 255 / 0.09) calc(50% - 0.5px),
+        rgb(255 255 255 / 0.09) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      ),
+      linear-gradient(
+        to bottom,
+        transparent calc(50% - 0.5px),
+        rgb(255 255 255 / 0.09) calc(50% - 0.5px),
+        rgb(255 255 255 / 0.09) calc(50% + 0.5px),
+        transparent calc(50% + 0.5px)
+      );
+    background-size:
+      10% 12.5%,
+      10% 12.5%,
+      100% 100%,
+      100% 100%;
   }
 }
 
@@ -196,10 +212,18 @@
     color: #fff3dc !important;
   }
   @keyframes issue-flash {
-    0%, 100% { box-shadow: 0 0 0 2px rgb(245 165 36 / 0.35); }
-    50% { box-shadow: 0 0 0 5px rgb(245 165 36 / 0.85); }
+    0%,
+    100% {
+      box-shadow: 0 0 0 2px rgb(245 165 36 / 0.35);
+    }
+    50% {
+      box-shadow: 0 0 0 5px rgb(245 165 36 / 0.85);
+    }
   }
   @media (prefers-reduced-motion: reduce) {
-    .issue-flash, .issue-flash-pin { animation: none; }
+    .issue-flash,
+    .issue-flash-pin {
+      animation: none;
+    }
   }
 }

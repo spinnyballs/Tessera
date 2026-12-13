@@ -159,7 +159,7 @@ function HistoryList({
               >
                 <span className="font-mono text-[11px] text-panel-500 w-4 text-right">{i + 1}</span>
                 <span className="truncate">{s.label}</span>
-                {s.live_ok && <span className="ml-auto text-[10.5px] text-panel-500 whitespace-nowrap">ok while live</span>}
+                {s.live_ok && <span className="ml-auto text-[11px] text-panel-500 whitespace-nowrap">ok while live</span>}
               </button>
             </li>
           ))}

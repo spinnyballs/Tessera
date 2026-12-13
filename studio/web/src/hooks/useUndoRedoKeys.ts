@@ -1,4 +1,4 @@
-import { useEffect, useRef } from 'react'
+import { useEffect, useLayoutEffect, useRef } from 'react'
 
 /** True when the key press belongs to a text field, so its own text undo should win. */
 function isTextEntry(target: EventTarget | null): boolean {
@@ -19,7 +19,9 @@ function isTextEntry(target: EventTarget | null): boolean {
  */
 export function useUndoRedoKeys(onUndo: () => void, onRedo: () => void) {
   const cb = useRef({ onUndo, onRedo })
-  cb.current = { onUndo, onRedo }
+  useLayoutEffect(() => {
+    cb.current = { onUndo, onRedo }
+  })
 
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {

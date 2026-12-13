@@ -29,7 +29,13 @@ describe('issues', () => {
     expect(i.hint).toMatch(/Lower the rail/)
     expect(i.refs.bays).toEqual(['D1'])
     expect(issueFromErc(zone).severity).toBe('error')
-    const hv = issueFromErc({ code: 'CROSSPOINT_OVERVOLTAGE', severity: 'ERROR', message: "Net 'VOUT' ...", bay_id: null, net_name: 'VOUT' })
+    const hv = issueFromErc({
+      code: 'CROSSPOINT_OVERVOLTAGE',
+      severity: 'ERROR',
+      message: "Net 'VOUT' ...",
+      bay_id: null,
+      net_name: 'VOUT',
+    })
     expect(hv.actions).toEqual([{ id: 'move_net_hv', label: 'Move VOUT to HV_ABUS', arg: 'VOUT' }])
   })
 
@@ -40,7 +46,10 @@ describe('issues', () => {
       message: 'Hardware interlock active: ...',
       hint: 'De-energize first.',
       refs: { bays: ['A1'] },
-      actions: [{ id: 'de_energize_retry', label: 'De-energize and retry' }, { id: 'self_destruct', label: 'nope' }],
+      actions: [
+        { id: 'de_energize_retry', label: 'De-energize and retry' },
+        { id: 'self_destruct', label: 'nope' },
+      ],
       blocking: true,
     })
     const i = issueFromError(err, 'set A1.VPOS')

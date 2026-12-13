@@ -2,8 +2,13 @@
 
 from __future__ import annotations
 
+import asyncio
+import json
+import time
+import uuid
+from contextlib import asynccontextmanager
 from pathlib import Path
-from typing import Any, Dict, Optional
+from typing import Any, AsyncIterator, Dict, Optional
 
 from fastapi import FastAPI, HTTPException, Query, Request, WebSocket, WebSocketDisconnect
 from fastapi.middleware.cors import CORSMiddleware
@@ -41,9 +46,53 @@ from .schemas import (
     SpiceRunRequest,
     SupplySettingsRequest,
 )
-from .errors import StudioHTTPError, translate_error
+from .errors import StudioHTTPError, classify_error, translate_error
+from .logs import configure_logging, get_logger, request_id_var
 from .simulated import SimulatedBackend
 from .ws_hub import WebSocketHub
+
+
+log = get_logger("api")
+_ws_log = get_logger("ws")
+
+
+class RequestLogMiddleware:
+    """Give every HTTP request an ID (``X-Request-ID``), log it, and log any unhandled error.
+
+    Pure ASGI (no BaseHTTPMiddleware) so it adds nothing to WebSocket traffic or streaming.
+    """
+
+    def __init__(self, app: Any) -> None:
+        self.app = app
+
+    async def __call__(self, scope: Dict[str, Any], receive: Any, send: Any) -> None:
+        if scope["type"] != "http":
+            await self.app(scope, receive, send)
+            return
+        incoming = dict(scope.get("headers") or []).get(b"x-request-id", b"").decode("latin-1")[:64]
+        rid = incoming if incoming and incoming.replace("-", "").isalnum() else uuid.uuid4().hex[:12]
+        token = request_id_var.set(rid)
+        scope["tessera_request_id"] = rid  # the outermost 500 handler runs outside this context
+        t0 = time.perf_counter()
+        status = {"code": 500}
+
+        async def send_with_id(message: Dict[str, Any]) -> None:
+            if message["type"] == "http.response.start":
+                status["code"] = message["status"]
+                message.setdefault("headers", [])
+                message["headers"] = list(message["headers"]) + [(b"x-request-id", rid.encode())]
+            await send(message)
+
+        try:
+            await self.app(scope, receive, send_with_id)
+        finally:
+            code = status["code"]
+            method = scope.get("method", "")
+            level = 40 if code >= 500 else 20 if (code >= 400 or method not in ("GET", "HEAD", "OPTIONS")) else 10
+            log.log(level, "%s %s -> %d (%.0f ms)", method, scope.get("path"), code, (time.perf_counter() - t0) * 1e3,
+                    extra={"method": method, "path": scope.get("path"), "status": code,
+                           "duration_ms": round((time.perf_counter() - t0) * 1e3, 1)})
+            request_id_var.reset(token)
 
 
 def _translate_error(exc: Exception, **ctx: Optional[str]) -> HTTPException:
@@ -62,10 +111,25 @@ def create_app(
     ``security`` defaults to :meth:`SecurityConfig.from_env` (local Studio origins only,
     localhost ``Host`` headers only, optional ``TESSERA_API_TOKEN`` session token).
     """
+    configure_logging()
+    holder: Dict[str, BenchBackend] = {}
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        log.info("Tessera Studio daemon started (%s backend).", holder["backend"].backend_mode)
+        yield
+        # Shutdown hook (audit X-04): rails off before the process goes away.
+        try:
+            await asyncio.wait_for(holder["backend"].safe_shutdown(), timeout=5.0)
+        except Exception:
+            log.exception("Safe shutdown failed")
+        log.info("Tessera Studio daemon stopped.")
+
     app = FastAPI(
         title="Tessera Studio / BenchBackend API",
-        version="0.7.0",
+        version="0.11.0",
         description="Pluggable Control OS daemon for the Tessera Electronic Development Station",
+        lifespan=lifespan,
     )
 
     sec = security or SecurityConfig.from_env()
@@ -74,15 +138,44 @@ def create_app(
     # ... wrapped by the Host / Origin / Fetch-Metadata / token guard (outermost, so it
     # also covers simple cross-site POSTs and WebSocket upgrades that CORS never blocks).
     app.add_middleware(LocalOriginGuard, config=sec)
+    # outermost: requests refused by the guard are logged and carry a request ID too
+    app.add_middleware(RequestLogMiddleware)
     app.state.security = sec
 
     hub = WebSocketHub()
     active_backend: BenchBackend = backend or SimulatedBackend(load_default_preset=False)
     active_backend.set_broadcaster(hub.broadcast)
+    holder["backend"] = active_backend
+
+    async def _report_500(request: Request, exc: BaseException, error: Dict[str, Any]) -> str:
+        rid = request.scope.get("tessera_request_id") or request_id_var.get() or "-"
+        error["request_id"] = rid
+        log.error("500 on %s %s: %s", request.method, request.url.path, exc,
+                  exc_info=(type(exc), exc, exc.__traceback__), extra={"request_id": rid})
+        try:
+            await active_backend.report_error(
+                f"Daemon error on {request.method} {request.url.path}: {str(exc).splitlines()[0] if str(exc) else type(exc).__name__} "
+                f"(request {rid}; details in the daemon log).",
+                {"request_id": rid, "path": request.url.path, "exception": type(exc).__name__},
+            )
+        except Exception:
+            log.exception("Could not record the error in the event log")
+        return rid
 
     @app.exception_handler(StudioHTTPError)
-    async def _studio_error(_request: Request, exc: StudioHTTPError) -> JSONResponse:
+    async def _studio_error(request: Request, exc: StudioHTTPError) -> JSONResponse:
+        if exc.status_code >= 500:
+            await _report_500(request, exc.__cause__ or exc, exc.error)
         return JSONResponse({"detail": exc.detail, "error": exc.error}, status_code=exc.status_code, headers=exc.headers)
+
+    @app.exception_handler(Exception)
+    async def _unhandled_error(request: Request, exc: Exception) -> JSONResponse:
+        status, error, _headers = classify_error(exc)
+        status = 500 if status < 500 else status
+        rid = await _report_500(request, exc, error)
+        # this handler runs outside RequestLogMiddleware, so add the ID header here
+        return JSONResponse({"detail": "Internal daemon error", "error": error}, status_code=status,
+                            headers={"X-Request-ID": rid})
 
     app.state.backend = active_backend
     app.state.ws_hub = hub
@@ -273,6 +366,7 @@ def create_app(
 
     @app.post("/api/estop")
     async def estop(req: Optional[EstopRequest] = None) -> Dict[str, Any]:
+        # Never waits for the board lock or a slow client (see SimulatedBackend.estop)
         reason = req.reason if req is not None else "operator_estop"
         return await active_backend.estop(reason=reason)
 
@@ -282,7 +376,10 @@ def create_app(
 
     @app.post("/api/reset")
     async def reset_board() -> Dict[str, Any]:
-        return await active_backend.reset_board()
+        try:
+            return await active_backend.reset_board()
+        except Exception as exc:
+            raise _translate_error(exc) from exc
 
     @app.post("/api/board-profile")
     async def set_board_profile(req: BoardProfileRequest) -> Dict[str, Any]:
@@ -493,20 +590,40 @@ def create_app(
     # WebSocket Live State & Safety Stream
     # ------------------------------------------------------------------
 
+    async def _ws_estop(raw: str) -> None:
+        reason = "operator_estop"
+        try:
+            body = json.loads(raw)
+            if isinstance(body, dict) and isinstance(body.get("reason"), str):
+                reason = body["reason"][:128] or reason
+        except ValueError:
+            pass
+        await active_backend.estop(reason=reason)
+
     @app.websocket("/ws/events")
     async def ws_events(websocket: WebSocket) -> None:
         await hub.connect(websocket)
         try:
             snap = await active_backend.get_state()
-            await websocket.send_json({"type": "state_snapshot", "payload": snap.model_dump()})
+            await hub.send(websocket, {"type": "state_snapshot", "payload": snap.model_dump()})
             while True:
-                # Keep-alive / ping echo loop
-                msg = await websocket.receive_text()
-                if msg.strip().lower() == "ping":
-                    await websocket.send_json({"type": "sim_status", "payload": {"pong": True}})
+                msg = (await websocket.receive_text()).strip()
+                if msg.lower() == "ping":
+                    # Keep-alive / ping echo
+                    await hub.send(websocket, {"type": "sim_status", "payload": {"pong": True}})
+                elif msg.lower() == "estop" or msg.startswith("{") and '"estop"' in msg:
+                    # E-STOP over the already-open socket: no new HTTP request to queue behind
+                    # long simulation requests (FE-03). Text "estop" or {"type": "estop", "reason": ...}.
+                    try:
+                        is_estop = msg.lower() == "estop" or json.loads(msg).get("type") == "estop"
+                    except (ValueError, AttributeError):
+                        is_estop = False
+                    if is_estop:
+                        await _ws_estop(msg)
         except WebSocketDisconnect:
             await hub.disconnect(websocket)
         except Exception:
+            _ws_log.debug("WebSocket closed", exc_info=True)
             await hub.disconnect(websocket)
 
     # Optional single-command kiosk static SPA mount (when studio/web/dist is built)

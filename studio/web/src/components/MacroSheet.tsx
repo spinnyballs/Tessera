@@ -15,7 +15,6 @@ const COUPLING: Record<CouplingMode, { label: string; hint: string }> = {
   TWO_PORT: { label: '2-Port Load', hint: 'Power or load crossing modelled as a characterised 2-port' },
 }
 
-
 const BLOCK_W = 250
 const BLOCK_GAP = 170
 
@@ -32,7 +31,9 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
   const hwK = ks.find((k) => part.exec[k] === 'HW') ?? null
 
   const blocks = ks.map((k, i) => {
-    const bays = Object.keys(state.seated_tiles).filter((b) => subcctOf(b) === k).sort()
+    const bays = Object.keys(state.seated_tiles)
+      .filter((b) => subcctOf(b) === k)
+      .sort()
     const zones: Record<ZoneType, number> = { DIGITAL: 0, ANALOG: 0, POWER: 0 }
     for (const b of bays) zones[b.startsWith('D') ? 'DIGITAL' : b.startsWith('A') ? 'ANALOG' : 'POWER']++
     return { k, x: 40 + i * (BLOCK_W + BLOCK_GAP), bays, zones, hw: part.exec[k] === 'HW' }
@@ -54,8 +55,7 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
     return out
   }, [state.nets, state.seated_tiles, subcctOf])
 
-  const modeOf = (b: (typeof boundary)[number]): CouplingMode =>
-    part.coupling?.[b.name] ?? (b.touchesPower ? 'TWO_PORT' : 'SCOPE_PWL')
+  const modeOf = (b: (typeof boundary)[number]): CouplingMode => part.coupling?.[b.name] ?? (b.touchesPower ? 'TWO_PORT' : 'SCOPE_PWL')
 
   // Tap budget on the HW board: AWG Replay feeds it, Scope → PWL reads from it.
   const awgUsed = boundary.filter((b) => hwK !== null && (b.from === hwK || b.to === hwK) && modeOf(b) === 'AWG_REPLAY').length
@@ -68,9 +68,13 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
   return (
     <div className="flex-1 min-h-0 flex" data-testid="macro-sheet">
       <main className="flex-1 min-w-0 flex flex-col p-3 gap-2">
-        <div role="note" className="shrink-0 flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-md border border-panel-700 bg-panel-900 text-[13px] text-panel-200">
+        <div
+          role="note"
+          className="shrink-0 flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-md border border-panel-700 bg-panel-900 text-[13px] text-panel-200"
+        >
           <span className="font-mono text-[11px] border border-panel-400 rounded px-1.5 py-0.5 text-panel-50">READ-ONLY PREVIEW</span>
-          Multi-board coupling needs backend support that lands after P1. Until then this sheet shows the plan; edit circuits on the Schematic and Floorplan tabs.
+          Multi-board coupling needs backend support that lands after P1. Until then this sheet shows the plan; edit circuits on the
+          Schematic and Floorplan tabs.
         </div>
         <div className="relative flex-1 min-h-0 rounded-lg border border-panel-800 overflow-auto baseboard">
           <div className="relative" style={{ width, height: blockTop + 320 }}>
@@ -139,7 +143,9 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
               >
                 <div className="flex items-center justify-between gap-2">
                   <span className="text-[15px] font-semibold text-panel-50">Sub-CCT #{blk.k}</span>
-                  <span className={`font-mono text-[10.5px] rounded px-1.5 py-0.5 border ${blk.hw ? 'border-signal-500 text-signal-200' : 'border-panel-600 text-panel-300'}`}>
+                  <span
+                    className={`font-mono text-[11px] rounded px-1.5 py-0.5 border ${blk.hw ? 'border-signal-500 text-signal-200' : 'border-panel-600 text-panel-300'}`}
+                  >
                     {blk.hw ? 'HW BOARD #1' : 'SIMULATED'}
                   </span>
                 </div>
@@ -151,7 +157,7 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
                 </div>
                 {blk.hw && (
                   <div className="pt-2 mt-1 border-t border-panel-800 space-y-1.5 font-mono text-[11px]" data-testid="tap-budget">
-                    <div className="text-[10px] text-panel-400">TAP BUDGET · {profileLabel(catalog).toUpperCase()}</div>
+                    <div className="text-[11px] text-panel-400">TAP BUDGET · {profileLabel(catalog).toUpperCase()}</div>
                     <Budget label="AWG inputs" used={awgUsed} max={AWG_BUDGET} />
                     <Budget label="Scope outputs" used={scopeUsed} max={SCOPE_BUDGET} />
                   </div>
@@ -177,7 +183,7 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
         ) : (
           <table className="w-full font-mono text-[11.5px]">
             <thead>
-              <tr className="text-left text-[10px] text-panel-400">
+              <tr className="text-left text-[11px] text-panel-400">
                 <th className="font-medium py-1">NET</th>
                 <th className="font-medium py-1">BLOCKS</th>
                 <th className="font-medium py-1">MODE</th>
@@ -187,7 +193,9 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
               {boundary.map((b) => (
                 <tr key={`${b.name}-${b.to}`} className="border-t border-panel-850 text-panel-200">
                   <td className="py-1.5">{b.name}</td>
-                  <td className="py-1.5">#{b.from}↔#{b.to}</td>
+                  <td className="py-1.5">
+                    #{b.from}↔#{b.to}
+                  </td>
                   <td className="py-1.5">{COUPLING[modeOf(b)].label}</td>
                 </tr>
               ))}
@@ -196,7 +204,8 @@ export function MacroSheet({ catalog, state, onOpenSchematic }: MacroSheetProps)
         )}
         {(awgUsed > AWG_BUDGET || scopeUsed > SCOPE_BUDGET) && (
           <div className="rounded-md border border-safety-warn bg-safety-warn-bg p-2.5 text-[13px] text-safety-warn">
-            The HW board needs more taps than this board has ({AWG_BUDGET} AWG, {SCOPE_BUDGET} scope). Move a crossing to another mode or keep it inside one Sub-CCT.
+            The HW board needs more taps than this board has ({AWG_BUDGET} AWG, {SCOPE_BUDGET} scope). Move a crossing to another mode or
+            keep it inside one Sub-CCT.
           </div>
         )}
       </aside>
@@ -215,7 +224,10 @@ function Budget({ label, used, max }: { label: string; used: number; max: number
         </span>
       </div>
       <div className="h-1 rounded bg-panel-800">
-        <div className={`h-1 rounded ${over ? 'bg-safety-warn' : 'bg-signal-400'}`} style={{ width: `${Math.min(100, (used / max) * 100)}%` }} />
+        <div
+          className={`h-1 rounded ${over ? 'bg-safety-warn' : 'bg-signal-400'}`}
+          style={{ width: `${Math.min(100, (used / max) * 100)}%` }}
+        />
       </div>
     </div>
   )
