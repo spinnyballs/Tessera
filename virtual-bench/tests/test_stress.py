@@ -39,7 +39,6 @@ def known(finding: str, why: str):
 
 # ============================================================================ 1. ripple reproducers
 
-FAN = STRESS_DIR / "fan_pwm_spike.cir"
 #: the spike height once the solver resolves it (reltol <= 5e-4, any max step, ngspice 42 to 47)
 FAN_IPK_CONVERGED = 0.536
 
@@ -47,17 +46,25 @@ FAN_IPK_CONVERGED = 0.536
 @needs_ngspice
 def test_fan_turn_on_spike_converges_with_a_tight_reltol():
     """The model's answer: 0.536 A, the same on every ngspice version we tried."""
-    got = measure(FAN, options="reltol=1e-4 abstol=1n vntol=10u chgtol=1e-14 itl4=40 method=gear")
-    assert got["ipk"] == pytest.approx(FAN_IPK_CONVERGED, rel=0.03)
-    assert got["rail_pp"] == pytest.approx(0.070, rel=0.05)
+    got = measure("fan_pwm_spike", options="reltol=1e-4 abstol=1n vntol=10u chgtol=1e-14 itl4=40 method=gear")
+    assert got["ipk_late"] == pytest.approx(FAN_IPK_CONVERGED, rel=0.03)
+    assert got["v12pp"] == pytest.approx(0.070, rel=0.05)
 
 
 @needs_ngspice
-@known("RS-1", "with the dual-fan solver options the ns-wide spike is under-resolved: 0.08 A on ngspice <= 45, "
-               "0.41 A on >= 46 (the PW=0 ramp gets breakpoints there), 0.536 A converged")
 def test_fan_turn_on_spike_is_resolved_with_the_dual_fan_options():
-    got = measure(FAN)  # the deck's own options: reltol=2e-3, gear, max step 100 ns
-    assert got["ipk"] == pytest.approx(FAN_IPK_CONVERGED, rel=0.10)
+    """RS-1 as the demo is written now (PR 120 gave the PWM ramp an explicit width): the deck's own
+    options, reltol=2e-3 with gear and a 100 ns max step, land within 2 % of the converged value."""
+    got = measure("fan_pwm_spike")
+    assert got["ipk_late"] == pytest.approx(FAN_IPK_CONVERGED, rel=0.03)
+
+
+@needs_ngspice
+@known("RS-1", "with the ramp written as a zero-width PULSE (the demo until PR 120) the ns-wide spike is "
+               "under-resolved at the dual-fan options: 0.08 A on ngspice <= 45, 0.41 A on >= 46, 0.536 A converged")
+def test_fan_turn_on_spike_is_resolved_when_the_ramp_has_zero_width():
+    got = measure("fan_pwm_spike_pw0")
+    assert got["ipk_late"] == pytest.approx(FAN_IPK_CONVERGED, rel=0.10)
 
 
 @needs_ngspice
@@ -114,8 +121,7 @@ ROBUST_SLOW = (
 
 
 def _sweep(deck: str, metric: str, solvers=tuple(SOLVERS)):
-    path = BY_NAME[deck].path if deck in BY_NAME else STRESS_DIR / f"{deck}.cir"
-    return [measure(path, options=SOLVERS[s]).get(metric) for s in solvers]
+    return [measure(deck, options=SOLVERS[s]).get(metric) for s in solvers]
 
 
 @needs_ngspice
@@ -129,9 +135,10 @@ def test_answer_does_not_depend_on_solver_options(deck, metric, limit):
 
 @needs_ngspice
 @pytest.mark.slow
-@known("RS-1", "the spike height follows reltol: 0.08 to 0.67 A across ordinary settings")
+@known("RS-1", "the spike height still follows the solver settings: 0.29 to 0.62 A between reltol=1e-2, the "
+               "default trapezoidal method and gear (0.536 A converged)")
 def test_fan_spike_does_not_depend_on_solver_options():
-    assert spread_pct(_sweep("fan_pwm_spike", "ipk")) <= 5.0
+    assert spread_pct(_sweep("fan_pwm_spike", "ipk_late")) <= 5.0
 
 
 @needs_ngspice
@@ -159,10 +166,9 @@ needs_alt = pytest.mark.skipif(_ALT is None, reason="set TESSERA_NGSPICE_ALT=/pa
 
 #: (deck, metric) known to differ between ngspice <= 45 and >= 46, with the finding
 VERSION_GAPS = {
-    ("fan_pwm_spike", "ipk"): "RS-1",
-    ("fan_pwm_spike", "rail_pp"): "RS-1",
-    ("buck_ripple", "il_pp"): "RS-7",  # 3 %: the TPS5430 macro's pulse-skip pattern (its ramp is a PW=0 PULSE too)
-    ("buck_ripple", "ripple_pp"): "RS-7",  # 5 %
+    ("fan_pwm_spike_pw0", "ipk_late"): "RS-1",  # the ramp as a zero-width PULSE: 0.08 A against 0.41 A
+    ("fan_pwm_spike_pw0", "v12pp"): "RS-1",
+    ("buck_ripple", "ripple_pp"): "RS-7",  # 15 %: the TPS5430 macro's pulse-skip pattern
 }
 
 
@@ -170,7 +176,8 @@ def _version_params():
     from golden_circuits import GOLDEN
 
     for name, metrics, slow in ([(c.name, [m.name for m in c.metrics], c.slow) for c in GOLDEN] +
-                                [("fan_pwm_spike", ["ipk", "iavg", "rail_pp"], False),
+                                [("fan_pwm_spike", ["ipk_late", "iavg", "v12pp", "v12bw"], False),
+                                 ("fan_pwm_spike_pw0", ["ipk_late", "iavg", "v12pp"], False),
                                  ("buck12_pwm_load", ["v12_avg", "v12_pp"], False),
                                  ("buck12_pwm_load_board", ["v12_avg", "v12_pp"], False)]):
         for m in metrics:
@@ -185,8 +192,7 @@ _version_cache: dict = {}
 
 def _both_versions(deck: str):
     if deck not in _version_cache:
-        path = BY_NAME[deck].path if deck in BY_NAME else STRESS_DIR / f"{deck}.cir"
-        _version_cache[deck] = (measure(path, timeout_s=900), measure(path, ngspice=_ALT, timeout_s=900))
+        _version_cache[deck] = (measure(deck, timeout_s=900), measure(deck, ngspice=_ALT, timeout_s=900))
     return _version_cache[deck]
 
 

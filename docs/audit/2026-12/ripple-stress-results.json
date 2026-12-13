@@ -7,210 +7,348 @@
   "fan_pwm_spike": {
    "default": {
     "ngspice default": {
-     "iavg": 0.0203723,
-     "ipk": 0.637229,
-     "rail_pp": 0.0822682
+     "iavg": 0.0203852,
+     "imin": -0.227348,
+     "ipk": 0.62426,
+     "ipk_late": 0.61734,
+     "v12bw": 0.0309407,
+     "v12pp": 0.0979518
     },
     "dual-fan": {
-     "iavg": 0.0202845,
-     "ipk": 0.405592,
-     "rail_pp": 0.0529825
+     "iavg": 0.0204714,
+     "imin": -0.053079,
+     "ipk": 0.600759,
+     "ipk_late": 0.54652,
+     "v12bw": 0.0109095,
+     "v12pp": 0.0701482
     },
     "gear": {
-     "iavg": 0.0204204,
-     "ipk": 0.53593,
-     "rail_pp": 0.0697603
+     "iavg": 0.0203421,
+     "imin": -0.0620952,
+     "ipk": 0.63317,
+     "ipk_late": 0.54762,
+     "v12bw": 0.0109005,
+     "v12pp": 0.0713294
     },
     "loose": {
-     "iavg": 0.0206362,
-     "ipk": 0.15793,
-     "rail_pp": 0.0235333
+     "iavg": 0.0204053,
+     "imin": -0.090469,
+     "ipk": 0.640318,
+     "ipk_late": 0.291863,
+     "v12bw": 0.0151222,
+     "v12pp": 0.0438657
     },
     "tight": {
-     "iavg": 0.0204191,
-     "ipk": 0.534454,
-     "rail_pp": 0.0700438
+     "iavg": 0.0204046,
+     "imin": -0.0623648,
+     "ipk": 0.635328,
+     "ipk_late": 0.534336,
+     "v12bw": 0.0109785,
+     "v12pp": 0.0698083
     },
     "tight gear": {
-     "iavg": 0.020416,
-     "ipk": 0.536203,
-     "rail_pp": 0.0700908
+     "iavg": 0.020402,
+     "imin": -0.0628325,
+     "ipk": 0.636455,
+     "ipk_late": 0.536268,
+     "v12bw": 0.0109701,
+     "v12pp": 0.0700881
     }
    },
    "alt": {
     "ngspice default": {
-     "iavg": 0.02036091,
-     "ipk": 0.2141729,
-     "rail_pp": 0.04539851
+     "iavg": 0.02036384,
+     "imin": -0.2284508,
+     "ipk": 0.7570254,
+     "ipk_late": 0.6229036,
+     "v12bw": 0.03120115,
+     "v12pp": 0.09872293
+    },
+    "dual-fan": {
+     "iavg": 0.0203415,
+     "imin": -0.05420593,
+     "ipk": 0.6276299,
+     "ipk_late": 0.5363049,
+     "v12bw": 0.01078384,
+     "v12pp": 0.06908443
+    },
+    "gear": {
+     "iavg": 0.02038697,
+     "imin": -0.05964484,
+     "ipk": 0.6313371,
+     "ipk_late": 0.5364344,
+     "v12bw": 0.01089983,
+     "v12pp": 0.0697343
+    },
+    "loose": {
+     "iavg": 0.02041794,
+     "imin": -0.3579065,
+     "ipk": 0.6307769,
+     "ipk_late": 0.6172023,
+     "v12bw": 0.02865816,
+     "v12pp": 0.1133423
+    },
+    "tight": {
+     "iavg": 0.02040767,
+     "imin": -0.06236525,
+     "ipk": 0.634156,
+     "ipk_late": 0.5344525,
+     "v12bw": 0.0109853,
+     "v12pp": 0.06981888
+    },
+    "tight gear": {
+     "iavg": 0.02040238,
+     "imin": -0.06287802,
+     "ipk": 0.6374462,
+     "ipk_late": 0.5357902,
+     "v12bw": 0.01096455,
+     "v12pp": 0.07003684
+    }
+   }
+  },
+  "fan_pwm_spike_pw0": {
+   "default": {
+    "ngspice default": {
+     "iavg": 0.0203855,
+     "imin": -0.0660184,
+     "ipk": 0.660311,
+     "ipk_late": 0.637559,
+     "v12bw": 0.014173,
+     "v12pp": 0.0823063
+    },
+    "dual-fan": {
+     "iavg": 0.0202845,
+     "imin": -0.0472152,
+     "ipk": 0.488455,
+     "ipk_late": 0.405592,
+     "v12bw": 0.0107556,
+     "v12pp": 0.0529767
+    },
+    "gear": {
+     "iavg": 0.0204204,
+     "imin": -0.0603066,
+     "ipk": 0.63342,
+     "ipk_late": 0.53593,
+     "v12bw": 0.0109121,
+     "v12pp": 0.0697525
+    },
+    "loose": {
+     "iavg": 0.0206362,
+     "imin": -0.0507766,
+     "ipk": 0.24699,
+     "ipk_late": 0.15793,
+     "v12bw": 0.0136786,
+     "v12pp": 0.0235314
+    },
+    "tight": {
+     "iavg": 0.0204157,
+     "imin": -0.0642109,
+     "ipk": 0.634667,
+     "ipk_late": 0.533719,
+     "v12bw": 0.0109802,
+     "v12pp": 0.06995
+    },
+    "tight gear": {
+     "iavg": 0.0204145,
+     "imin": -0.0628557,
+     "ipk": 0.637506,
+     "ipk_late": 0.536189,
+     "v12bw": 0.0109636,
+     "v12pp": 0.0700801
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "iavg": 0.02033573,
+     "imin": -0.1684205,
+     "ipk": 0.6553977,
+     "ipk_late": 0.2100885,
+     "v12bw": 0.01332287,
+     "v12pp": 0.04426998
     },
     "dual-fan": {
      "iavg": 0.02048048,
-     "ipk": 0.07980987,
-     "rail_pp": 0.01642637
+     "imin": -0.05309299,
+     "ipk": 0.2469898,
+     "ipk_late": 0.07980987,
+     "v12bw": 0.01047867,
+     "v12pp": 0.01642686
     },
     "gear": {
-     "iavg": 0.02044041,
-     "ipk": 0.08379026,
-     "rail_pp": 0.01652529
+     "iavg": 0.0204303,
+     "imin": -0.05907216,
+     "ipk": 0.6260156,
+     "ipk_late": 0.5367321,
+     "v12bw": 0.01095946,
+     "v12pp": 0.06970149
     },
     "loose": {
-     "iavg": 0.02036092,
-     "ipk": 0.2199442,
-     "rail_pp": 0.04715566
+     "iavg": 0.02036086,
+     "imin": -0.18321,
+     "ipk": 0.2469898,
+     "ipk_late": 0.21995,
+     "v12bw": 0.01326942,
+     "v12pp": 0.04715336
     },
     "tight": {
-     "iavg": 0.0204153,
-     "ipk": 0.5345605,
-     "rail_pp": 0.07067593
+     "iavg": 0.02040376,
+     "imin": -0.07683146,
+     "ipk": 0.5345006,
+     "ipk_late": 0.5345006,
+     "v12bw": 0.01099347,
+     "v12pp": 0.07151703
     },
     "tight gear": {
-     "iavg": 0.02040377,
-     "ipk": 0.5365418,
-     "rail_pp": 0.07014702
+     "iavg": 0.02040394,
+     "imin": -0.06291169,
+     "ipk": 0.6351886,
+     "ipk_late": 0.5364632,
+     "v12bw": 0.0109861,
+     "v12pp": 0.07011864
     }
    }
   },
   "buck12_pwm_load": {
    "default": {
     "ngspice default": {
-     "il_pp": 1.34939,
-     "v12_avg": 12.0627,
-     "v12_pp": 0.0549272,
-     "vcap_pp": 0.054927
+     "il_pp": 1.34724,
+     "v12_avg": 12.0628,
+     "v12_pp": 0.0550117,
+     "vcap_pp": 0.0550115
     },
     "dual-fan": {
-     "il_pp": 1.33082,
+     "il_pp": 1.33031,
      "v12_avg": 12.0627,
-     "v12_pp": 0.0539184,
-     "vcap_pp": 0.0539182
+     "v12_pp": 0.0539252,
+     "vcap_pp": 0.053925
     },
     "gear": {
-     "il_pp": 1.33461,
+     "il_pp": 1.33501,
      "v12_avg": 12.0629,
-     "v12_pp": 0.0555947,
-     "vcap_pp": 0.0555945
+     "v12_pp": 0.0552863,
+     "vcap_pp": 0.0552861
     },
     "loose": {
-     "il_pp": 1.36759,
-     "v12_avg": 12.0628,
-     "v12_pp": 0.0559122,
-     "vcap_pp": 0.055912
+     "il_pp": 1.35883,
+     "v12_avg": 12.063,
+     "v12_pp": 0.0552162,
+     "vcap_pp": 0.055216
     },
     "tight": {
      "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
     },
     "tight gear": {
-     "il_pp": 1.35721,
-     "v12_avg": 12.0628,
-     "v12_pp": 0.0569586,
-     "vcap_pp": 0.0569584
+     "il_pp": 1.35089,
+     "v12_avg": 12.0629,
+     "v12_pp": 0.0566957,
+     "vcap_pp": 0.0566955
     }
    },
    "alt": {
     "ngspice default": {
-     "il_pp": 1.342818,
-     "v12_avg": 12.06292,
-     "v12_pp": 0.05618365,
-     "vcap_pp": 0.05618345
+     "il_pp": 1.332299,
+     "v12_avg": 12.0631,
+     "v12_pp": 0.05596143,
+     "vcap_pp": 0.05596123
     },
     "dual-fan": {
-     "il_pp": 1.31761,
-     "v12_avg": 12.06275,
-     "v12_pp": 0.05394811,
-     "vcap_pp": 0.05394791
+     "il_pp": 1.32051,
+     "v12_avg": 12.06289,
+     "v12_pp": 0.0539169,
+     "vcap_pp": 0.0539167
     },
     "gear": {
-     "il_pp": 1.333635,
-     "v12_avg": 12.06263,
-     "v12_pp": 0.05527059,
-     "vcap_pp": 0.05527039
+     "il_pp": 1.33435,
+     "v12_avg": 12.06266,
+     "v12_pp": 0.05529042,
+     "vcap_pp": 0.05529022
     },
     "loose": {
-     "il_pp": 1.322545,
-     "v12_avg": 12.06313,
-     "v12_pp": 0.05526171,
-     "vcap_pp": 0.05526151
+     "il_pp": 1.337547,
+     "v12_avg": 12.06316,
+     "v12_pp": 0.05403109,
+     "vcap_pp": 0.05403089
     },
     "tight": {
      "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
     },
     "tight gear": {
-     "il_pp": 1.357658,
-     "v12_avg": 12.0629,
-     "v12_pp": 0.05682583,
-     "vcap_pp": 0.05682563
+     "il_pp": 1.35559,
+     "v12_avg": 12.06282,
+     "v12_pp": 0.05596139,
+     "vcap_pp": 0.05596119
     }
    }
   },
   "buck12_pwm_load_board": {
    "default": {
     "ngspice default": {
-     "il_pp": 1.42502,
-     "v12_avg": 12.0645,
-     "v12_pp": 0.0624137,
-     "vcap_pp": 0.0540148
+     "il_pp": 1.42283,
+     "v12_avg": 12.0649,
+     "v12_pp": 0.0621884,
+     "vcap_pp": 0.0537895
     },
     "dual-fan": {
-     "il_pp": 1.35799,
-     "v12_avg": 12.0646,
-     "v12_pp": 0.0621571,
-     "vcap_pp": 0.0537582
+     "il_pp": 1.35814,
+     "v12_avg": 12.0647,
+     "v12_pp": 0.0620159,
+     "vcap_pp": 0.053617
     },
     "gear": {
-     "il_pp": 1.35895,
-     "v12_avg": 12.0647,
-     "v12_pp": 0.0640359,
-     "vcap_pp": 0.0556371
+     "il_pp": 1.35791,
+     "v12_avg": 12.0643,
+     "v12_pp": 0.061727,
+     "vcap_pp": 0.0533281
     },
     "loose": {
-     "il_pp": 1.41171,
-     "v12_avg": 12.0651,
-     "v12_pp": 0.0650448,
-     "vcap_pp": 0.056646
+     "il_pp": 1.41011,
+     "v12_avg": 12.0649,
+     "v12_pp": 0.0644881,
+     "vcap_pp": 0.0560892
     },
     "tight": {
      "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
     },
     "tight gear": {
-     "il_pp": 1.42212,
-     "v12_avg": 12.0647,
-     "v12_pp": 0.0667815,
-     "vcap_pp": 0.0583827
+     "il_pp": 1.42236,
+     "v12_avg": 12.0642,
+     "v12_pp": 0.0647839,
+     "vcap_pp": 0.056385
     }
    },
    "alt": {
     "ngspice default": {
-     "il_pp": 1.392378,
-     "v12_avg": 12.06481,
-     "v12_pp": 0.06438263,
-     "vcap_pp": 0.05598374
+     "il_pp": 1.388988,
+     "v12_avg": 12.06487,
+     "v12_pp": 0.06629265,
+     "vcap_pp": 0.0578938
     },
     "dual-fan": {
-     "il_pp": 1.349962,
-     "v12_avg": 12.06471,
-     "v12_pp": 0.061821,
-     "vcap_pp": 0.05342209
+     "il_pp": 1.350523,
+     "v12_avg": 12.06478,
+     "v12_pp": 0.06105811,
+     "vcap_pp": 0.05265919
     },
     "gear": {
-     "il_pp": 1.355283,
-     "v12_avg": 12.06444,
-     "v12_pp": 0.063472,
-     "vcap_pp": 0.05507312
+     "il_pp": 1.357857,
+     "v12_avg": 12.0648,
+     "v12_pp": 0.06330293,
+     "vcap_pp": 0.05490404
     },
     "loose": {
-     "il_pp": 1.340709,
-     "v12_avg": 12.06509,
-     "v12_pp": 0.06509808,
-     "vcap_pp": 0.05669925
+     "il_pp": 1.404755,
+     "v12_avg": 12.0648,
+     "v12_pp": 0.06654476,
+     "vcap_pp": 0.05814594
     },
     "tight": {
      "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
     },
     "tight gear": {
-     "il_pp": 1.422805,
-     "v12_avg": 12.06466,
-     "v12_pp": 0.06671942,
-     "vcap_pp": 0.05832062
+     "il_pp": 1.419618,
+     "v12_avg": 12.06443,
+     "v12_pp": 0.06642526,
+     "vcap_pp": 0.05802646
     }
    }
   },
@@ -889,62 +1027,62 @@
   "buck_ripple": {
    "default": {
     "ngspice default": {
-     "il_pp": 1.8635,
-     "ripple_pp": 0.16203,
-     "vout": 4.91408
+     "il_pp": 1.84264,
+     "ripple_pp": 0.156293,
+     "vout": 4.90817
     },
     "dual-fan": {
-     "il_pp": 1.88669,
-     "ripple_pp": 0.140059,
-     "vout": 4.92269
+     "il_pp": 1.89246,
+     "ripple_pp": 0.145524,
+     "vout": 4.92696
     },
     "gear": {
-     "il_pp": 1.88312,
-     "ripple_pp": 0.154779,
-     "vout": 4.90448
+     "il_pp": 1.87355,
+     "ripple_pp": 0.157973,
+     "vout": 4.90671
     },
     "loose": {
-     "il_pp": 6.71173,
-     "ripple_pp": 0.741735,
-     "vout": 4.92039
+     "il_pp": 1.84064,
+     "ripple_pp": 0.155898,
+     "vout": 4.9083
     },
     "tight": {
      "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
     },
     "tight gear": {
-     "il_pp": 1.89062,
-     "ripple_pp": 0.144897,
-     "vout": 4.91836
+     "il_pp": 1.89253,
+     "ripple_pp": 0.14996,
+     "vout": 4.91752
     }
    },
    "alt": {
     "ngspice default": {
-     "il_pp": 1.921609,
-     "ripple_pp": 0.1700353,
-     "vout": 4.921328
+     "il_pp": 1.830039,
+     "ripple_pp": 0.1799949,
+     "vout": 4.907229
     },
     "dual-fan": {
-     "il_pp": 2.011977,
-     "ripple_pp": 0.1784253,
-     "vout": 4.927538
+     "il_pp": 1.892335,
+     "ripple_pp": 0.1464406,
+     "vout": 4.923206
     },
     "gear": {
-     "il_pp": 1.914355,
-     "ripple_pp": 0.1658425,
-     "vout": 4.91705
+     "il_pp": 1.851882,
+     "ripple_pp": 0.1524787,
+     "vout": 4.907581
     },
     "loose": {
-     "il_pp": 1.856011,
-     "ripple_pp": 0.1544398,
-     "vout": 4.90961
+     "il_pp": 1.919127,
+     "ripple_pp": 0.1403697,
+     "vout": 4.931561
     },
     "tight": {
      "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
     },
     "tight gear": {
-     "il_pp": 1.900662,
-     "ripple_pp": 0.1546067,
-     "vout": 4.916391
+     "il_pp": 1.897222,
+     "ripple_pp": 0.153207,
+     "vout": 4.917458
     }
    }
   }
@@ -1180,14 +1318,14 @@
   },
   "buck_ripple": {
    "default": {
-    "il_pp": 1.8635,
-    "ripple_pp": 0.16203,
-    "vout": 4.91408
+    "il_pp": 1.84264,
+    "ripple_pp": 0.156293,
+    "vout": 4.90817
    },
    "alt": {
-    "il_pp": 1.921609,
-    "ripple_pp": 0.1700353,
-    "vout": 4.921328
+    "il_pp": 1.830039,
+    "ripple_pp": 0.1799949,
+    "vout": 4.907229
    }
   },
   "pwm_rc_ripple": {
@@ -1270,42 +1408,66 @@
   },
   "fan_pwm_spike": {
    "default": {
+    "iavg": 0.0204714,
+    "imin": -0.053079,
+    "ipk": 0.600759,
+    "ipk_late": 0.54652,
+    "v12bw": 0.0109095,
+    "v12pp": 0.0701482
+   },
+   "alt": {
+    "iavg": 0.0203415,
+    "imin": -0.05420593,
+    "ipk": 0.6276299,
+    "ipk_late": 0.5363049,
+    "v12bw": 0.01078384,
+    "v12pp": 0.06908443
+   }
+  },
+  "fan_pwm_spike_pw0": {
+   "default": {
     "iavg": 0.0202845,
-    "ipk": 0.405592,
-    "rail_pp": 0.0529825
+    "imin": -0.0472152,
+    "ipk": 0.488455,
+    "ipk_late": 0.405592,
+    "v12bw": 0.0107556,
+    "v12pp": 0.0529767
    },
    "alt": {
     "iavg": 0.02048048,
-    "ipk": 0.07980987,
-    "rail_pp": 0.01642637
+    "imin": -0.05309299,
+    "ipk": 0.2469898,
+    "ipk_late": 0.07980987,
+    "v12bw": 0.01047867,
+    "v12pp": 0.01642686
    }
   },
   "buck12_pwm_load": {
    "default": {
-    "il_pp": 1.33082,
+    "il_pp": 1.33031,
     "v12_avg": 12.0627,
-    "v12_pp": 0.0539184,
-    "vcap_pp": 0.0539182
+    "v12_pp": 0.0539252,
+    "vcap_pp": 0.053925
    },
    "alt": {
-    "il_pp": 1.31761,
-    "v12_avg": 12.06275,
-    "v12_pp": 0.05394811,
-    "vcap_pp": 0.05394791
+    "il_pp": 1.32051,
+    "v12_avg": 12.06289,
+    "v12_pp": 0.0539169,
+    "vcap_pp": 0.0539167
    }
   },
   "buck12_pwm_load_board": {
    "default": {
-    "il_pp": 1.35799,
-    "v12_avg": 12.0646,
-    "v12_pp": 0.0621571,
-    "vcap_pp": 0.0537582
+    "il_pp": 1.35814,
+    "v12_avg": 12.0647,
+    "v12_pp": 0.0620159,
+    "vcap_pp": 0.053617
    },
    "alt": {
-    "il_pp": 1.349962,
-    "v12_avg": 12.06471,
-    "v12_pp": 0.061821,
-    "vcap_pp": 0.05342209
+    "il_pp": 1.350523,
+    "v12_avg": 12.06478,
+    "v12_pp": 0.06105811,
+    "vcap_pp": 0.05265919
    }
   }
  },
@@ -1959,5 +2121,6 @@
    "recombined_gain": 0.822206,
    "recombine_verdict": "FAIL"
   }
- }
+ },
+ "note": "Edge, scale and chain sections and the unchanged golden decks: main before PR 120. The fan-spike, buck12 and buck_ripple rows were re-measured after PR 120 (explicit PULSE widths) merged."
 }

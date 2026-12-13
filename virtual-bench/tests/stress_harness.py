@@ -20,11 +20,39 @@ import statistics
 import time
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple
+from typing import Callable, Dict, Iterator, List, Optional, Sequence, Tuple, Union
 
-from golden_circuits import GOLDEN_DIR, LIB
+from golden_circuits import BY_NAME, GOLDEN_DIR, LIB
 
 STRESS_DIR = Path(__file__).resolve().parent / "fixtures" / "stress"
+#: the fan-driver turn-on spike reproducer (shared with test_pulse_zero_width.py)
+FAN_SPIKE = STRESS_DIR.parent / "fan_pwm_spike.cir"
+_RAMP_FIXED = "PULSE(0 1 0 {1/25k-10n} 10n 10n {1/25k})"
+_RAMP_PW0 = "PULSE(0 1 0 {1/25k-10n} 10n 0 {1/25k})"
+#: reproducer decks by name; ``fan_pwm_spike_pw0`` is generated (no deck in the repo may hold a zero-width PULSE)
+STRESS_DECKS = ("fan_pwm_spike", "fan_pwm_spike_pw0", "buck12_pwm_load", "buck12_pwm_load_board")
+
+
+def fan_spike_pw0() -> str:
+    """The fan-spike deck as the dual-fan demo wrote its PWM ramp until PR 120: a PULSE width of 0.
+
+    ngspice up to 45 steps over that ramp's reset edge and 46 on resolves it, which is the version
+    difference of finding RS-1 (docs/investigations/2026-12-ngspice-pulse-zero-width.md).
+    """
+    text = FAN_SPIKE.read_text(encoding="utf-8")
+    assert _RAMP_FIXED in text, "fan_pwm_spike.cir: the PWM ramp line changed"
+    return text.replace(_RAMP_FIXED, _RAMP_PW0)
+
+
+def deck_text(name: str) -> str:
+    """Text of a golden circuit or a reproducer deck, by name."""
+    if name in BY_NAME:
+        return BY_NAME[name].path.read_text(encoding="utf-8")
+    if name == "fan_pwm_spike":
+        return FAN_SPIKE.read_text(encoding="utf-8")
+    if name == "fan_pwm_spike_pw0":
+        return fan_spike_pw0()
+    return (STRESS_DIR / f"{name}.cir").read_text(encoding="utf-8")
 
 #: Solver settings a user is likely to end up with. "dual-fan" is what the reference design ships.
 SOLVERS: Dict[str, str] = {
@@ -111,15 +139,17 @@ def run_text(name: str, text: str, *, extra: Optional[Dict[str, str]] = None, ti
     return run_deck(name, files, timeout_s=timeout_s, **kw)
 
 
-def measure(path: Path, *, options: Optional[str] = None, tmax: Optional[str] = None,
+def measure(deck: Union[Path, str], *, options: Optional[str] = None, tmax: Optional[str] = None,
             ngspice: Optional[str] = None, timeout_s: float = 300) -> Dict[str, Optional[float]]:
-    """The ``.meas`` values of a fixture deck under the given solver settings and ngspice."""
-    text = with_solver(path.read_text(encoding="utf-8"), options, tmax)
+    """The ``.meas`` values of a deck (a file, or a name ``deck_text`` knows) under the given solver
+    settings and ngspice."""
+    name, raw = (deck.name, deck.read_text(encoding="utf-8")) if isinstance(deck, Path) else (f"{deck}.cir", deck_text(deck))
+    text = with_solver(raw, options, tmax)
     with use_ngspice(ngspice):
-        return dict(run_text(path.name, text, timeout_s=timeout_s)["measurements"])
+        return dict(run_text(name, text, timeout_s=timeout_s)["measurements"])
 
 
-def solver_sweep(path: Path, solvers: Sequence[str] = tuple(SOLVERS), *, ngspice: Optional[str] = None,
+def solver_sweep(path: Union[Path, str], solvers: Sequence[str] = tuple(SOLVERS), *, ngspice: Optional[str] = None,
                  timeout_s: float = 300) -> Dict[str, Dict[str, Optional[float]]]:
     return {s: measure(path, options=SOLVERS[s], ngspice=ngspice, timeout_s=timeout_s) for s in solvers}
 

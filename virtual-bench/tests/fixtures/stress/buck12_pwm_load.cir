@@ -12,7 +12,7 @@ Ben  en gnd V=(v(ena,gnd) > 1.3 && v(vin,gnd) > 5.3) ? 1 : 0
 Gss  gnd ss value={v(en,gnd) > 0.5 ? (v(ss,gnd) < 1.221 ? 1.221*1n/TSS : 0) : -1m*v(ss,gnd)}
 Css  ss gnd 1n
 Rss  ss gnd 1G
-Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 0 {1/FSW})
+Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 5n {1/FSW})
 Bduty duty gnd V=v(en,gnd)*min(1.1*VNOM/max(v(vin,gnd), 1), 0.87)
 * sample (FB < reference) for 20 ns at each clock edge and hold it for the cycle
 Vclk clk gnd PULSE(0 1 0 1n 1n 20n {1/FSW})

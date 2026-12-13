@@ -23,22 +23,17 @@ ROOT = Path(__file__).resolve().parent.parent
 sys.path.insert(0, str(ROOT))
 sys.path.insert(0, str(ROOT / "tests"))
 
-from golden_circuits import BY_NAME, GOLDEN  # noqa: E402
+from golden_circuits import GOLDEN  # noqa: E402
 from stress_harness import (  # noqa: E402
-    EDGE_DECKS, SOLVERS, STRESS_DIR, alt_ngspice, divider_bank, follower_chain, gain_chain, import_report,
+    EDGE_DECKS, SOLVERS, STRESS_DECKS, alt_ngspice, divider_bank, follower_chain, gain_chain, import_report,
     inverter_chain, measure, ngspice_version, spread_pct, staged,
 )
 
 SWEEP_GOLDEN = ("pwm_rc_ripple", "pulsed_load_bank", "buck_esr_ripple", "boost_openloop", "schmitt_trigger",
                 "opamp_slew", "ne555_astable", "diode_clipper", "bjt_ce_bias")
 SWEEP_SLOW = ("buck_openloop", "buck_ripple")
-STRESS_DECKS = ("fan_pwm_spike", "buck12_pwm_load", "buck12_pwm_load_board")
 #: one run may take this long before it is reported as an error (a stalled solver is a finding too)
 RUN_TIMEOUT_S = 90.0
-
-
-def _path(name: str) -> Path:
-    return BY_NAME[name].path if name in BY_NAME else STRESS_DIR / f"{name}.cir"
 
 
 def _safe(fn):
@@ -52,9 +47,9 @@ def solver_section(quick: bool, alt) -> dict:
     out = {}
     names = STRESS_DECKS + SWEEP_GOLDEN + (() if quick else SWEEP_SLOW)
     for name in names:
-        row = {"default": {s: _safe(lambda s=s: measure(_path(name), options=SOLVERS[s], timeout_s=RUN_TIMEOUT_S)) for s in SOLVERS}}
+        row = {"default": {s: _safe(lambda s=s: measure(name, options=SOLVERS[s], timeout_s=RUN_TIMEOUT_S)) for s in SOLVERS}}
         if alt:
-            row["alt"] = {s: _safe(lambda s=s: measure(_path(name), options=SOLVERS[s], ngspice=alt, timeout_s=RUN_TIMEOUT_S)) for s in SOLVERS}
+            row["alt"] = {s: _safe(lambda s=s: measure(name, options=SOLVERS[s], ngspice=alt, timeout_s=RUN_TIMEOUT_S)) for s in SOLVERS}
         out[name] = row
         print(f"solver sweep: {name}", flush=True)
     return out
@@ -65,8 +60,8 @@ def version_section(quick: bool, alt) -> dict:
     out = {}
     names = [c.name for c in GOLDEN if not (quick and c.slow)] + list(STRESS_DECKS)
     for name in names:
-        out[name] = {"default": _safe(lambda: measure(_path(name), timeout_s=900)),
-                     "alt": _safe(lambda: measure(_path(name), ngspice=alt, timeout_s=900))}
+        out[name] = {"default": _safe(lambda: measure(name, timeout_s=900)),
+                     "alt": _safe(lambda: measure(name, ngspice=alt, timeout_s=900))}
         print(f"version matrix: {name}", flush=True)
     return out
 

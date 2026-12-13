@@ -13,6 +13,17 @@ ngspice 42 (Ubuntu 24.04 package). **No product code was changed**; everything h
 tests, one report script and this write-up. Fragile behaviour is recorded as `xfail(strict=True)`
 tests with a finding ID (RS-n), the same way the golden suite records G-n.
 
+**Updated the same day, after [PR 120](https://github.com/spinnyballs/Tessera/pull/120) merged.**
+PR 120 gave every sawtooth ramp in the demo and the fixtures an explicit pulse width and forbids a
+literal `PW=0` in any deck in the repo. This PR was brought in line with it: the fan-spike
+reproducer is now PR 120's `virtual-bench/tests/fixtures/fan_pwm_spike.cir` (same circuit, explicit
+width), the as-found version with a zero-width ramp is generated at run time
+(`fan_pwm_spike_pw0`), and the two buck reproducers use the corrected TPS5430 ramp. The dual-fan
+table and reproducer 1 in section 1 are the as-found record from the baseline. Everything that
+involves the fan spike, the buck pair or `buck_ripple` in section 3 was measured again on the merged
+`main`. What the fix changed and what it left is in
+[section 1, "After PR 120"](#after-pr-120-what-the-fix-changed).
+
 ## Summary
 
 1. **The ripple discrepancy reproduces in a 0.5 s deck** (`fan_pwm_spike.cir`). At every PWM
@@ -23,7 +34,10 @@ tests with a finding ID (RS-n), the same way the golden suite records G-n.
    it adds spike × 42 mΩ to the measured ripple on one version and almost nothing on the other. The
    buck stage, the board model and the whole-design reference do not move between versions (RS-1).
    The "Trace ngspice 47 vs 42 ripple difference" thread used this deck to pin the cause: ngspice 46
-   changed what a `PULSE` with `PW=0` means, which the PWM ramp uses.
+   changed what a `PULSE` with `PW=0` means, which the PWM ramp uses. PR 120 fixed the ramps: both
+   versions now resolve the spike (0.536 and 0.547 A) and agree with each other. The spike still
+   moves with the solver settings (0.29 to 0.62 A), and S2 `v12_pp` now reads FAIL on both versions
+   because both see the spike.
 2. **Part of the board's extra ripple is real and has a formula.** A chopped load behind path
    resistance adds `I_step × R_path` at the load: +8.4 mV (+15 %) for 0.2 A through 42 mΩ, the same
    on both ngspice versions (RS-2). A filter capacitor wired through crosspoints gets their
@@ -55,7 +69,7 @@ tests with a finding ID (RS-n), the same way the golden suite records G-n.
 | Path | What it is |
 |---|---|
 | `virtual-bench/tests/fixtures/golden/` | 7 new golden decks: `pwm_rc_ripple`, `pwm_rc_ripple_1k`, `pulsed_load_bank`, `buck_esr_ripple`, `boost_openloop`, `opamp_slew`, `schmitt_trigger` |
-| `virtual-bench/tests/fixtures/stress/` | 3 reproducer decks, each runnable with plain `ngspice -b`: `fan_pwm_spike`, `buck12_pwm_load`, `buck12_pwm_load_board` |
+| `virtual-bench/tests/fixtures/stress/` | 2 reproducer decks, each runnable with plain `ngspice -b`: `buck12_pwm_load`, `buck12_pwm_load_board`. The third reproducer, `fan_pwm_spike`, is `virtual-bench/tests/fixtures/fan_pwm_spike.cir`, shared with PR 120's `test_pulse_zero_width.py`; its zero-width variant `fan_pwm_spike_pw0` comes from `stress_harness.fan_spike_pw0()` |
 | `virtual-bench/tests/golden_circuits.py` | hand calculations for the new circuits (exact PWM-RC ripple, ESR-dominated ripple) |
 | `virtual-bench/tests/test_golden_circuits.py` | the new circuits in the three-way check; `BOARD_SHOULD_REFUSE` for false accepts |
 | `virtual-bench/tests/stress_harness.py` | solver and version sweeps, design generators, 38 edge-case decks |
@@ -111,10 +125,11 @@ the board that current enters at the E-load node, which the back-annotation puts
 the output capacitors. In the whole design it lands directly on a 10 µF / 5 mΩ capacitor, which is why
 the reference does not notice.
 
-### Reproducer 1: `fan_pwm_spike.cir` (0.5 s)
+### Reproducer 1: `fan_pwm_spike_pw0` (0.5 s)
 
 The dual-fan fan driver, fan and bulk capacitor on a stiff 12 V rail, PWM duty 0.4, 42 mΩ between
-the capacitor and the fan feed, the dual-fan `.options`.
+the capacitor and the fan feed, the dual-fan `.options`, and the PWM ramp written the way the demo
+had it at the baseline (a `PULSE` with a width of 0).
 
 | Setting | ngspice 42: spike / rail ripple | ngspice 47: spike / rail ripple |
 |---|---|---|
@@ -133,8 +148,9 @@ the capacitor and the fan feed, the dual-fan `.options`.
 * Root cause of the version split, found by the trace thread with this deck: the PWM ramp is
   `PULSE(0 1 0 {T-10n} 10n 0 {T})`. Up to ngspice 45, `PW=0` meant "stay high until the period ends";
   from 46 it is a zero-width pulse whose fall sets breakpoints, so the solver lands on the edge.
-  `test_pulse_with_zero_width_means_what_this_ngspice_version_says` pins that per version. The
-  fixture keeps `PW=0` on purpose.
+  `test_pulse_with_zero_width_means_what_this_ngspice_version_says` pins that per version. Since
+  PR 120 no deck in the repo may hold a literal `PW=0`, so the fixture on disk has the explicit
+  width and this as-found variant is generated from it.
 
 ### Reproducer 2: `buck12_pwm_load.cir` and `buck12_pwm_load_board.cir` (3 s each)
 
@@ -145,13 +161,49 @@ The dual-fan 12 V buck (TPS5430 macro, both output capacitors, the 220 µF bulk)
 | | ngspice 42 | ngspice 47 |
 |---|---|---|
 | ideal, ripple at the load | 53.9 mV | 53.9 mV |
-| board, ripple at the load | 61.8 mV (+14.6 %) | 62.2 mV (+15.3 %) |
-| board, ripple at the capacitors | 53.4 mV | 53.8 mV |
-| DC load instead of chopped: board vs ideal | -0.2 % | -0.3 % |
+| board, ripple at the load | 61.1 mV (+13.2 %) | 62.0 mV (+15.0 %) |
+| board, ripple at the capacitors | 52.7 mV | 53.6 mV |
+| DC load instead of chopped: board vs ideal (measured at the baseline) | -0.2 % | -0.3 % |
 
-The buck and the board path agree between versions. The +15 % is `0.2 A × 42 mΩ = 8.4 mV`: real
+The buck and the board path agree between versions (measured with the corrected ramp of PR 120;
+the baseline ramp gave 61.8 and 62.2 mV). The +15 % is `0.2 A × 42 mΩ = 8.4 mV`: real
 board physics for any chopped load that is not next to its capacitor. `pulsed_load_bank` (below)
 is the same effect with an exact formula.
+
+### After PR 120: what the fix changed
+
+PR 120 wrote the demo's two sawtooth ramps with an explicit width (`PULSE(0 1 0 {T-10n} 10n 10n {T})`),
+so the reset edge has breakpoints on every ngspice version. Measured again on the merged `main`:
+
+| | ngspice 42 | ngspice 47 |
+|---|---|---|
+| `fan_pwm_spike`, dual-fan options: spike / rail ripple / rail in 20 MHz | 0.536 A / 69.1 mV / 10.8 mV | 0.547 A / 70.1 mV / 10.9 mV |
+| same deck, ramp width 0 (`fan_pwm_spike_pw0`) | 0.080 A / 16.4 mV / 10.5 mV | 0.406 A / 53.0 mV / 10.8 mV |
+
+The full dual-fan evaluation on the 24-bay board, same rows as the table at the top of this section:
+
+| Sub-CCT | .meas | whole 42 | board 42 | Δ % | verdict | whole 47 | board 47 | Δ % | verdict |
+|---|---|---|---|---|---|---|---|---|---|
+| S1 | v5_pp | 0.0312 | 0.03202 | +2.6 | WARN | 0.03047 | 0.0304 | -0.2 | PASS |
+| S1 | avdd_pp | 0.0008603 | 0.0009119 | +6.0 | WARN | 0.0008141 | 0.001065 | +30.9 | FAIL |
+| S1 | ifan2_peak | 0.7645 | 0.7407 | -3.1 | WARN | 0.775 | 0.7491 | -3.3 | WARN |
+| S2 | v12_pp | 0.04928 | 0.06394 | +29.8 | FAIL | 0.04917 | 0.06412 | +30.4 | FAIL |
+| S2 | temp_amp_pp_s1 | 0.001601 | 0.002316 | +44.6 | FAIL | 0.001606 | 0.002316 | +44.2 | FAIL |
+| S2 | temp_amp_pp_s4 | 0.0001615 | 9.298e-05 | -42.4 | FAIL | 0.0001615 | 8.463e-05 | -47.6 | FAIL |
+| S2 | temp_out_pp_s4 | 8.368e-06 | 0.0008596 | +10173 | FAIL | 8.574e-06 | 0.0001103 | +1187 | FAIL |
+| S2 | duty2_s2 | 0.3991 | 0.4113 | +3.1 | WARN | 0.3991 | 0.4113 | +3.1 | WARN |
+| S2 | duty2_s3 | 0.1597 | 0.1649 | +3.2 | WARN | 0.1597 | 0.1649 | +3.2 | WARN |
+
+* **The 12 V split is gone.** S2 `v12_pp` reads 63.9 and 64.1 mV on the board, +30 % on both versions,
+  and whole-design `ifan2_peak` agrees (0.764 and 0.775 A).
+* **It is now a FAIL on both versions**, because both resolve the spike and a raw peak-to-peak sees
+  it. In a 20 MHz bandwidth the reproducer's rail reads 11 mV whichever way the ramp is written, so
+  the row measures a 1.5 ns event more than it measures ripple. That is the open half of RS-1.
+* **Two S1 verdicts still depend on the ngspice version**: `avdd_pp` is WARN (+6.0 %) on 42 and FAIL
+  (+30.9 %) on 47, and `v5_pp` is WARN on 42 and PASS on 47. `temp_out_pp_s4` reads 860 µV on one
+  and 110 µV on the other. These are small peak-to-peak rows (under 1 mV) and were not traced here.
+* The fix does not make the spike robust against the solver settings; see the solver table in
+  section 3.
 
 ## 2. New golden circuits
 
@@ -222,18 +274,28 @@ Each deck re-run with six settings: ngspice's defaults, the dual-fan options, `m
 
 | Deck | Metric | ngspice | default | dual-fan | gear | reltol 1e-2 | reltol 1e-4 | 1e-4 + gear | spread % |
 |---|---|---|---|---|---|---|---|---|---|
-| fan_pwm_spike | ipk | 47 | 0.6372 | 0.4056 | 0.5359 | 0.1579 | 0.5345 | 0.5362 | 89.56 |
-| fan_pwm_spike | ipk | 42 | 0.2142 | 0.07981 | 0.08379 | 0.2199 | 0.5346 | 0.5365 | 210.42 |
-| fan_pwm_spike | rail_pp | 47 | 0.08227 | 0.05298 | 0.06976 | 0.02353 | 0.07004 | 0.07009 | 84.02 |
-| fan_pwm_spike | rail_pp | 42 | 0.0454 | 0.01643 | 0.01653 | 0.04716 | 0.07068 | 0.07015 | 117.23 |
-| fan_pwm_spike | iavg | 47 | 0.02037 | 0.02028 | 0.02042 | 0.02064 | 0.02042 | 0.02042 | 1.72 |
-| fan_pwm_spike | iavg | 42 | 0.02036 | 0.02048 | 0.02044 | 0.02036 | 0.02042 | 0.0204 | 0.59 |
-| buck12_pwm_load | v12_pp | 47 | 0.05493 | 0.05392 | 0.05559 | 0.05591 | stalls | 0.05696 | 5.47 |
-| buck12_pwm_load | v12_pp | 42 | 0.05618 | 0.05395 | 0.05527 | 0.05526 | stalls | 0.05683 | 5.21 |
+| fan_pwm_spike | ipk_late | 47 | 0.6173 | 0.5465 | 0.5476 | 0.2919 | 0.5343 | 0.5363 | 60.12 |
+| fan_pwm_spike | ipk_late | 42 | 0.6229 | 0.5363 | 0.5364 | 0.6172 | 0.5345 | 0.5358 | 16.49 |
+| fan_pwm_spike | v12pp | 47 | 0.09795 | 0.07015 | 0.07133 | 0.04387 | 0.06981 | 0.07009 | 77.14 |
+| fan_pwm_spike | v12pp | 42 | 0.09872 | 0.06908 | 0.06973 | 0.1133 | 0.06982 | 0.07004 | 63.29 |
+| fan_pwm_spike | v12bw | 47 | 0.03094 | 0.01091 | 0.0109 | 0.01512 | 0.01098 | 0.01097 | 182.61 |
+| fan_pwm_spike | v12bw | 42 | 0.0312 | 0.01078 | 0.0109 | 0.02866 | 0.01099 | 0.01096 | 186.04 |
+| fan_pwm_spike | iavg | 47 | 0.02039 | 0.02047 | 0.02034 | 0.02041 | 0.0204 | 0.0204 | 0.63 |
+| fan_pwm_spike | iavg | 42 | 0.02036 | 0.02034 | 0.02039 | 0.02042 | 0.02041 | 0.0204 | 0.37 |
+| fan_pwm_spike_pw0 | ipk_late | 47 | 0.6376 | 0.4056 | 0.5359 | 0.1579 | 0.5337 | 0.5362 | 89.68 |
+| fan_pwm_spike_pw0 | ipk_late | 42 | 0.2101 | 0.07981 | 0.5367 | 0.22 | 0.5345 | 0.5365 | 121.13 |
+| fan_pwm_spike_pw0 | v12pp | 47 | 0.08231 | 0.05298 | 0.06975 | 0.02353 | 0.06995 | 0.07008 | 84.14 |
+| fan_pwm_spike_pw0 | v12pp | 42 | 0.04427 | 0.01643 | 0.0697 | 0.04715 | 0.07152 | 0.07012 | 94.29 |
+| fan_pwm_spike_pw0 | v12bw | 47 | 0.01417 | 0.01076 | 0.01091 | 0.01368 | 0.01098 | 0.01096 | 31.15 |
+| fan_pwm_spike_pw0 | v12bw | 42 | 0.01332 | 0.01048 | 0.01096 | 0.01327 | 0.01099 | 0.01099 | 25.88 |
+| fan_pwm_spike_pw0 | iavg | 47 | 0.02039 | 0.02028 | 0.02042 | 0.02064 | 0.02042 | 0.02041 | 1.72 |
+| fan_pwm_spike_pw0 | iavg | 42 | 0.02034 | 0.02048 | 0.02043 | 0.02036 | 0.0204 | 0.0204 | 0.71 |
+| buck12_pwm_load | v12_pp | 47 | 0.05501 | 0.05393 | 0.05529 | 0.05522 | stalls | 0.0567 | 5.02 |
+| buck12_pwm_load | v12_pp | 42 | 0.05596 | 0.05392 | 0.05529 | 0.05403 | stalls | 0.05596 | 3.70 |
 | buck12_pwm_load | v12_avg | 47 | 12.06 | 12.06 | 12.06 | 12.06 | stalls | 12.06 | 0.00 |
 | buck12_pwm_load | v12_avg | 42 | 12.06 | 12.06 | 12.06 | 12.06 | stalls | 12.06 | 0.00 |
-| buck12_pwm_load_board | v12_pp | 47 | 0.06241 | 0.06216 | 0.06404 | 0.06504 | stalls | 0.06678 | 7.22 |
-| buck12_pwm_load_board | v12_pp | 42 | 0.06438 | 0.06182 | 0.06347 | 0.0651 | stalls | 0.06672 | 7.61 |
+| buck12_pwm_load_board | v12_pp | 47 | 0.06219 | 0.06202 | 0.06173 | 0.06449 | stalls | 0.06478 | 4.92 |
+| buck12_pwm_load_board | v12_pp | 42 | 0.06629 | 0.06106 | 0.0633 | 0.06654 | stalls | 0.06643 | 8.28 |
 | pwm_rc_ripple | ripple_pp | 47 | 0.07923 | 0.07922 | 0.07922 | 0.07923 | 0.07923 | 0.07922 | 0.00 |
 | pwm_rc_ripple | ripple_pp | 42 | 0.0792 | 0.07919 | 0.07919 | 0.0792 | 0.0792 | 0.07919 | 0.00 |
 | pulsed_load_bank | ripple_pp | 47 | 0.03281 | 0.03281 | 0.03281 | 0.03281 | 0.03281 | 0.03281 | 0.00 |
@@ -256,35 +318,52 @@ Each deck re-run with six settings: ngspice's defaults, the dual-fan options, `m
 | bjt_ce_bias | gain | 42 | -33.01 | -33.01 | -33.01 | -33.03 | -33.01 | -33.01 | 0.05 |
 | buck_openloop | ripple_pp | 47 | 0.008846 | 0.00885 | 0.00885 | 0.008846 | 0.008846 | 0.00885 | 0.04 |
 | buck_openloop | ripple_pp | 42 | 0.008846 | 0.008846 | 0.008846 | 0.008846 | 0.008846 | 0.008846 | 0.00 |
-| buck_ripple | ripple_pp | 47 | 0.162 | 0.1401 | 0.1548 | 0.7417 | stalls | 0.1449 | 388.73 |
-| buck_ripple | ripple_pp | 42 | 0.17 | 0.1784 | 0.1658 | 0.1544 | stalls | 0.1546 | 14.46 |
-| buck_ripple | vout | 47 | 4.914 | 4.923 | 4.904 | 4.92 | stalls | 4.918 | 0.37 |
-| buck_ripple | vout | 42 | 4.921 | 4.928 | 4.917 | 4.91 | stalls | 4.916 | 0.36 |
+| buck_ripple | ripple_pp | 47 | 0.1563 | 0.1455 | 0.158 | 0.1559 | stalls | 0.15 | 7.99 |
+| buck_ripple | ripple_pp | 42 | 0.18 | 0.1464 | 0.1525 | 0.1404 | stalls | 0.1532 | 25.99 |
+| buck_ripple | il_pp | 47 | 1.843 | 1.892 | 1.874 | 1.841 | stalls | 1.893 | 2.77 |
+| buck_ripple | il_pp | 42 | 1.83 | 1.892 | 1.852 | 1.919 | stalls | 1.897 | 4.71 |
+| buck_ripple | vout | 47 | 4.908 | 4.927 | 4.907 | 4.908 | stalls | 4.918 | 0.41 |
+| buck_ripple | vout | 42 | 4.907 | 4.923 | 4.908 | 4.932 | stalls | 4.917 | 0.49 |
 
 "stalls" = no result within 90 s. For `buck12_pwm_load` the run is stuck at 1.706 ms of simulated time.
+`v12bw` is the fan deck's rail through a 20 MHz single-pole limit, the way a scope set up for ripple sees it.
+The fan, buck12 and `buck_ripple` rows were measured after PR 120; the rest at the baseline.
 
 Reading it:
 
 * Linear circuits, the open-loop converters, the op-amp, 555, diode and BJT decks: **spread 0.00 to 0.11 %**.
   Their ripple numbers can be trusted at any of these settings.
-* `fan_pwm_spike`: the spike is anywhere from 0.08 A to 0.64 A. Only the two `reltol=1e-4` columns agree
-  with each other and across versions (0.535 A). The average current never moves (under 2 %).
-* The TPS5430 decks: `v12_pp` moves 5 to 8 % across settings, the golden `buck_ripple` 14 % on 42 and, with
-  `reltol=1e-2` on 47, to 0.74 V (the pulse-skip pattern locks into a different rhythm). Average output
-  voltage moves 0.4 % at most.
-* `reltol=1e-4` on the default trapezoidal method gives no result for any TPS5430 deck on either version.
+* `fan_pwm_spike_pw0` (the ramp as found): the spike is anywhere from 0.08 A to 0.64 A. Only the two
+  `reltol=1e-4` columns agree with each other and across versions (0.535 A). The average current never
+  moves (under 2 %).
+* `fan_pwm_spike` (explicit ramp width, PR 120): the dual-fan options, gear and both `reltol=1e-4`
+  columns now agree within 2.5 % on both versions (0.534 to 0.548 A). The spike is still not robust:
+  ngspice's default trapezoidal method reads 0.62 A and rings, which triples the 20 MHz ripple
+  (31 mV against 11 mV), and `reltol=1e-2` gives 0.29 A on 47 and 0.62 A on 42.
+* The TPS5430 decks: `v12_pp` moves 4 to 8 % across settings and the golden `buck_ripple` 8 % on 47 and
+  26 % on 42. Before PR 120 corrected the macro's ramp, `reltol=1e-2` on 47 locked the pulse-skip
+  pattern into a different rhythm and read 0.74 V; that no longer happens. Average output voltage
+  moves 0.5 % at most.
+* `reltol=1e-4` on the default trapezoidal method still gives no result for any TPS5430 deck on either
+  version.
 
 ### ngspice 47 against ngspice 42
 
-Every golden and reproducer deck as written, on both versions. All 23 golden circuits and the buck
-pair agree within 1 % on every metric except:
+Every golden and reproducer deck as written, on both versions. All 23 golden circuits and the
+reproducers agree within 2 % on every metric except:
 
 | Deck | Metric | ngspice 47 | ngspice 42 | 42 vs 47 |
 |---|---|---|---|---|
-| fan_pwm_spike | ipk | 0.4056 | 0.0798 | -80 % |
-| fan_pwm_spike | rail_pp | 0.05298 | 0.01643 | -69 % |
-| buck_ripple (TPS5430 golden) | il_pp | 1.864 | 1.922 | +3.1 % |
-| buck_ripple (TPS5430 golden) | ripple_pp | 0.1620 | 0.1700 | +4.9 % |
+| fan_pwm_spike_pw0 (ramp as found) | ipk_late | 0.4056 | 0.0798 | -80 % |
+| fan_pwm_spike_pw0 (ramp as found) | v12pp | 0.05298 | 0.01643 | -69 % |
+| buck_ripple (TPS5430 golden) | ripple_pp | 0.1563 | 0.1800 | +15.2 % |
+
+With the explicit ramp width the fan spike agrees: `ipk_late` 0.5465 A on 47 and 0.5363 A on 42
+(-1.9 %), `v12pp` 70.1 and 69.1 mV (-1.5 %), and 10.9 and 10.8 mV in a 20 MHz bandwidth. The buck
+pair's largest difference is 1.5 % (`v12_pp` on the board). `buck_ripple` got its ramp corrected too:
+its inductor ripple now agrees (1.843 and 1.830 A, was 3 % apart), while its output ripple is
+further apart than before (was +4.9 %), because the two versions settle into different pulse-skip
+patterns (RS-7).
 
 `counter4` (XSPICE) needs an ngspice built with XSPICE; a plain source build of 42 lacks it and the
 deck fails there with "unknown device type", which is a build option and not a Studio fault.
@@ -411,13 +490,13 @@ confusing but visible; Low = polish.
 
 | ID | Sev | Finding | Evidence | Suggested fix |
 |---|---|---|---|---|
-| RS-1 | High | Nanosecond switching spikes are under-resolved at the dual-fan options, and the error depends on the ngspice version (PULSE `PW=0`). Replayed through path resistance, they flip the S2 `v12_pp` verdict. | `fan_pwm_spike.cir`; dual-fan table in section 1 | Being fixed in the trace thread's PR (explicit PW, a deck-runner warning). Also worth doing: run Sub-CCT evaluations with `reltol` of 5e-4 or tighter, and band-limit ripple measurements (a real scope has 20 MHz or 100 MHz) |
+| RS-1 | High | Nanosecond switching spikes are under-resolved at the dual-fan options, and the error depended on the ngspice version (PULSE `PW=0`). Replayed through path resistance, they flipped the S2 `v12_pp` verdict. **Version split fixed by PR 120** (explicit pulse widths, a deck-runner warning, no `PW=0` deck in the repo). Still open: the spike height follows the solver settings (0.29 to 0.62 A), and S2 `v12_pp` is now a FAIL on both versions because a raw peak-to-peak sees a 1.5 ns spike. | `fan_pwm_spike_pw0` and `fan_pwm_spike`; section 1 | Band-limit ripple measurements (a real scope has 20 MHz or 100 MHz): in 20 MHz the same rail reads 11 mV on every version. Run Sub-CCT evaluations with gear and `reltol` of 5e-4 or tighter |
 | RS-2 | Info | A chopped load behind path resistance adds `I_step × R_path` to the ripple at the load. Real, version-independent. | buck pair; `test_pulsed_load_formula_with_path_resistance` | Show the load-to-capacitor path resistance in the Δ-audit note for power nets, so a +15 % is explained |
 | RS-3 | High | A filter or bypass capacitor wired through crosspoints has 65 to 175 Ω of ESR: PWM-filter ripple +64 % (10 k) to +382 % (1 k). Same family as G-4, but far larger for ripple than for gain. | `pwm_rc_ripple*`; attribution | Extend the loop-local rule (ADR-003) to capacitors whose other end is ground or a rail: keep them on the tile or the RC bank with a direct return; warn when a capacitor's return crosses switches |
 | RS-4 | High | A design of passives and sources is ERC'd at a nominal 3.3 V / 1 mA. A 20 V source and a 0.2 A current-source load go through CH446Q switches (±6 V, 15 mA) and ERC passes. `current_bound` only counts resistors to ground or a rail; source values are not read. | `pulsed_load_bank`; `BOARD_SHOULD_REFUSE` | Take net voltage from DC and pulse source values and their resistive neighbours; count current sources in `current_bound` |
 | RS-5 | Medium | A Sub-CCT with no routed net is a PASS. The boost converter's `vout` and `ripple_pp` rows pass with no note although nothing is on the bench. | `test_a_design_with_nothing_on_the_board_is_not_a_plain_pass` | Verdict N/A (or a "simulated only" note on every row) when a measurement's nodes are all off the board |
 | RS-6 | Medium | Follower feedback through the matrix moves the small-signal step by -16 % to +18 % depending on the profile and route. | `opamp_slew` | Treat the feedback wire of a unity-gain buffer as loop-local; otherwise report phase-margin loss |
-| RS-7 | Medium | The TPS5430 macro is solver-sensitive: ripple moves several percent between settings and versions (pulse-skip pattern), and `reltol=1e-4` with the default method stalls at 1.7 ms on both versions. Gear with the same tolerance finishes in 10 s. | solver table; `test_tps5430_*` | Keep `method=gear` for decks with this macro and say so in the deck; longer term, a controller model with a real error amplifier (G-7) |
+| RS-7 | Medium | The TPS5430 macro is solver-sensitive: ripple moves 4 to 26 % between settings and 15 % between versions for `buck_ripple` (pulse-skip pattern, measured after PR 120 corrected the ramp), and `reltol=1e-4` with the default method stalls at 1.7 ms on both versions. Gear with the same tolerance finishes in 10 s. | solver table; `test_tps5430_*` | Keep `method=gear` for decks with this macro and say so in the deck; longer term, a controller model with a real error amplifier (G-7) |
 | RS-8 | Medium | A `.meas ... PARAM` built from measurements in two Sub-CCTs is a FAIL row in every Sub-CCT ("ran in the whole design, no value on the board"), so the evaluation reads FAIL for a reason that is not the board. | `gain_chain`; `test_derived_measurement_across_subccts_is_not_a_fail_in_each` | Evaluate derived measurements only at recombination; show N/A with that note per Sub-CCT |
 | RS-9 | Medium | Per-Sub-CCT audits do not add up: every cut passes within 0.6 %, the recombined chain is -8.7 % (8 stages) or -17.8 % (16). G-5 with numbers. | chain table | Add a recombined row to the Δ-audit summary, or propagate each Sub-CCT's board output into the next one instead of replaying the ideal waveform |
 | RS-10 | Medium | Partition cost grows with the square of the part count in placement trials and about the cube in time: 200 dividers 38 s, 400 minutes. | scale table; `test_partition_work_grows_about_linearly_with_design_size` | Cache fit checks per unit type, merge identical units first, or cap trials; run partition as a job with progress and cancel |
@@ -429,7 +508,8 @@ confusing but visible; Low = polish.
 Seen by other threads while this ran, listed so they are not lost (not verified here): the matrix
 deck builder drops replayed coupled rails (`subcct_deck.py`, a shadowed `rails` variable), the S2
 board deck has a floating node that makes ngspice 42 fall back to a transient operating point, and
-the 519 µV `temp_out_pp_s4` on ngspice 42 is a solver glitch at 30.7 ms.
+the 519 µV `temp_out_pp_s4` on ngspice 42 is a solver glitch at 30.7 ms. The first two are
+what [PR 122](https://github.com/spinnyballs/Tessera/pull/122) changes.
 
 ## 5. What is fragile, in order
 
