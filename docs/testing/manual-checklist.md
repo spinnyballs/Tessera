@@ -192,6 +192,11 @@ run `tessera-studio.bat --rebuild` first.
 - [ ] 4.25 Optional: hover an ERC card for a new code (`SWITCH_OVERCURRENT_RISK`, `SWITCH_CURRENT_UNVERIFIED`).
       Expected: a hint, not a raw code.
 
+**Result 2026-12-13 (Roshan, uwu-lap):** section 4 must-do checks passed, no issues.
+
+Bugs found during this pass and fixed: launcher Ctrl+C hang with a tab open (2.7) and overlapping
+Δ audit labels on the timeline, PR #113; plot ticks without units plus a bigger-only unit picker, PR #114.
+
 ## 5. Optional, when you have time
 
 - [ ] 5.1 Screen reader: 10 minutes with NVDA (free) in Chrome on the dual-fan preset. Can you find E-STOP,
