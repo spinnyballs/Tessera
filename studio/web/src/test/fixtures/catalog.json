@@ -1335,15 +1335,15 @@
    },
    {
     "id": "tessera-24",
-    "name": "Tessera 24-bay board (9D + 9A + 6P)"
+    "name": "Tessera 24-bay board (9D + 9A + 6P, flat placeholder)"
    },
    {
     "id": "tessera-24-modular",
-    "name": "Tessera 24-bay, 3 modules on a backplane (ADR-004 option B)"
+    "name": "Tessera 24-bay, 3 modules on a backplane (chosen build, ADR-004)"
    },
    {
     "id": "tessera-24-a4",
-    "name": "Tessera 24-bay, one A4 board with module-style wiring (ADR-004 option A')"
+    "name": "Tessera 24-bay, one A4 board (parked, ADR-004 option A')"
    }
   ],
   "rc_blocks": [

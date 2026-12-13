@@ -1,9 +1,9 @@
 # ADR-004: How to Build the 24-Bay Board (One Board vs. Three Modules on a Backplane)
 
-- **Status:** Partly decided (2026-12-12). The flat fabric (A) is dropped. **Both module-style builds stay open and are
-  being developed in parallel:** B (three modules on a backplane) and A′ (one board with module-style wiring). Roshan
-  picks between them later; see [Decision state](#decision-state).
-- **Date:** 2026-12-11 (updated 2026-12-12)
+- **Status:** **Accepted (2026-12-13). Option B is chosen: three Rev-1 modules on a backplane** (profile
+  `tessera-24-modular`). Option A′ (one A4 board with module-style wiring) is **parked**, not deleted. The flat fabric
+  (A) was dropped on 2026-12-12. See [Decision](#decision-2026-12-13).
+- **Date:** 2026-12-11 (updated 2026-12-12, decided 2026-12-13)
 - **Issue:** #70 (also touches #13, #14, #15, #20, #31)
 - **Related:** [ADR-001](ADR-001-architecture-baseline.md) (Rev-1 fabric, FPGA A2), [ADR-002 §4](ADR-002-design-import-subcct-pipeline.md#4-board-size-is-a-parameter-board-profile) (board profiles), [ADR-003](ADR-003-passive-tiles.md) (loop-local passives, open question 5)
 - **Numbers:** `python virtual-bench/scripts/adr004_board_build.py --fpga --ina` reproduces every twin figure below.
@@ -15,6 +15,39 @@
   profile `tessera-24-modular`); see [Twin implementation](#twin-implementation-2026-12-12).
 
 ---
+
+## Decision (2026-12-13)
+
+**Roshan chose option B: three Rev-1 modules on a backplane, with the hierarchical fabric and 16 global analog
+lanes.** Option A′ is parked.
+
+Why B:
+
+- **It matches the end goal.** The long-term target is 2–4 breadboards' worth (48–96 bays). With modules, going past
+  24 bays means more modules and a longer backplane (segmented lanes past 48 bays, §[Twin implementation](#twin-implementation-2026-12-12)).
+  With one A4 board it means a whole new board each time.
+- **Respins are cheaper.** A mistake costs one small Rev-1 module design or the 2-layer backplane, not a large 4-layer
+  A4 board. Rev-1 hardware is module 1, so nothing from bring-up is thrown away.
+- **The analog gap is small.** A′ is a little cleaner on the global lane (`38 %` against `43 %` overshoot on a loop
+  across modules, about 10 % less lane capacitance: `149` against `163 pF` idle). Loops that stay inside one module do
+  better on B (`22 %`), and the placer already keeps loops local. Both gaps are inside the uncertainty that #15 will
+  measure.
+
+Costs accepted:
+
+- The **~92-pin backplane connector** (16 analog lanes, 2 HV, 2 OD, instrument lanes, power-bus pins, input power,
+  interleaved grounds, control), the backplane itself, the slot-ID straps and the E-stop / `SAFE_TRISTATE_N` chain
+  across modules (#83).
+- **Four golden reference resistors** for calibration (one per module and one on the backplane) instead of one.
+
+What "parked" means for A′:
+
+- The [one-board design note](designs/one-board-24/README.md), `scripts/one_board_a4.py` and the `tessera-24-a4`
+  profile stay in the repo and keep their tests, so A′ can be picked up again without redoing the study. The profile
+  stays selectable in Studio; it is not the default.
+- A′ is the fallback if #15's 2-slot backplane bring-up shows the connector, backplane mechanics or the E-stop chain
+  are worse than the twin assumes. The module schematic carries over unchanged, because both builds share it.
+- No more A′-only work (A4 floorplan, on-board lane spine, double-sided assembly checks) until then.
 
 ## Context
 
@@ -196,9 +229,12 @@ If B is chosen, the module and backplane look like this (to be confirmed in the 
   electrical design (the hierarchical fabric), so the twin models both with one builder and differs only in the
   global-lane parameters. B's work (backplane, connector, module changes to #13) and A′'s work (A4 floorplan, on-board
   lanes) go on side by side until Roshan picks.
-- **Still open for #70's exit criterion:** which build becomes the `tessera-24` profile. Until then `tessera-24`
-  stays the flat provisional profile (Studio default) so existing results stay comparable, and the module-style
-  builds are selectable profiles.
+- **2026-12-13 (Roshan): B is chosen, A′ is parked.** See [Decision](#decision-2026-12-13).
+- **Studio default profile:** still the flat provisional `tessera-24` for now; switching it is a
+  [follow-up](#follow-ups). The dual-fan preset is hand-seated for the flat board. Loaded on `tessera-24-modular` it
+  routes with no ERC errors, but its INA spreads across all three modules and takes 15 of the 16 global lanes, so the
+  demo's numbers (INA reading, user guide, captured test fixtures, golden-circuit Studio column) would all move.
+  Switching needs the preset re-seated module-locally first.
 
 ## Twin implementation (2026-12-12)
 
@@ -400,15 +436,23 @@ Option B (three modules on a backplane):
 4. Backplane and module connector: #83 (pinout, lane count, E-stop chain, power entry, loopback test module).
 5. #13 now designs Rev-1 as module 1 (global-lane taps for both builds; connector footprint, slot ID and E-stop chain for B).
 
-Option A′ (one board): the floorplan, on-board lane parasitics and its profile are developed in their own thread.
+Option A′ (one board): **parked** (2026-12-13). The design note, script and `tessera-24-a4` profile stay as the fallback.
 
-After Roshan picks: point `tessera-24` at the chosen build and update ROADMAP Phase 1/3 and #20.
+After the pick (B, 2026-12-13):
+
+6. Make `tessera-24-modular` Studio's default 24-bay profile: re-seat the dual-fan preset so each amplifier loop
+   stays inside one module (or seat it with the import placer), re-check the INA reading on the modular board,
+   re-capture the web test fixtures and the user-guide screenshots, then switch `DEFAULT_STUDIO_PROFILE`. Keep the flat
+   `tessera-24` selectable as the record of the first study.
+7. #20 (gantry): size X travel for one row of three modules (about `400 mm`), per the Phase 3 row of the table in
+   [Impact on Phase 1 and Phase 3](#impact-on-phase-1-and-phase-3).
 
 ## Alternatives considered
 
 - **A. One board, flat fabric:** rejected above.
-- **A′. One board, hierarchical fabric:** a good electrical design. Keep it as the fallback if backplane mechanics or
-  the E-stop chain turn out worse than expected in #15. The module schematic carries over unchanged.
+- **A′. One board, hierarchical fabric:** a good electrical design. **Parked on 2026-12-13** as the fallback if
+  backplane mechanics or the E-stop chain turn out worse than expected in #15. The module schematic carries over
+  unchanged.
 - **Cables instead of a backplane** (ribbon between modules): no backplane PCB, but uncontrolled ground return and
   crosstalk on analog lanes, and nothing to register the modules mechanically for the gantry. Not recommended past a
   bench test.

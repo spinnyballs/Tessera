@@ -197,17 +197,39 @@ def open_browser(url: str, enabled: bool) -> None:
         say(f"Studio is at {url}")
 
 
-def stop(proc: subprocess.Popen) -> None:
+#: Seconds uvicorn waits for open connections (a browser tab's WebSocket) before closing them anyway.
+GRACEFUL_SHUTDOWN_S = 3
+
+
+def stop(proc: subprocess.Popen, interrupted: bool = False) -> None:
+    """Stop the daemon: let it shut down cleanly (it de-energizes the bench), but never hang.
+
+    After Ctrl+C the daemon got the same Ctrl+C from the console, so on Windows we first give it
+    a few seconds to finish on its own: ``terminate()`` there is TerminateProcess, which would skip
+    the daemon's safe shutdown. A second Ctrl+C while waiting kills it at once.
+    """
     if proc.poll() is not None:
         return
-    say("Stopping the Studio daemon ...")
-    proc.terminate()
+    say("Stopping the Studio daemon ... (Ctrl+C again to force)")
     try:
-        proc.wait(timeout=10)
-    except subprocess.TimeoutExpired:
+        if interrupted and os.name == "nt":
+            _wait(proc, GRACEFUL_SHUTDOWN_S + 4)
+        if proc.poll() is None:
+            proc.terminate()
+            _wait(proc, 10)
+    except KeyboardInterrupt:
+        pass
+    if proc.poll() is None:
         proc.kill()
         proc.wait()
     say("Stopped.")
+
+
+def _wait(proc: subprocess.Popen, seconds: float) -> None:
+    """Wait for the process in short steps: a blocking ``wait()`` on Windows ignores Ctrl+C."""
+    deadline = time.monotonic() + seconds
+    while proc.poll() is None and time.monotonic() < deadline:
+        time.sleep(0.2)
 
 
 def _interrupt(signum: int, _frame: object) -> None:
@@ -235,7 +257,10 @@ def run_daemon(py: Path, port: int, browser: bool, slow_sim: Optional[float] = N
     if slow_sim:
         env["TESSERA_SIM_DELAY_S"] = f"{slow_sim:g}"
         say(f"Slow-sim test mode: every ngspice run in a long job waits {slow_sim:g} s first (for trying Cancel).")
-    cmd: List[str] = [str(py), "-m", "uvicorn", "studio.backend.app:app", "--host", HOST, "--port", str(port)]
+    cmd: List[str] = [
+        str(py), "-m", "uvicorn", "studio.backend.app:app", "--host", HOST, "--port", str(port),
+        "--timeout-graceful-shutdown", str(GRACEFUL_SHUTDOWN_S),
+    ]
     say(f"Starting the Studio daemon on {url} ...")
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env)
     # Closing the terminal or a plain `kill` also shuts the daemon down, not just Ctrl+C.
@@ -253,8 +278,13 @@ def run_daemon(py: Path, port: int, browser: bool, slow_sim: Optional[float] = N
             time.sleep(0.3)
         open_browser(url, browser)
         say("Studio is running. Press Ctrl+C to stop.")
-        return proc.wait()
+        # Poll rather than proc.wait(): on Windows a blocking wait() doesn't see Ctrl+C until the
+        # daemon has exited, so the launcher could never step in if the daemon hung on shutdown.
+        while proc.poll() is None:
+            time.sleep(0.3)
+        return proc.returncode
     except KeyboardInterrupt:
+        stop(proc, interrupted=True)
         return 0
     finally:
         stop(proc)

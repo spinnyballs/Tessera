@@ -10,9 +10,9 @@ ADR-001 baseline:
 
 ADR-002 board profiles (decided 2026-12-09):
 - **8 bays is proof-of-concept only.** The Rev-1 board (`rev1` profile) proves the contacts, fabric and safety chain, and stays the frozen spec behind the P0.1–P0.7 results.
-- **Target board: 24 bays, `9D + 9A + 6P`** (`tessera-24` profile, Studio default), roughly two breadboards' worth. The long-term goal is 2–4 breadboards' worth.
+- **Target board: 24 bays, `9D + 9A + 6P`** (built as three modules, `tessera-24-modular`; Studio's default is still the flat `tessera-24` placeholder), roughly two breadboards' worth. The long-term goal is 2–4 breadboards' worth.
 - **Board size is a profile, never hard-coded.** Bays, pins, fabric, taps and rails come from `BoardSpec` (`spec.py` `build_board_spec()`), served by the backend and saved in each project.
-- **24-bay build ([ADR-004](ADR-004-24-bay-board-build.md), #70, partly decided 2026-12-12):** the flat one-matrix fabric is dropped. Both module-style builds stay open until Roshan picks: **B**, three Rev-1 modules on a backplane (profile `tessera-24-modular`, backplane and connector #83), and **A′**, one A4 board with the same module-style wiring (profile `tessera-24-a4`, [design note](designs/one-board-24/README.md)). Both use **16 global analog lanes** (decided 2026-12-12): `35` `CH446Q` with the self-test ports, `19` `ADG1414`. The flat `tessera-24` profile stays Studio's default as a placeholder (Rev-1 × 3 on one matrix).
+- **24-bay build ([ADR-004](ADR-004-24-bay-board-build.md), #70, decided 2026-12-13): three Rev-1 modules on a backplane (option B)**, profile `tessera-24-modular`, backplane and ~92-pin module connector in #83. It scales to 2–4 breadboards' worth by adding modules, a respin costs one module or the backplane, and the analog gap to one board is small (`43 %` against `38 %` overshoot on a loop across modules). **16 global analog lanes** (decided 2026-12-12): `35` `CH446Q` with the self-test ports, `19` `ADG1414`, four golden reference resistors. The one-A4-board option (A′, profile `tessera-24-a4`, [design note](designs/one-board-24/README.md)) is **parked** as the fallback; the flat one-matrix fabric was dropped. The flat `tessera-24` profile stays Studio's default as a placeholder (Rev-1 × 3 on one matrix) until the dual-fan preset is re-seated for modules (ADR-004 follow-up 6).
 - Taps (`2` AWG + `4` scope per module) probably limit partitioning before bay count does.
 
 Workflow: one PR per stage, based directly on `main` (no stacked PRs).
@@ -117,20 +117,21 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
   - **Still open (found in the ADR-004 re-run, PR 89):** once the INA's `2.5 V` reference has settled, the lowest reading (`temp_s1`) is **`+3.2 %` high on every board**, flat and module builds alike. The INA reference pin is one `65 Ω` switch hop from the lane its buffer regulates, and the difference stage pulls current through it (ADR-004 §4). The flat board's `+0.14 %` first reading passes only because a settling error cancels it. Fix options: sense the reference at the pin (Kelvin tap) or put the reference buffer on the project tile; then re-check the exit criterion with settled readings.
   - **Done since (all merged):**
     - **Supply ripple on the board (#66, PR 75):** both ripples were model artifacts. The 12 V `+94 %` came from matrix decks that put the output caps behind the switches (now `−6 %`, WARN); the `avdd` `1 → 14 mV` was solver glitches at PWM edges (Sub-CCT decks now use a lumped FPGA delay).
-    - **Progress and cancel for long runs (#67, PR 74):** simulate as-is, evaluate and recombine show progress, elapsed time and a **Cancel** that stops ngspice and leaves the project as it was; `--slow-sim` slows runs down so Cancel can be tried. Open only for a check of Cancel on Windows.
+    - **Progress and cancel for long runs (#67, PR 74):** simulate as-is, evaluate and recombine show progress, elapsed time and a **Cancel** that stops ngspice and leaves the project as it was; `--slow-sim` slows runs down so Cancel can be tried. Checked by hand on two Windows machines (#67 closed 2026-12-13).
     - **Frontend tests (#68, PR 73):** Vitest component tests against a fake daemon with captured fixtures, in CI.
     - **Studio fixes (PR 76):** number fields that accept typing (`NumberInput`), value ticks and units on every plot's y axis.
     - **Pin labels (PR 77):** rename tile pins for display (per design, or on a registered project tile); nets, routes and ERC keep using pin numbers.
     - **Undo / redo (PR 84):** history kept in the daemon, last 100 board and design edits, same interlocks as the edit it reverts.
     - **Errors and right-click menus (PR 86):** every refusal comes back as a structured error with a hint, the affected bays/pins/nets and fix actions; a popup explains locked actions; bay, pin, net and board menus.
-    - **Desktop app (#69, PR 78):** see 0.9.
+    - **Desktop app (#69, PR 78):** see 0.9. The installer was checked on a clean Windows PC with no Python, Node.js or ngspice (2026-12-13).
+    - **Studio audit 2026-12 ([combined report](audit/2026-12/README.md), PRs 91-99):** eight lenses, about 2.4 / 5 against industry tools, gates G0-G3. Fixes merged: daemon safety (PR 100: only Reset clears the E-STOP latch, lock-free E-STOP, preset/clear refused while energized, logging), CI and repo hygiene (PR 101: hash-pinned Python locks, SHA-pinned actions, Windows test leg, ngspice 47, one version, CHANGELOG), Studio web (PR 102: ESLint/Prettier, request lanes, error boundaries, contrast, keyboard tile placement, header title), simulation false-PASS fixes (PR 103: `4k7`, CH446Q 15 mA, missing `.meas` = FAIL, partly-simulated tags), launcher Ctrl+C and timeline labels (PR 113), plot units and unit picker (PR 114). Golden-circuit benchmark in PR 98. Open: Gate 1 items (firmware safe state, power state machine, config revisions, auth token, E2E tests), switch corners and the extended loop-local rule (X-09), releases and signing.
   - **Fabric rules from the research (done, [design note](designs/fabric-rules/README.md)):** ERC `FORCE_SENSE_SHARED` (current and a measurement/reference must not share crosspoint hops, with fix options), parallel path stacking (default: rails 3, DC feeds 2, signals 1; a stacked lane adds its whole capacitance), sticky re-routes (`?fresh=true` for the old behaviour), and a per-board calibration table (`~/.tessera/calibration/`) that the router and the twin route with. Hardware asks for #13/#14/#15 are listed in the note.
   - **Not yet tracked:** the INA reference-pin fix (Kelvin tap or reference buffer on the project tile) and a router hint that keeps both nets of a differential pair on the same kind of lane (ADR-004 follow-ups); the RC-bank ground return (microvolt ripple after the INA filter); the DC-only loop check (a wrong `Cf` is not caught), passive-tile load sheet and DMM check in the twin (ADR-003 §5; hardware check in 1.4), switch-selected values (§4a).
 
 ---
 
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
-*Rev-1 is the 8-bay proof board and module 1 of the 24-bay `9D + 9A + 6P` board. Phase 1 starts once the Studio software is finished (Roshan, 2026-12-10). The 24-bay build (B or A′, [ADR-004](ADR-004-24-bay-board-build.md)) follows once Rev-1 is proven.*
+*Rev-1 is the 8-bay proof board and module 1 of the 24-bay `9D + 9A + 6P` board. Phase 1 starts once the Studio software is finished (Roshan, 2026-12-10). The 24-bay build (three modules on a backplane, [ADR-004](ADR-004-24-bay-board-build.md)) follows once Rev-1 is proven.*
 
 **Milestone Goal:** Fabricate, assemble, and bring up the physical manual-swap 8-bay proof station (zero robotics), proving low-resistance magnetic contacts, clean zoned signal integrity, hardware safety interlocks, and live telemetry inside Tessera OS.
 
@@ -167,9 +168,9 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
   - **Deliverables:** Bench measurements of real `R_on`, `C_gnd`, op-amp `Rf` stability, I²C `400 kHz`/`1 MHz` waveforms, and power-path drop; `HybridBackend` driver plugging real hardware telemetry (`INA219` mA/V, contact-resistance heatmap, eFuse/contention status) into **Tessera OS**.
   - **Goal / Exit Criteria:** Measured parasitics back-ported into `virtual_bench/spec.py` within `±15%` of Track A model; all 3 zones verified live from Tessera OS.
 
-- **1.6 — 24-Bay Build: Backplane & Module Connector (option B) or One A4 Board (option A′)** *([ADR-004](ADR-004-24-bay-board-build.md); #83 for B, #70 for the choice)*
-  - **Deliverables:** for B, a backplane carrying the 16 global analog lanes, the instruments, the Kelvin sense tap and a golden reference resistor, plus an about 92-pin module connector (Rev-1 is module 1 and must self-test alone); for A′, the Rev-1 sheet and layout copied three times onto one A4 board along a 240 mm lane spine ([design note](designs/one-board-24/README.md)).
-  - **Goal / Exit Criteria:** the chosen build carries the dual-fan design with the twin's lane numbers confirmed on hardware (lane idle C, cross-module path R and C) to within the 1.5 tolerance.
+- **1.6 — 24-Bay Build: Backplane & Module Connector** *([ADR-004](ADR-004-24-bay-board-build.md) option B, chosen 2026-12-13; #83)*
+  - **Deliverables:** a backplane carrying the 16 global analog lanes, the instruments, the Kelvin sense tap and a golden reference resistor, plus an about 92-pin module connector (Rev-1 is module 1 and must self-test alone with its own golden resistor), slot-ID straps and the E-stop / `SAFE_TRISTATE_N` chain across modules. Fallback if the 2-slot bring-up goes badly: the parked one-A4-board option ([design note](designs/one-board-24/README.md)).
+  - **Goal / Exit Criteria:** the three-module build carries the dual-fan design with the twin's lane numbers confirmed on hardware (lane idle C, cross-module path R and C) to within the 1.5 tolerance.
 
 ---
 
@@ -202,7 +203,7 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 ### Sub-Phases
 
 - **3.1 — Enclosed Cartesian XYZ Gantry & Picker Head**
-  - **Deliverables:** OpenPnP-style XYZ frame mounted over the baseboard (travel sized for the chosen board profile, up to the 24-bay board), magnetic/vacuum or parallel-jaw tile picker, axis travel + Z-force limit switches, interlocked safety enclosure, and EMI/ground-return separation from analog buses; Z travel and picker clearance for tiles of different heights (project tiles, stacked cells, blades; ADR-003 §6).
+  - **Deliverables:** OpenPnP-style XYZ frame mounted over the baseboard (travel sized for the chosen board profile: about `400 mm` in X for the 24-bay board's one row of three modules, ADR-004; per-module fiducials and homing), magnetic/vacuum or parallel-jaw tile picker, axis travel + Z-force limit switches, interlocked safety enclosure, and EMI/ground-return separation from analog buses; Z travel and picker clearance for tiles of different heights (project tiles, stacked cells, blades; ADR-003 §6).
   - **Goal / Exit Criteria:** Repeatability within `±0.2 mm` (inside `±0.3 mm` chamfered bezel capture) achieving `> 99%` seat reliability across 100 automated swaps.
 
 - **3.2 — Overhead & Toolhead Vision Pipeline**

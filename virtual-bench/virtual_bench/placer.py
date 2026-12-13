@@ -656,6 +656,8 @@ def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[Mapped
     eload_free = [True]
     la_free = [True]
     bmap = {b.net: b for b in boundary}
+    #: nets whose design source got no instrument (audit G-1): net -> why
+    starved: Dict[str, str] = {}
 
     def take_tap(role: str, net: ENet, why: str, digital: bool = False) -> Optional[tuple]:
         inst: Optional[tuple] = None
@@ -682,6 +684,16 @@ def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[Mapped
             inst = ("VOUT_PWR", "RAIL")
         pl.taps.append({"net": net.name, "role": role, "instrument": inst[0] if inst else None,
                         "sim_only": inst is None, "reason": why})
+        if inst is None and role in ("drive", "dc") and why != "boundary port":
+            kind = "AWG" if role == "drive" else "DC source (DMM/SMU or AWG)"
+            n_have = len(spec.awg_channels) + (1 if role == "dc" else 0)
+            msg = (f"{why} on net '{net.name}' needs an {kind} channel, but the {spec.profile_id} board has "
+                   f"{len(spec.awg_channels)} AWG channel(s) and they are taken. It is simulated as an ideal "
+                   "source, not driven by an instrument: the board results for this net are not what the bench "
+                   "would show.")
+            starved[net.name] = (f"no free {kind} ({n_have} on the board): the source is simulated ideally, "
+                                 "not driven by an instrument")
+            pl.issues.append(ImportIssue("warning", msg, net.name))
         return inst
 
     for net in dmap.nets.values():
@@ -806,12 +818,50 @@ def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[Mapped
         if len(eps) < 2:
             on_one_tile = len({pl.sites.get(p.ref, {}).get("bay") for p, _i in pins_here}) == 1 and all(
                 pl.sites.get(p.ref, {}).get("type") in ("ptile", "loop", "project") for p, _i in pins_here)
-            if len(eps) == 1 and not on_one_tile:
+            if net.name in starved:
+                pl.sim_links.append({"net": net.name, "reason": starved[net.name]})
+            elif len(eps) == 1 and not on_one_tile:
                 pl.sim_links.append({"net": net.name, "reason": "only one bench endpoint (the rest is simulation-only or a blank tile)"})
             continue
         nclass = "OPEN_DRAIN" if roles and roles <= {"OPEN_DRAIN"} else "AUTO"
-        pl.nets.append(_lnet(_net_name(net.name), eps, net, nclass, est_ma if power_eps else 1.0, _vmax(dmap, net, pl),
-                             design_net=net.name))
+        vmax = _vmax(dmap, net, pl)
+        ln = _lnet(_net_name(net.name), eps, net, nclass, est_ma if power_eps else 1.0, vmax, design_net=net.name)
+        bound = current_bound(dmap, net, vmax)
+        if bound is not None:
+            ln["current_bound_ma"], ln["current_bound_why"] = bound
+        pl.nets.append(ln)
+
+
+def current_bound(dmap: DesignMap, net: ENet, vmax: float) -> Optional[Tuple[float, str]]:
+    """Worst-case current (mA) the design's resistors can draw from ``net``, and which one sets it.
+
+    Imported nets get a nominal 1 mA (the placer cannot know the real current before a run), so a
+    5 ohm load wired through the signal fabric used to pass ERC (audit SIM-03, G-2). A resistor from
+    the net to ground or to a fixed rail draws at most ``|V_net - V_rail| / R`` with the net anywhere
+    in its voltage range: a bound, not a prediction. Resistors to other signal nets are left out.
+    """
+    if net.kind != "signal":
+        return None  # power and rail nets are classed and rated as power nets already
+    vmin = -vmax if any((n.voltage or 0.0) < 0 for n in dmap.nets.values() if n.kind in ("rail", "power")) else 0.0
+    best: Optional[Tuple[float, str]] = None
+    for r, i in net.pins:
+        p = dmap.part(r)
+        if p is None or p.kind != "R" or not p.value or p.value <= 0 or len(p.nodes) != 2 or i > 1:
+            continue
+        other = dmap.nets.get(dmap.node_net.get(p.nodes[1 - i], ""))
+        if other is None or other.name == net.name:
+            continue
+        if other.kind == "ground":
+            v_other, where = 0.0, "ground"
+        elif other.kind in ("rail", "power") and other.voltage is not None:
+            v_other, where = float(other.voltage), f"the {other.voltage:g} V rail"
+        else:
+            continue
+        span = max(abs(vmax - v_other), abs(vmin - v_other))
+        ma = span / p.value * 1000.0
+        if best is None or ma > best[0]:
+            best = (round(ma, 3), f"{p.ref} = {p.value:g} ohm to {where}, {span:g} V across it at most")
+    return best
 
 
 def _is_power_pin(pl: Placement, ep: tuple) -> bool:
@@ -898,7 +948,8 @@ def apply_placement(bench, pl: Placement, *, route: bool = True) -> dict:
         bench.connect_net(LogicalNet(
             name=n["name"], endpoints=[tuple(e) for e in n["endpoints"]], net_class=n.get("net_class", "AUTO"),
             est_current_ma=n.get("est_current_ma", 1.0), max_voltage_v=n.get("max_voltage_v", 3.3),
-            min_voltage_v=n.get("min_voltage_v", 0.0)))
+            min_voltage_v=n.get("min_voltage_v", 0.0), current_bound_ma=n.get("current_bound_ma"),
+            current_bound_why=n.get("current_bound_why", "")))
     out: dict = {}
     if route and pl.nets:
         res = bench.route_all()

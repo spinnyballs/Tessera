@@ -1,6 +1,6 @@
 # Tessera Studio user guide
 
-This guide explains what Tessera Studio does and how to use it, in plain words. It is written for someone who knows circuits and breadboards, not the code. Every screenshot in it comes from a real run of Studio on `main` (after PR 89, 2026-12-12), on the 24-bay board, using the dual-fan reference design.
+This guide explains what Tessera Studio does and how to use it, in plain words. It is written for someone who knows circuits and breadboards, not the code. Every screenshot in it comes from a real run of Studio on `main` (2026-12-13, after PR 117) with ngspice 47, the version the desktop app bundles, on the 24-bay board, using the dual-fan reference design.
 
 There is also a short captioned demo video of the same flows: [`user-guide/tessera-studio-demo.mp4`](user-guide/tessera-studio-demo.mp4). The long simulation waits are cut out of it.
 
@@ -66,12 +66,12 @@ How many bays the board has is a setting, called the **board profile**:
 | :-- | :-- | :-- | :-- |
 | `rev1` | 8 | 3 digital, 3 analog, 2 power | The Rev-1 proof-of-concept board for Phase 1, and module 1 of the 24-bay board |
 | `tessera-24` (default) | 24 | 9 digital, 9 analog, 6 power | The target board as one big switch matrix (three Rev-1 boards' worth of switches, all on one fabric). A placeholder |
-| `tessera-24-modular` | 24 | 9 digital, 9 analog, 6 power | Build **B**: three Rev-1 modules on a backplane |
-| `tessera-24-a4` | 24 | 9 digital, 9 analog, 6 power | Build **A′**: one A4 board wired like three modules |
+| `tessera-24-modular` | 24 | 9 digital, 9 analog, 6 power | The chosen build: three Rev-1 modules on a backplane |
+| `tessera-24-a4` | 24 | 9 digital, 9 analog, 6 power | Parked fallback: one A4 board wired like three modules |
 
 Studio starts on the 24-bay board. You can switch with the board dropdown at the top of the Floorplan. Switching clears the board, and it is blocked while the board is powered.
 
-**Which 24-bay board?** One big switch matrix grows with the square of the board and slows every net down, so it was dropped ([ADR-004](ADR-004-24-bay-board-build.md)). Both builds still in the running keep each module's own Rev-1 switches for nets inside the module, and join the three modules with **16 global analog lanes** for nets that cross between them. The instruments sit on those global lanes. Build B puts the lanes on a backplane, build A′ puts them on one A4 board; the twin models both, and the numbers are close enough that the choice is about cost and re-spins, not performance. The default `tessera-24` profile stays until one is picked.
+**Which 24-bay board?** One big switch matrix grows with the square of the board and slows every net down, so it was dropped ([ADR-004](ADR-004-24-bay-board-build.md)). The chosen build, **three Rev-1 modules on a backplane** (`tessera-24-modular`), keeps each module's own Rev-1 switches for nets inside the module, and joins the three modules with **16 global analog lanes** on the backplane for nets that cross between them. The instruments sit on those global lanes. It won over one A4 board (`tessera-24-a4`, parked) because it grows by adding modules and a mistake costs one small board; the analog numbers are close. The default `tessera-24` profile stays for now, because the dual-fan demo preset is laid out for it.
 
 ![The three-module 24-bay profile](user-guide/img/18-board-profile-modular.png)
 
@@ -113,8 +113,9 @@ The board has built-in connections for bench instruments: function generators (`
 ### Safety: ERC, energize and E-STOP
 
 - **ERC** (electrical rule check) runs automatically whenever the board changes. It catches things like a 3.3 V signal wired into a 1.8 V chip, a net above a switch's voltage rating, or more current than a path allows. An ERC **error** blocks power-up until it is fixed; a **warning** does not.
+- **Switch currents** are checked against the datasheets: a `CH446Q` analog switch is rated 15 mA (a warning from 10 mA) and one chip's switches 100 mA together. A low-ohm load on a signal net, such as a converter's output load, is refused, because power belongs on the power relays.
 - **Energize** means switching the bench supply and the bay rails on. While the board is energized, it is locked: you cannot move tiles, reroute or load presets.
-- **E-STOP** (the red button at the top left, or `Shift+Esc` anywhere) cuts all power at once and latches. Nothing can be energized again until you press **Reset to de-energized** Loading a preset, clearing the board or placing a design does not clear the latch; only that button does.
+- **E-STOP** (the red button at the top left, or `Shift+Esc` anywhere) cuts all power at once and latches. Nothing can be energized again until you press **Reset to de-energized**. Loading a preset, clearing the board or placing a design does not clear the latch; only that button does. E-STOP does not wait for other work: it gets through even while a long simulation or a big placement is running.
 - **Loading a preset or Clear board while energized** is refused like any other edit; Studio offers **De-energize and retry**.
 
 The pill next to E-STOP always shows the state: `DE-ENERGIZED`, `ERC BLOCKED`, `ENERGIZED — RAILS LIVE` or `E-STOP LATCHED`.
@@ -136,7 +137,7 @@ These are bench settings. They are saved with the project but never change the c
 
 ### The desktop app
 
-Install Tessera Studio from the `tessera-studio-windows` artifact of the latest **Studio desktop app** run on GitHub Actions (run `Tessera Studio_<version>_x64-setup.exe`; SmartScreen asks once because the installer is not signed yet: **More info → Run anyway**). Then start it from the Start menu like any app. It brings its own Python and ngspice, so nothing else needs installing, and closing the window stops everything. Saved projects and reports go to your Downloads folder. Details, Linux packages and how to build it: [`studio/desktop/README.md`](../studio/desktop/README.md).
+Install Tessera Studio from the `tessera-studio-windows` artifact of the latest **Studio desktop app** run on GitHub Actions (run `Tessera Studio_<version>_x64-setup.exe`; SmartScreen asks once because the installer is not signed yet: **More info → Run anyway**). Then start it from the Start menu like any app. It brings its own Python and ngspice, so nothing else needs installing (this was checked on a clean Windows PC with no Python, Node.js or ngspice), and closing the window stops everything. Saved projects and reports go to your Downloads folder. Details, Linux packages and how to build it: [`studio/desktop/README.md`](../studio/desktop/README.md).
 
 ### From the repository (the launcher)
 
@@ -148,7 +149,7 @@ tessera-studio.bat
 
 Double-clicking it in Explorer works too. On macOS/Linux use `./tessera-studio.sh`.
 
-The first run takes a few minutes: it creates a Python environment (`.venv`), installs the backend packages and builds the web interface. Later runs start in seconds. When it says `Studio is running`, your browser opens at **http://127.0.0.1:8000**. To stop Studio, press `Ctrl+C` in the terminal (if Windows asks "Terminate batch job (Y/N)?", either answer is fine).
+The first run takes a few minutes: it creates a Python environment (`.venv`), installs the backend packages and builds the web interface. Later runs start in seconds. When it says `Studio is running`, your browser opens at **http://127.0.0.1:8000**. To stop Studio, press `Ctrl+C` in the terminal; it stops within about 3 seconds even with a browser tab open, and a second `Ctrl+C` stops it at once (if Windows asks "Terminate batch job (Y/N)?", either answer is fine).
 
 You need Python 3.10+, Node.js 20+ and ngspice installed. Without ngspice, Studio still opens, but the instruments and the import pipeline cannot simulate.
 
@@ -160,7 +161,7 @@ To try **Cancel** on a fast machine, start it with `tessera-studio.bat --slow-si
 
 ![Empty 24-bay floorplan](user-guide/img/01-empty-24-bay-floorplan.png)
 
-**Top bar, left to right:** E-STOP, the safety state pill, the backend mode (`SIMULATED` today; `HYBRID` and `HARDWARE` come with the real board), the live-link dot, the bench name, **Undo** / **Redo** and the history list, **Open** / **Save** project, **Import…**, **Lab presets…** and reset.
+**Top bar, left to right:** E-STOP, the safety state pill, the backend mode (`SIMULATED` today; `HYBRID` and `HARDWARE` come with the real board), the live-link dot, the bench name (the preset, or the design and Sub-CCT on the board, such as `dual_fan_demo › S1`), **Undo** / **Redo** and the history list, **Open** / **Save** project, **Import…**, **Lab presets…** and reset.
 
 **Document tabs:**
 
@@ -175,6 +176,8 @@ To try **Cancel** on a fast machine, start it with `tessera-studio.bat --slow-si
 **Bottom bar (the bring-up steps):** `Place → Route → Check → Energize → Measure`. Each step turns green when done, and a locked step tells you why it is locked. The buttons on the right are **Route all**, **Run bench Δ audit** and **Energize** / **De-energize**.
 
 **Event log (bottom):** everything that happens, with a time stamp. Filter by ERC, SOA, E-STOP, Sim, Warn or Info.
+
+**Keyboard:** the first `Tab` offers skip links to the E-STOP and safety controls, the main view, and Route / Energize / Run. Tiles can be placed without a mouse: pick a tile card in the Tile library (`Enter`), then press the header button of a bay (*Place … in bay D2*).
 
 ### Undo and redo
 
@@ -202,7 +205,9 @@ Simulate as-is, Δ audit by Sub-CCT and Recombine take minutes. While one runs, 
 
 ### Numbers and plots
 
-Number fields keep what you type: you can clear a field and type a new value without a stray `0` appearing in front of it. If you leave a field empty or half-typed, it goes back to the last good value. Every plot has value ticks and units on both axes.
+Number fields keep what you type: you can clear a field and type a new value without a stray `0` appearing in front of it. If you leave a field empty or half-typed, it goes back to the last good value.
+
+Every plot shows the unit on every tick (`400 ns`, `1.2 µs`, `10 kHz`), with one prefix per axis. The small **X** and **Y** menus above a plot switch an axis to a bigger unit (for example kHz → MHz); **Auto** picks one for you. On the shared timeline, Δ audit marks that would overlap become one label with a count (`▲ Δ audit ×3`).
 
 ---
 
@@ -299,7 +304,7 @@ Press **Simulate as-is**. Studio runs your deck in ngspice exactly as you wrote 
 
 ![Simulate as-is results](user-guide/img/07-simulate-as-is.png)
 
-- **.meas results · 51/51**: every measurement the deck defines, e.g. `temp_s4 = 1.344` (the temperature amplifier output in segment 4), `duty1_s4 = 999.7m` (fan 1 at 100 %), `v12_pp = 49.37m` (49 mV ripple on the 12 V rail).
+- **.meas results · 51/51**: every measurement the deck defines, e.g. `temp_s4 = 1.344` (the temperature amplifier output in segment 4), `duty1_s4 = 999.8m` (fan 1 at 100 %), `v12_pp = 49.91m` (50 mV ripple on the 12 V rail).
 - Below them, the waveforms of up to 12 signals (scroll down in the panel; hover a chart to read exact values):
 
 ![Simulate as-is waveforms](user-guide/img/07b-simulate-as-is-plots.png)
@@ -412,9 +417,11 @@ What it does:
 - **PASS**: within 2 %
 - **WARN**: within 10 %
 - **FAIL**: more than 10 % off
-- **N/A**: this Sub-CCT cannot judge this measurement (it only reads an input that was replayed into it, or a quantity shared with other Sub-CCTs, like the total input current)
+- **N/A**: this Sub-CCT cannot judge this measurement (it only reads an input that was replayed into it, or a quantity shared with other Sub-CCTs, like the total input current). A measurement that got no value on the board, or failed in the whole design, is a **FAIL** with ngspice's reason, never N/A.
 
-**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's two failures are the first kind and S2's three are the second (section 7).
+A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
+
+**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning and S2's `temp_amp_pp_s4` are the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
 
 Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
 
@@ -440,7 +447,7 @@ The **System Macro Sheet** tab shows the same story on one page: each Sub-CCT as
 
 The dual-fan design first **failed badly** on the board. That was a useful result: it found a real weakness in how designs are placed, before any hardware was built, and led to project tiles (step 4b).
 
-Today's scorecard, in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rails pass. The overall verdict is still FAIL because of small ripple (millivolts on the INA output, microvolts after its filter) and two numbers that are already off before the matrix is involved. One static offset is also open (Finding 2). Here is what each finding means.
+Today's scorecard (2026-12-13, ngspice 47), in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rail averages and start-up times pass. S1 is WARN and S2 is FAIL. S2 fails on four ripple rows: three are small ripple on the thermocouple amplifier (millivolts on the INA output, microvolts after its filter), and one is the 12 V ripple, which reads 30 % high on the board with ngspice 47 (Finding 3). One static offset is also open (Finding 2). Here is what each finding means.
 
 ### Finding 1 (fixed by project tiles): the thermocouple amplifier (INA) read low and oscillated
 
@@ -464,22 +471,25 @@ Before project tiles, the INA's gain resistor `RG = 150 Ω` sat on the matrix:
 
 The `+0.14 %` above is the first reading, taken 6 to 8 ms after power-up. The INA's 2.5 V common-mode reference takes longer than that to charge (its time constant is 7.6 ms). A later study ([ADR-004 §4](ADR-004-24-bay-board-build.md#4-the-dual-fan-ina-reading-on-the-module-builds)) waited for it to settle: the lowest reading is then **3.2 % high (+7 to 8 mV), on every board**. The INA's reference pin is one switch hop (about 65 Ω) away from the lane its buffer regulates, and the amplifier's difference stage pulls a small current through that hop. In the first reading a settling error of the opposite sign happens to cancel it. **Not fixed yet.** The fixes are to sense the reference right at the pin (a Kelvin tap), or to put the reference buffer on the project tile so that pin never crosses the matrix.
 
-### Finding 3 (fixed): the 12 V and analog-rail ripple were simulation artifacts
+### Finding 3 (partly fixed): rail ripple
 
-Earlier runs showed the 12 V ripple doubling on the board and the analog rail `avdd` going from 1 to 14 mV. Both were bugs in how Studio built the board decks (the 12 V output capacitors ended up behind the switches; glitches at the PWM edges), not the board. Now `v12_pp` is 46 mV against 50 mV (−7 %, WARN), and S2's `avdd_pp` passes.
+Earlier runs showed the 12 V ripple doubling on the board and the analog rail `avdd` going from 1 to 14 mV. Both were bugs in how Studio built the board decks (the 12 V output capacitors ended up behind the switches; glitches at the PWM edges), not the board. They are fixed: S2's `avdd_pp` now passes (+1.1 %).
+
+**The 12 V ripple is open again on ngspice 47.** The same S2 board deck gives `v12_pp` −7 % (WARN) on ngspice 42 but **+30 % (FAIL) on ngspice 47**; the isolated run agrees with the whole design (+1 %), so only the board run moves. The new switch-current checks are not the cause (it reads +30 % without them too). It still needs a closer look. Keep in mind that the audit found the buck converter's model skips pulses instead of switching at a fixed frequency (about 7 times the real part's ripple), so every rail ripple number in this design describes the model more than the real converter ([audit](audit/2026-12/README.md), G-7).
 
 ### Still failing, and why
 
 | Row | Reference | Isolated | Board | What it is |
 | :-- | :-- | :-- | :-- | :-- |
-| S1 `avdd_pp` (analog rail ripple) | 1.0 mV | 0.89 mV | 0.83 mV (−17 %) | Already off isolated: the split, not the matrix. S1 only sees the rail through its boundary |
-| S1 `ifan2_peak` (fan 2 inrush) | 635 mA | 707 mA | 708 mA (+12 %) | Already off isolated: how the boundary is replayed |
-| S2 `temp_amp_pp_s1` (INA output ripple) | 1.6 mV | 1.6 mV | 2.3 mV (+45 %) | The matrix: a few millivolts of ripple; the readings themselves pass |
-| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 169 µV, 8 µV | about 1 µV | 84 µV, 0.5 mV | Microvolt ripple. The filter caps on the RC banks return to ground through about 130 Ω of switches; not fixed yet |
+| S2 `v12_pp` (12 V ripple) | 49.9 mV | 50.4 mV | 64.7 mV (+30 %) | Only on the board, only on ngspice 47 (Finding 3) |
+| S2 `temp_amp_pp_s1` (INA output ripple) | 1.6 mV | 1.6 mV | 2.3 mV (+44 %) | The matrix: a few millivolts of ripple from the analog rail; the readings themselves pass |
+| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 13 µV, 11 µV | 84 µV, 85 µV | Microvolt ripple, already off in the isolated run. The filter caps on the RC banks return to ground through about 130 Ω of switches; not fixed yet |
+
+The warnings: S1 `v5_pp` (+4.7 %) and `avdd_pp` (+7.6 %; its isolated run is already 22 % off, so that one is the split, not the matrix), fan-2 duty in segments 2 and 3 (+3 %), and the `pwm2` waveform handed from S2 to S1 (6.6 % RMS error). One switch check also warns: the tach line that AWG2 drives into S2 peaks at 15.9 mA through a `CH446Q`, just over its 15 mA rating (the design limit is 10 mA). Studio's advice is to move that load onto a Power Zone path or a project tile.
 
 ### What passes
 
-The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all PASS. Every temperature reading and ADC code is within 0.7 %, the light sensor passes, and both fans run at the right duty. The recombined design agrees: every temperature, code and duty within 0.7 % (fan-2 duty in segments 2 and 3 within 3 %, WARN), with ripple rows failing as above. In other words: with project tiles, the power, digital and precision analog sides all survive the matrix; what is left is ripple and one static offset.
+The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Every temperature reading and ADC code is within 0.7 %, the light sensor and the I²C levels pass, both fans run at the right duty, and fan 2's inrush now passes in S1 (+0.4 %). The recombined design agrees: every temperature, code and duty within 0.7 %, except fan-2 duty in segments 2 and 3 (within 3.1 %, WARN) and fan 2's current in segment 2 (+8.7 %, WARN). The recombined ripple rows fail like the Δ audit's, and more: `v12_pp` +37 %, `avdd_pp` +15 %, and the INA ripple rows. In other words: with project tiles, the power, digital and precision analog sides all survive the matrix; what is left is ripple and one static offset.
 
 ---
 
@@ -499,7 +509,7 @@ The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all P
 | :-- | :-- |
 | **Bay** | One slot on the board that holds one tile (or half a 2U tile). Named by zone and number: `D0`, `A4`, `P2`. |
 | **Zone** | A group of bays with the same wiring: digital (D), analog (A) or power (P). |
-| **Board profile** | How many bays of each zone the board has. `rev1` = 8 bays (3D + 3A + 2P); `tessera-24` = 24 bays (9D + 9A + 6P). |
+| **Board profile** | How many bays of each zone the board has. `rev1` = 8 bays (3D + 3A + 2P); `tessera-24` = 24 bays (9D + 9A + 6P) on one flat matrix (placeholder); `tessera-24-modular` = the chosen three-module build; `tessera-24-a4` = parked. |
 | **Tile** | A chip on a small snap-in carrier with a pinout file. `1U` = 18 × 18 mm, `2U` = 36 × 18 mm. |
 | **Blank tile** | A part that has no tile yet. It goes to the blank-tile queue for Phase 1. |
 | **Net** | A set of pins that should be connected (one wire on a schematic). |
@@ -534,7 +544,8 @@ The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all P
 | **Δ (delta)** | The difference between a result and the reference, in percent. |
 | **Δ audit** | Scoring results against a reference. The **bench Δ audit** scores the instrument labs; the **Δ audit by Sub-CCT** scores each piece of an imported design. |
 | **Isolated / board** | In the Sub-CCT Δ audit: the piece with perfect wiring, and the piece through the matrix. |
-| **PASS / WARN / FAIL / N/A** | Δ within 2 % / within 10 % / more than 10 % / this piece cannot judge this measurement. |
+| **PASS / WARN / FAIL / N/A** | Δ within 2 % / within 10 % / more than 10 % or no value / this piece cannot judge this measurement. |
+| **Partly simulated** | A result row that reads a part the bench cannot wire (a blank tile, or a source with no free instrument); that part is in the run as its model only. |
 | **Recombine** | Rebuilding the whole design from its Sub-CCTs on their boards, cabled together, and scoring it against the reference. |
 | **Design report** | Markdown summary of import, split, Δ audit and recombine. |
 | **Macro sheet** | The one-page view of Sub-CCT blocks, their cables and verdicts. |
@@ -553,10 +564,12 @@ The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all P
 ## 10. What is not in Studio yet
 
 - **Project tiles are checked at DC only.** The check before power measures loop gain, so a wrong capacitor in a loop (a TIA's `Cf`) is not caught yet. Passive tiles have no load sheet or DMM check yet ([ADR-003](ADR-003-passive-tiles.md) §5).
-- **Open finding:** the dual-fan INA reads 3.2 % high once its reference has settled (section 7, Finding 2), and the RC banks' filter caps return to ground through the switches (microvolt ripple). Neither is fixed yet.
-- **Usability gaps:** Simulate-as-is results are not saved with the project; Cancel has not been tried on Windows yet.
+- **Open findings:** the dual-fan INA reads 3.2 % high once its reference has settled (section 7, Finding 2), the RC banks' filter caps return to ground through the switches (microvolt ripple), and the 12 V ripple on the board reads 30 % high with ngspice 47 but not with ngspice 42 (Finding 3). None is fixed yet.
+- **Usability gaps:** Simulate-as-is results are not saved with the project.
+- **Board numbers are one corner:** the switch resistance is the datasheet's 25 °C maximum (65 Ω for `CH446Q`); typical and hot corners, Monte Carlo and temperature are not modelled yet. Project tiles make feedback loops exact, but low-impedance parts **outside** a loop (an inverting amplifier's input resistor, bypass caps, a 1 k RC) still lose 4 to 85 % through the switches; extending the loop-local rule to them is next ([audit](audit/2026-12/README.md), X-09).
+- **Not ready for hardware yet:** the [December 2026 audit](audit/2026-12/README.md) rated Studio about 2.4 / 5 against industry tools. Its software safety fixes are in, but a hardware fail-safe (watchdog, safe state on USB loss, hardware E-stop) belongs in the Phase 1 firmware before Studio drives a relay. There is no tagged release yet and the installer is unsigned.
 - **Not a schematic editor:** designs are drawn in another tool (any SPICE editor or KiCad) and imported.
 - **Live column:** the Δ audit's **Live** column fills in only once real hardware (Phase 1) is connected through the `HYBRID` or `HARDWARE` backend.
-- **24-bay build not chosen yet:** the default `tessera-24` profile is a placeholder; the two builds still in the running are the `tessera-24-modular` and `tessera-24-a4` profiles ([ADR-004](ADR-004-24-bay-board-build.md)). Their lane numbers are estimates until real hardware is measured.
+- **Default profile is a placeholder:** the 24-bay board is built as three modules on a backplane (`tessera-24-modular`, [ADR-004](ADR-004-24-bay-board-build.md)), but the default `tessera-24` profile is still the flat placeholder until the dual-fan preset is laid out for modules. The lane numbers are estimates until real hardware is measured.
 
 For the reasons behind the design, see [ADR-001](ADR-001-architecture-baseline.md) (hardware baseline), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (the import → Sub-CCT pipeline), [ADR-003](ADR-003-passive-tiles.md) (passive and project tiles), [ADR-004](ADR-004-24-bay-board-build.md) (the 24-bay build) and [ROADMAP.md](ROADMAP.md). For developer details (API routes, environment variables), see [studio/README.md](../studio/README.md).

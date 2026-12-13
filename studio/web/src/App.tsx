@@ -27,7 +27,16 @@ import { PanelBoundary } from './components/shell/ErrorBoundary'
 import { shareStructure } from './lib/shareStructure'
 import { boardTitle } from './lib/benchTitle'
 import { IssueDialog, RefChips } from './components/shell/IssueDialog'
-import { energizeRefusal, issueFromError, withUndo, lockedIssue, type Issue, type IssueAction, type IssueRefs } from './lib/issues'
+import {
+  energizeRefusal,
+  issueFromError,
+  withUndo,
+  lockedIssue,
+  unroutedIssue,
+  type Issue,
+  type IssueAction,
+  type IssueRefs,
+} from './lib/issues'
 import { LockProvider, LockShield, type LockApi } from './lib/lock'
 import { isCircuitLocked } from './lib/safety'
 import { moveNetToHv } from './lib/boardActions'
@@ -65,18 +74,6 @@ function SkipLinks() {
       </a>
     </nav>
   )
-}
-
-function unroutedIssue(what: string, nets: string[]): Issue {
-  return {
-    code: 'UNROUTED_NET',
-    title: 'Routing incomplete',
-    message: `${what}: ${nets.slice(0, 6).join(', ')}${nets.length > 6 ? ', …' : ''}.`,
-    hint: 'The fabric ran out of lanes for these nets. Free a lane (remove or move a tile), or split the design into smaller Sub-CCTs.',
-    refs: { bays: [], pins: [], nets: nets.slice(0, 6) },
-    actions: [{ id: 'route_all', label: 'Route all again' }],
-    blocking: false,
-  }
 }
 
 export default function App() {
@@ -423,7 +420,7 @@ export default function App() {
       setState(res.state)
       setDesign(res.design)
       if (res.routing && !res.routing.success) {
-        const failed = res.routing.failed.map(([net]) => net)
+        const failed = res.routing.failed
         setBanner(withUndo(unroutedIssue(`Placed, but ${failed.length} net(s) did not route`, failed), res.state.history))
       }
     })
@@ -435,7 +432,7 @@ export default function App() {
       setDesign(res.design)
       setActiveView('floorplan')
       if (res.routing && !res.routing.success) {
-        const failed = res.routing.failed.map(([net]) => net)
+        const failed = res.routing.failed
         setBanner(withUndo(unroutedIssue(`S${index} loaded, but ${failed.length} net(s) did not route`, failed), res.state.history))
       }
     })

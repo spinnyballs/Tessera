@@ -10,6 +10,8 @@ from .router import ParsedEndpoint, parse_endpoint
 from .spec import (
     ALL_CANONICAL_RAILS,
     BaySpec,
+    CH446Q_CHIP_I_MAX,
+    CH446Q_DESIGN_LIMIT_A,
     BoardSpec,
     GROUND_RAILS,
     NEGATIVE_RAILS,
@@ -302,6 +304,13 @@ def check_force_sense(
     }
 
 
+def _bank_node(endpoint: str) -> str:
+    """Route endpoint (``A1.P3``, ``AWG1``, ``SCOPE_CH1.IN``) -> the node id the CH446Q bank map uses."""
+    if "." in endpoint and not endpoint.split(".", 1)[1].startswith("P"):
+        return endpoint.split(".", 1)[0]
+    return endpoint
+
+
 def run_erc(board_state: BoardState) -> ERCReport:
     """Run deterministic safety & electrical checks before energizing hardware."""
     errors: List[ERCError] = []
@@ -335,6 +344,8 @@ def run_erc(board_state: BoardState) -> ERCReport:
             warnings.append(ERCError(code, "WARNING", message, bay_id=bay_id, net_name=net_name, hint=hint, fix=fix))
 
     spec = board_state.spec
+    #: CH446Q IC bank -> [(net, endpoint, mA)] for the per-chip total (SIM-02)
+    chip_load: Dict[str, List[Tuple[str, str, float]]] = {}
 
     # ------------------------------------------------------------------
     # 1. Bay-level tile zone checks & ALL bay_rails checks (seated + empty)
@@ -891,18 +902,46 @@ def run_erc(board_state: BoardState) -> ERCReport:
                         if sw not in switches_to_check:
                             switches_to_check.append(sw)
 
+                bound_ma = getattr(net, "current_bound_ma", None)
+                for br in getattr(route, "branches", ()):
+                    if "CH446Q_PASS" in br.switches:
+                        bank = spec.ch446q_port_bank_id(_bank_node(br.endpoint))
+                        if bank:
+                            chip_load.setdefault(bank, []).append((net.name, br.endpoint, eff_current_ma))
                 for sw_name in switches_to_check:
                     sw_model = SWITCH_MODELS.get(sw_name)
                     if sw_model is None:
                         continue
                     sw_i_max_ma = sw_model.i_max * 1000.0
+                    if (bound_ma is not None and bound_ma > sw_i_max_ma + _EPS and eff_current_ma <= sw_i_max_ma + _EPS):
+                        why = getattr(net, "current_bound_why", "") or "the design's own parts"
+                        msg = (f"Net '{net.name}' can carry up to {bound_ma:.0f} mA ({why}) through '{sw_name}', "
+                               f"rated {sw_i_max_ma:.0f} mA.")
+                        if bound_ma > 10.0 * sw_i_max_ma:
+                            add_error("SWITCH_OVERCURRENT_RISK", msg + " This is a power load: put it on a Power Zone "
+                                      "relay path or a project tile, not the signal fabric.", net_name=net.name,
+                                      dedup_key=sw_name)
+                        else:
+                            add_warning("SWITCH_CURRENT_UNVERIFIED", msg + " Run Evaluate to check the simulated "
+                                        "current, or use a larger resistor.", net_name=net.name, dedup_key=sw_name,
+                                        hint="Evaluate the design: the board run reports each switch's peak current.")
+                    # Derating warning on what the net declares (or what its parts can draw), not on the
+                    # KCL sum of tile pin maxima, which is a capability, not a load.
+                    declared_ma = max(net_est_ma, bound_ma or 0.0)
+                    if (sw_name == "CH446Q_PASS" and CH446Q_DESIGN_LIMIT_A * 1000.0 + _EPS < declared_ma
+                            <= sw_i_max_ma + _EPS):
+                        add_warning(
+                            "CROSSPOINT_DERATING",
+                            f"Net '{net.name}' carries up to {declared_ma:.1f}mA through CH446Q: above the "
+                            f"{CH446Q_DESIGN_LIMIT_A * 1000:.0f}mA design limit (absolute maximum {sw_i_max_ma:.0f}mA).",
+                            net_name=net.name, dedup_key=sw_name)
                     if eff_current_ma > sw_i_max_ma + _EPS:
                         if sw_name == "CH446Q_PASS":
                             add_error(
                                 "CROSSPOINT_OVERCURRENT",
                                 (
                                     f"Net '{net.name}' routed through CH446Q carries {eff_current_ma:.1f}mA "
-                                    f"(exceeds {sw_i_max_ma:.0f}mA CH446Q limit). Use Power Zone relay."
+                                    f"(exceeds the {sw_i_max_ma:.0f}mA CH446Q absolute maximum). Use Power Zone relay."
                                 ),
                                 net_name=net.name,
                                 dedup_key=sw_name,
@@ -976,6 +1015,22 @@ def run_erc(board_state: BoardState) -> ERCReport:
                         net_name=net.name,
                         dedup_key="ANALOG_FPGA",
                     )
+
+    # ------------------------------------------------------------------
+    # 2i. CH446Q per-chip total (datasheet: 100 mA for the whole IC)
+    # ------------------------------------------------------------------
+    for bank, loads in sorted(chip_load.items()):
+        total = sum(ma for _n, _e, ma in loads)
+        if total > CH446Q_CHIP_I_MAX * 1000.0 + _EPS:
+            top = sorted(loads, key=lambda t: -t[2])[:4]
+            add_error(
+                "CROSSPOINT_CHIP_OVERCURRENT",
+                f"CH446Q {bank} carries {total:.0f}mA over {len(loads)} switch(es) "
+                f"({', '.join(f'{n} at {e} {ma:.0f}mA' for n, e, ma in top)}): above the "
+                f"{CH446Q_CHIP_I_MAX * 1000:.0f}mA per-chip limit. Spread the nets over other bays or lanes.",
+                net_name=top[0][0],
+                dedup_key=bank,
+            )
 
     # ------------------------------------------------------------------
     # 3. Duplicate physical bus resource allocation across nets

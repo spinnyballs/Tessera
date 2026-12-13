@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { Download, Gauge } from 'lucide-react'
-import type { EvalPort, EvalRow, EvalVerdict, EvaluationInfo, PartitionInfo } from '../types/design'
+import type { EvalPort, EvalRow, EvalVerdict, EvaluationInfo, PartitionInfo, SubCctEvaluation } from '../types/design'
 import { downloadText } from '../lib/project'
 
 interface EvaluationPanelProps {
@@ -78,6 +78,16 @@ function Row({ r }: { r: EvalRow }) {
       <td className={`py-0.5 text-right font-semibold ${TONE[r.verdict]}`}>{r.verdict}</td>
     </tr>
   )
+}
+
+/**
+ * One line for a collapsed card with no FAIL or WARN row to show. It follows the Sub-CCT verdict, so
+ * a run that failed, or one with nothing to compare, never reads as a pass.
+ */
+export function summary(sc: Pick<SubCctEvaluation, 'verdict' | 'rows'>, passPct: number): string {
+  if (sc.verdict === 'PASS') return `Every metric within ${passPct} %.`
+  if (sc.verdict === 'FAIL') return 'No result: see the notes below.'
+  return sc.rows.length ? 'Nothing here could be compared with the whole design.' : 'Nothing to compare.'
 }
 
 /**
@@ -183,9 +193,7 @@ export function EvaluationPanel({ name, partition, evaluation, busy, simBusy, on
                     </tbody>
                   </table>
                 )}
-                {!shown && rows.length === 0 && sc.rows.length > 0 && (
-                  <p className="text-[11.5px] text-panel-400">Every metric within {ev.bands.pass_pct} %.</p>
-                )}
+                {!shown && rows.length === 0 && <p className="text-[11.5px] text-panel-400">{summary(sc, ev.bands.pass_pct)}</p>}
                 {shown && (
                   <ul className="font-mono text-[11px] text-panel-400 space-y-0.5">
                     {sc.ports.map((p) => (

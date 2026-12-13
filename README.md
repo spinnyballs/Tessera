@@ -18,7 +18,7 @@ Instead of wiring an entire 50-chip PCB on a high-parasitic breadboard or relyin
   - **Power Zone (`P0`–`P1`, 6 pins/bay):** `2 oz` copper pours + milliohm relays/MOSFETs (`5 A` capable) + Kelvin shunts to PSU/e-load + 2 bridged `CTRL_FB` pins.
   - **Safety & Instrument Taps:** Dedicated fixed Power & GND pads per bay with per-bay `INA219` + eFuse load switches, SMA/BNC scope & AWG taps (`2` AWG + `4` scope per module), deterministic pre-energize ERC (`39/39` rules verified), and independent `85 °C` thermal auto-cutoff.
 - **24-Bay Target Board (`9D + 9A + 6P`, `tessera-24` profile)**:
-  - Same `3:3:2` zone mix as Rev-1. **Build ([ADR-004](docs/ADR-004-24-bay-board-build.md), #70):** the flat one-matrix fabric is dropped. Two module-style builds are developed in parallel until one is picked: **B**, three Rev-1 modules on a backplane (`tessera-24-modular` profile, backplane #83), and **A′**, one A4 board with the same module-style wiring (`tessera-24-a4` profile, [design note](docs/designs/one-board-24/README.md)).
+  - Same `3:3:2` zone mix as Rev-1. **Build ([ADR-004](docs/ADR-004-24-bay-board-build.md), #70):** **three Rev-1 modules on a backplane** (chosen 2026-12-13; `tessera-24-modular` profile, backplane and connector #83). The flat one-matrix fabric was dropped, and the one-A4-board option (`tessera-24-a4` profile, [design note](docs/designs/one-board-24/README.md)) is parked as the fallback.
   - Both use a **hierarchical fabric**: each module keeps its own Rev-1 crossbar and local buses, joined by **16 global analog lanes** (decided 2026-12-12): `35` `CH446Q` (with the Kelvin-sense and golden-reference self-test ports) and `19` `ADG1414`, against `44` and `36` for a flat 24-bay matrix. Instruments sit on the global lanes.
   - The `tessera-24` profile (Studio default) is still the flat Rev-1 × 3 placeholder; the two ADR-004 profiles are selectable on the floorplan.
   - Taps (`2` AWG + `4` scope per module) will probably limit how a design is partitioned before the bay count does, so taps should grow with bays.
@@ -37,8 +37,8 @@ Pull requests are based directly on `main`, one per stage; PRs are not stacked.
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.10 Done** (0.10: design import → Sub-CCT split → Δ audit → recombine) · **0.11 core done** (passive and project tiles, fabric rules, progress/cancel, undo/redo, error popups, pin labels, desktop app); open: Windows cancel check (#67) |
-| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & Blank Tiles | Ready to start once Studio software is finished. Rev-1 is module 1 of the 24-bay board; build B vs A′ still open (#70); FPGA logic-cell decision #31 due before P1.3 |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.10 Done** (0.10: design import → Sub-CCT split → Δ audit → recombine) · **0.11 core done** (passive and project tiles, fabric rules, progress/cancel, undo/redo, error popups, pin labels, desktop app; Windows cancel and installer checked by hand, #67 closed) · **Studio audit 2026-12** ([report](docs/audit/2026-12/README.md), about 2.4 / 5): first fixes merged (E-STOP latch and lock, false-PASS verdicts, switch ratings, locked deps, lint, Windows CI), Gate 1 items open |
+| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & Blank Tiles | Ready to start once Studio software is finished. Rev-1 is module 1 of the 24-bay board, built as three modules on a backplane (ADR-004, decided 2026-12-13; backplane #83); FPGA logic-cell decision #31 due before P1.3 |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
 

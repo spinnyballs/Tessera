@@ -297,11 +297,14 @@ export interface RecombinationInfo {
 
 export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'N/A'
 
-/** One scorecard row: a kept .meas, or the waveform a Sub-CCT hands on (Δ = RMS error, % of swing). */
+/**
+ * One scorecard row: a kept .meas, the waveform a Sub-CCT hands on (Δ = RMS error, % of swing), a
+ * switch current over its rating, or a run (isolated or board) that did not finish (always FAIL).
+ */
 export interface EvalRow {
   id: string
   label: string
-  kind: 'meas' | 'port'
+  kind: 'meas' | 'port' | 'stress' | 'run'
   unit?: string
   whole: number | null
   isolated: number | null

@@ -38,7 +38,7 @@ from .deck_runner import CancelFlag, DeckRejected, DeckRunError, check_cancel, r
 from .design_ir import _VEC_IN_EXPR, Directive, flat_deck
 from .design_map import DesignMap
 from .partitioner import Partition, SubCct
-from .spec import BoardSpec
+from .spec import CH446Q_CHIP_I_MAX, CH446Q_DESIGN_LIMIT_A, BoardSpec
 from .subcct_deck import build_subcct_deck
 
 __all__ = ["WholeDeck", "build_whole_deck", "fit_load", "evaluate_partition", "PASS_PCT", "WARN_PCT"]
@@ -336,6 +336,10 @@ def _mean(w: Tuple[np.ndarray, np.ndarray]) -> float:
     return float(np.average(w[1], weights=np.gradient(w[0])))
 
 
+#: Scorecard label of each run mode (a run that fails shows as a FAIL row with this label).
+RUN_LABELS = {"ideal": "Isolated run", "matrix": "Board run"}
+
+
 def verdict(delta_pct: Optional[float]) -> str:
     if delta_pct is None or not math.isfinite(delta_pct):
         return "N/A"
@@ -351,6 +355,80 @@ def _pct(got: Optional[float], ref: Optional[float]) -> Optional[float]:
 
 def _worst(vs: Sequence[str]) -> str:
     return max(vs, key=lambda v: _RANK[v]) if vs else "N/A"
+
+
+def _ideal_on_board(dmap: DesignMap, sc: SubCct) -> Tuple[Dict[str, List[str]], Set[str]]:
+    """Nets a board-run part touches without going through the bench (net -> why), and those parts."""
+    pl = sc.placement
+    nets: Dict[str, List[str]] = {}
+    parts: Set[str] = set()
+    if pl is None:
+        return nets, parts
+    for ref, site in pl.sites.items():
+        if site.get("type") != "blank":
+            continue
+        p = dmap.part(ref)
+        if p is None:
+            continue
+        parts.add(ref.lower())
+        for nd in p.nodes:
+            net = dmap.node_net.get(nd)
+            if net is not None and dmap.nets[net].kind not in ("ground", "rail"):
+                nets.setdefault(net, []).append(f"{ref} is simulated with its model, not wired on the bench")
+    for t in pl.taps:
+        if t.get("sim_only") and t.get("role") in ("drive", "dc") and t.get("reason") != "boundary port":
+            nets.setdefault(t["net"], []).append(f"{t['reason']} has no instrument, so it is an ideal source")
+    return nets, parts
+
+
+# ---------------------------------------------------------------------------- switch stress
+
+
+def switch_stress(stress: Sequence[dict], meas: Dict[str, Optional[float]]) -> Tuple[List[dict], Optional[dict]]:
+    """Simulated switch currents of the board run against the switch ratings (audit SIM-03, G-2).
+
+    ERC before a run only knows declared currents; the board run knows the real ones. A switch whose
+    continuous current (RMS over a transient, the value of a DC sweep point) passes its rating FAILs
+    the Sub-CCT, a peak over it or a CH446Q above its design limit WARNs, and so does a CH446Q chip
+    whose switches add up past its per-chip total. Returns (rows for the failures and warnings, the
+    worst switch).
+    """
+    rows: List[dict] = []
+    worst: Optional[dict] = None
+    per_bank: Dict[str, List[Tuple[str, float]]] = {}
+    for e in stress:
+        peak = meas.get(e["meas"])
+        rms = meas.get(e["meas_rms"]) if e.get("meas_rms") else peak
+        if peak is None or rms is None:
+            continue
+        cont, limit = abs(rms), float(e["limit_a"])
+        if e.get("bank"):
+            per_bank.setdefault(e["bank"], []).append((f"{e['net']} at {e['endpoint']}", cont))
+        info = {"net": e["net"], "endpoint": e["endpoint"], "switch": e["switch"], "continuous_a": cont,
+                "peak_a": abs(peak), "limit_a": limit}
+        if worst is None or cont / limit > worst["continuous_a"] / worst["limit_a"]:
+            worst = info
+        v = None
+        if cont > limit:
+            v = "FAIL"
+        elif abs(peak) > limit or (e["switch"] == "CH446Q_PASS" and cont > CH446Q_DESIGN_LIMIT_A):
+            v = "WARN"
+        if v:
+            rows.append({"id": f"switch:{e['endpoint']}:{e['net']}", "label": f"I {e['net']} @ {e['endpoint']}",
+                         "kind": "stress", "unit": "A", "whole": None, "isolated": None, "matrix": cont,
+                         "iso_delta_pct": None, "delta_pct": None, "verdict": v,
+                         "note": f"{e['switch']} carries {cont * 1e3:.1f} mA continuous, {abs(peak) * 1e3:.1f} mA peak "
+                                 f"in the board run; rated {limit * 1e3:.0f} mA"
+                                 + (f" (design limit {CH446Q_DESIGN_LIMIT_A * 1e3:.0f} mA)" if e["switch"] == "CH446Q_PASS" else "")
+                                 + ". Move the load to a Power Zone path or a project tile."})
+    for bank, loads in sorted(per_bank.items()):
+        total = sum(a for _w, a in loads)
+        if total > CH446Q_CHIP_I_MAX:
+            rows.append({"id": f"chip:{bank}", "label": f"I {bank} total", "kind": "stress", "unit": "A", "whole": None,
+                         "isolated": None, "matrix": total, "iso_delta_pct": None, "delta_pct": None, "verdict": "FAIL",
+                         "note": f"CH446Q {bank} carries {total * 1e3:.0f} mA over {len(loads)} switches; the chip "
+                                 f"is rated {CH446Q_CHIP_I_MAX * 1e3:.0f} mA in total."})
+    return rows, worst
 
 
 # ---------------------------------------------------------------------------- evaluation
@@ -389,16 +467,18 @@ def evaluate_partition(
     say("whole design")
     try:
         wres = run_deck("whole.cir", {"whole.cir": whole.text}, capture=whole.captures(), signals=whole.captures()[:1] or None,
-                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel)
+                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel, internal=True)
     except (DeckRejected, DeckRunError) as e:
         raise DeckRunError(f"The whole design did not run with boundary ammeters: {e}") from e
     caps: Dict[str, dict] = wres.get("captures", {})  # type: ignore[assignment]
     wmeas: Dict[str, Optional[float]] = dict(wres["measurements"])  # type: ignore[arg-type]
+    wfail: Dict[str, str] = dict(wres.get("meas_errors", {}))  # type: ignore[arg-type]
 
     report: dict = {
         "format": "tessera.evaluation", "version": 1, "profile": part.profile,
         "bands": {"pass_pct": PASS_PCT, "warn_pct": WARN_PCT},
-        "whole": {"elapsed_s": wres["elapsed_s"], "measurements": wmeas, "ngspice": wres.get("ngspice_version")},
+        "whole": {"elapsed_s": wres["elapsed_s"], "measurements": wmeas, "ngspice": wres.get("ngspice_version"),
+                  "meas_errors": wfail},
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "subccts": [],
     }
@@ -413,7 +493,7 @@ def evaluate_partition(
         if wanted is not None and sc.index not in wanted:
             continue
         report["subccts"].append(_evaluate_one(dmap, spec, sc, whole, caps, wmeas, analyses, modes, timeout_s, say,
-                                               reads, shared, rails, cancel))
+                                               reads, shared, rails, cancel, wfail))
     report["verdict"] = _worst([s["verdict"] for s in report["subccts"]])
     if progress is not None:
         progress("done", total, total)
@@ -447,7 +527,8 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                   wmeas: Dict[str, Optional[float]], analyses: Optional[Sequence[str]], modes: Sequence[str],
                   timeout_s: Optional[float], say: Callable[[str], None],
                   reads: Optional[Dict[str, Tuple[Set[str], Set[str]]]] = None, shared: Set[str] = frozenset(),
-                  rails: Optional[Dict[str, List[int]]] = None, cancel: Optional[CancelFlag] = None) -> dict:
+                  rails: Optional[Dict[str, List[int]]] = None, cancel: Optional[CancelFlag] = None,
+                  wfail: Optional[Dict[str, str]] = None) -> dict:
     out: dict = {"index": sc.index, "name": sc.name, "rows": [], "ports": [], "notes": [], "runs": {}}
     if not sc.fits:
         out["verdict"] = "N/A"
@@ -503,6 +584,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                                      rails=rail_src)
         except ValueError as e:
             out["notes"].append(f"{mode}: {e}")
+            out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}
             continue
         probes = {}
         for p in sc.ports:
@@ -511,15 +593,23 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         try:
             res = run_deck(f"{sc.name}_{mode}.cir", {f"{sc.name}_{mode}.cir": deck.text},
                            capture=list(probes.values()), signals=list(probes.values())[:1] or None, timeout_s=timeout_s,
-                           cancel=cancel)
+                           cancel=cancel, internal=True)
         except (DeckRejected, DeckRunError) as e:
             out["notes"].append(f"{mode} run failed: {str(e).splitlines()[0]}")
             out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}
             continue
-        results[mode] = {"meas": res["measurements"], "caps": res.get("captures", {}), "probes": probes, "deck": deck}
+        results[mode] = {"meas": res["measurements"], "caps": res.get("captures", {}), "probes": probes, "deck": deck,
+                         "errors": res.get("meas_errors", {})}
         out["runs"][mode] = {"ok": True, "elapsed_s": res["elapsed_s"], "meas_kept": list(deck.meas),
                              "dropped": list(deck.dropped)}
 
+    # Parts and sources the bench does not wire (blank tiles, sources with no instrument) are in
+    # the board run as ideal models: say so on every row that reads them (audit G-1, G-3).
+    ideal_nets, ideal_parts = _ideal_on_board(dmap, sc)
+    for link in (sc.placement.sim_links if sc.placement else []):
+        msg = f"{link.get('ref') or link.get('net')}: {link['reason']}"
+        if msg not in out["notes"]:
+            out["notes"].append(msg)
     iso, mat = results.get("ideal"), results.get("matrix")
     driven = {p["net"] for p in sc.ports if p["direction"] == "drive"} | set(rail_src)
     kept = list(dict.fromkeys((iso or mat or {"deck": None})["deck"].meas if (iso or mat) else []))  # type: ignore[union-attr]
@@ -531,14 +621,31 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         v = verdict(d_mat if mat else d_iso)
         note = None
         nets, elems = (reads or {}).get(name, (set(), set()))
+        # N/A only when the row cannot be judged by design; a value nobody got is a FAIL (SIM-04, RT-07).
         if w is None:
-            v, note = "N/A", "failed in the whole design"
+            v = "FAIL"
+            note = "failed in the whole design" + (f" ({wfail[name]})" if wfail and name in wfail else "") + \
+                ", so it cannot be checked: fix the .meas line"
         elif elems & shared:
             v, note = "N/A", "reads a source or supply shared with other Sub-CCTs: a whole-design quantity"
         elif nets and nets <= driven:
             v, note = "N/A", "reads only inputs replayed into this Sub-CCT"
+        elif "matrix" in modes and mat is None:
+            v, note = "FAIL", "the board run did not finish, so there is no board value"
+        elif mat is not None and vm is None:
+            v = "FAIL"
+            note = "ran in the whole design, no value on the board" + \
+                (f" ({mat['errors'][name]})" if name in mat.get("errors", {}) else "")
+        elif not mat and iso is not None and vi is None:
+            v = "FAIL"
+            note = "ran in the whole design, no value in the isolated run" + \
+                (f" ({iso['errors'][name]})" if name in iso.get("errors", {}) else "")
         row = {"id": f"meas:{name}", "label": name, "kind": "meas", "whole": w, "isolated": vi,
                "matrix": vm, "iso_delta_pct": d_iso, "delta_pct": d_mat, "verdict": v}
+        partly = sorted({who for n in nets for who in ideal_nets.get(n, [])} | {e for e in elems if e in ideal_parts})
+        if partly and v != "N/A":
+            extra = "partly simulated: " + "; ".join(partly[:3]) + (" …" if len(partly) > 3 else "")
+            note = f"{note}; {extra}" if note else extra
         if note:
             row["note"] = note
         out["rows"].append(row)
@@ -559,7 +666,24 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 row[key], row[dkey] = mean, err
         row["verdict"] = verdict(row["delta_pct"] if mat else row["iso_delta_pct"])
         row["note"] = "mean shown; Δ is the RMS error of the waveform, % of its swing (or of its level when larger)"
+        if "matrix" in modes and mat is None:  # no board value: the isolated Δ alone must not pass it
+            row["verdict"] = "FAIL"
+            row["note"] = "the board run did not finish, so there is no board waveform"
         out["rows"].append(row)
+    # A run that was asked for and did not finish is a FAIL row of its own, so the scorecard never
+    # reads as a pass (or as "every metric within" the band) when nothing was measured.
+    for mode in modes:
+        if mode in results:
+            continue
+        err = str(out["runs"].get(mode, {}).get("error") or "it did not run").strip().splitlines()[0]
+        out["rows"].append({"id": f"run:{mode}", "label": RUN_LABELS.get(mode, f"{mode} run"), "kind": "run",
+                            "whole": None, "isolated": None, "matrix": None, "iso_delta_pct": None, "delta_pct": None,
+                            "verdict": "FAIL", "note": f"The {RUN_LABELS.get(mode, mode).lower()} failed: {err[:400]}"})
+    if mat is not None and getattr(mat["deck"], "stress", None):
+        srows, worst = switch_stress(mat["deck"].stress, mat["meas"])
+        out["rows"].extend(srows)
+        if worst:
+            out["switch_current"] = worst
     if not out["rows"]:
         out["notes"].append("Nothing to compare: no .meas of the design reads only this Sub-CCT and it hands on no waveform.")
     out["verdict"] = _worst([r["verdict"] for r in out["rows"]]) if results else "FAIL"

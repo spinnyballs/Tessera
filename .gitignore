@@ -60,3 +60,4 @@ conversation_log.md
 
 # Local toolchains (ngspice, iverilog) installed per-checkout
 /tools/
+tessera-studio-windows.zip

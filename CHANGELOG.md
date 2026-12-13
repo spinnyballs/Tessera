@@ -15,6 +15,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
+  host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
   The Python twin, the Studio API (`/openapi.json`), the web UI and the desktop app all report
   `0.11.0`; before this they said `0.1.0`, `0.7.0`, `0.6.0` and `0.11.0`.
@@ -28,10 +30,45 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   changelog.
 
 ### Changed
+- User guide: all 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
+  fixes (E-STOP latch, switch ratings, FAIL instead of N/A, partly simulated rows), keyboard tile
+  placement, plot units, the launcher's Ctrl+C and the chosen 24-bay build. Section 7 re-run after
+  the S2 Δ audit fix: S2 fails on three INA ripple rows and `v12_pp` (+30 % on ngspice 47, −7 % on
+  ngspice 42). README and roadmap status synced.
+- ADR-004 is accepted: the 24-bay board is three Rev-1 modules on a backplane
+  (`tessera-24-modular`). The one-A4-board option (`tessera-24-a4`) is parked as the fallback;
+  its design note, script and profile stay. Studio's profile list now marks the flat
+  `tessera-24` as a placeholder, the modular build as chosen and the A4 build as parked.
 - GitHub Actions are pinned to commit SHAs, workflows default to a read-only token, runner
   images and the Rust toolchain are pinned, and the desktop build of a `main` commit is no
   longer cancelled by the next merge.
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
+
+### Fixed
+- Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
+  axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
+  Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).
+- Ctrl+C in the launcher no longer hangs on "Waiting for connections to close" while a browser
+  tab is open (Windows). The daemon closes open connections after 3 s, the launcher polls instead of
+  blocking, and a second Ctrl+C forces it to stop. The desktop daemon uses the same 3 s limit.
+- Δ audit marks on the shared timeline no longer draw on top of each other: marks that would
+  overlap become one label with a count (`▲ Δ audit ×3`), and labels stay inside the timeline.
+- Simulation false-PASS holes from the 2026-12 audit (`docs/audit/2026-12/sim-fixes.md`): a `.meas`
+  with no value on the board or in the whole design now FAILs with ngspice's reason; decks that
+  measure in both `.ac` and `.tran` get every measurement; `4k7`-style values mean 4.7 k in the
+  import, build sheet and simulation; recombine keeps `i(L1)` measurements; a source the board has
+  no AWG for, and blank parts, are reported as partly simulated.
+- CH446Q switch rating is the datasheet 15 mA (was 25 mA), with a 10 mA design warning and a 100 mA
+  per-chip check; ERC refuses low-ohm power loads on signal switches, and board runs report and
+  fail on simulated switch overcurrent.
+- The "routing incomplete" banner names a missing HV tap instead of blaming lane exhaustion.
+- Δ audit by Sub-CCT runs large Sub-CCTs again (the dual-fan S2 did not). Board decks measure
+  switch currents through B-source probe nodes instead of `par()`, which ngspice stops at after
+  100 calls per deck; Sub-CCT, whole-design and recombined decks that Tessera writes are no longer
+  held to the 2 MB upload limit; an uploaded deck with more than 100 `par()` calls is refused with
+  a hint instead of crashing ngspice. A Sub-CCT run that does not finish is now a FAIL row
+  ("Board run" / "Isolated run"), and the card no longer says "Every metric within 2 %" unless the
+  Sub-CCT passed.
 
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 

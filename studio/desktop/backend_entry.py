@@ -114,7 +114,8 @@ def main(argv: list[str] | None = None) -> int:
 
     app = create_app()
     print(f"[tessera] Studio daemon on http://{HOST}:{args.port}", flush=True)
-    uvicorn.run(app, host=HOST, port=args.port, log_level="info", access_log=False)
+    uvicorn.run(app, host=HOST, port=args.port, log_level="info", access_log=False,
+                timeout_graceful_shutdown=3)
     return 0
 
 
