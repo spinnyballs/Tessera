@@ -69,6 +69,10 @@ Setup: `tessera-studio.bat`, Load preset → `dual_fan_demo`, Route, Energize (s
 | 1.3 | Same with a floating window (e.g. Δ Audit) focused | Latches | ☐ | ☐ | ☐ |
 | 1.4 | Click the **E-STOP** button with the mouse | Latches every time (baseline) | ☐ | ☐ | ☐ |
 
+**Result 2026-12-13 (Roshan, uwu-lap): all of 1.1-1.4 passed as expected in Chrome, Edge and the desktop
+app.** Shift+Esc reaches Studio and latches E-STOP; Task Manager does not open. UX-01 / X-03 is not a
+problem on Windows.
+
 If 1.1 opens Task Manager instead, the hotkey doesn't work there: tell a thread which browsers failed so it
 can move E-STOP to an unreserved key (issue I-2 in the report).
 
