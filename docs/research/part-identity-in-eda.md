@@ -1,8 +1,8 @@
 # How EDA tools keep track of parts, and what Tessera's tile catalog should copy
 
 Status: research note, 2026-12-14. No code changes. This note comes before the tile matcher fix for the
-bare-RP2040 bug (KEY_N_DOCK trial, gap 4). It ends with a proposed `TileDef` / `TilePinMap` schema and
-a matching order (section 5).
+bare-RP2040 bug (KEY_N_DOCK trial, gap 4). It ends with a proposed `TileDef` / `TilePinMap` schema, a
+matching order (section 5) and a staged import flow (section 6).
 
 ## 0. Summary
 
@@ -32,6 +32,10 @@ a matching order (section 5).
   `absorbed` list for module tiles. Replace substring matching with token matching that gives a
   ranked result (`EXACT` > `EQUIVALENT` > `CORE_SUBSTITUTE` > none). Only `EXACT` and `EQUIVALENT`
   place a tile without asking the user.
+- **Import flow (Roshan, 2026-12-14):** importing only reads the netlist. The user checks it and
+  confirms it. Then tile making runs: every part is matched to the tile library, and a part with no
+  tile gets a warning and is skipped. Studio-ising (split, place, route, evaluate) is a separate,
+  later step. Section 6 maps this onto today's wizard and API.
 
 ## 1. The case that started this
 
@@ -298,14 +302,14 @@ class TileMatch:
    the tile's fitted part. **EQUIVALENT**: the MPN or value token is in `mpns`, *and* the design form
    is the tile form or unknown. Both place the tile automatically.
 3. **CORE_SUBSTITUTE**: the design part is (or looks like) a chip whose MPN equals a module tile's
-   `core_chip`. This never places automatically. The part stays BLANK with the reason "bare RP2040
+   `core_chip`. This never places automatically. The part is skipped (section 6) with the reason "bare RP2040
    (56 pins); XIAO RP2040 module tile can substitute", and the wizard offers the swap. If the user
    accepts, pins map by `core_pin`, pins in `absorbed` are reported as "handled by the module", and
    anything left over stays virtual.
 4. **Form gate**: a match with design form `chip` and tile form `module` (or the reverse) can never
    be EXACT or EQUIVALENT. The same goes for a design pin count that differs from every package in
    the tile's `pad_maps` when the form is `chip`.
-5. Nothing found → BLANK, as today.
+5. Nothing found → `SKIPPED` with a warning (section 6). A user override can still reserve a blank tile.
 
 ### 5.4 Pin mapping order (`map_pins`)
 
@@ -330,18 +334,59 @@ class TileMatch:
 | INDUCTOR_10UH, SHUNT_100MOHM | discrete | (part to pick) | — | still matched by value (`primitive`) |
 | PT_Q4 / S4 / G4, PASSIVE_RC_PAIR | socket | — | — | no part matching |
 
-### 5.6 Order of work (when Roshan says go)
+## 6. Import flow: read, confirm, make tiles, then Studio-ise
 
-1. Read more in `design_ir`: keep `libsource`, description, all fields and per-pin types on `Element`
-   (with a saved-design migration that adds empty defaults).
-2. Schema: `PartRef`, the new `TileDef` fields, and `mpns` / `pad_maps` / `core_pin` / `absorbed`,
-   filled in for the catalog. Add the manufacturer table.
-3. The new `match_tile` → `TileMatch`, with the form gate and CORE_SUBSTITUTE kept BLANK. Fix the
-   pin-name suffix stripping and the pool exclusions. Regression test: the KEY_N_DOCK U101 netlist
-   fragment must come out BLANK with the substitute hint, and IOVDD must never take a signal pin.
-4. Wizard: show the match level and evidence, plus an "accept substitute" action.
+Roshan's proposal (2026-12-14) splits today's one-shot import into explicit stages. EDA tools work
+the same way: the netlist is the source of truth, and the part-to-library binding is its own
+reviewed step. Examples are CIS's Part Manager check and KiCad's "Update symbols from library".
 
-Things not to do: don't build a full parts database or call Octopart/LCSC from Studio. The catalog
+### Today
+
+`POST /api/design/import` parses the file *and* runs `map_design` in one call. The wizard opens
+straight onto the classified table (TILE / PASSIVE / BLANK …), with **Simulate as-is**, **Place on
+board** and **Open Design view**. Parts without a tile become `BLANK`. `partitioner.PLACEABLE` and
+the placer give each one a bay, which is how KEY_N_DOCK ended up with 65 blank tiles eating the board.
+
+### Proposed stages
+
+| Stage | What it does | API | Wizard / Design view |
+|---|---|---|---|
+| 1. Read | Parse only: parts with value, footprint, MPN / manufacturer / SKU fields, pin names, numbers and types, nets, and parse issues (missing includes, unconnected pins, duplicate refs). **No tile matching, no classes.** | `POST /api/design/import` returns the IR view only; `design.stage = "read"` | Netlist review: a parts table (ref, value, footprint, MPN, pin count), a nets table, issues. **Simulate as-is** stays here, since it is part of checking the netlist. |
+| 2. Confirm | The user says the netlist is correct. | new `POST /api/design/confirm` (undoable, `design` domain); `stage = "confirmed"` | "Netlist is correct" button. Re-importing goes back to stage 1. |
+| 3. Make tiles | Ranked matcher (section 5.3) and pin assignment (5.4) per part. Passives, instruments, absorbed and sim-only parts are classed as today. **A part with no tile gets a warning and is skipped** (new class `SKIPPED`), with its reason and any CORE_SUBSTITUTE hint. | new `POST /api/design/tiles` (runs `map_design`; undoable); `stage = "tiled"`. `POST /api/design/settings` overrides still work here, plus "accept substitute" and "reserve a blank tile" per part. | Tile-making report: matched (level + evidence), skipped (warning list), substitutes to accept. |
+| 4. Studio-ise | Split into Sub-CCTs, place, route, evaluate, recombine: the existing pipeline. | existing `partition` / `place` / `evaluate` / `recombine`; each refuses with a structured error (`code: design_not_tiled`) until stage 3 has run | **Place on board** and the Design view unlock after stage 3. |
+
+### What changes
+
+- **`BLANK` stops being the default.** A part with no tile becomes `SKIPPED`: it gets no bay and
+  appears in the import report as a warning. "Reserve a blank tile" becomes a per-part override for
+  someone who means to build a custom tile. That fixes KEY_N_DOCK gap 6 (connectors and headers
+  eating bays) as a side effect.
+- **Skipped parts still exist in simulation.** The whole-design deck keeps them, so Simulate as-is
+  and the recombine reference are unchanged. On the board they are missing, so a Sub-CCT that
+  touches a skipped part shows it as "not on the board" (as blank tiles are reported today), and its
+  Δ audit rows carry that flag rather than a silent FAIL.
+- The wizard becomes three panes (Read → Make tiles → Studio-ise) instead of one, and the Design view
+  shows which stage the design is at.
+- Saved workspaces from before this change load as `stage = "tiled"`, so nothing is lost. The
+  frontend fixtures and the user guide's import section need regenerating.
+- SPICE decks follow the same stages. Their stage 1 is the deck view and Simulate as-is, exactly as
+  today.
+
+### Build order (when Roshan says go)
+
+1. `design_ir` keeps fields, description, `libsource` and pin types (stage 1 needs them to show).
+2. Schema and catalog data (5.1, 5.2), plus the XIAO SDA/SCL alias fix.
+3. Ranked matcher, form gate and pin-assignment fixes (5.3, 5.4), with the KEY_N_DOCK U101 regression test.
+4. Staged import: `stage` on the workspace, the `confirm` and `tiles` endpoints, the `SKIPPED` class,
+   Studio-ise refusals, the wizard panes, fixtures and the user guide.
+
+Steps 1-3 are backend only and can be one PR. Step 4 touches the daemon, the web UI and the docs,
+and is a second PR based on `main` after the first merges.
+
+### Not in scope
+
+Don't build a full parts database or call Octopart/LCSC from Studio. The catalog
 has 18 tiles, and the identifiers only need to be *read* from designs and *compared*. Don't treat
 KiCad pin types as reliable on their own.
 

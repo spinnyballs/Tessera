@@ -17,8 +17,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ### Added
 - Research note `docs/research/part-identity-in-eda.md`: how KiCad, Altium, Eagle/Fusion, OrCAD CIS,
   Horizon, Octopart/Nexar, SnapEDA/Ultra Librarian, LCSC/JLCPCB and InvenTree store part identity,
-  packages and pin maps, with a proposed `TileDef`/`TilePinMap` schema and tile matching order
-  (follow-up to the bare-RP2040 mismatch found in the KEY_N_DOCK trial). Docs only.
+  packages and pin maps, with a proposed `TileDef`/`TilePinMap` schema, tile matching order
+  and a staged import flow (read, confirm, make tiles, Studio-ise). Follow-up to the bare-RP2040
+  mismatch found in the KEY_N_DOCK trial. Docs only.
 - Ripple reproducers, seven more golden circuits (PWM filter ripple, chopped load, ESR-dominated buck,
   boost, op-amp slew, Schmitt trigger) and a stress-test layer for the twin: solver-option and
   ngspice-version sweeps, generated large designs, chains of Sub-CCTs, 38 malformed decks, cancel and
