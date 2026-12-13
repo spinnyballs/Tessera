@@ -285,14 +285,14 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         check_cancel(cancel)
         say("whole design", 0, total)
         text = dmap.design.to_spice() if analyses is None else _with_analyses(dmap, analyses)
-        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s, cancel=cancel)
+        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s, cancel=cancel, internal=True)
         whole, whole_s = dict(wres["measurements"]), wres["elapsed_s"]  # type: ignore[arg-type]
         wfail = dict(wres.get("meas_errors", {}))  # type: ignore[arg-type]
     solver_note = None
     check_cancel(cancel)
     say("recombined design", total - 1, total)
     try:
-        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s, cancel=cancel)
+        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s, cancel=cancel, internal=True)
     except DeckRunError as e:
         if "breakpoint in the past" not in str(e):
             raise DeckRunError(f"The recombined design did not run: {e}") from e
@@ -302,7 +302,7 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         text = rec.text.replace("\n.end\n", "\n.options trtol=1\n.end\n")
         try:
             say("recombined design (retry, trtol=1)", total - 1, total)
-            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s, cancel=cancel)
+            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s, cancel=cancel, internal=True)
         except (DeckRejected, DeckRunError) as e2:
             raise DeckRunError(f"The recombined design did not run: {e2}") from e2
         solver_note = "ngspice stopped with 'breakpoint in the past'; ran again with .options trtol=1"

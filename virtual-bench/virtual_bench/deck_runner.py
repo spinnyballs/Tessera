@@ -50,6 +50,10 @@ DEFAULT_MAX_MEMORY_MB = _env_float("TESSERA_SPICE_MAX_MEMORY_MB", 2048.0)
 MAX_FILES = 16
 MAX_FILE_BYTES = 2 * 1024 * 1024
 MAX_BUNDLE_BYTES = 8 * 1024 * 1024
+# ngspice turns each par('...') in .meas/.save/.print/.plot/.four lines into a B-source node pa_NN
+# and stops the run at the 101st ("ERROR: More than 99 function calls to par()"; checked in ngspice
+# 42 and 47: 100 run, 101 do not).
+MAX_PAR_CALLS = 100
 DEFAULT_MAX_POINTS = 2000
 MAX_POINTS = 20000
 MAX_SIGNALS = 64
@@ -155,8 +159,14 @@ _FORBIDDEN_CMDS = ("shell", "system", "exec", "!")
 _FILE_PARAM = re.compile(r"\b(?:input_)?file\s*=\s*[\"']?([^\"'\s)]+)", re.I)
 
 
-def validate_bundle(main_name: str, files: Dict[str, str]) -> None:
-    """Apply the sandbox rules to the deck and every uploaded include file."""
+def validate_bundle(main_name: str, files: Dict[str, str], *, internal: bool = False) -> None:
+    """Apply the sandbox rules to the deck and every uploaded include file.
+
+    ``internal``: the deck was written by Tessera itself (a Sub-CCT, whole-design or recombined deck
+    built from an upload that already passed these checks). The upload size caps are for what a user
+    sends; Tessera's own decks embed replayed waveforms and the back-annotated board, so they can be
+    larger, and ngspice's time and memory limits bound them instead. Every other rule still applies.
+    """
     if main_name not in files:
         raise DeckRejected(f"Main deck '{main_name}' is not in the upload.")
     if len(files) > MAX_FILES:
@@ -175,12 +185,12 @@ def validate_bundle(main_name: str, files: Dict[str, str]) -> None:
                 "no '..' or dot files)."
             )
         size = len(text.encode("utf-8"))
-        if size > MAX_FILE_BYTES:
+        if size > MAX_FILE_BYTES and not internal:
             raise DeckRejected(f"'{name}' is {size / 1e6:.1f} MB; the limit is {MAX_FILE_BYTES / 1e6:.0f} MB per file.")
         total += size
         if "\x00" in text:
             raise DeckRejected(f"'{name}' is not a text file.")
-    if total > MAX_BUNDLE_BYTES:
+    if total > MAX_BUNDLE_BYTES and not internal:
         raise DeckRejected(f"Upload is {total / 1e6:.1f} MB; the limit is {MAX_BUNDLE_BYTES / 1e6:.0f} MB.")
 
     bundle = set(files)
@@ -271,7 +281,7 @@ def analyse_deck(main_name: str, files: Dict[str, str]) -> DeckInfo:
                 continue
             if name != main_name or depth:
                 continue
-            if head.startswith(".") and "par(" in ln.text.lower():
+            if head.startswith((".meas", ".save", ".probe", ".four", ".print", ".plot")) and "par(" in ln.text.lower():
                 info.par_count += ln.text.lower().count("par(")
             if head in (".op", ".dc", ".ac", ".tran", ".noise", ".tf", ".disto", ".pz", ".sens"):
                 info.analyses.append(head[1:])
@@ -856,6 +866,7 @@ def run_deck(
     capture: Sequence[str] = (),
     capture_tol: float = 1e-3,
     cancel: Optional[CancelFlag] = None,
+    internal: bool = False,
 ) -> Dict[str, object]:
     """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError.
 
@@ -863,12 +874,18 @@ def run_deck(
     name -> ``{"t", "y", "points_total"}`` for a transient, ``{"value"}`` for an operating point).
     ``capture_tol`` is the PWL error allowed, relative to each vector's peak-to-peak swing.
     ``cancel``: when it is set, ngspice is killed within about half a second and DeckCancelled is raised.
+    ``internal``: a deck Tessera wrote itself; see ``validate_bundle``.
     """
     check_cancel(cancel)
-    validate_bundle(main_name, files)
+    validate_bundle(main_name, files, internal=internal)
     info = analyse_deck(main_name, files)
     if not info.analyses:
         raise DeckRejected("The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.")
+    if info.par_count > MAX_PAR_CALLS:
+        raise DeckRejected(
+            f"The deck uses par('...') {info.par_count} times; ngspice stops past {MAX_PAR_CALLS} "
+            "(\"More than 99 function calls to par()\"). Put each expression in a B-source node "
+            "(Bx nx 0 V=<expr>) and measure v(nx) instead.")
     check_definitions(main_name, files, info)
     files, rkm_notes = normalize_bundle_values(main_name, files)
     passes = analysis_passes(files[main_name], info.analyses)

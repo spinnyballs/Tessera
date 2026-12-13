@@ -336,6 +336,10 @@ def _mean(w: Tuple[np.ndarray, np.ndarray]) -> float:
     return float(np.average(w[1], weights=np.gradient(w[0])))
 
 
+#: Scorecard label of each run mode (a run that fails shows as a FAIL row with this label).
+RUN_LABELS = {"ideal": "Isolated run", "matrix": "Board run"}
+
+
 def verdict(delta_pct: Optional[float]) -> str:
     if delta_pct is None or not math.isfinite(delta_pct):
         return "N/A"
@@ -463,7 +467,7 @@ def evaluate_partition(
     say("whole design")
     try:
         wres = run_deck("whole.cir", {"whole.cir": whole.text}, capture=whole.captures(), signals=whole.captures()[:1] or None,
-                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel)
+                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel, internal=True)
     except (DeckRejected, DeckRunError) as e:
         raise DeckRunError(f"The whole design did not run with boundary ammeters: {e}") from e
     caps: Dict[str, dict] = wres.get("captures", {})  # type: ignore[assignment]
@@ -580,6 +584,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                                      rails=rail_src)
         except ValueError as e:
             out["notes"].append(f"{mode}: {e}")
+            out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}
             continue
         probes = {}
         for p in sc.ports:
@@ -588,7 +593,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         try:
             res = run_deck(f"{sc.name}_{mode}.cir", {f"{sc.name}_{mode}.cir": deck.text},
                            capture=list(probes.values()), signals=list(probes.values())[:1] or None, timeout_s=timeout_s,
-                           cancel=cancel)
+                           cancel=cancel, internal=True)
         except (DeckRejected, DeckRunError) as e:
             out["notes"].append(f"{mode} run failed: {str(e).splitlines()[0]}")
             out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}
@@ -661,7 +666,19 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 row[key], row[dkey] = mean, err
         row["verdict"] = verdict(row["delta_pct"] if mat else row["iso_delta_pct"])
         row["note"] = "mean shown; Δ is the RMS error of the waveform, % of its swing (or of its level when larger)"
+        if "matrix" in modes and mat is None:  # no board value: the isolated Δ alone must not pass it
+            row["verdict"] = "FAIL"
+            row["note"] = "the board run did not finish, so there is no board waveform"
         out["rows"].append(row)
+    # A run that was asked for and did not finish is a FAIL row of its own, so the scorecard never
+    # reads as a pass (or as "every metric within" the band) when nothing was measured.
+    for mode in modes:
+        if mode in results:
+            continue
+        err = str(out["runs"].get(mode, {}).get("error") or "it did not run").strip().splitlines()[0]
+        out["rows"].append({"id": f"run:{mode}", "label": RUN_LABELS.get(mode, f"{mode} run"), "kind": "run",
+                            "whole": None, "isolated": None, "matrix": None, "iso_delta_pct": None, "delta_pct": None,
+                            "verdict": "FAIL", "note": f"The {RUN_LABELS.get(mode, mode).lower()} failed: {err[:400]}"})
     if mat is not None and getattr(mat["deck"], "stress", None):
         srows, worst = switch_stress(mat["deck"].stress, mat["meas"])
         out["rows"].extend(srows)
