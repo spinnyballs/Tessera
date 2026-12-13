@@ -81,6 +81,10 @@ can move E-STOP to an unreserved key (issue I-2 in the report).
 The only open item on #67. Use the launcher with an artificial delay so the run is long enough to cancel:
 `tessera-studio.bat --slow-sim 10`.
 
+Cancel only appears in the **bottom bar** while one of three long jobs runs: Import → **Simulate as-is**,
+Design tab → Δ audit by Sub-CCT → **Evaluate**, or **Recombine**. Instrument Run buttons and Route have none.
+If Studio was already running, the launcher ignores `--slow-sim` (max 60 s); restart it.
+
 - [ ] 2.1 Import `docs/designs/dual-fan-demo/dual_fan_demo.cir`, split, then **Evaluate**. Expected: progress
       bar advances per Sub-CCT / deck, the event log says slow-sim is on.
 - [ ] 2.2 Press **Cancel** mid-run. Expected: stops within a few seconds, says "cancelled", and the project
@@ -93,6 +97,8 @@ The only open item on #67. Use the launcher with an artificial delay so the run 
       and no `ngspice_con.exe` stays behind.
 
 If all pass, #67 can be closed.
+
+**Result 2026-12-13 (Roshan, uwu-lap):** Cancel works on Windows with `--slow-sim`.
 
 ## 3. Windows desktop installer (PR 78)
 
