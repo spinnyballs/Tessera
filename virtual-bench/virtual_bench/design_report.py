@@ -67,7 +67,8 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
         for sc in part.subccts:
             bays = " ".join(f"{sc.bays.get(z, 0)}/{part.budget.get(z, 0)}{z[0]}" for z in ("DIGITAL", "ANALOG", "POWER"))
             ports = ", ".join(f"{'←' if p['direction'] == 'drive' else '→' if p['direction'] == 'observe' else '↔'}"
-                              f"{p['net']} ({p.get('tap') or 'SIM-ONLY'})" for p in sc.ports)
+                              f"{p['net']} ({'coupling, sim-only replay' if p['kind'] == 'coupling' else p.get('tap') or 'SIM-ONLY'})"
+                              for p in sc.ports)
             rows.append([sc.name, str(len(sc.refs)), bays, "yes" if sc.fits else "no", ports or "—"])
         md += _table(["Sub-CCT", "Parts", "Bays", "Fits", "Ports (tap)"], rows)
         issues = [i for i in part.issues if i.severity != "info"]

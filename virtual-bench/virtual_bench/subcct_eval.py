@@ -559,7 +559,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 if lines:
                     loads[net] = lines
                 info["load"] = desc
-        if info["sim_only"]:
+        if info["sim_only"] and p["kind"] != "coupling":  # a coupling port is a simulation-only replay by design
             out["notes"].append(f"{net}: SIM-ONLY port (no free instrument), so the bench cannot replay it.")
         if p["direction"] == "bidir":
             out["notes"].append(f"{net}: bus across the cut is not replayed; it floats in this Sub-CCT.")
