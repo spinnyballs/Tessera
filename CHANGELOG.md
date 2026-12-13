@@ -62,6 +62,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   per-chip check; ERC refuses low-ohm power loads on signal switches, and board runs report and
   fail on simulated switch overcurrent.
 - The "routing incomplete" banner names a missing HV tap instead of blaming lane exhaustion.
+- Filter caps, pull-downs and divider bottoms that the placer put on the RC banks now go on a PT-G4
+  in a spare analog bay and return on its GND pad. On the RC banks they shared one `GND_RETURN`
+  lane, so the dual-fan S2 imon filter cap stepped `temp_out` by 0.5 mV. With no spare bay they stay
+  on the RC banks, so what fits does not change.
 - Δ audit by Sub-CCT runs large Sub-CCTs again (the dual-fan S2 did not). Board decks measure
   switch currents through B-source probe nodes instead of `par()`, which ngspice stops at after
   100 calls per deck; Sub-CCT, whole-design and recombined decks that Tessera writes are no longer

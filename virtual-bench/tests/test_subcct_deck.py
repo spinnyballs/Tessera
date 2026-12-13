@@ -135,6 +135,51 @@ def test_inductor_dcr_ends_on_the_inductor_tile_pin():
     assert _nodes(ideal.text, "R.XB12.RL1")[1] == _nodes(ideal.text, "C.XB12.Co1")[0] == "v12"
 
 
+_S2_CAPS = ("CAA1", "CAA2", "CAA3")  # 100 nF filter caps to ground: temp_out, light_out, imon
+
+
+def test_filter_caps_return_on_the_bay_gnd_pad():
+    """Placer step 4: S2's three filter caps leave the RC banks for a PT-G4 in a free analog bay, so
+    their return current takes the bay GND pad, not one shared GND_RETURN lane (that lane let the
+    imon cap's current step temp_out by 0.5 mV)."""
+    dmap, spec, part = _dual_fan()
+    sc = next(s for s in part.subccts if "CAA1" in s.refs)
+    pl = sc.placement
+    sites = [pl.sites[r] for r in _S2_CAPS]
+    assert {s["part_id"] for s in sites} == {"PT_G4"} and len({s["bay"] for s in sites}) == 1
+    assert sorted(s["position"] for s in sites) == [1, 2, 3]  # one tile, filled before another opens
+    assert all(s["pins"][1] == 0 for s in sites)  # the grounded end is the pad, not a bay pin
+    assert pl.tiles[sites[0]["bay"]] == "PT_G4" and pl.rails[sites[0]["bay"]]["GND"] == 0.0
+    assert not [n for n in pl.nets if n["name"] == "GND_RETURN"]
+    deck = build_subcct_deck(dmap, spec, sc, mode="matrix")
+    for r in _S2_CAPS:
+        sig, gnd = _nodes(deck.text, r)
+        assert gnd == "0" and sig.startswith(f"m_{sites[0]['bay'].lower()}_p"), (r, sig, gnd)
+
+
+def test_filter_caps_fall_back_to_the_rc_banks_without_a_free_bay():
+    """No analog bay left after the other tiles: the caps stay on the RC banks (today's placement),
+    so a Sub-CCT that fits keeps fitting; the partitioner uses the placer as its fit oracle."""
+    import dataclasses
+
+    from virtual_bench.partitioner import PLACEABLE
+    from virtual_bench.placer import place_parts
+
+    dmap, spec, part = _dual_fan()
+    sc = next(s for s in part.subccts if "CAA1" in s.refs)
+    g4 = sc.placement.sites["CAA1"]["bay"]
+    used = set(sc.placement.tiles) | set(sc.placement.spans)
+    full = dataclasses.replace(spec, bays={k: b for k, b in spec.bays.items()
+                                           if b.zone != "ANALOG" or (k in used and k != g4)})
+    by_ref = {p.ref: p for p in dmap.parts}
+    refs = [r for r in sc.refs if by_ref[r].cls in PLACEABLE] + sc.attached
+    pl = place_parts(dmap, full, refs, boundary=sc.boundary())
+    assert not pl.unplaced and "PT_G4" not in pl.tiles.values()
+    assert {pl.sites[r]["type"] for r in _S2_CAPS} == {"rc_bank"}
+    ret = next(n for n in pl.nets if n["name"] == "GND_RETURN")
+    assert sorted(e[0] for e in ret["endpoints"] if e[1] == "T2") == sorted(pl.sites[r]["rc"] for r in _S2_CAPS)
+
+
 def test_matrix_decks_use_the_lumped_crossbar_delay():
     """Issue #66: no transmission lines in Sub-CCT decks (they make ngspice glitch at logic edges)."""
     dmap, spec, part = _dual_fan()
