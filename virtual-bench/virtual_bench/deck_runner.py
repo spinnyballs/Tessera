@@ -334,6 +334,9 @@ def check_definitions(main_name: str, files: Dict[str, str], info: DeckInfo) -> 
 # ---------------------------------------------------------------------------
 
 
+_SAFE_VECTOR = re.compile(r"[vi]\([a-z0-9_.#:\[\]+-]+\)")
+
+
 def _normalize_signal(sig: str) -> str:
     s = sig.strip().lower()
     if not s:
@@ -348,10 +351,15 @@ def choose_signals(info: DeckInfo, requested: Optional[Sequence[str]]) -> List[s
         if len(requested) > MAX_SIGNALS:
             raise DeckRejected(f"At most {MAX_SIGNALS} signals per run.")
         return list(dict.fromkeys(_normalize_signal(s) for s in requested))
-    # Default: what the designer measures, then the remaining top-level nodes, capped.
-    picks = [v for v in info.meas_vectors if v.startswith("v(") and "." not in v]
+    # Default: what the designer measures, then the remaining top-level nodes, capped. Node names
+    # go into the control block, so only names that pass the same check as requested signals are
+    # picked: KiCad-derived decks carry nets like "unconnected-(D2-Pad4)", which ngspice accepts
+    # as a node but cannot parse in a vector list (the whole run then came back empty).
+    picks = [v for v in info.meas_vectors if v.startswith("v(") and "." not in v and _SAFE_VECTOR.fullmatch(v)]
     for n in info.top_nodes:
         v = f"v({n})"
+        if n.startswith("unconnected-") or not _SAFE_VECTOR.fullmatch(v):
+            continue
         if v not in picks:
             picks.append(v)
     return picks[:DEFAULT_SIGNAL_LIMIT]

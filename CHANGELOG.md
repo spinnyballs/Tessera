@@ -79,6 +79,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Simulate as-is no longer comes back empty on decks built from KiCad netlists: nets named
+  `unconnected-(D2-Pad4)` are left out of the default plotted signals (ngspice could not parse them
+  in the output block).
 - The dual-fan Δ audit no longer depends on the ngspice version. S2's 12 V ripple read -7 % on
   ngspice 42 and +30 % on ngspice 47 because ngspice 46 changed what a PULSE source with a pulse
   width of 0 means (before: hold to the end of the run, no breakpoints; now: zero width). The demo
