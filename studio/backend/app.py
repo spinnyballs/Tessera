@@ -127,7 +127,7 @@ def create_app(
 
     app = FastAPI(
         title="Tessera Studio / BenchBackend API",
-        version="0.7.0",
+        version="0.11.0",
         description="Pluggable Control OS daemon for the Tessera Electronic Development Station",
         lifespan=lifespan,
     )

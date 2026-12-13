@@ -1,0 +1,10 @@
+# Everything needed to run the Python test suites (virtual-bench twin + Studio daemon).
+# Edit this file, then regenerate the lock (requirements/dev.txt):  python scripts/lock_python.py
+-r ../studio/backend/requirements.txt
+numpy
+scipy
+networkx
+pytest
+pytest-cov
+# Windows CI unpacks the pinned ngspice 47 build with studio/desktop/scripts/fetch_ngspice.py
+py7zr

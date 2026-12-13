@@ -1,0 +1,142 @@
+# Changelog
+
+All notable changes to Tessera are recorded here. The format follows
+[Keep a Changelog 1.1](https://keepachangelog.com/en/1.1.0/) and the project uses
+[Semantic Versioning](https://semver.org/spec/v2.0.0.html). The version lives in the top-level
+[`VERSION`](VERSION) file; `python scripts/bump_version.py` copies it everywhere else.
+
+While Tessera is 0.x, the minor version is the roadmap phase (0.11.x = phase 0.11 in
+[`docs/ROADMAP.md`](docs/ROADMAP.md)). Versions 0.1 to 0.11 below were development phases and were
+never tagged or released; their dates are the day the phase's last PR merged. The first tagged
+release has not been cut yet.
+
+Every PR that changes what a user or contributor sees adds a line under **[Unreleased]**.
+
+## [Unreleased]
+
+### Added
+- One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
+  The Python twin, the Studio API (`/openapi.json`), the web UI and the desktop app all report
+  `0.11.0`; before this they said `0.1.0`, `0.7.0`, `0.6.0` and `0.11.0`.
+- Hash-pinned Python lock files (`requirements/dev.txt`, `requirements/build.txt`,
+  regenerated with `scripts/lock_python.py`). CI and the desktop build install from them.
+- CI runs the Python twin, daemon and frontend unit tests on Windows as well as Linux, against
+  ngspice 47, the version the Windows desktop app bundles.
+- Coverage reports (Python and frontend) in the CI job summary and as artifacts. No minimum is
+  enforced yet.
+- Dependabot for pip, npm, Cargo and GitHub Actions; `CONTRIBUTING.md`, `AGENTS.md` and this
+  changelog.
+
+### Changed
+- GitHub Actions are pinned to commit SHAs, workflows default to a read-only token, runner
+  images and the Rust toolchain are pinned, and the desktop build of a `main` commit is no
+  longer cancelled by the next merge.
+- Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
+
+## [0.11.0] - 2026-12-12 (phase, not tagged)
+
+### Added
+- Passive tiles `PT-Q4`/`PT-S4`/`PT-G4`, universal op-amp tiles, the loop-local rule and project
+  tiles with a build sheet and a check before ENERGIZE ([ADR-003](docs/ADR-003-passive-tiles.md); #62, #64, #71).
+- Live progress and **Cancel** for simulate as-is, evaluate and recombine (#74).
+- Editable number fields, y-axis ticks and units on every plot, `--slow-sim` (#76).
+- Rename tile pins for display, per design or on a registered project tile (#77).
+- Desktop app: Tauri shell, PyInstaller-frozen daemon, ngspice 47 bundled on Windows; Windows
+  (NSIS) and Linux (deb, AppImage) installers built and smoke-tested in CI (#78).
+- Undo / redo for board and design edits, kept in the daemon (#84).
+- Structured, actionable errors with show-on-board, a popup for blocked actions, and right-click
+  menus for bays, pins, nets and the board (#86).
+- Fabric rules: `FORCE_SENSE_SHARED` ERC, parallel path stacking, sticky re-routes and per-board
+  calibration (#88).
+- 24-bay builds: module-style fabric with backplane profile `tessera-24-modular` (#79) and the
+  one-board A4 profile `tessera-24-a4` (#81, #85); [ADR-004](docs/ADR-004-24-bay-board-build.md)
+  re-run with 16 global analog lanes (#89).
+- Frontend tests: Vitest + Testing Library against a fake daemon with captured fixtures (#73).
+- Research notes on Jumperless and similar projects (#82, #87).
+
+### Fixed
+- Dual-fan S2 ripple on the board: both ripples were simulation-model artifacts (#75).
+- Dual-fan INA reference offset: dividers are fed from the bay `VPOS` pad (#80).
+
+### Changed
+- Roadmap, README, ADRs, user guide and demo video brought up to date with `main` (#72, #90).
+
+## [0.10.0] - 2026-12-10 (phase, not tagged)
+
+### Added
+- Design import pipeline ([ADR-002](docs/ADR-002-design-import-subcct-pipeline.md), #49):
+  simulate an imported SPICE deck as-is (#56), design IR with pin maps and auto-wired nets (#57),
+  automatic Sub-CCT partitioning (#58), load Sub-CCTs on the board with per-Sub-CCT decks (#59),
+  boundary replay and per-Sub-CCT Δ audit (#60), recombine with a live macro sheet and design
+  report (#61).
+- Board profiles, with 24 bays (9 digital, 9 analog, 6 power) as the Studio default and Rev-1
+  as the proof profile (#50).
+- Dual-fan reference design: SPICE deck, 24-bay preset and Δ-audit notes (#52).
+- CV/CC bench supply with soft start and expected-transient rules (#53).
+- One-command launcher, `tessera-studio.sh` / `tessera-studio.bat` (#54).
+- Studio user guide and demo video (#63).
+
+### Fixed
+- Dual-fan deck tests use `ngspice_con` on Windows (#55).
+
+### Changed
+- README, roadmap, ADRs and Studio docs synced with `main` (#51).
+
+## [0.9.0] - 2026-12-09 (phase, not tagged)
+
+### Added
+- Studio workflow redesign: safety header with a global E-STOP hotkey and locked safety colours
+  (#37), floorplan routing overlay and HV_ABUS fix flow (#38), Sub-CCT schematic and
+  partitioning (#39), macro sheet, Δ audit dock, project files and import wizard (#40, #41).
+
+### Fixed
+- `mixed_signal_buck` preset uses the `INA219_CSA` tile (#42).
+
+## [0.8.0] - 2026-12-09 (phase, not tagged)
+
+### Added
+- Instrument front-panel look for Studio: `panel-*` / `signal-*` design tokens, bezel, readout,
+  softkey and lamp styles, Barlow Semi Condensed and JetBrains Mono (#32).
+
+## [0.7.0] - 2026-12-09 (phase, not tagged)
+
+### Added
+- Hybrid analog matrix: CH446Q limited to ±6 V plus two ±15 V `HV_ABUS` lanes on ADG1414
+  switches, auto-promoted by the router (#30).
+- iCE40HX4K-TQ144 place-and-route and `icetime` timing gate in CI (#30).
+
+### Security
+- Daemon accepts only local Studio origins and localhost `Host` headers, blocks cross-site
+  requests and WebSockets, and supports an optional `TESSERA_API_TOKEN` (#30).
+
+## [0.6.0] - 2026-12-07 (phase, not tagged)
+
+### Added
+- `BenchBackend` FastAPI/WebSocket daemon and the first Tessera Studio GUI (#28).
+
+## [0.5.0] - 2026-12-07 (phase, not tagged)
+
+### Added
+- Rev-1 8-bay spec freeze and route-to-SPICE parasitic back-annotation (#25).
+
+## [0.4.0] - 2026-12-07 (phase, not tagged)
+
+### Added
+- Synthesizable 24-pin FPGA soft crossbar RTL with SPI clock-domain crossing, a 1024-sample
+  BRAM logic analyzer and Yosys synthesis in CI (#27).
+
+## [0.3.0] - 2026-12-07 (phase, not tagged)
+
+### Added
+- ngspice parasitics lab, 2-port co-simulation and adaptive fuzzer (#26).
+
+## [0.2.0] - 2026-12-06 (phase, not tagged)
+
+### Added
+- Deterministic pre-energize ERC gate and bench interlocks (#24).
+
+## [0.1.0] - 2026-12-06 (phase, not tagged)
+
+### Added
+- Rev-1 8-bay board spec with dedicated power pads, tile schema, hardened router and Monte Carlo
+  bus sizing (#24).

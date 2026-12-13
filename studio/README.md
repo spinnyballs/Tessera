@@ -50,8 +50,8 @@ The manual steps below are what the launcher automates.
 
 ### 1. Install Backend & Frontend Dependencies
 ```bash
-# Python backend dependencies (inside virtual-bench venv or system Python)
-pip install -r studio/backend/requirements.txt
+# Python dependencies from the hash-pinned lock (daemon + twin + test tools; see requirements/)
+pip install -r requirements/dev.txt
 
 # Frontend dependencies
 cd studio/web && npm install
