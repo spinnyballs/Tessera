@@ -62,6 +62,7 @@ from virtual_bench.spice_sim import (  # noqa: E402
 )
 
 from .base import BenchBackend, BroadcastCallback
+from .logs import get_logger, log_event
 from .design_workspace import DesignWorkspace
 from .history import ALL_DOMAINS, History, HistoryEntry
 from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
@@ -200,6 +201,8 @@ class SimCancelledError(RuntimeError):
 
 
 _T = TypeVar("_T")
+
+log = get_logger("backend")
 
 
 class SimJob:
@@ -384,6 +387,13 @@ class SimulatedBackend(BenchBackend):
         self._active_design: Optional[str] = None
         #: Undo/redo of board and design edits (history.py).
         self._history = History()
+        #: Last broadcast snapshot (E-STOP sends it with current safety fields while an edit holds the lock).
+        self._last_snapshot: Optional[Dict[str, Any]] = None
+        #: Design revision, bumped on every design change and pushed as ``design_changed`` (RT-11).
+        self._design_rev: int = 0
+        self._design_dirty: bool = False
+        #: Evaluate/recombine in progress: design edits are refused until it ends (BE-03 / RT-12).
+        self._design_job: Optional[str] = None
 
         self._record_event_sync(
             "INFO",
@@ -435,6 +445,7 @@ class SimulatedBackend(BenchBackend):
             data=data or {},
         )
         self._events.append(rec)
+        log_event(rec)
         return rec
 
     async def _emit(self, msg_type: str, payload: Dict[str, Any]) -> None:
@@ -485,7 +496,12 @@ class SimulatedBackend(BenchBackend):
 
     async def _broadcast_snapshot(self) -> BoardStateSnapshot:
         snap = self._build_snapshot_sync()
-        await self._emit("state_snapshot", snap.model_dump())
+        payload = snap.model_dump()
+        self._last_snapshot = payload
+        await self._emit("state_snapshot", payload)
+        if self._design_dirty:
+            self._design_dirty = False
+            await self._emit_design_changed()
         return snap
 
     # ------------------------------------------------------------------
@@ -590,6 +606,30 @@ class SimulatedBackend(BenchBackend):
 
     def _record(self, label: str, domains, before: Dict[str, Any], *, live_ok: bool = False) -> None:
         self._history.push(label, frozenset(domains), before, live_ok=live_ok)
+        if "design" in domains:
+            self._mark_design_changed()
+
+    def _mark_design_changed(self) -> None:
+        """The design workspace changed: the next snapshot broadcast also sends ``design_changed``."""
+        self._design_rev += 1
+        self._design_dirty = True
+
+    async def _emit_design_changed(self) -> None:
+        """Tell every client (other tabs too) that the design changed, so they re-read GET /api/design."""
+        ws = self._design
+        await self._emit("design_changed", {
+            "rev": self._design_rev,
+            "design": ws.name if ws is not None else None,
+            "active_design": self._active_design,
+        })
+
+    def _refuse_if_design_job(self, action: str) -> None:
+        """Evaluate and recombine read the design for minutes; refuse edits to it meanwhile (BE-03 / RT-12)."""
+        if self._design_job is not None:
+            raise SimBusyError(
+                f"Cannot {action} while the {self._design_job} runs: it is reading this design. "
+                "Wait for it to finish, or cancel it, then try again."
+            )
 
     async def get_history(self) -> Dict[str, Any]:
         return self._history_summary()
@@ -615,6 +655,8 @@ class SimulatedBackend(BenchBackend):
             self._restore(entry.snapshot)
             src.pop()
             dst.append(HistoryEntry(entry.label, entry.domains, entry.live_ok, current))
+            if "design" in entry.domains:
+                self._mark_design_changed()
             await self._log_and_broadcast_event(
                 "INFO",
                 "history",
@@ -661,13 +703,15 @@ class SimulatedBackend(BenchBackend):
                 f"(current: '{self._bench.spec.profile_id}'). Switch profile first."
             )
         if self._bench.power_enabled:
-            self._bench.de_energize()
+            # SAFE-03 / X-12: refuse like every other board edit; never silently power down
+            raise InterlockError(
+                "Hardware interlock active: de-energize before loading a preset."
+            )
         self._bench.clear_board()
         # Presets start from the default bench supply plus whatever they declare.
         self._bench.supply = SupplySettings.from_dict(preset.get("supply", {}), base=SupplySettings())
         self._bench.last_power_up = None
-        self._estop_latched = False
-        self._estop_reason = None
+        # The E-STOP latch is left alone: only clear_estop() clears it (SAFE-01 / X-01).
         for bay_id, part_id in preset["tiles"].items():
             self._bench.place_tile(bay_id, part_id)
         for bay_id, rails in preset["rails"].items():
@@ -1104,6 +1148,11 @@ class SimulatedBackend(BenchBackend):
                     "INFO", "safety", f"Project tile {c['tile']} in {c['bay']}: ID chip and loop check OK" + (f" ({g})." if g else "."), c
                 )
 
+            if self._estop_latched:
+                # E-STOP arrived while the project tile check ran (it does not take the lock): stay off
+                raise InterlockError(
+                    f"E-STOP latched during ENERGIZE ({self._estop_reason}); power stays off. Clear the E-STOP first."
+                )
             res = self._bench.energize()
             if checks:
                 res["project_tile_check"] = checks
@@ -1156,19 +1205,44 @@ class SimulatedBackend(BenchBackend):
         return {"result": res, "state": snap.model_dump()}
 
     async def estop(self, reason: str = "operator_estop") -> Dict[str, Any]:
-        # Acquires only _state_lock so E-STOP interrupts immediately even while ngspice/iverilog runs
-        async with self._state_lock:
-            res = self._bench.estop(reason=reason)
-            self._estop_latched = True
-            self._estop_reason = reason
-            await self._log_and_broadcast_event(
-                "ESTOP",
-                "safety",
-                f"E-STOP TRIGGERED ({reason}) — all bay rails killed immediately and latched.",
-                res,
-            )
-            snap = await self._broadcast_snapshot()
-        return {"result": res, "state": snap.model_dump()}
+        """Kill power and latch, before anything else and without waiting for any lock (SAFE-02).
+
+        Power goes off and the latch is set in the first synchronous step, so no lock holder, slow
+        WebSocket client or running job can delay it. Only the notification afterwards is async.
+        """
+        res = self._bench.estop(reason=reason)
+        self._estop_latched = True
+        self._estop_reason = reason
+        await self._log_and_broadcast_event(
+            "ESTOP",
+            "safety",
+            f"E-STOP TRIGGERED ({reason}) — all bay rails killed immediately and latched.",
+            res,
+        )
+        if self._state_lock.locked():
+            # Another edit is in progress (maybe in a worker thread that is changing the board), so
+            # the board may be mid-change. Send the last full snapshot with the safety fields made
+            # current; the edit broadcasts a fresh snapshot, latch included, when it finishes.
+            state: Dict[str, Any] = {
+                **(self._last_snapshot or self._build_snapshot_sync().model_dump()),
+                "power_enabled": bool(self._bench.power_enabled),
+                "estop_latched": self._estop_latched,
+                "estop_reason": self._estop_reason,
+            }
+            await self._emit("state_snapshot", state)
+        else:
+            state = (await self._broadcast_snapshot()).model_dump()
+        return {"result": res, "state": state}
+
+    async def report_error(self, message: str, data: Optional[Dict[str, Any]] = None) -> None:
+        """Put a daemon error (an unhandled 500) in the event console, so the UI hint is true."""
+        await self._log_and_broadcast_event("ERROR", "daemon", message, data or {})
+
+    async def safe_shutdown(self) -> None:
+        """Daemon is stopping: rails off without waiting for any lock (X-04 lifespan hook)."""
+        if self._bench.power_enabled:
+            self._bench.de_energize()
+            log.warning("Daemon shutdown: bench de-energized.")
 
     async def clear_estop(self) -> Dict[str, Any]:
         async with self._state_lock:
@@ -1186,14 +1260,13 @@ class SimulatedBackend(BenchBackend):
 
     async def reset_board(self) -> Dict[str, Any]:
         async with self._state_lock:
-            before = self._capture({"board"})
             if self._bench.power_enabled:
-                self._bench.de_energize()
+                raise InterlockError("Hardware interlock active: de-energize before clearing the board.")
+            before = self._capture({"board"})
             self._bench.clear_board()
             if before["board"]["tiles"] or before["board"]["nets"] or before["board"]["rails"]:
                 self._record("Clear the board", {"board"}, before)
-            self._estop_latched = False
-            self._estop_reason = None
+            # the E-STOP latch survives a cleared board: only clear_estop() clears it
             self._active_preset = None
             self._active_design = None
             await self._log_and_broadcast_event(
@@ -1620,10 +1693,12 @@ class SimulatedBackend(BenchBackend):
         total = sum(len(t.encode("utf-8")) for t in req.files.values())
         if total > 8 * 1024 * 1024:
             raise ValueError(f"Upload is {total / 1e6:.1f} MB; the limit is 8 MB.")
+        self._refuse_if_design_job("import a design")
         ws = await asyncio.to_thread(DesignWorkspace.from_files, req.main, dict(req.files), req.kind)
         await asyncio.to_thread(ws.sync_project_tiles)
         view = await asyncio.to_thread(ws.view)
         async with self._state_lock:
+            self._refuse_if_design_job("import a design")
             before = self._capture({"design"})
             self._design = ws
             self._record(f"Import design {ws.name}", {"design"}, before, live_ok=True)
@@ -1647,6 +1722,7 @@ class SimulatedBackend(BenchBackend):
     async def update_design_settings(self, req: DesignSettingsRequest) -> Dict[str, Any]:
         ws = self._require_design()
         async with self._state_lock:
+            self._refuse_if_design_job("change the design settings")
             before = self._capture({"design"})
             ws.update_settings(req.overrides, req.rail_voltages)
             self._record("Change design part classes and rail voltages", {"design"}, before, live_ok=True)
@@ -1655,18 +1731,21 @@ class SimulatedBackend(BenchBackend):
 
     async def place_design(self, req: DesignPlaceRequest) -> Dict[str, Any]:
         ws = self._require_design()
+        self._refuse_if_design_job("place the design")
         async with self._state_lock:
             if req.apply and self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before placing a design on the board.")
             before = self._capture(ALL_DOMAINS if req.apply else {"design"})
-            pl = ws.place(self._bench.spec, req.refs)
+            # Placement and routing of a big design can take a minute: run them off the event loop
+            # so health, WS pings and E-STOP stay responsive (BE-02 / RT-03). The lock still keeps
+            # other edits out; E-STOP does not need it.
+            pl = await asyncio.to_thread(ws.place, self._bench.spec, req.refs)
             result: Dict[str, Any] = {"placement": pl.to_dict()}
             if req.apply:
                 from virtual_bench.placer import apply_placement
 
-                self._estop_latched = False
-                self._estop_reason = None
-                result.update(apply_placement(self._bench, pl))
+                # the E-STOP latch is left alone: only clear_estop() clears it (SAFE-01)
+                result.update(await asyncio.to_thread(apply_placement, self._bench, pl))
                 self._active_preset = None
                 self._active_design = ws.name
                 routed = result.get("routing", {})
@@ -1687,6 +1766,7 @@ class SimulatedBackend(BenchBackend):
 
     async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:
         ws = self._require_design()
+        self._refuse_if_design_job("split the design")
         spec = self._bench.spec
         before = self._capture({"design"})
         loop_before = ws.loop_local
@@ -1724,6 +1804,7 @@ class SimulatedBackend(BenchBackend):
             await self._log_and_broadcast_event(
                 "SIM", "design", f"Evaluating the Sub-CCTs of '{ws.name}' against the whole design...", {"design": ws.name}
             )
+            self._design_job = "Δ audit (Evaluate)"
             try:
                 report = await self._run_job(
                     "evaluate", f"Δ audit of {ws.name}", "ngspice:evaluate",
@@ -1738,6 +1819,11 @@ class SimulatedBackend(BenchBackend):
                     {"design": ws.name},
                 )
                 raise
+            finally:
+                self._design_job = None
+            self._mark_design_changed()
+            self._design_dirty = False
+            await self._emit_design_changed()
             verdicts = ", ".join(f"{s['name']} {s['verdict']}" for s in report["subccts"])
             await self._log_and_broadcast_event(
                 {"FAIL": "WARN"}.get(report["verdict"], "INFO"),
@@ -1759,6 +1845,7 @@ class SimulatedBackend(BenchBackend):
             await self._log_and_broadcast_event(
                 "SIM", "design", f"Recombining the Sub-CCTs of '{ws.name}' on their boards...", {"design": ws.name}
             )
+            self._design_job = "recombination"
             try:
                 rc = await self._run_job(
                     "recombine", f"Recombination of {ws.name}", "ngspice:recombine",
@@ -1772,6 +1859,11 @@ class SimulatedBackend(BenchBackend):
                     "ERROR", "design", f"Recombining '{ws.name}' failed: {str(exc).splitlines()[0]}", {"design": ws.name}
                 )
                 raise
+            finally:
+                self._design_job = None
+            self._mark_design_changed()
+            self._design_dirty = False
+            await self._emit_design_changed()
             await self._log_and_broadcast_event(
                 {"FAIL": "WARN"}.get(rc["verdict"], "INFO"),
                 "design",
@@ -1792,13 +1884,13 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before loading a Sub-CCT.")
+            self._refuse_if_design_job("load a Sub-CCT")
             before = self._capture(ALL_DOMAINS)
             pl = await asyncio.to_thread(ws.subcct_placement, self._bench.spec, index)
             from virtual_bench.placer import apply_placement
 
-            self._estop_latched = False
-            self._estop_reason = None
-            result: Dict[str, Any] = apply_placement(self._bench, pl)
+            # the E-STOP latch is left alone: only clear_estop() clears it (SAFE-01)
+            result: Dict[str, Any] = await asyncio.to_thread(apply_placement, self._bench, pl)
             self._active_preset = None
             self._active_design = f"{ws.name} · S{index}"
             self._record(f"Load S{index} of {ws.name} on the board", ALL_DOMAINS, before)
@@ -1834,10 +1926,12 @@ class SimulatedBackend(BenchBackend):
         return {"workspace": self._design.to_dict() if self._design else None}
 
     async def restore_design(self, req: DesignRestoreRequest) -> Dict[str, Any]:
+        self._refuse_if_design_job("open another design")
         async with self._state_lock:
             before = self._capture({"design"})
         ws = await asyncio.to_thread(DesignWorkspace.from_dict, req.workspace)
         async with self._state_lock:
+            self._refuse_if_design_job("open another design")
             self._design = ws
             self._record(f"Open design {ws.name}", {"design"}, before, live_ok=True)
             await self._log_and_broadcast_event("INFO", "design", f"Restored design '{ws.name}' from the project.", {"design": ws.name})
@@ -1857,6 +1951,7 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before registering a project tile.")
+            self._refuse_if_design_job("register a project tile")
             before = self._capture({"design"})
             rec = await asyncio.to_thread(ws.register_project_tile, req.group, values=req.values,
                                           height_mm=req.height_mm, board=req.board, note=req.note)
@@ -1881,6 +1976,7 @@ class SimulatedBackend(BenchBackend):
         are not electrical. Allowed while energized; seated copies of the tile pick the labels up."""
         ws = self._require_design()
         async with self._state_lock:
+            self._refuse_if_design_job("rename project tile pins")
             before = self._capture({"design"})
             rec = await asyncio.to_thread(ws.set_project_tile_pin_labels, tile_id, dict(req.labels))
             self._record(f"Rename pins on project tile {tile_id}", {"design"}, before, live_ok=True)
@@ -1898,6 +1994,7 @@ class SimulatedBackend(BenchBackend):
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before removing a project tile.")
+            self._refuse_if_design_job("remove a project tile")
             before = self._capture({"design"})
             await asyncio.to_thread(ws.remove_project_tile, tile_id)
             self._record(f"Remove project tile {tile_id}", {"design"}, before)
@@ -1927,6 +2024,7 @@ class SimulatedBackend(BenchBackend):
         from virtual_bench.project_tiles import set_records
 
         async with self._state_lock:
+            self._refuse_if_design_job("close the design")
             before = self._capture({"design"})
             name = self._design.name if self._design is not None else None
             set_records([])

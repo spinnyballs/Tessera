@@ -229,7 +229,7 @@ class CatalogResponse(BaseModel):
 
 
 class WSMessage(BaseModel):
-    type: Literal["state_snapshot", "event", "sim_status"]
+    type: Literal["state_snapshot", "event", "sim_status", "sim_job", "design_changed"]
     payload: Dict[str, Any]
 
 
