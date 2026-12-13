@@ -30,6 +30,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   changelog.
 
 ### Changed
+- ADR-004 is accepted: the 24-bay board is three Rev-1 modules on a backplane
+  (`tessera-24-modular`). The one-A4-board option (`tessera-24-a4`) is parked as the fallback;
+  its design note, script and profile stay. Studio's profile list now marks the flat
+  `tessera-24` as a placeholder, the modular build as chosen and the A4 build as parked.
 - GitHub Actions are pinned to commit SHAs, workflows default to a read-only token, runner
   images and the Rust toolchain are pinned, and the desktop build of a `main` commit is no
   longer cancelled by the next merge.

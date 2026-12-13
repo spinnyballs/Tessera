@@ -66,12 +66,12 @@ How many bays the board has is a setting, called the **board profile**:
 | :-- | :-- | :-- | :-- |
 | `rev1` | 8 | 3 digital, 3 analog, 2 power | The Rev-1 proof-of-concept board for Phase 1, and module 1 of the 24-bay board |
 | `tessera-24` (default) | 24 | 9 digital, 9 analog, 6 power | The target board as one big switch matrix (three Rev-1 boards' worth of switches, all on one fabric). A placeholder |
-| `tessera-24-modular` | 24 | 9 digital, 9 analog, 6 power | Build **B**: three Rev-1 modules on a backplane |
-| `tessera-24-a4` | 24 | 9 digital, 9 analog, 6 power | Build **A′**: one A4 board wired like three modules |
+| `tessera-24-modular` | 24 | 9 digital, 9 analog, 6 power | The chosen build: three Rev-1 modules on a backplane |
+| `tessera-24-a4` | 24 | 9 digital, 9 analog, 6 power | Parked fallback: one A4 board wired like three modules |
 
 Studio starts on the 24-bay board. You can switch with the board dropdown at the top of the Floorplan. Switching clears the board, and it is blocked while the board is powered.
 
-**Which 24-bay board?** One big switch matrix grows with the square of the board and slows every net down, so it was dropped ([ADR-004](ADR-004-24-bay-board-build.md)). Both builds still in the running keep each module's own Rev-1 switches for nets inside the module, and join the three modules with **16 global analog lanes** for nets that cross between them. The instruments sit on those global lanes. Build B puts the lanes on a backplane, build A′ puts them on one A4 board; the twin models both, and the numbers are close enough that the choice is about cost and re-spins, not performance. The default `tessera-24` profile stays until one is picked.
+**Which 24-bay board?** One big switch matrix grows with the square of the board and slows every net down, so it was dropped ([ADR-004](ADR-004-24-bay-board-build.md)). The chosen build, **three Rev-1 modules on a backplane** (`tessera-24-modular`), keeps each module's own Rev-1 switches for nets inside the module, and joins the three modules with **16 global analog lanes** on the backplane for nets that cross between them. The instruments sit on those global lanes. It won over one A4 board (`tessera-24-a4`, parked) because it grows by adding modules and a mistake costs one small board; the analog numbers are close. The default `tessera-24` profile stays for now, because the dual-fan demo preset is laid out for it.
 
 ![The three-module 24-bay profile](user-guide/img/18-board-profile-modular.png)
 
@@ -557,6 +557,6 @@ The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all P
 - **Usability gaps:** Simulate-as-is results are not saved with the project; Cancel has not been tried on Windows yet.
 - **Not a schematic editor:** designs are drawn in another tool (any SPICE editor or KiCad) and imported.
 - **Live column:** the Δ audit's **Live** column fills in only once real hardware (Phase 1) is connected through the `HYBRID` or `HARDWARE` backend.
-- **24-bay build not chosen yet:** the default `tessera-24` profile is a placeholder; the two builds still in the running are the `tessera-24-modular` and `tessera-24-a4` profiles ([ADR-004](ADR-004-24-bay-board-build.md)). Their lane numbers are estimates until real hardware is measured.
+- **Default profile is a placeholder:** the 24-bay board is built as three modules on a backplane (`tessera-24-modular`, [ADR-004](ADR-004-24-bay-board-build.md)), but the default `tessera-24` profile is still the flat placeholder until the dual-fan preset is laid out for modules. The lane numbers are estimates until real hardware is measured.
 
 For the reasons behind the design, see [ADR-001](ADR-001-architecture-baseline.md) (hardware baseline), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (the import → Sub-CCT pipeline), [ADR-003](ADR-003-passive-tiles.md) (passive and project tiles), [ADR-004](ADR-004-24-bay-board-build.md) (the 24-bay build) and [ROADMAP.md](ROADMAP.md). For developer details (API routes, environment variables), see [studio/README.md](../studio/README.md).
