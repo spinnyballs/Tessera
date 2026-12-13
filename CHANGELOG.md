@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Investigation note: the dual-fan S2 12 V ripple re-run in Xyce 7.10 as an independent SPICE engine, with
+  the ngspice-to-Xyce deck translator and band-limited ripple script used
+  (`docs/investigations/2026-12-s2-ripple-xyce/`).
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
