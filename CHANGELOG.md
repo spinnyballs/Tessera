@@ -36,6 +36,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Ground-truth note on the dual-fan 12 V ripple: hand calculation, convergence on ngspice 42 and
   47, what the board model adds, and recommendations for ripple rows
   (`docs/investigations/2026-12-12v-ripple-ground-truth.md`, with a script that reproduces it).
+- Investigation note: the dual-fan S2 12 V ripple re-run in Xyce 7.10 as an independent SPICE engine, with
+  the ngspice-to-Xyce deck translator and band-limited ripple script used
+  (`docs/investigations/2026-12-s2-ripple-xyce/`).
 - Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
   and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
