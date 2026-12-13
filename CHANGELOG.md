@@ -15,6 +15,18 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Δ audit and recombine: a ripple band for PP and RMS rows. Pick full band (ngspice's own value),
+  a scope's 20 MHz limit, ripple only (2 kHz to 20 MHz) or your own high-pass and low-pass
+  corners, for all rows or per row. The band is applied to the full-resolution waveform of every
+  run (whole, isolated, board); filtered rows show a ∿ mark and keep the full-band values in
+  their tooltip. The band is saved with the design and sent as `band` on
+  `/design/evaluate` and `/design/recombine`. New designs start at Scope 20 MHz.
+- PP rows with a fast spike (full band more than 1.2 times the value below 20 MHz) carry a ⚡ flag
+  with when and how wide the spike is: board decks have no trace inductance, so the simulation
+  shows it and the real board decides. The flag does not change the verdict.
+- PP and RMS rows leave out the zero-length rows ngspice (47 especially) writes at one instant at
+  tight time steps; its own `.meas` counted their rejected trial values (54-67 mV on a 50 mV
+  waveform). The row's tooltip keeps ngspice's value.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).

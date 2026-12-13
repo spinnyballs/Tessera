@@ -425,6 +425,20 @@ A row marked **partly simulated** reads a net that a part the bench cannot wire 
 
 Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
 
+**Ripple band.** A peak-to-peak (`PP`) or `RMS` `.meas` in ngspice reads every point of the waveform, so a nanosecond switching spike or a slow start-up drift can decide a ripple verdict. The **Ripple band** menu above the table sets the frequency band those rows are scored in, like the bandwidth limit and AC coupling on a scope:
+
+- **Full band (off)**: ngspice's own value.
+- **Scope 20 MHz** (the default for a new design): a 20 MHz low-pass, what a scope with its bandwidth limit on would show.
+- **Ripple only, 2 kHz to 20 MHz**: also removes drift and settling slower than 2 kHz.
+- **Custom band**: your own high-pass and low-pass corners (either can be off).
+
+**per-row band…** gives one row its own band (or full band) instead. The band applies to every run (whole, isolated and board) and to **Recombine**, and is saved with the design. Rows scored in a band show **∿**; hover one to see the full-band values next to the band it was scored in. Each side of the band is a second-order filter with its −3 dB point at the corner you set, so keep the high-pass corner well below the ripple you want to see (at 5 times the corner the filter takes 1.6 % off, at 10 times 0.4 %). The band needs a `.meas tran … PP|RMS v(node) FROM=… TO=…` (or `i(…)`) row, so expressions and `v(a,b)` stay full band.
+
+Two checks run on those rows whatever band you pick:
+
+- **⚡ Fast spike.** When a PP row's full-band value is more than 1.2 times its value below 20 MHz, the row gets a ⚡ and its tooltip says which run, when and how wide (for example *1.5 ns spike at 12.0 ms in the board run*). Board decks have no trace inductance, so an event that fast is beyond the board model: the simulation shows it, and only the real board can say whether it is there. The ⚡ does not change the verdict; with the default 20 MHz band the spike is already out of the score.
+- **Zero-length rows.** At tight time steps ngspice (47 especially) writes several rows at one instant that hold rejected trial values, and its own `.meas` counts them. Studio leaves them out of the row's value and says so in the tooltip.
+
 ### Step 7: recombine and get the report
 
 In the **Recombined** section below, press **Recombine** (about **2.5 minutes**). Studio rebuilds the whole design from its Sub-CCTs, each on its own back-annotated board, cabled together at the boundary ports, with one shared bench supply, and scores every `.meas` against the reference again.

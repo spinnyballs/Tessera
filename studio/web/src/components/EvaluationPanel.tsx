@@ -1,6 +1,7 @@
 import { useState } from 'react'
 import { Download, Gauge } from 'lucide-react'
-import type { EvalPort, EvalRow, EvalVerdict, EvaluationInfo, PartitionInfo, SubCctEvaluation } from '../types/design'
+import type { BandSettings, EvalPort, EvalRow, EvalVerdict, EvaluationInfo, PartitionInfo, SubCctEvaluation } from '../types/design'
+import { BandFilter, FULL_BAND, SpikeMark, bandError, bandLabel, isActive } from './BandFilter'
 import { downloadText } from '../lib/project'
 
 interface EvaluationPanelProps {
@@ -9,8 +10,11 @@ interface EvaluationPanelProps {
   evaluation: EvaluationInfo | null
   busy: boolean
   simBusy: boolean
-  /** Run the evaluation; ``analyses`` replaces the design's .tran for a quicker run. */
-  onEvaluate: (analyses?: string[]) => void
+  /** The ripple band kept with the design, and the PP/RMS rows it can apply to. */
+  band?: BandSettings
+  bandRows?: string[]
+  /** Run the evaluation; ``analyses`` replaces the design's .tran for a quicker run; ``band`` filters PP/RMS rows. */
+  onEvaluate: (analyses?: string[], band?: BandSettings) => void
 }
 
 const TONE: Record<EvalVerdict, string> = {
@@ -66,10 +70,24 @@ function portText(p: EvalPort): string {
   return `load ${parts.filter(Boolean).join(' ‖ ') || 'bias only'}${l.fit_nrmse !== undefined ? ` (fit ${(l.fit_nrmse * 100).toFixed(1)} %)` : ''}`
 }
 
+export function rowTitle(r: EvalRow): string | undefined {
+  if (!r.raw) return r.note
+  const raw = `ngspice's .meas: whole ${num(r.raw.whole, r.unit)}, isolated ${num(r.raw.isolated, r.unit)}, board ${num(r.raw.matrix, r.unit)}`
+  return [`scored in ${bandLabel(r.band)}`, raw, r.note].filter(Boolean).join(' · ')
+}
+
 function Row({ r }: { r: EvalRow }) {
   return (
-    <tr className="border-t border-panel-850" title={r.note}>
-      <td className="py-0.5 pr-2 text-panel-200 truncate max-w-[110px]">{r.label}</td>
+    <tr className="border-t border-panel-850" title={rowTitle(r)}>
+      <td className="py-0.5 pr-2 text-panel-200 truncate max-w-[110px]">
+        {r.label}
+        {isActive(r.band) && (
+          <span className="ml-1 text-signal-300" aria-label={`scored in ${bandLabel(r.band)}`}>
+            ∿
+          </span>
+        )}
+        {r.spike && <SpikeMark spike={r.spike} />}
+      </td>
       <td className="py-0.5 pr-2 text-right text-panel-300">{num(r.whole, r.unit)}</td>
       <td className="py-0.5 pr-2 text-right text-panel-400" title={`isolated Δ ${pct(r.iso_delta_pct)}`}>
         {num(r.isolated, r.unit)}
@@ -96,8 +114,19 @@ export function summary(sc: Pick<SubCctEvaluation, 'verdict' | 'rows'>, passPct:
  * from the whole design, once as drawn ("isolated") and once through the routed board, and every
  * .meas it keeps and every waveform it hands on is compared with the whole design.
  */
-export function EvaluationPanel({ name, partition, evaluation, busy, simBusy, onEvaluate }: EvaluationPanelProps) {
+export function EvaluationPanel({
+  name,
+  partition,
+  evaluation,
+  busy,
+  simBusy,
+  band: kept,
+  bandRows = [],
+  onEvaluate,
+}: EvaluationPanelProps) {
   const [tran, setTran] = useState('')
+  const [band, setBand] = useState<BandSettings>(kept ?? FULL_BAND)
+  const badBand = bandError(band.default) ?? Object.values(band.rows).map(bandError).find(Boolean) ?? null
   const [open, setOpen] = useState<number | null>(null)
   const ev = evaluation
   const canRun = !!partition && partition.subccts.some((s) => s.fits)
@@ -113,8 +142,8 @@ export function EvaluationPanel({ name, partition, evaluation, busy, simBusy, on
         <button
           type="button"
           data-testid="design-evaluate"
-          disabled={busy || simBusy || !canRun}
-          onClick={() => onEvaluate(tran.trim() ? [tran.trim()] : undefined)}
+          disabled={busy || simBusy || !canRun || !!badBand}
+          onClick={() => onEvaluate(tran.trim() ? [tran.trim()] : undefined, band)}
           title={
             !partition
               ? 'Split the design into Sub-CCTs first'
@@ -138,8 +167,24 @@ export function EvaluationPanel({ name, partition, evaluation, busy, simBusy, on
           {ev.analyses.join(' · ') || 'design analyses'} · whole design {ev.whole.elapsed_s.toFixed(0)} s · total {ev.elapsed_s.toFixed(0)}{' '}
           s. Isolated = the cut as drawn; Board = through the routed matrix. Δ is Board vs whole design (bands {ev.bands.pass_pct} /{' '}
           {ev.bands.warn_pct} %).
+          {ev.band && (isActive(ev.band.default) || Object.keys(ev.band.rows).length > 0) && (
+            <span data-testid="evaluation-band">
+              {' '}
+              PP and RMS rows (∿) are scored in {bandLabel(ev.band.default)}
+              {Object.keys(ev.band.rows).length ? `, ${Object.keys(ev.band.rows).length} with their own band` : ''}; hover a row for the
+              full-band values.
+            </span>
+          )}
+          {ev.subccts.some((sc) => sc.rows.some((r) => r.spike)) && (
+            <span data-testid="evaluation-spike" className="text-safety-warn">
+              {' '}
+              ⚡ marks a fast spike (nanoseconds) the board model has no trace inductance for: the simulation shows it, check it on the real
+              board before trusting that row.
+            </span>
+          )}
         </p>
       )}
+      {bandRows.length > 0 && <BandFilter value={band} rows={bandRows} onChange={setBand} disabled={busy || simBusy} />}
       <label className="flex items-center gap-2 text-[11.5px] text-panel-400">
         Run with
         <input

@@ -29,6 +29,7 @@ from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tupl
 import numpy as np
 
 from .spice_expr import normalize_rkm_values
+from .band_filter import BandSettings, band_measurements, band_rows
 from .spice_sim import _ensure_ngspice
 
 # ---------------------------------------------------------------------------
@@ -708,6 +709,19 @@ def capture_vectors(plots: List[RawPlot], names: Sequence[str], rel_tol: float) 
     return out
 
 
+def _band_from_plots(plots: List[RawPlot], deck_text: str, band: Optional[BandSettings]) -> Dict[str, dict]:
+    """PP/RMS ``.meas`` rows recomputed from the transient plot (full resolution): through ``band``
+    where it is active, and checked for zero-length rows and fast spikes whatever the band."""
+    tran = next((p for p in plots if ANALYSIS_KIND.get(p.plotname.lower(), "") == "tran"), None)
+    rows = band_rows(deck_text)
+    if tran is None or tran.data.shape[0] < 2 or not rows:
+        return {}
+    cols = {_raw_name_to_vector(nm): i for i, nm in enumerate(tran.names)}
+    t = np.real(tran.data[:, 0])
+    vecs = {r.vector: np.real(tran.data[:, cols[r.vector]]) for r in rows if r.vector in cols}
+    return band_measurements(t, vecs, rows, band)
+
+
 def _raw_name_to_vector(raw: str) -> str:
     s = raw.lower()
     if s.startswith(("v(", "i(")):
@@ -867,6 +881,7 @@ def run_deck(
     capture_tol: float = 1e-3,
     cancel: Optional[CancelFlag] = None,
     internal: bool = False,
+    band: Optional[BandSettings] = None,
 ) -> Dict[str, object]:
     """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError.
 
@@ -875,6 +890,10 @@ def run_deck(
     ``capture_tol`` is the PWL error allowed, relative to each vector's peak-to-peak swing.
     ``cancel``: when it is set, ngspice is killed within about half a second and DeckCancelled is raised.
     ``internal``: a deck Tessera wrote itself; see ``validate_bundle``.
+    ``band``: recompute PP/RMS ``.meas`` rows through a band filter from the full-resolution
+    waveform. Whatever the band, transient PP/RMS rows also get a zero-length-row cleanup and a
+    fast-spike check (``band_measurements``: name -> ``{"value", "band", "func", "clean", "dropped",
+    "spike"}``; see ``band_filter``).
     """
     check_cancel(cancel)
     validate_bundle(main_name, files, internal=internal)
@@ -891,7 +910,8 @@ def run_deck(
     passes = analysis_passes(files[main_name], info.analyses)
     if len(passes) > 1:
         kw = dict(signals=signals, max_points=max_points, timeout_s=timeout_s, max_output_mb=max_output_mb,
-                  max_memory_mb=max_memory_mb, interp=interp, capture=capture, capture_tol=capture_tol, cancel=cancel)
+                  max_memory_mb=max_memory_mb, interp=interp, capture=capture, capture_tol=capture_tol, cancel=cancel,
+                  band=band)
         runs = []
         for keep in passes:
             sub = dict(files)
@@ -900,7 +920,7 @@ def run_deck(
         return _merge_passes(main_name, files, info, runs, passes, rkm_notes)
     res = _run_one_pass(main_name, files, signals=signals, max_points=max_points, timeout_s=timeout_s,
                         max_output_mb=max_output_mb, max_memory_mb=max_memory_mb, interp=interp, capture=capture,
-                        capture_tol=capture_tol, cancel=cancel)
+                        capture_tol=capture_tol, cancel=cancel, band=band)
     if rkm_notes:
         res["warnings"].insert(0, _rkm_warning(rkm_notes))  # type: ignore[union-attr]
     return res
@@ -954,6 +974,13 @@ def _merge_passes(main_name: str, files: Dict[str, str], info: DeckInfo, runs: L
             for k, v in r.get("captures", {}).items():  # type: ignore[union-attr]
                 caps.setdefault(k, v)
         out["captures"] = caps
+    if any("band_measurements" in r for r in runs):
+        bm: Dict[str, object] = {}
+        for r in runs:
+            for k, v in r.get("band_measurements", {}).items():  # type: ignore[union-attr]
+                if v.get("value") is not None or k not in bm:  # type: ignore[union-attr]
+                    bm[k] = v
+        out["band_measurements"] = bm
     return out
 
 
@@ -975,6 +1002,7 @@ def _run_one_pass(
     capture: Sequence[str],
     capture_tol: float,
     cancel: Optional[CancelFlag],
+    band: Optional[BandSettings] = None,
 ) -> Dict[str, object]:
     check_cancel(cancel)
     info = analyse_deck(main_name, files)
@@ -1090,6 +1118,7 @@ def _run_one_pass(
         plots = [pl for p in written for pl in read_rawfile(p)]
         results = plots_to_json(plots, chosen, max_points)
         captures = capture_vectors(plots, wanted_caps, capture_tol) if wanted_caps else {}
+        banded = _band_from_plots(plots, files[main_name], band)
         del plots  # release the memory maps before the temp folder is removed (Windows)
         gc.collect()
 
@@ -1119,6 +1148,7 @@ def _run_one_pass(
         "meas_errors": meas_errors,
         "results": results,
         **({"captures": captures} if wanted_caps else {}),
+        **({"band_measurements": banded} if banded else {}),
         "warnings": warnings,
         "log_tail": "\n".join(_clean_log(log).splitlines()[-40:]),
     }

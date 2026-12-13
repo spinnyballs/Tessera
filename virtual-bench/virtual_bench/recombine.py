@@ -25,6 +25,7 @@ import time
 from dataclasses import dataclass, field
 from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
+from .band_filter import BandSettings, row_checks, spike_note
 from .deck_runner import CancelFlag, DeckRejected, DeckRunError, check_cancel, run_deck
 from .design_ir import _VEC_IN_EXPR, _wrap
 from .design_map import DesignMap
@@ -287,14 +288,21 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
               whole_measurements: Optional[Dict[str, Optional[float]]] = None,
               analyses: Optional[Sequence[str]] = None, timeout_s: Optional[float] = None,
               mode: str = "matrix", progress: Optional[Callable[[str, int, int], None]] = None,
-              cancel: Optional[CancelFlag] = None) -> dict:
+              cancel: Optional[CancelFlag] = None, band: Optional[object] = None,
+              whole_band: Optional[Dict[str, dict]] = None) -> dict:
     """Run the recombined design and score every ``.meas`` it keeps against the whole design.
 
     ``progress(label, done, total)`` and ``cancel`` work as in ``evaluate_partition``.
+    ``band``: score PP/RMS rows through a band filter, as in ``evaluate_partition``; ``whole_band``
+    goes with ``whole_measurements`` (the Δ audit's ``whole.band_measurements`` for the same band).
     """
     t0 = time.perf_counter()
     rec = build_recombined_deck(dmap, spec, part, analyses=analyses, mode=mode)
-    whole = whole_measurements
+    bs: Optional[BandSettings] = band if isinstance(band, BandSettings) else BandSettings.from_dict(band)  # type: ignore[arg-type]
+    if not bs.active:
+        bs = None
+    whole = whole_measurements if (bs is None or whole_band is not None) else None
+    wband: Dict[str, dict] = dict(whole_band or {})
     whole_s = None
     wfail: Dict[str, str] = {}
     total = 1 if whole is not None else 2
@@ -303,14 +311,17 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         check_cancel(cancel)
         say("whole design", 0, total)
         text = dmap.design.to_spice() if analyses is None else _with_analyses(dmap, analyses)
-        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s, cancel=cancel, internal=True)
+        wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s, cancel=cancel, internal=True,
+                        band=bs)
         whole, whole_s = dict(wres["measurements"]), wres["elapsed_s"]  # type: ignore[arg-type]
+        wband = dict(wres.get("band_measurements", {}))  # type: ignore[arg-type]
         wfail = dict(wres.get("meas_errors", {}))  # type: ignore[arg-type]
     solver_note = None
     check_cancel(cancel)
     say("recombined design", total - 1, total)
     try:
-        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s, cancel=cancel, internal=True)
+        res = run_deck("recombined.cir", {"recombined.cir": rec.text}, timeout_s=timeout_s, cancel=cancel, internal=True,
+                           band=bs)
     except DeckRunError as e:
         if "breakpoint in the past" not in str(e):
             raise DeckRunError(f"The recombined design did not run: {e}") from e
@@ -320,7 +331,8 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         text = rec.text.replace("\n.end\n", "\n.options trtol=1\n.end\n")
         try:
             say("recombined design (retry, trtol=1)", total - 1, total)
-            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s, cancel=cancel, internal=True)
+            res = run_deck("recombined.cir", {"recombined.cir": text}, timeout_s=timeout_s, cancel=cancel, internal=True,
+                           band=bs)
         except (DeckRejected, DeckRunError) as e2:
             raise DeckRunError(f"The recombined design did not run: {e2}") from e2
         solver_note = "ngspice stopped with 'breakpoint in the past'; ran again with .options trtol=1"
@@ -329,12 +341,36 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
     say("done", total, total)
     got: Dict[str, Optional[float]] = dict(res["measurements"])  # type: ignore[arg-type]
     rerr: Dict[str, str] = dict(res.get("meas_errors", {}))  # type: ignore[arg-type]
+    rband: Dict[str, dict] = dict(res.get("band_measurements", {}))  # type: ignore[arg-type]
     rows = []
     for name in rec.meas:
         w, r = whole.get(name), got.get(name)
+        raw = None
+        wb = wband.get(name)
+        if bs is not None and wb is not None and wb.get("value") is not None:
+            raw = {"whole": w, "recombined": r}
+            w, r = wb["value"], (rband.get(name) or {}).get("value")
+        checks = row_checks(name, {"whole": wband, "recombined": rband})
+        if raw is None and checks["clean"]:
+            # ngspice wrote rows at one instant (rejected trial points): full band without them
+            raw = {"whole": w, "recombined": r}
+            w, r = checks["clean"].get("whole", w), checks["clean"].get("recombined", r)
         d = _pct(r, w)
         row = {"id": f"meas:{name}", "label": name, "whole": w, "recombined": r, "delta_pct": d,
                "verdict": verdict(d)}
+        notes = []
+        if raw is not None:
+            row["raw"] = raw
+            row["band"] = wb["band"] if bs is not None and wb is not None and wb.get("value") is not None else None  # type: ignore[index]
+        if checks["clean"]:
+            n = sum(checks["dropped"].values())
+            notes.append(f"{n} zero-length solver row{'s' if n != 1 else ''} left out of the full-band value "
+                         f"({', '.join(checks['dropped'])})")
+        if checks["spike"]:
+            row["spike"] = checks["spike"]
+            notes.append(spike_note(checks["spike"], row.get("band")))
+        if notes:
+            row["note"] = "; ".join(notes)
         # A measurement nobody got a number for is not a pass (audit SIM-04, RT-07).
         if w is None:
             row["verdict"] = "FAIL"
@@ -349,7 +385,7 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         "format": "tessera.recombination", "version": 1, "profile": part.profile, "mode": mode,
         "subccts": [sc.index for sc in part.subccts], "boundary_nets": rec.nets,
         "coupling_nets": rec.coupling, "ports": {str(k): v for k, v in rec.ports.items()},
-        "rows": rows, "dropped": rec.dropped, "verdict": _worst([r["verdict"] for r in rows]),
+        "rows": rows, "dropped": rec.dropped, "band": bs.to_dict() if bs else None, "verdict": _worst([r["verdict"] for r in rows]),
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "elapsed_s": round(time.perf_counter() - t0, 2), "recombined_s": res["elapsed_s"], "whole_s": whole_s,
         "deck_lines": rec.text.count("\n"), "solver_note": solver_note,

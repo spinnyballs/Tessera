@@ -82,7 +82,7 @@
   "redo_count": 0,
   "undo": [
    {
-    "at": "2026-12-12T02:00:44+00:00",
+    "at": "2026-12-13T09:42:16+00:00",
     "domains": [
      "board"
     ],
@@ -90,7 +90,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-12T02:00:44+00:00",
+    "at": "2026-12-13T09:42:16+00:00",
     "domains": [
      "board"
     ],
@@ -98,7 +98,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-12T02:00:44+00:00",
+    "at": "2026-12-13T09:42:16+00:00",
     "domains": [
      "board"
     ],
@@ -106,7 +106,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-12T02:00:44+00:00",
+    "at": "2026-12-13T09:42:16+00:00",
     "domains": [
      "board"
     ],
@@ -114,7 +114,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-12T02:00:44+00:00",
+    "at": "2026-12-13T09:42:16+00:00",
     "domains": [
      "board"
     ],
@@ -122,7 +122,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-12T02:00:44+00:00",
+    "at": "2026-12-13T09:42:16+00:00",
     "domains": [
      "board"
     ],
@@ -168,7 +168,7 @@
    "message": "E-STOP latch cleared by operator (rails remain OFF until ENERGIZE).",
    "severity": "INFO",
    "source": "safety",
-   "timestamp": "2026-12-12T02:00:44.891+00:00"
+   "timestamp": "2026-12-13T09:42:16.775+00:00"
   },
   {
    "data": {},
@@ -176,7 +176,7 @@
    "message": "Board cleared to empty state (all tiles, rails, nets removed).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-12T02:00:44.894+00:00"
+   "timestamp": "2026-12-13T09:42:16.795+00:00"
   },
   {
    "data": {
@@ -195,7 +195,7 @@
    "message": "Placed PT_S4 into bay A1 (ANALOG zone).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-12T02:00:44.896+00:00"
+   "timestamp": "2026-12-13T09:42:16.799+00:00"
   },
   {
    "data": {
@@ -214,7 +214,7 @@
    "message": "Placed PT_S4 into bay A2 (ANALOG zone).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-12T02:00:44.899+00:00"
+   "timestamp": "2026-12-13T09:42:16.815+00:00"
   },
   {
    "data": {
@@ -238,7 +238,7 @@
    "message": "Connected net 'V3V3' (3 endpoints).",
    "severity": "INFO",
    "source": "router",
-   "timestamp": "2026-12-12T02:00:44.901+00:00"
+   "timestamp": "2026-12-13T09:42:16.827+00:00"
   }
  ],
  "routing": {
