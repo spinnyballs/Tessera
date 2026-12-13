@@ -61,6 +61,13 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   per-chip check; ERC refuses low-ohm power loads on signal switches, and board runs report and
   fail on simulated switch overcurrent.
 - The "routing incomplete" banner names a missing HV tap instead of blaming lane exhaustion.
+- Δ audit by Sub-CCT runs large Sub-CCTs again (the dual-fan S2 did not). Board decks measure
+  switch currents through B-source probe nodes instead of `par()`, which ngspice stops at after
+  100 calls per deck; Sub-CCT, whole-design and recombined decks that Tessera writes are no longer
+  held to the 2 MB upload limit; an uploaded deck with more than 100 `par()` calls is refused with
+  a hint instead of crashing ngspice. A Sub-CCT run that does not finish is now a FAIL row
+  ("Board run" / "Isolated run"), and the card no longer says "Every metric within 2 %" unless the
+  Sub-CCT passed.
 
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 

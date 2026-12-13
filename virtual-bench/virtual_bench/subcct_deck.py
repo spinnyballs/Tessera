@@ -96,6 +96,9 @@ def _rewrite(line: str, n_nodes: int, nodes: List[str]) -> str:
 
 #: Switches whose rating is low enough that the board run checks their current (SIM-03).
 _RATED_BELOW_A = 1.0
+# Node prefix of the switch-current probes in matrix decks (never the .meas name: ngspice stores each
+# .meas result as a vector of that name, and a node of the same name would clash with it).
+SWITCH_PROBE_NODE = "tessera_iswp"
 
 
 def _stress_probes(ex, outer: Dict[str, str], spec: BoardSpec) -> List[dict]:
@@ -459,15 +462,23 @@ def build_subcct_deck(
             continue
         directives.append(d.text)
     directives = list(analyses or []) + directives
+    probe_lines: List[str] = []
     if mode == "matrix" and keep_meas and matrix_text:
         kind = next((k for k in ("tran", "dc") if any(d.split()[0].lower() == f".{k}" for d in directives if d.split())), None)
         if kind:
+            # Each switch current goes into a B-source node (1 V = 1 A) that the .meas lines read.
+            # Not par('...'): ngspice allows at most 99 par() calls per deck ("More than 99 function
+            # calls to par()"), and a large Sub-CCT has more rated switch branches than that. ngspice
+            # turns par() into the same B-source internally, so the numbers do not change.
+            # |I| in the node serves both: MAX |I| is the peak, and RMS(|I|) = RMS(I).
             for i, sp in enumerate(stress_probes):
                 name = f"tessera_isw{i}"
-                directives.append(f".meas {kind} {name} MAX par('abs({sp['expr']})')")
-                entry = {k: v for k, v in sp.items() if k != "expr"} | {"meas": name}
+                node = f"{SWITCH_PROBE_NODE}{i}"
+                probe_lines.append(f"B{node} {node} 0 V=abs({sp['expr']})")
+                directives.append(f".meas {kind} {name} MAX v({node})")
+                entry = {k: v for k, v in sp.items() if k != "expr"} | {"meas": name, "node": node}
                 if kind == "tran":  # the rating is a continuous current: RMS over the run decides
-                    directives.append(f".meas tran {name}_rms RMS par('{sp['expr']}')")
+                    directives.append(f".meas tran {name}_rms RMS v({node})")
                     entry["meas_rms"] = f"{name}_rms"
                 deck.stress.append(entry)
 
@@ -490,6 +501,9 @@ def build_subcct_deck(
     body.extend(lines)
     body.append("* ---- boundary sources, loads, instrument models")
     body.extend(extra)
+    if probe_lines:
+        body.append("* ---- switch current probes (V = |I| in A; read by the tessera_isw* .meas lines)")
+        body.extend(probe_lines)
     deck.defs, deck.body, deck.directives = defs, body, list(directives) + list(extra_lines)
     out: List[str] = [f"* Tessera Sub-CCT S{sc.index} of {design.title.lstrip('* ').strip() or 'design'} ({mode})"]
     out.append("* Written by Tessera (ADR-002 stage 4): Sub-CCT parts, boundary sources"
