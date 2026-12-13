@@ -1,0 +1,12 @@
+* Golden: first-order RC low-pass, R = 1 k, C = 159.155 nF -> fc = 1/(2 pi R C) = 1.000 kHz
+* Driven with a 1 V sine AT fc: |H| = 1/sqrt(2) (-3.01 dB), phase -45 deg (delay T/8 = 125 us)
+VIN  in 0 SIN(0 1 1k)
+R1   in out 1k
+C1   out 0 159.155n
+.tran 0.5u 12m 0 0.5u
+.meas tran in_pp PP v(in) FROM=8m TO=12m
+.meas tran out_pp PP v(out) FROM=8m TO=12m
+.meas tran gain PARAM='out_pp/in_pp'
+.meas tran tdelay TRIG v(in) VAL=0 RISE=10 TARG v(out) VAL=0 RISE=10
+.meas tran phase_deg PARAM='-360*1k*tdelay'
+.end

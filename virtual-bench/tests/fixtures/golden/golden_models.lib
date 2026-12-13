@@ -1,0 +1,30 @@
+* Shared models for the golden-reference circuits (docs/audit/2026-12/golden-circuits.md).
+* OPA172 macro copied from docs/designs/dual-fan-demo/dual_fan_demo.cir (10 MHz GBW, 10 V/us,
+* rail-to-rail output, infinite CMRR); the Studio catalog maps it onto the OPA172_OPAMP tile.
+.model DCLAMP D(IS=1e-12 N=0.2 RS=1)
+.model D1N4148 D(IS=2.52n RS=0.568 N=1.752 CJO=4p M=0.4 TT=20n BV=100 IBV=100u)
+.model Q2N3904 NPN(IS=6.734f BF=416.4 NF=1 VAF=74.03 IKF=66.78m ISE=6.734f NE=1.259 BR=0.7371
++ RB=10 RC=1 CJE=4.493p CJC=3.638p TF=301.2p TR=239.5n XTB=1.5)
+
+.subckt OPAMP_MACRO inp inn vcc vee out GBW=10Meg SR=10Meg VOS=0 DOH=0.02 DOL=0.02 PSRR=1u
++ IQ=1.6m RO=60
+.param GM=1m
+.param CC={GM/(6.2832*GBW)}
+.param VLIM={SR*CC/GM}
+Bin  vdi 0 V=max(min(v(inp,inn)+VOS+PSRR*(v(vcc,vee)-5), VLIM), -VLIM)
+Gm   0 n1 vdi 0 {GM}
+Cc   n1 0 {CC}
+Rn   n1 0 1G
+Ehi  hi 0 vcc 0 1
+Elo  lo 0 vee 0 1
+Dhi  n1 hi DCLAMP
+Dlo  lo n1 DCLAMP
+Bout oi 0 V=max(min(v(n1), v(vcc)-DOH), v(vee)+DOL)
+Ro   oi out {RO}
+Rq   vcc vee {5/IQ}
+.ends OPAMP_MACRO
+
+* TI OPA172: 36 V, 10 MHz, 10 V/us, rail-to-rail output (pins: in+ in- V+ V- out)
+.subckt OPA172 inp inn vcc vee out VOS=0
+X1 inp inn vcc vee out OPAMP_MACRO GBW=10Meg SR=10Meg VOS={VOS} DOH=0.02 DOL=0.02 IQ=1.6m
+.ends OPA172

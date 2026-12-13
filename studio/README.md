@@ -50,8 +50,8 @@ The manual steps below are what the launcher automates.
 
 ### 1. Install Backend & Frontend Dependencies
 ```bash
-# Python backend dependencies (inside virtual-bench venv or system Python)
-pip install -r studio/backend/requirements.txt
+# Python dependencies from the hash-pinned lock (daemon + twin + test tools; see requirements/)
+pip install -r requirements/dev.txt
 
 # Frontend dependencies
 cd studio/web && npm install
@@ -128,6 +128,21 @@ cross-site WebSocket upgrades, and DNS-rebinding hosts get `403`. Non-browser cl
 | `TESSERA_ALLOWED_HOSTS` | Comma-separated `Host` allowlist, e.g. add a kiosk LAN hostname. |
 | `TESSERA_API_TOKEN` | Require `X-Tessera-Token: <token>` on every `/api` call (and `?token=` on `/ws/events`); `/api/health` stays open. Build the GUI with the same value in `VITE_TESSERA_API_TOKEN`. |
 | `TESSERA_CALIBRATION_DIR` | Where per-board fabric calibration tables live (one JSON per board profile). Default `~/.tessera/calibration/`. |
+
+### Safety Interlocks and Logging (audit 2026-12)
+- **E-STOP** (`POST /api/estop`, or the text `estop` / `{"type": "estop", "reason": "..."}` on `/ws/events`) switches power off and sets the latch before it takes any lock or sends anything, so a long place, a running simulation or a stalled browser tab cannot delay it. The latch is cleared **only** by `POST /api/estop/clear`; loading a preset, Clear board, placing a design, loading a Sub-CCT and undo all leave it set (edits are still allowed while latched). Energize re-checks the latch right before power-up.
+- **Preset load and Clear board** (`POST /api/presets/{id}`, `POST /api/reset`) are refused with `409 INTERLOCK_ENERGIZED` while energized, like every other board edit (Studio offers "De-energize and retry").
+- **While Evaluate or Recombine runs**, edits to the design they are reading (import, open, close, settings, split, place, load Sub-CCT, project tiles) get `409 SIM_BUSY`.
+- **WebSocket:** each send to a client has a timeout (`TESSERA_WS_SEND_TIMEOUT_S`, default 2 s); a client that does not keep up is dropped and reconnects. After any design change every client gets `{"type": "design_changed", "payload": {"rev", "design", "active_design"}}` and can re-read `GET /api/design`.
+- **Daemon shutdown** de-energizes the bench.
+- **Logging:** every request gets an `X-Request-ID` (the client's own, if it sent one) and a log line; every 500 is logged with its traceback and request ID, appears in the event console as an `ERROR` from `daemon`, and its JSON `error` carries `request_id`. Every event-console record is also written to the log (`tessera.studio.events`; E-STOP at CRITICAL).
+
+| Variable | Effect |
+| :--- | :--- |
+| `TESSERA_LOG_LEVEL` | `DEBUG`, `INFO` (default), `WARNING`, ... `DEBUG` also logs every GET. |
+| `TESSERA_LOG_FORMAT` | `text` (default) or `json` (one object per line: `ts`, `level`, `logger`, `msg`, `request_id`, ...). |
+| `TESSERA_LOG_FILE` | Also append the log to this file, so the safety trail survives a restart. |
+| `TESSERA_WS_SEND_TIMEOUT_S` | Longest wait for one WebSocket client per message (default 2). |
 
 ### 4. Run Backend Tests
 ```bash

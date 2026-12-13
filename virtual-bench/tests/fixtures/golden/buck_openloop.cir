@@ -1,0 +1,18 @@
+* Golden: textbook synchronous buck, open loop (no controller), 12 V -> 5 V
+* D = 5/12 = 0.4167 at 200 kHz, L = 22 uH, C = 47 uF (no ESR), 5 ohm load (1 A)
+* Vout = D Vin = 5.000 V; dI = (Vin - Vout) D / (L f) = 0.663 A pp; dV = dI / (8 f C) = 8.81 mV pp
+.model SWID SW(VT=0.5 VH=0.01 RON=1m ROFF=100Meg)
+VIN  vin 0 12
+VG   g 0 PULSE(0 1 0 1n 1n 2.0823u 5u)
+VGB  gb 0 PULSE(1 0 0 1n 1n 2.0823u 5u)
+SHI  vin sw g 0 SWID
+SLO  sw 0 gb 0 SWID
+L1   sw out 22u
+C1   out 0 47u
+RL   out 0 5
+* (max step 2 ns: at 20 ns ngspice reads the ripple 4.6 % high, see the write-up)
+.tran 20n 12m 0 2n UIC
+.meas tran vout AVG v(out) FROM=10m TO=12m
+.meas tran ripple_pp PP v(out) FROM=10m TO=12m
+.meas tran il_pp PP i(L1) FROM=10m TO=12m
+.end
