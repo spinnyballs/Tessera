@@ -27,6 +27,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - PP and RMS rows leave out the zero-length rows ngspice (47 especially) writes at one instant at
   tight time steps; its own `.meas` counted their rejected trial values (54-67 mV on a 50 mV
   waveform). The row's tooltip keeps ngspice's value.
+- Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
+  and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
@@ -40,8 +42,16 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   enforced yet.
 - Dependabot for pip, npm, Cargo and GitHub Actions; `CONTRIBUTING.md`, `AGENTS.md` and this
   changelog.
+- `LICENSE` (MIT for software and RTL, with CC BY 4.0 for docs and CERN-OHL-P-2.0 planned for
+  Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
+- CI is tiered to fit the Actions budget (`docs/testing/ci.md`). Every non-draft PR runs one
+  quick Linux job (Python 3.12, only the Python or web parts the change touches, nothing for
+  docs-only changes). The full matrix (Python 3.10 and 3.12, FPGA PnR, Windows, desktop
+  installers) runs weekly when `main` changed, on `v*` tags, by hand, or on a PR labelled
+  `full-ci`; merges to `main` no longer start runs. Every job has a tight timeout, workflows are
+  linted with actionlint, and Dependabot version updates are monthly. About 95 % fewer minutes.
 - User guide: all 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
   fixes (E-STOP latch, switch ratings, FAIL instead of N/A, partly simulated rows), keyboard tile
   placement, plot units, the launcher's Ctrl+C and the chosen 24-bay build. Section 7 re-run after
@@ -57,6 +67,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- The dual-fan Δ audit no longer depends on the ngspice version. S2's 12 V ripple read -7 % on
+  ngspice 42 and +30 % on ngspice 47 because ngspice 46 changed what a PULSE source with a pulse
+  width of 0 means (before: hold to the end of the run, no breakpoints; now: zero width). The demo
+  deck's sawtooth ramps and the fixtures with the same idiom now give an explicit width, so every
+  version from 42 to 47 resolves the fan turn-on edge. Root cause, proof and recommendations:
+  `docs/investigations/2026-12-ngspice-pulse-zero-width.md`.
 - Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
   axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
   Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).
