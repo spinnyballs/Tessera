@@ -1,0 +1,61 @@
+* Stress fixture: PWM fan driver turn-on spike (models copied from docs/designs/dual-fan-demo/dual_fan_demo.cir)
+* Every 25 kHz turn-on, the low-side MOSFET charges the freewheel diode's junction capacitance:
+* a supply-current spike a few ns wide. With the dual-fan solver options below (reltol=2e-3) the
+* spike is under-resolved and its height depends on the ngspice version:
+*   ipk = 0.080 A on ngspice 42, 0.41 A on ngspice 47; with reltol=1e-4 both give 0.536 A.
+* rail_pp is the ripple at the load node, 42 mOhm from the bulk capacitor: 16 mV / 53 mV / 70 mV.
+* This is what moved the dual-fan S2 v12_pp between ngspice versions (ripple-stress.md, RS-1).
+* Why the versions differ: the PWM ramp Vrmp below is a PULSE with PW=0. Up to ngspice 45 that means
+* "stay high until the period ends"; from 46 on it is a zero-width pulse whose fall sets breakpoints,
+* so the solver lands on the turn-on edge. The PW=0 is kept here on purpose: it is the reproducer.
+.model SWOD SW(VT=0.5 VH=0.05 RON=20 ROFF=100Meg)
+.model SS14 D(IS=1u RS=40m N=1.0 CJO=110p M=0.5 BV=40 IBV=1m)
+.model AO3400 VDMOS(Rg=3 Vto=1.1 Rd=10m Rs=8m Rb=15m Kp=40 Cgdmax=0.3n Cgdmin=0.05n
++ Cgs=0.5n Cjo=0.12n Is=1p ksubthres=0.1 Vds=30)
+.subckt FAN_LS_DRIVER pwm fanp fann vdrv gnd
+Bdrv gd gnd V=v(pwm,gnd) > 1.6 ? v(vdrv,gnd) : 0
+Rdrv gd g 4.7
+M1   fann g gnd AO3400
+Dfb  fann fanp SS14
+Rq   vdrv gnd 16.7k
+.ends FAN_LS_DRIVER
+
+.subckt FAN_BLDC fp fn tach VR=12 IR=0.25 RPM=3000 TAU=2m LW=2m
+.param RW={VR/(4*IR)}
+.param KE={VR-IR*RW}
+Lw   fp nw {LW}
+Rw   nw ne {RW}
+Bemf ne ni V=KE*v(w)
+Vim  ni fn DC 0
+Bmech 0 w I={1m/TAU*(max(i(Vim),0)/IR - v(w)*v(w))}
+Cw   w 0 1m
+Rw0  w 0 1G
+* tach: 2 pulses per revolution, open collector
+Bph  0 ph I={1n*v(w)*RPM/60*2}
+Cph  ph 0 1n
+Rph  ph 0 1T
+Btg  tg 0 V=sin(6.2832*v(ph)) > 0 ? 1 : 0
+Stach tach 0 tg 0 SWOD
+.ends FAN_BLDC
+
+* 12 V rail: stiff source behind 0.2 ohm, 220 uF / 120 mOhm bulk cap at the fan feed
+V12 vs 0 12
+Rs vs v12 0.2
+V5 v5 0 5
+CFB2 v12 cfb2x 220u
+RCFB2 cfb2x 0 0.12
+* RPATH stands for the board path between the rail's capacitors and the load node (27 + 15 mOhm)
+Rpath v12 v12l 42m000000000004
+RSH2 v12l fan2_s 0.1
+VIS2 fan2_s fan2_p DC 0
+Vrmp rmp 0 PULSE(0 1 0 {1/25k-10n} 10n 0 {1/25k})
+Bp2 p2 0 V=0.4 > v(rmp) ? 3.3 : 0
+Rp2 p2 pwm2 50
+XDRV2 pwm2 fan2_p fan2_n v5 0 FAN_LS_DRIVER
+XFAN2 fan2_p fan2_n tach2 FAN_BLDC VR=12 IR=0.25 RPM=3000 TAU=2m LW=2m
+.options reltol=2e-3 abstol=1n vntol=10u chgtol=1e-14 itl4=40 method=gear
+.tran 100n 8m 0 100n
+.meas tran ipk MAX i(VIS2) FROM=6m TO=8m
+.meas tran iavg AVG i(VIS2) FROM=6m TO=8m
+.meas tran rail_pp PP v(v12l) FROM=6m TO=8m
+.end

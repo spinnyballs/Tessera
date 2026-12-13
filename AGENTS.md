@@ -28,7 +28,7 @@ and IceStorm (`pip install yowasp-yosys yowasp-nextpnr-ice40` if your distro's a
 
 ```bash
 pip install -r requirements/dev.txt                 # hash-pinned; use a venv
-(cd virtual-bench && pytest -q)                     # twin: ~1 min plus ~1 min of FPGA PnR
+(cd virtual-bench && pytest -q)                     # twin: ~2 min plus ~1 min of FPGA PnR
 pytest -q studio/backend/tests                      # daemon API + WebSocket + undo
 python studio/web/scripts/capture_fixtures.py --check
 (cd studio/web && npm ci && npm run typecheck && npm run build && npm test)

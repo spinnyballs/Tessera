@@ -84,6 +84,26 @@ def _buck_esr_ripple() -> dict:
     return {"vout": vout, "il_pp": di, "ripple_pp": di * abs(z)}
 
 
+def _pwm_rc(v: float, d: float, period: float, tau: float) -> dict:
+    """Steady-state PWM through a single-pole RC: exact exponential solution."""
+    a, b, c = math.exp(-d * period / tau), math.exp(-(1 - d) * period / tau), math.exp(-period / tau)
+    return {"avg": d * v, "ripple_pp": v * (1 - a) * (1 - b) / (1 - c)}
+
+
+def _esr_cap_ripple(di: float, d: float, period: float, c: float, esr: float, r_load: float) -> float:
+    """Peak-to-peak voltage of a triangular current ``di`` (rise time ``d*period``) into C + ESR.
+
+    v = ESR i + q/C. While ESR C is at least half of the longer switch interval, v is monotonic in
+    each interval, so the extremes sit on the current corners, where the capacitive part cancels:
+    the ripple is di x ESR (in parallel with the load, which takes its share of the ripple current).
+    """
+    assert esr * c >= max(d, 1 - d) * period / 2, "not ESR-dominated: the formula does not apply"
+    return di * esr * r_load / (esr + r_load)
+
+
+_BUCK_ESR_DI = (12 - 5) * (5 / 12) / (22e-6 * 200e3)
+
+
 @dataclass(frozen=True)
 class Metric:
     name: str  # the deck's .meas name
@@ -121,6 +141,9 @@ _CLIP = _diode_clip(5.0, 1e3, 2.52e-9, 1.752, 0.568)
 _F555 = 1 / (math.log(2) * (1e3 + 2 * 10e3) * 10e-9)
 _INA_G = 1 + 2 * 10e3 / 2.2e3
 _INA_EPS = 10.01e3 / 10e3 - 1
+_PWM = _pwm_rc(3.3, 0.4, 100e-6, 1e-3)
+_SCHMITT_HI = (2.5 * 100e3 + 4.98 * 10e3) / 110e3
+_SCHMITT_LO = (2.5 * 100e3 + 0.02 * 10e3) / 110e3
 
 GOLDEN: Tuple[Circuit, ...] = (
     Circuit("rc_lowpass", "RC low-pass, 1 k / 159 nF (fc = 1 kHz)", (
@@ -195,6 +218,38 @@ GOLDEN: Tuple[Circuit, ...] = (
         Metric("ripple_pp", _BUCK["ripple_pp"], 25.0, "dI |Z_C(fsw)| of 47 uF/80 mOhm || 10 uF/5 mOhm",
                ngspice_gap="pulse skipping: output ripple ~7x the fixed-PWM value"),
     ), slow=True),
+    # ---- switching ripple and dynamic behaviour (docs/audit/2026-12/ripple-stress.md)
+    Circuit("pwm_rc_ripple", "PWM through an RC filter, 10 k / 100 nF, 10 kHz, D = 0.4", (
+        Metric("vavg", _PWM["avg"], 0.1, "D V"),
+        Metric("ripple_pp", _PWM["ripple_pp"], 0.2, "V (1 - e^(-DT/tau)) (1 - e^(-(1-D)T/tau)) / (1 - e^(-T/tau))"),
+    )),
+    Circuit("pwm_rc_ripple_1k", "The same filter at 1 k / 1 uF (path resistance shows)", (
+        Metric("vavg", _PWM["avg"], 0.1, "D V"),
+        Metric("ripple_pp", _PWM["ripple_pp"], 0.2, "same exact formula, tau = 1 ms"),
+    )),
+    Circuit("pulsed_load_bank", "220 uF / 120 mOhm bulk cap feeding a 0.2 A, 25 kHz chopped load", (
+        Metric("vavg", 20 - 100 * 0.2 * 0.4, 0.1, "Vs - Rs I D"),
+        Metric("ripple_pp", 0.2 * 0.12 + 0.2 * 0.4 * 0.6 * 40e-6 / 220e-6, 0.5, "I ESR + I D (1 - D) T / C"),
+    )),
+    Circuit("buck_esr_ripple", "Open-loop buck 12 V -> 5 V, 47 uF with 50 mOhm ESR (ESR-dominated ripple)", (
+        Metric("vout", 5.0, 0.2, "D Vin"),
+        Metric("il_pp", _BUCK_ESR_DI, 0.5, "(Vin - Vout) D/(L f)"),
+        Metric("ripple_pp", _esr_cap_ripple(_BUCK_ESR_DI, 5 / 12, 5e-6, 47e-6, 0.05, 5.0), 1.0, "dI (ESR || Rload)"),
+    )),
+    Circuit("boost_openloop", "Open-loop synchronous boost 5 V -> 10 V, 0.5 A", (
+        Metric("vout", 10.0, 0.2, "Vin/(1 - D)"),
+        Metric("il_pp", 5 * 0.5 / (100e-6 * 200e3), 0.5, "Vin D/(L f)"),
+        Metric("ripple_pp", 0.5 * 0.5 / (200e3 * 22e-6), 1.0, "Iout D/(f C)"),
+    )),
+    Circuit("opamp_slew", "OPA172 follower: 4 V step (slew) and 20 mV step (bandwidth)", (
+        Metric("slew_v_per_us", 10.0, 1.0, "SR = 10 V/us between 20 % and 80 % of the step"),
+        Metric("t_rise", math.log(9) / (2 * math.pi * 10e6), 1.0, "ln 9 / (2 pi GBW), one pole"),
+    )),
+    Circuit("schmitt_trigger", "Inverting Schmitt trigger, OPA172, 100 k / 10 k to a 2.5 V reference", (
+        Metric("vth_hi", _SCHMITT_HI, 0.2, "(Vref R2 + Voh R1)/(R1 + R2)"),
+        Metric("vth_lo", _SCHMITT_LO, 0.2, "(Vref R2 + Vol R1)/(R1 + R2)"),
+        Metric("hyst", _SCHMITT_HI - _SCHMITT_LO, 1.0, "(Voh - Vol) R1/(R1 + R2)"),
+    )),
 )
 
 BY_NAME = {c.name: c for c in GOLDEN}
