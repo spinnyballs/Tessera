@@ -1,7 +1,13 @@
-name: Track A Digital Twin CI
+name: Full CI
 
-# Unit and integration tests for the Python twin (virtual-bench), the Studio daemon
-# (studio/backend) and the Studio web UI (studio/web), on Linux and on Windows.
+# The full tier of CI (policy: docs/testing/ci.md): the Python twin (virtual-bench), the Studio
+# daemon (studio/backend) and the Studio web UI (studio/web) on Linux (Python 3.10 and 3.12, with
+# Yosys synthesis and the nextpnr timing gate) and on Windows, plus the desktop installers
+# (desktop.yml). Every PR already gets the cheap Linux job in pr-checks.yml; this runs only:
+#   - weekly (Monday 03:17 UTC), when main has changed since the last weekly run
+#   - on a v* tag
+#   - by hand (Actions > Full CI > Run workflow, on any branch)
+#   - on a PR labelled "full-ci" (and on every push to it while the label stays)
 #
 # Supply-chain rules (see CONTRIBUTING.md): actions are pinned to a commit SHA with the version in
 # a comment (Dependabot keeps them current), runner images are pinned, Python packages come from
@@ -9,17 +15,21 @@ name: Track A Digital Twin CI
 # Windows desktop app bundles.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+    types: [labeled, synchronize, reopened]
+  push:
+    tags: ["v*"]
+  schedule:
+    - cron: "17 3 * * 1"
+  workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: ci-${{ github.ref }}
-  # Cancel superseded PR runs, never a run of a main commit.
+  group: full-ci-${{ github.ref }}
+  # Cancel superseded PR runs, never a tag, weekly or manual run.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 env:
@@ -27,8 +37,41 @@ env:
   PIP_DISABLE_PIP_VERSION_CHECK: "1"
 
 jobs:
+  # Weekly runs only: skip the whole run when main hasn't moved since the last weekly run.
+  # Needs actions: read to list this workflow's earlier runs; nothing else gets it.
+  gate:
+    name: main changed since last weekly run?
+    if: github.event_name == 'schedule'
+    runs-on: ubuntu-26.04
+    timeout-minutes: 2
+    permissions:
+      actions: read
+    outputs:
+      run: ${{ steps.check.outputs.run }}
+    steps:
+      - name: Compare with the last weekly run
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          last=$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=schedule&status=completed&per_page=1" \
+            --jq '.workflow_runs[0].head_sha // ""')
+          if [ "$last" = "$GITHUB_SHA" ]; then
+            echo "main is still at $GITHUB_SHA, already tested by the last weekly run; skipping"
+            echo "run=false" >> "$GITHUB_OUTPUT"
+          else
+            echo "run=true" >> "$GITHUB_OUTPUT"
+          fi
+
   repo-checks:
     name: version and lock checks
+    needs: gate
+    # Not cancelled, the weekly gate said go (or didn't run), and on a PR only with the full-ci label.
+    if: >-
+      !cancelled() && needs.gate.outputs.run != 'false' &&
+      (github.event_name != 'pull_request' ||
+       (contains(github.event.pull_request.labels.*.name, 'full-ci') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'full-ci')))
     runs-on: ubuntu-26.04
     timeout-minutes: 5
     steps:
@@ -40,8 +83,15 @@ jobs:
 
   virtual-bench-tests:
     name: virtual-bench (Linux, Python ${{ matrix.python }})
+    needs: gate
+    # Not cancelled, the weekly gate said go (or didn't run), and on a PR only with the full-ci label.
+    if: >-
+      !cancelled() && needs.gate.outputs.run != 'false' &&
+      (github.event_name != 'pull_request' ||
+       (contains(github.event.pull_request.labels.*.name, 'full-ci') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'full-ci')))
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -130,8 +180,15 @@ jobs:
 
   studio-backend-tests:
     name: studio-backend (Linux, Python ${{ matrix.python }})
+    needs: gate
+    # Not cancelled, the weekly gate said go (or didn't run), and on a PR only with the full-ci label.
+    if: >-
+      !cancelled() && needs.gate.outputs.run != 'false' &&
+      (github.event_name != 'pull_request' ||
+       (contains(github.event.pull_request.labels.*.name, 'full-ci') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'full-ci')))
     runs-on: ubuntu-26.04
-    timeout-minutes: 30
+    timeout-minutes: 20
     strategy:
       fail-fast: false
       matrix:
@@ -194,8 +251,15 @@ jobs:
 
   studio-web-build:
     name: studio-web (Linux)
+    needs: gate
+    # Not cancelled, the weekly gate said go (or didn't run), and on a PR only with the full-ci label.
+    if: >-
+      !cancelled() && needs.gate.outputs.run != 'false' &&
+      (github.event_name != 'pull_request' ||
+       (contains(github.event.pull_request.labels.*.name, 'full-ci') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'full-ci')))
     runs-on: ubuntu-26.04
-    timeout-minutes: 20
+    timeout-minutes: 10
     defaults:
       run:
         working-directory: studio/web
@@ -230,6 +294,7 @@ jobs:
       - name: Coverage summary
         if: always()
         run: |
+          # shellcheck disable=SC2016 # single quotes keep the JavaScript template literals intact
           node -e '
             const t = require("./coverage/coverage-summary.json").total;
             const row = k => `| ${k} | ${t[k].pct} % | ${t[k].covered} / ${t[k].total} |`;
@@ -249,8 +314,15 @@ jobs:
     # Windows is the platform Studio is used on (and the one the desktop app bundles ngspice for).
     # Runs the twin, daemon and web unit tests against that same pinned ngspice 47 build.
     name: Windows unit tests (Python 3.12, Node 22)
+    needs: gate
+    # Not cancelled, the weekly gate said go (or didn't run), and on a PR only with the full-ci label.
+    if: >-
+      !cancelled() && needs.gate.outputs.run != 'false' &&
+      (github.event_name != 'pull_request' ||
+       (contains(github.event.pull_request.labels.*.name, 'full-ci') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'full-ci')))
     runs-on: windows-2025
-    timeout-minutes: 45
+    timeout-minutes: 25
 
     steps:
       - name: Checkout repository
@@ -323,3 +395,13 @@ jobs:
           npm run typecheck
           npm run build
           npm test
+
+  desktop:
+    name: desktop installers
+    needs: gate
+    if: >-
+      !cancelled() && needs.gate.outputs.run != 'false' &&
+      (github.event_name != 'pull_request' ||
+       (contains(github.event.pull_request.labels.*.name, 'full-ci') &&
+        (github.event.action != 'labeled' || github.event.label.name == 'full-ci')))
+    uses: ./.github/workflows/desktop.yml

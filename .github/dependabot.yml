@@ -1,11 +1,12 @@
 # Dependabot version updates (security updates also need "Dependabot security updates" turned on
-# in Settings > Code security). Minor and patch bumps are grouped into one PR per ecosystem per
-# week so they don't flood the PR list; major bumps arrive one PR each.
+# in Settings > Code security, and those still arrive as soon as an advisory is published).
+# Version updates run monthly to keep Actions minutes down (docs/testing/ci.md): minor and patch
+# bumps are grouped into one PR per ecosystem per month; major bumps arrive one PR each.
 version: 2
 updates:
   - package-ecosystem: github-actions
     directory: /
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
       actions:
         patterns: ["*"]
@@ -14,7 +15,7 @@ updates:
   # requirements/dev.txt and build.txt are uv-compiled, hash-pinned locks (scripts/lock_python.py).
   - package-ecosystem: pip
     directory: /requirements
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
       python-minor:
         update-types: [minor, patch]
@@ -22,7 +23,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /studio/web
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
       web-minor:
         update-types: [minor, patch]
@@ -30,7 +31,7 @@ updates:
 
   - package-ecosystem: npm
     directory: /studio/desktop
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
       desktop-npm-minor:
         update-types: [minor, patch]
@@ -38,7 +39,7 @@ updates:
 
   - package-ecosystem: cargo
     directory: /studio/desktop/src-tauri
-    schedule: { interval: weekly, day: monday }
+    schedule: { interval: monthly }
     groups:
       cargo-minor:
         update-types: [minor, patch]

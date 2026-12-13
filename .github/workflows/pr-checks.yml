@@ -1,0 +1,141 @@
+name: PR checks
+
+# The cheap tier of CI (policy: docs/testing/ci.md). One Linux job, Python 3.12, runs on every
+# non-draft PR push that changes code, and only the parts the change touches:
+#   - Python: virtual-bench + studio/backend pytest (slow sims and the FPGA PnR gate skipped)
+#     and the frontend-fixture check
+#   - Web: ESLint, Prettier, typecheck, Vite build, Vitest
+# Windows, Python 3.10, Yosys/nextpnr and the desktop installers run in Full CI (ci.yml): weekly,
+# on a v* tag, by hand, or on a PR labelled "full-ci".
+#
+# Supply-chain rules as in ci.yml: actions pinned by SHA, runner image pinned, hash-pinned
+# Python lock, ngspice 47.
+
+on:
+  pull_request:
+    branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
+    # Docs-only and Markdown-only changes don't start a run at all (docs/designs/ holds test data).
+    paths:
+      - "**"
+      - "!**/*.md"
+      - "!docs/**"
+      - "docs/designs/**"
+      - "!LICENSE"
+      - "!.github/ISSUE_TEMPLATE/**"
+      - "!.github/dependabot.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: pr-checks-${{ github.event.pull_request.number || github.ref }}
+  cancel-in-progress: true
+
+env:
+  NGSPICE_PREFIX: /home/runner/ngspice-47
+  PIP_DISABLE_PIP_VERSION_CHECK: "1"
+
+jobs:
+  quick:
+    name: quick checks (Linux, Python 3.12)
+    if: ${{ !github.event.pull_request.draft }}
+    runs-on: ubuntu-26.04
+    timeout-minutes: 15
+
+    steps:
+      - name: Checkout repository
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          # The PR merge commit and its first parent (the base branch tip) to diff against.
+          fetch-depth: 2
+
+      - name: Which parts does this change touch?
+        id: changes
+        run: |
+          if [ "$GITHUB_EVENT_NAME" = "pull_request" ]; then
+            .github/scripts/ci-changes.sh HEAD^1 HEAD
+          else
+            printf 'python=true\nweb=true\n' >> "$GITHUB_OUTPUT"
+          fi
+
+      - name: Every version field matches VERSION
+        run: python3 scripts/bump_version.py --check
+
+      # ---- Python: twin + daemon ----------------------------------------------------------
+
+      - name: Install Icarus Verilog
+        if: steps.changes.outputs.python == 'true'
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y iverilog
+
+      - name: Restore ngspice 47 build
+        if: steps.changes.outputs.python == 'true'
+        id: ngspice-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ${{ env.NGSPICE_PREFIX }}
+          key: ngspice-${{ runner.os }}-ubuntu-26.04-${{ hashFiles('.github/scripts/install-ngspice-linux.sh') }}
+
+      - name: Build ngspice 47 from source (cache miss only)
+        if: steps.changes.outputs.python == 'true' && steps.ngspice-cache.outputs.cache-hit != 'true'
+        run: .github/scripts/install-ngspice-linux.sh "$NGSPICE_PREFIX"
+
+      - name: Put ngspice 47 on PATH
+        if: steps.changes.outputs.python == 'true'
+        run: echo "$NGSPICE_PREFIX/bin" >> "$GITHUB_PATH"
+
+      - name: Set up Python 3.12
+        if: steps.changes.outputs.python == 'true'
+        uses: actions/setup-python@6d4fd22b20465ccc0f7354476588e8df7c9ca0e0 # v7.1.0
+        with:
+          python-version: "3.12"
+          cache: pip
+          cache-dependency-path: requirements/dev.txt
+
+      - name: Install Python dependencies (hash-pinned lock)
+        if: steps.changes.outputs.python == 'true'
+        run: pip install --require-hashes -r requirements/dev.txt
+
+      - name: virtual-bench tests (FPGA synthesis and PnR run in Full CI)
+        if: steps.changes.outputs.python == 'true'
+        working-directory: virtual-bench
+        run: >-
+          pytest -q
+          --deselect tests/test_virtual_bench.py::test_p04_yosys_ice40_synthesis
+          --deselect tests/test_virtual_bench.py::test_p07_nextpnr_ice40_pnr_timing_gate
+
+      - name: studio/backend tests
+        if: steps.changes.outputs.python == 'true'
+        run: pytest -q studio/backend/tests
+
+      - name: Frontend test fixtures still match the backend's responses
+        if: steps.changes.outputs.python == 'true'
+        run: python studio/web/scripts/capture_fixtures.py --check
+
+      # ---- Web UI -------------------------------------------------------------------------
+
+      - name: Set up Node.js 22
+        if: steps.changes.outputs.web == 'true'
+        uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "22"
+          cache: "npm"
+          cache-dependency-path: studio/web/package-lock.json
+
+      - name: Install frontend dependencies
+        if: steps.changes.outputs.web == 'true'
+        working-directory: studio/web
+        run: npm ci
+
+      - name: Lint, format check, typecheck, build and tests
+        if: steps.changes.outputs.web == 'true'
+        working-directory: studio/web
+        run: |
+          npm run lint
+          npm run format:check
+          npm run typecheck
+          npm run build
+          npm test

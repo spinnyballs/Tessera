@@ -10,8 +10,10 @@ to everyone.
 2. **Open an issue first** for anything bigger than a fix, using the issue forms. Design
    decisions go in an ADR under `docs/`.
 3. **Branch from `main`** and keep one topic per PR. Don't stack PRs.
-4. **Run the tests your change touches** (commands in `AGENTS.md`). CI runs everything on Linux
-   and Windows and must be green before merge.
+4. **Run the tests your change touches** (commands in `AGENTS.md`). Every PR gets a quick Linux
+   check that must be green before merge; the full Linux + Windows + installer matrix runs weekly,
+   on release tags, by hand, or on a PR labelled `full-ci`. See
+   [`docs/testing/ci.md`](docs/testing/ci.md) for what runs when and why.
 5. **Fill in the PR template**, including the changelog line, and attach screenshots for UI
    changes.
 

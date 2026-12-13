@@ -34,6 +34,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
+- CI is tiered to fit the Actions budget (`docs/testing/ci.md`). Every non-draft PR runs one
+  quick Linux job (Python 3.12, only the Python or web parts the change touches, nothing for
+  docs-only changes). The full matrix (Python 3.10 and 3.12, FPGA PnR, Windows, desktop
+  installers) runs weekly when `main` changed, on `v*` tags, by hand, or on a PR labelled
+  `full-ci`; merges to `main` no longer start runs. Every job has a tight timeout, workflows are
+  linted with actionlint, and Dependabot version updates are monthly. About 95 % fewer minutes.
 - User guide: all 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
   fixes (E-STOP latch, switch ratings, FAIL instead of N/A, partly simulated rows), keyboard tile
   placement, plot units, the launcher's Ctrl+C and the chosen 24-bay build. Section 7 re-run after
