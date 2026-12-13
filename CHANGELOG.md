@@ -34,6 +34,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
+  axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
+  Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).
 - Simulation false-PASS holes from the 2026-12 audit (`docs/audit/2026-12/sim-fixes.md`): a `.meas`
   with no value on the board or in the whole design now FAILs with ngspice's reason; decks that
   measure in both `.ac` and `.tran` get every measurement; `4k7`-style values mean 4.7 k in the
