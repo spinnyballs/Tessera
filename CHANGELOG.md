@@ -21,6 +21,18 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   limits. Findings RS-1 to RS-14 in `docs/audit/2026-12/ripple-stress.md`; fragile behaviour is
   recorded as strict xfails. Slow cases need `--run-slow`; the version matrix needs
   `TESSERA_NGSPICE_ALT`.
+- Δ audit and recombine: a ripple band for PP and RMS rows. Pick full band (ngspice's own value),
+  a scope's 20 MHz limit, ripple only (2 kHz to 20 MHz) or your own high-pass and low-pass
+  corners, for all rows or per row. The band is applied to the full-resolution waveform of every
+  run (whole, isolated, board); filtered rows show a ∿ mark and keep the full-band values in
+  their tooltip. The band is saved with the design and sent as `band` on
+  `/design/evaluate` and `/design/recombine`. New designs start at Scope 20 MHz.
+- PP rows with a fast spike (full band more than 1.2 times the value below 20 MHz) carry a ⚡ flag
+  with when and how wide the spike is: board decks have no trace inductance, so the simulation
+  shows it and the real board decides. The flag does not change the verdict.
+- PP and RMS rows leave out the zero-length rows ngspice (47 especially) writes at one instant at
+  tight time steps; its own `.meas` counted their rejected trial values (54-67 mV on a 50 mV
+  waveform). The row's tooltip keeps ngspice's value.
 - Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
   and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
@@ -84,6 +96,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   per-chip check; ERC refuses low-ohm power loads on signal switches, and board runs report and
   fail on simulated switch overcurrent.
 - The "routing incomplete" banner names a missing HV tap instead of blaming lane exhaustion.
+- Filter caps, pull-downs and divider bottoms that the placer put on the RC banks now go on a PT-G4
+  in a spare analog bay and return on its GND pad. On the RC banks they shared one `GND_RETURN`
+  lane, so the dual-fan S2 imon filter cap stepped `temp_out` by 0.5 mV. With no spare bay they stay
+  on the RC banks, so what fits does not change.
 - Δ audit by Sub-CCT runs large Sub-CCTs again (the dual-fan S2 did not). Board decks measure
   switch currents through B-source probe nodes instead of `par()`, which ngspice stops at after
   100 calls per deck; Sub-CCT, whole-design and recombined decks that Tessera writes are no longer
@@ -91,6 +107,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   a hint instead of crashing ngspice. A Sub-CCT run that does not finish is now a FAIL row
   ("Board run" / "Isolated run"), and the card no longer says "Every metric within 2 %" unless the
   Sub-CCT passed.
+- Δ audit keeps a design's stray coupling capacitors coupling. A parasitic such as the dual-fan
+  `CPAR` (fan 2's switch node onto the thermocouple lead) went to both Sub-CCTs with its far end
+  floating, so S2 had no PWM coupling (isolated `temp_amp_pp_s4` 1.3 µV against 169 µV in the whole
+  design). The far end is now replayed from the whole run through a sim-only `coupling` port (no
+  instrument tap, no SIM-ONLY warning, no partition cost; isolated 175 µV); recombine keeps one copy
+  of the capacitor and counts no cable for it. Studio lists these ports as "coupling, sim-only replay".
 
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 

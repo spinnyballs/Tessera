@@ -115,14 +115,15 @@ def test_dual_fan_24_bay_fits_and_rev1_reports_why_not(dual_fan):
 
 def test_dual_fan_project_tiles_shrink_the_analog_zone(dual_fan):
     """ADR-003 on the dual-fan: the INA and the TIA ride on project tiles, the reference dividers on
-    PT-S4 strap tiles; analog bays drop to 7 on tessera-24 (11 before ADR-003) and the design now fits Rev-1."""
+    PT-S4 strap tiles; analog bays drop to 7 on tessera-24 (11 before ADR-003) and the design now fits Rev-1.
+    The 8th is the PT-G4 that takes S2's three filter caps off the RC banks (bay GND pad return, placer step 4)."""
     def analog(p):
         return sum(s.bays.get("ANALOG", 0) for s in p.subccts)
 
     spec = build_board_spec("tessera-24")
     old = partition_design(dual_fan, spec, loop_local=False)
     new = partition_design(dual_fan, spec)
-    assert analog(new) == 7 and analog(old) > analog(new)
+    assert analog(new) == 8 and analog(old) > analog(new)
     pts = {k: v for s in new.subccts for k, v in (s.placement.project_tiles or {}).items()}
     assert set(pts) == {"XINA", "XTIA"}
     assert pts["XINA"]["base_tile"] == "OPA4172_QUAD" and pts["XINA"]["topology"] == "ina_3oa"

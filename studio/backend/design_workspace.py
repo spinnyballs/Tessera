@@ -15,6 +15,7 @@ from virtual_bench.design_map import PART_CLASSES, DesignMap, map_design
 from virtual_bench.partitioner import Partition, check_partition, partition_design
 from virtual_bench.placer import Placement, place_parts
 from virtual_bench.subcct_deck import SubCctDeck, build_subcct_deck, subcct_placement
+from virtual_bench.band_filter import BandSettings, band_rows
 from virtual_bench.subcct_eval import evaluate_partition
 from virtual_bench.recombine import recombine
 from virtual_bench.design_report import design_report
@@ -51,6 +52,10 @@ class DesignWorkspace:
         self.loop_local: bool = True
         #: ADR-003 §4b: registered project tiles (what their ID chips hold), oldest first
         self.project_tiles: List[ProjectTileRecord] = []
+        #: the Δ audit's ripple band filter (band_filter.BandSettings as a dict; inactive = full band).
+        #: New designs start at a scope's 20 MHz limit: board decks have no trace inductance, so
+        #: nanosecond spikes are beyond the board model (they are still flagged on the row).
+        self.band: Dict[str, Any] = BandSettings.from_dict({"default": "scope_20mhz"}).to_dict()
         self._map: Optional[DesignMap] = None
 
     # ------------------------------------------------------------------ build
@@ -128,10 +133,17 @@ class DesignWorkspace:
         self.subcct_placement(spec, index)
         return build_subcct_deck(self.dmap, spec, self._subcct(index), mode=mode, **kw)
 
+    def set_band(self, band: Optional[Dict[str, Any]]) -> None:
+        """Keep the ripple band filter (validated); None leaves it as it is."""
+        if band is not None:
+            self.band = BandSettings.from_dict(band).to_dict()
+
     def evaluate(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None, subccts: Optional[List[int]] = None,
                  timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
-                 cancel: Any = None) -> Dict[str, Any]:
-        """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5)."""
+                 cancel: Any = None, band: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+        """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5).
+
+        ``band``: the ripple band filter to keep and use (default: the one kept)."""
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
         if self.partition.profile != spec.profile_id:
@@ -140,14 +152,15 @@ class DesignWorkspace:
             raise ValueError("The design has no analysis line (.tran or .op) to evaluate with.")
         for i in subccts or []:
             self._subcct(i)
+        self.set_band(band)
         report = evaluate_partition(self.dmap, spec, self.partition, analyses=analyses, subccts=subccts,
-                                    timeout_s=timeout_s, progress=progress, cancel=cancel)
+                                    timeout_s=timeout_s, progress=progress, cancel=cancel, band=self.band)
         self.evaluation = report
         return report
 
     def recombine(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None,
                   timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
-                  cancel: Any = None) -> Dict[str, Any]:
+                  cancel: Any = None, band: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Stitch every Sub-CCT, on its own routed board, back into the whole design and score it (stage 6)."""
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
@@ -155,11 +168,20 @@ class DesignWorkspace:
             raise ValueError(f"The partition was made for {self.partition.profile}; split again for {spec.profile_id}.")
         if not (analyses or self.design.analyses):
             raise ValueError("The design has no analysis line (.tran or .op) to run.")
-        whole = None
+        self.set_band(band)
+        bs = BandSettings.from_dict(self.band)
+        whole = whole_band = None
         ev = self.evaluation
         if ev and (analyses is None or list(analyses) == list(ev.get("analyses") or [])):
-            whole = (ev.get("whole") or {}).get("measurements")
+            # the Δ audit's whole-design run is reused only when it was measured through the same band
+            if not bs.active and not ev.get("band"):
+                whole = (ev.get("whole") or {}).get("measurements")
+                whole_band = (ev.get("whole") or {}).get("band_measurements") or {}
+            elif bs.active and ev.get("band") == bs.to_dict():
+                whole = (ev.get("whole") or {}).get("measurements")
+                whole_band = (ev.get("whole") or {}).get("band_measurements") or {}
         self.recombination = recombine(self.dmap, spec, self.partition, whole_measurements=whole,
+                                       band=self.band if bs.active else None, whole_band=whole_band,
                                        analyses=analyses, timeout_s=timeout_s, progress=progress, cancel=cancel)
         return self.recombination
 
@@ -296,6 +318,9 @@ class DesignWorkspace:
             "evaluation": self.evaluation,
             "recombination": self.recombination,
             "project_tiles": self.project_tile_view(),
+            "band": dict(self.band),
+            # PP/RMS .meas rows the band filter applies to (the Δ audit's per-row choices)
+            "band_rows": [r.name for r in band_rows(self.design.to_spice())],
         }
 
     def deck(self) -> str:
@@ -316,6 +341,7 @@ class DesignWorkspace:
             "recombination": self.recombination,
             "loop_local": self.loop_local,
             "project_tiles": [r.to_dict() for r in self.project_tiles],
+            "band": dict(self.band),
         }
 
     @classmethod
@@ -328,6 +354,10 @@ class DesignWorkspace:
         ws.overrides = {k: str(v) for k, v in (d.get("overrides") or {}).items()}
         ws.rail_voltages = {k: float(v) for k, v in (d.get("rail_voltages") or {}).items()}
         ws.loop_local = bool(d.get("loop_local", True))
+        try:
+            ws.set_band(d.get("band"))
+        except ValueError:
+            pass  # a hand-edited band that does not validate: keep the full band
         ws.project_tiles = [ProjectTileRecord.from_dict(r) for r in d.get("project_tiles") or []]
         ws.sync_project_tiles()
         if d.get("placement"):

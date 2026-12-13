@@ -29,6 +29,7 @@ from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tupl
 import numpy as np
 
 from .spice_expr import normalize_rkm_values
+from .band_filter import BandSettings, band_measurements, band_rows
 from .spice_sim import _ensure_ngspice
 
 # ---------------------------------------------------------------------------
@@ -359,7 +360,8 @@ def choose_signals(info: DeckInfo, requested: Optional[Sequence[str]]) -> List[s
 _PLOT_KINDS = ("op", "dc", "ac", "tran", "noise", "tf", "pz", "sens", "disto")
 
 
-def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp: bool) -> str:
+def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp: bool,
+                 tran_extra: Sequence[str] = ()) -> str:
     """Append Tessera's output plumbing right before the final ``.end``.
 
     ``.save`` keeps only the plotted signals and what the ``.meas`` lines read (including the
@@ -370,6 +372,9 @@ def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp:
 
     ``interp`` (off by default) adds ``.options interp``: smaller output on the TSTEP grid, but
     ``.meas`` then runs on interpolated data and can miss short peaks.
+
+    ``tran_extra``: more (validated, saved) vectors for the transient raw file only, such as the ones
+    the band filter recomputes PP/RMS rows from; they are not returned as plotted signals.
     """
     extra: List[str] = ["* --- added by Tessera (stage-1 runner): output plumbing only ---"]
     meas_saves = [] if info.has_save else [*info.meas_vectors, *(f"v(pa_{i:02d})" for i in range(info.par_count))]
@@ -381,7 +386,8 @@ def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp:
     extra += [".control", "set filetype=binary", "run"]
     for kind in dict.fromkeys(info.analyses):
         if kind in _PLOT_KINDS:
-            vecs = " ".join(signals) if kind in ("tran", "ac", "dc") and signals else ""
+            written = list(dict.fromkeys([*signals, *(tran_extra if kind == "tran" and signals else ())]))
+            vecs = " ".join(written) if kind in ("tran", "ac", "dc") and signals else ""
             extra += [f"setplot {kind}1", f"write tessera_{kind}.raw {vecs}".rstrip()]
     extra += ["quit", ".endc"]
     block = "\n".join(extra) + "\n"
@@ -708,6 +714,19 @@ def capture_vectors(plots: List[RawPlot], names: Sequence[str], rel_tol: float) 
     return out
 
 
+def _band_from_plots(plots: List[RawPlot], deck_text: str, band: Optional[BandSettings]) -> Dict[str, dict]:
+    """PP/RMS ``.meas`` rows recomputed from the transient plot (full resolution): through ``band``
+    where it is active, and checked for zero-length rows and fast spikes whatever the band."""
+    tran = next((p for p in plots if ANALYSIS_KIND.get(p.plotname.lower(), "") == "tran"), None)
+    rows = band_rows(deck_text)
+    if tran is None or tran.data.shape[0] < 2 or not rows:
+        return {}
+    cols = {_raw_name_to_vector(nm): i for i, nm in enumerate(tran.names)}
+    t = np.real(tran.data[:, 0])
+    vecs = {r.vector: np.real(tran.data[:, cols[r.vector]]) for r in rows if r.vector in cols}
+    return band_measurements(t, vecs, rows, band)
+
+
 def _raw_name_to_vector(raw: str) -> str:
     s = raw.lower()
     if s.startswith(("v(", "i(")):
@@ -867,6 +886,7 @@ def run_deck(
     capture_tol: float = 1e-3,
     cancel: Optional[CancelFlag] = None,
     internal: bool = False,
+    band: Optional[BandSettings] = None,
 ) -> Dict[str, object]:
     """Validate, run and parse an uploaded deck. Raises DeckRejected or DeckRunError.
 
@@ -875,6 +895,10 @@ def run_deck(
     ``capture_tol`` is the PWL error allowed, relative to each vector's peak-to-peak swing.
     ``cancel``: when it is set, ngspice is killed within about half a second and DeckCancelled is raised.
     ``internal``: a deck Tessera wrote itself; see ``validate_bundle``.
+    ``band``: recompute PP/RMS ``.meas`` rows through a band filter from the full-resolution
+    waveform. Whatever the band, transient PP/RMS rows also get a zero-length-row cleanup and a
+    fast-spike check (``band_measurements``: name -> ``{"value", "band", "func", "clean", "dropped",
+    "spike"}``; see ``band_filter``).
     """
     check_cancel(cancel)
     validate_bundle(main_name, files, internal=internal)
@@ -891,7 +915,8 @@ def run_deck(
     passes = analysis_passes(files[main_name], info.analyses)
     if len(passes) > 1:
         kw = dict(signals=signals, max_points=max_points, timeout_s=timeout_s, max_output_mb=max_output_mb,
-                  max_memory_mb=max_memory_mb, interp=interp, capture=capture, capture_tol=capture_tol, cancel=cancel)
+                  max_memory_mb=max_memory_mb, interp=interp, capture=capture, capture_tol=capture_tol, cancel=cancel,
+                  band=band)
         runs = []
         for keep in passes:
             sub = dict(files)
@@ -901,7 +926,7 @@ def run_deck(
     else:
         res = _run_one_pass(main_name, files, signals=signals, max_points=max_points, timeout_s=timeout_s,
                             max_output_mb=max_output_mb, max_memory_mb=max_memory_mb, interp=interp, capture=capture,
-                            capture_tol=capture_tol, cancel=cancel)
+                            capture_tol=capture_tol, cancel=cancel, band=band)
         if rkm_notes:
             res["warnings"].insert(0, _rkm_warning(rkm_notes))  # type: ignore[union-attr]
     zero_pw = zero_width_pulses(files) if "tran" in info.analyses else []
@@ -1000,6 +1025,13 @@ def _merge_passes(main_name: str, files: Dict[str, str], info: DeckInfo, runs: L
             for k, v in r.get("captures", {}).items():  # type: ignore[union-attr]
                 caps.setdefault(k, v)
         out["captures"] = caps
+    if any("band_measurements" in r for r in runs):
+        bm: Dict[str, object] = {}
+        for r in runs:
+            for k, v in r.get("band_measurements", {}).items():  # type: ignore[union-attr]
+                if v.get("value") is not None or k not in bm:  # type: ignore[union-attr]
+                    bm[k] = v
+        out["band_measurements"] = bm
     return out
 
 
@@ -1021,6 +1053,7 @@ def _run_one_pass(
     capture: Sequence[str],
     capture_tol: float,
     cancel: Optional[CancelFlag],
+    band: Optional[BandSettings] = None,
 ) -> Dict[str, object]:
     check_cancel(cancel)
     info = analyse_deck(main_name, files)
@@ -1036,7 +1069,18 @@ def _run_one_pass(
     mem_cap = int((max_memory_mb or DEFAULT_MAX_MEMORY_MB) * 1024 * 1024)
 
     exe = _ensure_ngspice()
-    deck_text = prepare_deck(files[main_name], info, chosen, interp)
+    # the vectors PP/RMS rows read, written to the raw file so band_filter can recompute them
+    # (only what the deck saves: Tessera's .save covers every .meas vector unless the deck has its own)
+    band_vecs: List[str] = []
+    if "tran" in info.analyses and not info.has_save:
+        for r in band_rows(files[main_name]):
+            try:
+                v = _normalize_signal(r.vector)
+            except DeckRejected:
+                continue
+            if v in info.meas_vectors and v not in band_vecs:
+                band_vecs.append(v)
+    deck_text = prepare_deck(files[main_name], info, chosen, interp, tran_extra=band_vecs)
     meas_names = _meas_names(files[main_name])
 
     with tempfile.TemporaryDirectory(prefix="tessera_deck_") as tmp:
@@ -1136,6 +1180,7 @@ def _run_one_pass(
         plots = [pl for p in written for pl in read_rawfile(p)]
         results = plots_to_json(plots, chosen, max_points)
         captures = capture_vectors(plots, wanted_caps, capture_tol) if wanted_caps else {}
+        banded = _band_from_plots(plots, files[main_name], band)
         del plots  # release the memory maps before the temp folder is removed (Windows)
         gc.collect()
 
@@ -1165,6 +1210,7 @@ def _run_one_pass(
         "meas_errors": meas_errors,
         "results": results,
         **({"captures": captures} if wanted_caps else {}),
+        **({"band_measurements": banded} if banded else {}),
         "warnings": warnings,
         "log_tail": "\n".join(_clean_log(log).splitlines()[-40:]),
     }

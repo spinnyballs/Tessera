@@ -5,7 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any, Dict, List, Literal, Optional, Tuple, Union
 
-from pydantic import BaseModel, Field, field_validator
+from pydantic import BaseModel, Field, field_validator, model_validator
 
 
 BackendMode = Literal["SIMULATED", "HYBRID", "HARDWARE"]
@@ -290,8 +290,34 @@ class ProjectTileRegisterRequest(BaseModel):
     note: str = Field(default="", max_length=500)
 
 
+class BandSpecModel(BaseModel):
+    """A ripple band: high-pass corner ``f_lo`` and low-pass corner ``f_hi`` in Hz (None = DC / no limit)."""
+
+    f_lo: Optional[float] = Field(default=None, gt=0, le=1e12)
+    f_hi: Optional[float] = Field(default=None, gt=0, le=1e12)
+
+
+class BandSettingsModel(BaseModel):
+    """The Δ audit's band filter for PP/RMS rows: one band for all rows plus per-row overrides
+    (``rows``: .meas name -> its band; both corners None = full band for that row)."""
+
+    default: BandSpecModel = Field(default_factory=BandSpecModel)
+    rows: Dict[str, BandSpecModel] = Field(default_factory=dict)
+
+    @model_validator(mode="after")
+    def _corners(self) -> "BandSettingsModel":
+        from virtual_bench.band_filter import BandSettings
+
+        BandSettings.from_dict(self.model_dump())  # raises ValueError: low corner above the high one
+        return self
+
+
 class DesignEvaluateRequest(BaseModel):
     """Evaluate the partition Sub-CCT by Sub-CCT against the whole design (ADR-002 stage 5)."""
+
+    band: Optional[BandSettingsModel] = Field(
+        default=None, description="Ripple band filter for PP/RMS rows (kept with the design; default: the kept one)"
+    )
 
     subccts: Optional[List[int]] = Field(default=None, description="Sub-CCT indexes to evaluate (default all)")
     analyses: Optional[List[str]] = Field(
@@ -317,6 +343,7 @@ class DesignRecombineRequest(BaseModel):
 
     analyses: Optional[List[str]] = Field(default=None, description="Replace the design's analysis lines")
     timeout_s: Optional[float] = Field(default=None, gt=0, le=1800)
+    band: Optional[BandSettingsModel] = Field(default=None, description="Ripple band filter (default: the kept one)")
 
     _check = field_validator("analyses")(DesignEvaluateRequest._analysis_lines.__func__)  # type: ignore[attr-defined]
 
