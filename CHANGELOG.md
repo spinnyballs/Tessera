@@ -33,6 +33,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - PP and RMS rows leave out the zero-length rows ngspice (47 especially) writes at one instant at
   tight time steps; its own `.meas` counted their rejected trial values (54-67 mV on a 50 mV
   waveform). The row's tooltip keeps ngspice's value.
+- Ground-truth note on the dual-fan 12 V ripple: hand calculation, convergence on ngspice 42 and
+  47, what the board model adds, and recommendations for ripple rows
+  (`docs/investigations/2026-12-12v-ripple-ground-truth.md`, with a script that reproduces it).
 - Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
   and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
