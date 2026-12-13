@@ -1621,19 +1621,21 @@ def build_default_board_spec(
 
 #: Rev-1 proof hardware: one 3D + 3A + 2P module (ADR-001, frozen for P0.1-P0.7 results).
 PROFILE_REV1: str = "rev1"
-#: Target board: 24 bays, 9D + 9A + 6P (ADR-002). Studio default.
+#: 24 bays, 9D + 9A + 6P (ADR-002) on the provisional flat fabric. Studio default until the
+#: dual-fan preset is re-seated for the chosen modular build (ADR-004 follow-up 6).
 PROFILE_TESSERA24: str = "tessera-24"
-#: ADR-004 option B: three Rev-1 modules on a backplane (hierarchical fabric).
+#: ADR-004 option B, the chosen build (2026-12-13): three Rev-1 modules on a backplane.
 PROFILE_TESSERA24_MODULAR: str = "tessera-24-modular"
-#: ADR-004 option A': the same hierarchical fabric on one A4 PCB (docs/designs/one-board-24).
+#: ADR-004 option A', parked 2026-12-13: the same hierarchical fabric on one A4 PCB
+#: (docs/designs/one-board-24). Kept selectable as the fallback.
 PROFILE_TESSERA24_A4: str = "tessera-24-a4"
 DEFAULT_STUDIO_PROFILE: str = PROFILE_TESSERA24
 
 BOARD_PROFILES: Dict[str, str] = {
     PROFILE_REV1: "Rev-1 8-bay proof board (3D + 3A + 2P)",
-    PROFILE_TESSERA24: "Tessera 24-bay board (9D + 9A + 6P)",
-    PROFILE_TESSERA24_MODULAR: "Tessera 24-bay, 3 modules on a backplane (ADR-004 option B)",
-    PROFILE_TESSERA24_A4: "Tessera 24-bay, one A4 board with module-style wiring (ADR-004 option A')",
+    PROFILE_TESSERA24: "Tessera 24-bay board (9D + 9A + 6P, flat placeholder)",
+    PROFILE_TESSERA24_MODULAR: "Tessera 24-bay, 3 modules on a backplane (chosen build, ADR-004)",
+    PROFILE_TESSERA24_A4: "Tessera 24-bay, one A4 board (parked, ADR-004 option A')",
 }
 
 
@@ -1642,9 +1644,10 @@ def build_tessera24_board_spec(
 ) -> BoardSpec:
     """Create the 24-bay ``9D + 9A + 6P`` target board.
 
-    PROVISIONAL fabric (ADR-002): the physical build (one board vs. three modules on a
-    backplane) is not chosen yet, so the fabric, taps and RC banks are the Rev-1 module's
-    counts scaled by 3 on one shared matrix. Update here once the build is decided.
+    PROVISIONAL flat fabric (ADR-002): the Rev-1 module's fabric, taps and RC banks scaled by 3
+    on one shared matrix. ADR-004 dropped this fabric and chose three modules on a backplane
+    (``build_tessera24_modular_board_spec``); this profile stays as Studio's default and as the
+    record of the first study until the dual-fan preset is re-seated for modules.
     """
     n = 3
     return BoardSpec(
@@ -1702,7 +1705,7 @@ def build_hierarchical_board_spec(
 
 
 def build_tessera24_modular_board_spec() -> BoardSpec:
-    """ADR-004 option B: three Rev-1 modules on a backplane."""
+    """ADR-004 option B, the chosen 24-bay build: three Rev-1 modules on a backplane."""
     return build_hierarchical_board_spec(
         3, BACKPLANE_LANES, profile_id=PROFILE_TESSERA24_MODULAR,
         name="Tessera 24-Bay, 3 modules on a backplane",
@@ -1724,7 +1727,7 @@ A4_LANES = replace(
 
 
 def build_tessera24_a4_board_spec() -> BoardSpec:
-    """ADR-004 option A': three Rev-1 module regions on one A4 PCB (no connectors)."""
+    """ADR-004 option A' (parked): three Rev-1 module regions on one A4 PCB (no connectors)."""
     spec = build_hierarchical_board_spec(
         3, A4_LANES, profile_id=PROFILE_TESSERA24_A4,
         name="Tessera 24-Bay, one A4 board (module-style wiring)",

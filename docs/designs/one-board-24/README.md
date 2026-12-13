@@ -1,7 +1,10 @@
 # One-board 24-bay build (ADR-004 option A′)
 
-- **Status:** Development notes, kept in parallel with the three-module build (ADR-004 option B). Roshan asked on
-  2026-12-11 to keep both options going; this page covers what is specific to the single PCB.
+- **Status:** **Parked (2026-12-13).** Roshan chose the three-module build (ADR-004 option B); see
+  [ADR-004 Decision](../../ADR-004-24-bay-board-build.md#decision-2026-12-13). This note, `one_board_a4.py` and the
+  `tessera-24-a4` profile stay as the fallback if #15's backplane bring-up goes badly. No more A′-only work until then.
+  Before the pick, both builds were developed in parallel (2026-12-11 to 2026-12-13); the figures below are from that
+  work.
 - **Issue:** #70. **Decision record:** [ADR-004](../../ADR-004-24-bay-board-build.md).
 - **Numbers:** `python virtual-bench/scripts/one_board_a4.py --png floorplan.png` (from the repo root; `--no-spice`
   skips ngspice). Every figure below comes from that script. The assumptions sit at the top of the script.
@@ -174,7 +177,8 @@ The shared model counts the tap switch capacitance per switch, so its lane figur
 
 Select it in Studio or with `TESSERA_BOARD_PROFILE=tessera-24-a4`; it is built by `build_tessera24_a4_board_spec()`
 in `spec.py` (`A4_LANES`, `A4_MODULE_PITCH_MM`).
-The Studio default stays the flat provisional `tessera-24` until Roshan picks a build.
+The profile stays selectable but is not the default. Studio's default is still the flat provisional `tessera-24`
+until it moves to the chosen `tessera-24-modular` (ADR-004 follow-up 6).
 
 ## Open questions
 
