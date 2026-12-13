@@ -28,15 +28,21 @@ and IceStorm (`pip install yowasp-yosys yowasp-nextpnr-ice40` if your distro's a
 
 ```bash
 pip install -r requirements/dev.txt                 # hash-pinned; use a venv
-(cd virtual-bench && pytest -q)                     # twin: ~1 min plus ~1 min of FPGA PnR
+(cd virtual-bench && pytest -q)                     # twin: ~2 min plus ~1 min of FPGA PnR
 pytest -q studio/backend/tests                      # daemon API + WebSocket + undo
 python studio/web/scripts/capture_fixtures.py --check
 (cd studio/web && npm ci && npm run typecheck && npm run build && npm test)
 ./tessera-studio.sh --no-browser                    # run Studio on http://127.0.0.1:8000
 ```
 
-Run the suites your change touches before you push. CI runs all of them on Linux (Python 3.10
-and 3.12) and Windows; it must be green before a PR is merged.
+Run the suites your change touches before you push. Actions minutes are paid for, so CI is
+tiered ([`docs/testing/ci.md`](docs/testing/ci.md)): every non-draft PR gets one quick Linux job
+(Python 3.12, only the parts the change touches, nothing for docs-only changes), which must be
+green before merge. The full matrix (Python 3.10 and 3.12, FPGA PnR, Windows, installers) runs
+weekly, on tags, by hand, or on a PR labelled `full-ci`. Ask for `full-ci` in the PR description
+when the change could behave differently on Windows (paths, subprocesses, temp files, encodings,
+ngspice invocation, the launcher, dependency locks). Push in batches rather than one commit at a
+time, and keep a PR as a draft while it is still changing; drafts don't run CI.
 
 ## House rules
 
@@ -82,6 +88,8 @@ and 3.12) and Windows; it must be green before a PR is merged.
   `python scripts/lock_python.py` (needs `uv`) and commit the regenerated `.txt` locks.
 - npm and Cargo: use `npm install` / `cargo` so the lockfiles update; CI uses `npm ci`.
 - GitHub Actions: pin by full commit SHA with the version in a comment; Dependabot bumps them.
+  Every job needs a `timeout-minutes`, and new jobs go in the tier that fits
+  (`docs/testing/ci.md`); lint workflow edits with `actionlint`.
 - The product version is the top-level `VERSION` file. Change it only with
   `python scripts/bump_version.py X.Y.Z`; don't edit version fields by hand. Don't tag or publish
   releases; the maintainer does that.

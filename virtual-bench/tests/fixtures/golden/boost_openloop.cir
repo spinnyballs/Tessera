@@ -1,0 +1,20 @@
+* Golden: open-loop synchronous boost 5 V -> 10 V
+* D = 0.5 at 200 kHz, L = 100 uH, C = 22 uF (no ESR), 20 ohm load (0.5 A)
+* Vout = Vin/(1 - D) = 10.00 V; inductor current 1 A average, dI = Vin D/(L f) = 0.125 A pp
+* The inductor current stays above the load current, so the capacitor only discharges while the
+* low switch is on: dV = Iout D/(f C) = 56.82 mV pp
+.model SWID SW(VT=0.5 VH=0.01 RON=1m ROFF=100Meg)
+VIN  vin 0 5
+VG   g 0 PULSE(0 1 0 1n 1n 2.499u 5u)
+VGB  gb 0 PULSE(1 0 0 1n 1n 2.499u 5u)
+* start in steady state: the on interval begins at the inductor-current minimum and the output maximum
+L1   vin sw 100u IC=0.9375
+SLO  sw 0 g 0 SWID
+SHI  sw out gb 0 SWID
+C1   out 0 22u IC=10.0284
+RL   out 0 20
+.tran 20n 4m 0 5n UIC
+.meas tran vout AVG v(out) FROM=3m TO=4m
+.meas tran ripple_pp PP v(out) FROM=3m TO=4m
+.meas tran il_pp PP i(L1) FROM=3m TO=4m
+.end

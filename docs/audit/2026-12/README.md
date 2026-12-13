@@ -17,6 +17,10 @@ evidence (file and line, probe, measurement) is in the lens report.*
 
 The links to the lens reports resolve once PRs 91 to 98 are merged.
 
+Added 2026-12-13, after this report: [ripple-stress.md](ripple-stress.md) (findings RS-1..14) extends the
+golden benchmark with switching-ripple circuits, reproducers for the dual-fan 12 V ripple readings and a
+stress layer. Its findings are not merged into the ranking below.
+
 ## Contents
 
 1. [Executive summary](#1-executive-summary)

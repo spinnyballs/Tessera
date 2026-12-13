@@ -1809,7 +1809,8 @@ class SimulatedBackend(BenchBackend):
                 report = await self._run_job(
                     "evaluate", f"Δ audit of {ws.name}", "ngspice:evaluate",
                     lambda progress, cancel: ws.evaluate(spec, analyses=req.analyses, subccts=req.subccts,
-                                                         timeout_s=req.timeout_s, progress=progress, cancel=cancel),
+                                                         timeout_s=req.timeout_s, progress=progress, cancel=cancel,
+                                                         band=req.band.model_dump() if req.band else None),
                 )
             except SimCancelledError:
                 raise
@@ -1850,7 +1851,8 @@ class SimulatedBackend(BenchBackend):
                 rc = await self._run_job(
                     "recombine", f"Recombination of {ws.name}", "ngspice:recombine",
                     lambda progress, cancel: ws.recombine(spec, analyses=req.analyses, timeout_s=req.timeout_s,
-                                                          progress=progress, cancel=cancel),
+                                                          progress=progress, cancel=cancel,
+                                                          band=req.band.model_dump() if req.band else None),
                 )
             except SimCancelledError:
                 raise

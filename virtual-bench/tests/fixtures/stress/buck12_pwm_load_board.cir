@@ -1,0 +1,68 @@
+* Stress fixture: the dual-fan 12 V buck (TPS5430 macro) with a clean 0.2 A, 25 kHz chopped load, on the board path
+* Models copied from docs/designs/dual-fan-demo/dual_fan_demo.cir; same solver options.
+* Board path as Studio back-annotates it for the dual-fan S2: PH -> inductor 54 mOhm, output caps ->
+* hub 27 mOhm, hub -> E-load node 15 mOhm, hub -> FB sense 27 mOhm, plus pin and bus capacitance.
+* Expected: the ideal ripple plus I_step x (27 + 15) mOhm = +8.4 mV, on any ngspice version.
+.model B340A D(IS=5u RS=25m N=1.05 CJO=200p M=0.5 BV=40 IBV=1m)
+.model SWHS SW(VT=0.5 VH=0.2 RON=0.11 ROFF=10Meg)
+.model SWSH SW(VT=0.5 VH=0.05 RON=10 ROFF=1T)
+.subckt TPS5430 vin ph gnd fb ena VNOM=5 TSS=3m FSW=500k
+Ren  ena vin 1Meg
+* enable: ENA high and VIN above the 5.3 V UVLO
+Ben  en gnd V=(v(ena,gnd) > 1.3 && v(vin,gnd) > 5.3) ? 1 : 0
+* linear soft start: the reference ramps 0 -> 1.221 V in TSS once enabled
+Gss  gnd ss value={v(en,gnd) > 0.5 ? (v(ss,gnd) < 1.221 ? 1.221*1n/TSS : 0) : -1m*v(ss,gnd)}
+Css  ss gnd 1n
+Rss  ss gnd 1G
+Vramp ramp gnd PULSE(0 1 0 {1/FSW-5n} 5n 5n {1/FSW})
+Bduty duty gnd V=v(en,gnd)*min(1.1*VNOM/max(v(vin,gnd), 1), 0.87)
+* sample (FB < reference) for 20 ns at each clock edge and hold it for the cycle
+Vclk clk gnd PULSE(0 1 0 1n 1n 20n {1/FSW})
+Bcmp cmp gnd V=v(fb,gnd) < v(ss,gnd) ? 1 : 0
+Ssh  cmp q clk gnd SWSH
+Cq   q gnd 10p
+Bgate gated gnd V=(v(q,gnd) > 0.5 && v(duty,gnd) > v(ramp,gnd)) ? 1 : 0
+Rgt  gated gate 100
+Cgt  gate gnd 10p
+S1   vin ph gate gnd SWHS
+Rq   vin gnd 8k
+.ends TPS5430
+
+VIN vin24 0 24
+XU vin24 ph 0 fb vin24 TPS5430 VNOM=12
+D1 0 ph B340A
+Rph1 ph phh 0.027
+Rph2 phh lxa 0.027
+Cph1 ph 0 3.75p
+Cphh phh 0 189.5p
+Cph2 lxa 0 3.75p
+L1 lxa lx 10u
+RL1 lx vcap 25m
+Ro1 vcap hub 0.027
+Ro2 hub v12 0.015
+Ro3 hub fbs 0.027
+Co_1 vcap 0 3.75p
+Co_h hub 0 192p
+Co_2 v12 0 22.5p
+Co_3 fbs 0 3.75p
+Cbk vin24 cbkx 50u
+RCbk cbkx 0 30m
+Cin vin24 cinx 10u
+RCin cinx 0 5m
+Co1 vcap co1x 47u
+RCo1 co1x 0 80m
+Co2 vcap co2x 10u
+RCo2 co2x 0 5m
+CFB2 vcap cfb2x 220u
+RCFB2 cfb2x 0 0.12
+Rtop fbs fb 88.7k
+Rbot fb 0 10k
+RPL12 v12 0 2.4k
+ILOAD v12 0 PULSE(0 0.2 3m 200n 200n 1.6e-05 40u)
+.options reltol=2e-3 abstol=1n vntol=10u chgtol=1e-14 itl4=40 method=gear
+.tran 100n 8m 0 100n
+.meas tran v12_avg AVG v(v12) FROM=7m TO=8m
+.meas tran v12_pp PP v(v12) FROM=7m TO=8m
+.meas tran vcap_pp PP v(vcap) FROM=7m TO=8m
+.meas tran il_pp PP i(L1) FROM=7m TO=8m
+.end

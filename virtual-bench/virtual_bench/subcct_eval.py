@@ -34,6 +34,7 @@ from typing import Callable, Dict, List, Optional, Sequence, Set, Tuple
 
 import numpy as np
 
+from .band_filter import BandSettings, row_checks, spike_note
 from .deck_runner import CancelFlag, DeckRejected, DeckRunError, check_cancel, run_deck
 from .design_ir import _VEC_IN_EXPR, Directive, flat_deck
 from .design_map import DesignMap
@@ -445,8 +446,13 @@ def evaluate_partition(
     timeout_s: Optional[float] = None,
     progress: Optional[Callable[[str, int, int], None]] = None,
     cancel: Optional[CancelFlag] = None,
+    band: Optional[object] = None,
 ) -> dict:
     """Run the whole design and every Sub-CCT (isolated and on the board) and score the differences.
+
+    ``band``: a :class:`~virtual_bench.band_filter.BandSettings` (or its dict). PP and RMS rows are
+    then scored on values recomputed through that band in every run; rows keep ngspice's own values
+    under ``raw``.
 
     ``progress(label, done, total)`` is called before each ngspice run (``done`` runs finished so far)
     and once more with ``done == total`` at the end. ``cancel``: see ``run_deck``; a cancelled
@@ -463,13 +469,17 @@ def evaluate_partition(
         done[0] += 1
 
     t_start = time.perf_counter()
+    bs: Optional[BandSettings] = band if isinstance(band, BandSettings) else BandSettings.from_dict(band)  # type: ignore[arg-type]
+    if not bs.active:
+        bs = None
     whole = build_whole_deck(dmap, part, analyses=analyses)
     say("whole design")
     try:
         wres = run_deck("whole.cir", {"whole.cir": whole.text}, capture=whole.captures(), signals=whole.captures()[:1] or None,
-                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel, internal=True)
+                        timeout_s=timeout_s, capture_tol=CAPTURE_TOL, cancel=cancel, internal=True, band=bs)
     except (DeckRejected, DeckRunError) as e:
         raise DeckRunError(f"The whole design did not run with boundary ammeters: {e}") from e
+    wband: Dict[str, dict] = dict(wres.get("band_measurements", {}))  # type: ignore[arg-type]
     caps: Dict[str, dict] = wres.get("captures", {})  # type: ignore[assignment]
     wmeas: Dict[str, Optional[float]] = dict(wres["measurements"])  # type: ignore[arg-type]
     wfail: Dict[str, str] = dict(wres.get("meas_errors", {}))  # type: ignore[arg-type]
@@ -478,7 +488,8 @@ def evaluate_partition(
         "format": "tessera.evaluation", "version": 1, "profile": part.profile,
         "bands": {"pass_pct": PASS_PCT, "warn_pct": WARN_PCT},
         "whole": {"elapsed_s": wres["elapsed_s"], "measurements": wmeas, "ngspice": wres.get("ngspice_version"),
-                  "meas_errors": wfail},
+                  "meas_errors": wfail, **({"band_measurements": wband} if wband else {})},
+        "band": bs.to_dict() if bs else None,
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "subccts": [],
     }
@@ -493,7 +504,7 @@ def evaluate_partition(
         if wanted is not None and sc.index not in wanted:
             continue
         report["subccts"].append(_evaluate_one(dmap, spec, sc, whole, caps, wmeas, analyses, modes, timeout_s, say,
-                                               reads, shared, rails, cancel, wfail))
+                                               reads, shared, rails, cancel, wfail, bs, wband))
     report["verdict"] = _worst([s["verdict"] for s in report["subccts"]])
     if progress is not None:
         progress("done", total, total)
@@ -528,7 +539,8 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                   timeout_s: Optional[float], say: Callable[[str], None],
                   reads: Optional[Dict[str, Tuple[Set[str], Set[str]]]] = None, shared: Set[str] = frozenset(),
                   rails: Optional[Dict[str, List[int]]] = None, cancel: Optional[CancelFlag] = None,
-                  wfail: Optional[Dict[str, str]] = None) -> dict:
+                  wfail: Optional[Dict[str, str]] = None, band: Optional[BandSettings] = None,
+                  wband: Optional[Dict[str, dict]] = None) -> dict:
     out: dict = {"index": sc.index, "name": sc.name, "rows": [], "ports": [], "notes": [], "runs": {}}
     if not sc.fits:
         out["verdict"] = "N/A"
@@ -559,7 +571,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 if lines:
                     loads[net] = lines
                 info["load"] = desc
-        if info["sim_only"]:
+        if info["sim_only"] and p["kind"] != "coupling":  # a coupling port is a simulation-only replay by design
             out["notes"].append(f"{net}: SIM-ONLY port (no free instrument), so the bench cannot replay it.")
         if p["direction"] == "bidir":
             out["notes"].append(f"{net}: bus across the cut is not replayed; it floats in this Sub-CCT.")
@@ -593,13 +605,13 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         try:
             res = run_deck(f"{sc.name}_{mode}.cir", {f"{sc.name}_{mode}.cir": deck.text},
                            capture=list(probes.values()), signals=list(probes.values())[:1] or None, timeout_s=timeout_s,
-                           cancel=cancel, internal=True)
+                           cancel=cancel, internal=True, band=band)
         except (DeckRejected, DeckRunError) as e:
             out["notes"].append(f"{mode} run failed: {str(e).splitlines()[0]}")
             out["runs"][mode] = {"ok": False, "error": str(e)[:2000]}
             continue
         results[mode] = {"meas": res["measurements"], "caps": res.get("captures", {}), "probes": probes, "deck": deck,
-                         "errors": res.get("meas_errors", {})}
+                         "errors": res.get("meas_errors", {}), "band": res.get("band_measurements", {})}
         out["runs"][mode] = {"ok": True, "elapsed_s": res["elapsed_s"], "meas_kept": list(deck.meas),
                              "dropped": list(deck.dropped)}
 
@@ -617,6 +629,27 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         w = wmeas.get(name)
         vi = iso["meas"].get(name) if iso else None
         vm = mat["meas"].get(name) if mat else None
+        raw = None
+        unbanded = False
+        wb = (wband or {}).get(name)
+        if wb is not None and wb.get("value") is not None:
+            # scored through the band; ngspice's own values stay under "raw"
+            raw = {"whole": w, "isolated": vi, "matrix": vm}
+            w = wb["value"]
+            vi = (iso["band"].get(name) or {}).get("value") if iso else None
+            vm = (mat["band"].get(name) or {}).get("value") if mat else None
+            if (vi is None and raw["isolated"] is not None) or (vm is None and raw["matrix"] is not None):
+                # a run without the waveform: score the row on ngspice's values rather than half banded
+                w, vi, vm = raw["whole"], raw["isolated"], raw["matrix"]
+                raw = None
+                unbanded = True
+        checks = row_checks(name, {"whole": wband, "isolated": iso["band"] if iso else None,
+                                   "board": mat["band"] if mat else None})
+        if raw is None and checks["clean"]:
+            # ngspice wrote rows at one instant (rejected trial points): full band without them
+            raw = {"whole": w, "isolated": vi, "matrix": vm}
+            c = checks["clean"]
+            w, vi, vm = c.get("whole", w), c.get("isolated", vi), c.get("board", vm)
         d_iso, d_mat = _pct(vi, w), _pct(vm, w)
         v = verdict(d_mat if mat else d_iso)
         note = None
@@ -642,6 +675,21 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 (f" ({iso['errors'][name]})" if name in iso.get("errors", {}) else "")
         row = {"id": f"meas:{name}", "label": name, "kind": "meas", "whole": w, "isolated": vi,
                "matrix": vm, "iso_delta_pct": d_iso, "delta_pct": d_mat, "verdict": v}
+        if raw is not None:
+            row["raw"] = raw
+            row["band"] = wb["band"] if wb is not None and wb.get("value") is not None else None  # type: ignore[index]
+        if unbanded:
+            extra = "full band: a Sub-CCT run has no waveform for the band filter"
+            note = f"{note}; {extra}" if note else extra
+        if checks["clean"]:
+            n = sum(checks["dropped"].values())
+            extra = (f"{n} zero-length solver row{'s' if n != 1 else ''} left out of the full-band value "
+                     f"({', '.join(checks['dropped'])})")
+            note = f"{note}; {extra}" if note else extra
+        if checks["spike"] and v != "N/A":
+            row["spike"] = checks["spike"]
+            extra = spike_note(checks["spike"], row.get("band"))
+            note = f"{note}; {extra}" if note else extra
         partly = sorted({who for n in nets for who in ideal_nets.get(n, [])} | {e for e in elems if e in ideal_parts})
         if partly and v != "N/A":
             extra = "partly simulated: " + "; ".join(partly[:3]) + (" …" if len(partly) > 3 else "")

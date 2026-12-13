@@ -52,6 +52,10 @@ KNOWN_BOARD_GAPS = {
     ("bjt_ce_bias", "gain"): ("G-4", _ALL, "emitter bypass cap behind 130 ohm of switches: gain -10, not -35"),
     ("buck_ripple", "il_pp"): ("G-7", _ALL, "TPS5430 macro pulse-skips: IL ripple ~1.9 A pp, 2.3x the PWM value"),
     ("buck_ripple", "ripple_pp"): ("G-7", _ALL, "TPS5430 macro pulse-skips: ~170 mV, not ~24 mV"),
+    # ---- docs/audit/2026-12/ripple-stress.md
+    ("pwm_rc_ripple", "ripple_pp"): ("RS-3", _ALL, "the filter cap returns through ~170 ohm of crosspoints: +64 %"),
+    ("pwm_rc_ripple_1k", "ripple_pp"): ("RS-3", _ALL, "same at 1 k / 1 uF: 382 mV, not 79 mV"),
+    ("opamp_slew", "t_rise"): ("RS-6", _ALL, "follower feedback through the matrix: small-signal rise -16 % to +18 %, by profile"),
 }
 
 #: Circuits the board must refuse (partition infeasible, ERC error), with the finding that made it so.
@@ -59,6 +63,14 @@ KNOWN_BOARD_GAPS = {
 #: be routed through CH446Q signal switches with a PASS (G-2, fixed): ERC now sees the low-ohm load.
 BOARD_REFUSES = {
     "buck_openloop": ("G-2", "SWITCH_OVERCURRENT_RISK"),
+    "buck_esr_ripple": ("G-2", "SWITCH_OVERCURRENT_RISK"),
+}
+
+#: Circuits the board should refuse but accepts today (strict xfail): move them to BOARD_REFUSES with
+#: the ERC code once fixed. ``pulsed_load_bank`` puts a 20 V source and a 0.2 A current-source load
+#: on CH446Q signal switches; its nets are rated at the nominal 3.3 V / 1 mA and ERC passes (RS-4).
+BOARD_SHOULD_REFUSE = {
+    "pulsed_load_bank": ("RS-4", "20 V and a 0.2 A current-source load on signal crosspoints pass ERC"),
 }
 
 
@@ -93,7 +105,7 @@ def test_ngspice_matches_hand(circuit, metric):
 
 
 #: Circuits whose Studio run takes over ~10 s per profile: slow even on Rev-1.
-_HEAVY = {"opamp_inverting", "opamp_noninverting", "buck_openloop", "buck_ripple"}
+_HEAVY = {"opamp_inverting", "opamp_noninverting", "buck_openloop", "buck_ripple", "boost_openloop"}
 
 
 def _board_params():
@@ -106,6 +118,8 @@ def _board_params():
                 gap = KNOWN_BOARD_GAPS.get((c.name, m.name))
                 if gap and prof in gap[1]:
                     marks.append(pytest.mark.xfail(strict=True, reason=f"{gap[0]}: {gap[2]}"))
+                if c.name in BOARD_SHOULD_REFUSE:
+                    marks.append(pytest.mark.xfail(strict=True, reason=": ".join(BOARD_SHOULD_REFUSE[c.name])))
                 yield pytest.param(c.name, prof, m.name, marks=marks, id=f"{c.name}-{prof}-{m.name}")
 
 
@@ -114,13 +128,14 @@ def _board_params():
 def test_studio_board_matches_hand(circuit, profile, metric):
     c = BY_NAME[circuit]
     m = next(x for x in c.metrics if x.name == metric)
-    if circuit in BOARD_REFUSES:
+    if circuit in BOARD_REFUSES or circuit in BOARD_SHOULD_REFUSE:
         from golden_circuits import _setup
 
-        finding, code = BOARD_REFUSES[circuit]
+        finding, code = BOARD_REFUSES.get(circuit) or BOARD_SHOULD_REFUSE[circuit]
         _, _, part = _setup(c, profile)
         assert not part.feasible, f"{finding}: {circuit} must not be accepted on {profile}"
-        assert any(code in i.message for i in part.issues), [i.message for i in part.issues]
+        if circuit in BOARD_REFUSES:
+            assert any(code in i.message for i in part.issues), [i.message for i in part.issues]
         return
     r = _studio(circuit, profile)
     assert r.error is None, r.error
@@ -180,3 +195,21 @@ def test_recombine_rewrites_current_measurements():
     assert ".meas tran il_pp PP i(L1)" not in rec.text
     assert "i(l.x_s1.l1)" in rec.text
     assert "il_pp" in rec.meas
+
+
+# ----------------------------------------------------------------------------- open gaps (ripple-stress.md)
+
+
+@needs_ngspice
+@pytest.mark.slow
+@pytest.mark.xfail(strict=True, reason="RS-5: nothing of the boost converter is wired on the bench (switches simulation-only, "
+                                       "inductor blank, C and load 'test fixture'), yet vout and ripple_pp read PASS with no note")
+def test_a_design_with_nothing_on_the_board_is_not_a_plain_pass():
+    from golden_circuits import _setup
+    from virtual_bench.subcct_eval import evaluate_partition
+
+    dmap, spec, part = _setup(BY_NAME["boost_openloop"], "rev1")
+    assert not part.subccts[0].placement.nets  # no net is routed: the board run is the ideal run
+    ev = evaluate_partition(dmap, spec, part)
+    rows = [r for r in ev["subccts"][0]["rows"] if r["kind"] == "meas" and r["label"] in ("vout", "ripple_pp")]
+    assert all(r["verdict"] != "PASS" or r.get("note") for r in rows), rows
