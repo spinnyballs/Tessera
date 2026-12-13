@@ -19,7 +19,7 @@ ripple rows (PR 122).
 | On the board, at the E-load node, in a 20 MHz scope bandwidth | **46.3 mV (42) and 46.9 mV (47): −6 %** at the deck's settings. The cross-check thread's Xyce runs of the same decks give 47.3 to 47.5 mV. Converged, it follows the caps: 47 to 56 mV. |
 | Is 42 or 47 closer to the truth? | Neither is wrong about the whole design (49.80 and 49.85 mV). For the raw board number, 47 is the converged answer of the model as written and 42 is under-resolved. 42's reading happens to equal what a scope would show, because the spike it misses is not something a 20 MHz measurement sees. |
 | Does the board deck model the 12 V path correctly? | Yes for DC and up to a few MHz: 42 mΩ between the caps and the load, feedback sensed at the bus. No for nanosecond events: the path has no inductance and the load is an ideal current source, so a 1 ns spike becomes a clean `I × R` dip that no bench would show. |
-| Should the tolerance or the window change? | The band should widen for ripple rows: peak-to-peak of this rail is reproducible to about ±5 %, so 2 % cannot be met by the reference itself. The window is fine. See [Recommendations](#recommendations). |
+| Should the tolerance or the window change? | The window is fine. Peak-to-peak of this rail is reproducible to about ±5 %, so 2 % cannot be met by the reference itself; a wider band for ripple rows was proposed and **declined by the maintainer on 2026-12-13: the band stays PASS ≤ 2 %, WARN ≤ 10 %**. A WARN on a ripple row is therefore expected. See [Recommendations](#recommendations). |
 
 ## 1. Hand calculation
 
@@ -237,10 +237,12 @@ Checked in less depth; PR 122 has the fixes.
    on a bench, it removes the version difference (46.3 and 46.9 mV), and it ignores zero-length
    solver rows. 5 MHz reads the same; 100 MHz still lets 9 mV of the spike through. The ripple
    filter being added to the Δ audit does this.
-2. **Give ripple rows a wider band: PASS ≤ 10 %, WARN ≤ 25 %.** The reference itself moves by 2.9 %
-   (12 V), 10 % (5 V) and 38 % (analog rail) across solver settings, and the board's 12 V ripple is
-   two-valued over a 17 % range. With 2 % / 10 % these rows report solver scatter. The design README
-   already suggests "≤ 2×" for them.
+2. **Ripple rows keep the standard band: PASS ≤ 2 %, WARN ≤ 10 %** (maintainer's decision,
+   2026-12-13). The proposal was PASS ≤ 10 %, WARN ≤ 25 %, because the reference itself moves by
+   2.9 % (12 V), 10 % (5 V) and 38 % (analog rail) across solver settings and the board's 12 V
+   ripple is two-valued over a 17 % range. With the band unchanged, read a WARN on a ripple row as
+   "within solver scatter" unless it persists with the 20 MHz filter on and at tighter solver
+   settings; a FAIL with the filter on is worth a look.
 3. **Keep the 14 to 15 ms window.** A longer window does not remove the two patterns. If one stable
    number per rail is wanted, measure RMS ripple or the median peak-to-peak per PWM period rather
    than the extreme over the window.
