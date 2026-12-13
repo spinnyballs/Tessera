@@ -421,7 +421,7 @@ What it does:
 
 A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
 
-**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning and S2's `temp_amp_pp_s4` are the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
+**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning is the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
 
 Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
 
