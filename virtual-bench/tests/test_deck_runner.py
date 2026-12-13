@@ -303,3 +303,34 @@ def test_cancel_before_start_runs_nothing():
     flag.set()
     with pytest.raises(DeckCancelled):
         run_deck("slow.cir", {"slow.cir": CANCEL_DECK}, cancel=flag)
+
+
+
+# A KiCad-derived deck: the no-connect pad of a part becomes a net named "unconnected-(...)".
+KICAD_STYLE_DECK = (
+    "* kicad-style net names\n"
+    ".subckt PART a b nc\n"
+    "R1 a b 1k\n"
+    "R2 nc b 1Meg\n"
+    ".ends PART\n"
+    "V1 in 0 DC 5\n"
+    "XU5 in out unconnected-(U5-NC-Pad4) PART\n"
+    "R2 out 0 1k\n"
+    ".tran 1u 10u\n"
+    ".meas tran vout AVG v(out) FROM=5u TO=10u\n"
+    ".end\n"
+)
+
+
+def test_default_signals_skip_kicad_unconnected_names():
+    # ngspice runs such a deck, but the name cannot go in the control block's vector list
+    # (Simulate as-is came back with no results).
+    info = analyse_deck("k.cir", {"k.cir": KICAD_STYLE_DECK})
+    assert "unconnected-(u5-nc-pad4)" in info.top_nodes
+    assert choose_signals(info, None) == ["v(out)", "v(in)"]
+
+
+@needs_ngspice
+def test_kicad_style_deck_runs_as_is():
+    res = run_deck("k.cir", {"k.cir": KICAD_STYLE_DECK})
+    assert res["measurements"]["vout"] == pytest.approx(2.5, rel=1e-3)
