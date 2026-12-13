@@ -131,6 +131,11 @@ def test_run_deck_returns_band_values_next_to_ngspice_ones():
     assert bm["b_pp"]["value"] == pytest.approx(0.02, rel=0.05)  # the ramp is gone
     assert bm["a_pp"]["value"] == pytest.approx(0.02 / math.sqrt(2), rel=0.02)  # its own band: 100 kHz corner
     assert bm["a_pp"]["band"] == {"f_lo": None, "f_hi": 100e3}
+    # rows are recomputed even when the caller plots other signals (the Δ audit plots its captures)
+    only_a = run_deck("t.cir", {"t.cir": deck}, signals=["v(a)"], band=BandSettings.from_dict({"default": "scope_20mhz"}))
+    assert set(only_a["band_measurements"]) == {"a_pp", "b_pp"}
+    assert only_a["band_measurements"]["b_pp"]["value"] == pytest.approx(0.5126, rel=1e-2)
+    assert [v["name"] for v in only_a["results"][0]["vectors"]] == ["v(a)"]  # and only v(a) is plotted
 
 
 @needs_ngspice

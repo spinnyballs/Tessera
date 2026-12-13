@@ -360,7 +360,8 @@ def choose_signals(info: DeckInfo, requested: Optional[Sequence[str]]) -> List[s
 _PLOT_KINDS = ("op", "dc", "ac", "tran", "noise", "tf", "pz", "sens", "disto")
 
 
-def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp: bool) -> str:
+def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp: bool,
+                 tran_extra: Sequence[str] = ()) -> str:
     """Append Tessera's output plumbing right before the final ``.end``.
 
     ``.save`` keeps only the plotted signals and what the ``.meas`` lines read (including the
@@ -371,6 +372,9 @@ def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp:
 
     ``interp`` (off by default) adds ``.options interp``: smaller output on the TSTEP grid, but
     ``.meas`` then runs on interpolated data and can miss short peaks.
+
+    ``tran_extra``: more (validated, saved) vectors for the transient raw file only, such as the ones
+    the band filter recomputes PP/RMS rows from; they are not returned as plotted signals.
     """
     extra: List[str] = ["* --- added by Tessera (stage-1 runner): output plumbing only ---"]
     meas_saves = [] if info.has_save else [*info.meas_vectors, *(f"v(pa_{i:02d})" for i in range(info.par_count))]
@@ -382,7 +386,8 @@ def prepare_deck(main_text: str, info: DeckInfo, signals: Sequence[str], interp:
     extra += [".control", "set filetype=binary", "run"]
     for kind in dict.fromkeys(info.analyses):
         if kind in _PLOT_KINDS:
-            vecs = " ".join(signals) if kind in ("tran", "ac", "dc") and signals else ""
+            written = list(dict.fromkeys([*signals, *(tran_extra if kind == "tran" and signals else ())]))
+            vecs = " ".join(written) if kind in ("tran", "ac", "dc") and signals else ""
             extra += [f"setplot {kind}1", f"write tessera_{kind}.raw {vecs}".rstrip()]
     extra += ["quit", ".endc"]
     block = "\n".join(extra) + "\n"
@@ -1018,7 +1023,18 @@ def _run_one_pass(
     mem_cap = int((max_memory_mb or DEFAULT_MAX_MEMORY_MB) * 1024 * 1024)
 
     exe = _ensure_ngspice()
-    deck_text = prepare_deck(files[main_name], info, chosen, interp)
+    # the vectors PP/RMS rows read, written to the raw file so band_filter can recompute them
+    # (only what the deck saves: Tessera's .save covers every .meas vector unless the deck has its own)
+    band_vecs: List[str] = []
+    if "tran" in info.analyses and not info.has_save:
+        for r in band_rows(files[main_name]):
+            try:
+                v = _normalize_signal(r.vector)
+            except DeckRejected:
+                continue
+            if v in info.meas_vectors and v not in band_vecs:
+                band_vecs.append(v)
+    deck_text = prepare_deck(files[main_name], info, chosen, interp, tran_extra=band_vecs)
     meas_names = _meas_names(files[main_name])
 
     with tempfile.TemporaryDirectory(prefix="tessera_deck_") as tmp:

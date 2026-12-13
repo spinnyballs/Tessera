@@ -350,6 +350,9 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         if bs is not None and wb is not None and wb.get("value") is not None:
             raw = {"whole": w, "recombined": r}
             w, r = wb["value"], (rband.get(name) or {}).get("value")
+            if r is None and raw["recombined"] is not None:  # no waveform: ngspice's values, not half banded
+                w, r = raw["whole"], raw["recombined"]
+                raw = None
         checks = row_checks(name, {"whole": wband, "recombined": rband})
         if raw is None and checks["clean"]:
             # ngspice wrote rows at one instant (rejected trial points): full band without them

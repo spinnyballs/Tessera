@@ -630,6 +630,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         vi = iso["meas"].get(name) if iso else None
         vm = mat["meas"].get(name) if mat else None
         raw = None
+        unbanded = False
         wb = (wband or {}).get(name)
         if wb is not None and wb.get("value") is not None:
             # scored through the band; ngspice's own values stay under "raw"
@@ -637,6 +638,11 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
             w = wb["value"]
             vi = (iso["band"].get(name) or {}).get("value") if iso else None
             vm = (mat["band"].get(name) or {}).get("value") if mat else None
+            if (vi is None and raw["isolated"] is not None) or (vm is None and raw["matrix"] is not None):
+                # a run without the waveform: score the row on ngspice's values rather than half banded
+                w, vi, vm = raw["whole"], raw["isolated"], raw["matrix"]
+                raw = None
+                unbanded = True
         checks = row_checks(name, {"whole": wband, "isolated": iso["band"] if iso else None,
                                    "board": mat["band"] if mat else None})
         if raw is None and checks["clean"]:
@@ -672,6 +678,9 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         if raw is not None:
             row["raw"] = raw
             row["band"] = wb["band"] if wb is not None and wb.get("value") is not None else None  # type: ignore[index]
+        if unbanded:
+            extra = "full band: a Sub-CCT run has no waveform for the band filter"
+            note = f"{note}; {extra}" if note else extra
         if checks["clean"]:
             n = sum(checks["dropped"].values())
             extra = (f"{n} zero-length solver row{'s' if n != 1 else ''} left out of the full-band value "
