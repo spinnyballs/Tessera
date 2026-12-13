@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useState } from 'react'
+import { useMemo, useState } from 'react'
 import { Tag } from 'lucide-react'
 import { benchApi } from '../api/client'
 import { PIN_LABEL_MAX, pinAlias } from '../lib/pinLabels'
@@ -28,10 +28,7 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
   const tile = state.seated_tiles[bay]
   const registered = !!tile?.project_tile && tile.project_tile !== 'planned'
   const [target, setTarget] = useState<Target>('design')
-  const pins = useMemo(
-    () => (tile ? Object.values(tile.pins).sort((a, b) => a.pin_num - b.pin_num) : []),
-    [tile],
-  )
+  const pins = useMemo(() => (tile ? Object.values(tile.pins).sort((a, b) => a.pin_num - b.pin_num) : []), [tile])
   // Saved value per pin for the chosen target: the alias, or the label on the tile.
   const saved = useMemo(() => {
     const out: Record<string, string> = {}
@@ -41,10 +38,15 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
     return out
   }, [pins, state, bay, target])
   const [draft, setDraft] = useState<Record<string, string>>(saved)
-  useEffect(() => setDraft(saved), [saved])
-  useEffect(() => {
-    if (!registered) setTarget('design')
-  }, [registered])
+  // Reset the draft only when the saved names really change; a snapshot about something else
+  // (a rail, a net, another tab) must not wipe what is being typed (same bug as audit FE-05).
+  const savedKey = JSON.stringify(saved)
+  const [seenSaved, setSeenSaved] = useState(savedKey)
+  if (savedKey !== seenSaved) {
+    setSeenSaved(savedKey)
+    setDraft(saved)
+  }
+  if (!registered && target !== 'design') setTarget('design')
 
   if (!tile) return null
   // Only a project tile's connected pins are on its record.
@@ -103,7 +105,7 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
         {pins.map((p) => {
           const k = String(p.pin_num)
           const locked = target === 'tile' && !tileOnly.has(k)
-          const placeholder = target === 'design' ? (p.label || p.name) : p.name
+          const placeholder = target === 'design' ? p.label || p.name : p.name
           const v = draft[k] ?? ''
           return (
             <label key={k} className="contents">
@@ -122,7 +124,7 @@ export function PinLabelEditor({ state, bay, onAction, onDesign }: PinLabelEdito
                 onKeyDown={(e) => {
                   if (e.key === 'Enter' && changed.length && !tooLong) save()
                 }}
-                className={`h-6 px-1.5 rounded-sm bg-panel-950 border font-mono text-[11px] text-panel-100 placeholder:text-panel-600 disabled:opacity-40 ${
+                className={`h-6 px-1.5 rounded-sm bg-panel-950 border font-mono text-[11px] text-panel-100 placeholder:text-panel-500 disabled:opacity-40 ${
                   v.trim().length > PIN_LABEL_MAX ? 'border-rose-500' : 'border-panel-800 focus:border-signal-500'
                 }`}
               />

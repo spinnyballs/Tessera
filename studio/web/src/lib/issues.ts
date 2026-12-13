@@ -26,6 +26,7 @@ export type IssueActionId =
   | 'stack_net'
   | 'show_erc'
   | 'undo'
+  | 'load_subcct'
 
 export interface IssueAction {
   id: IssueActionId
@@ -84,58 +85,138 @@ function mergeRefs(a: IssueRefs, b: IssueRefs): IssueRefs {
 interface ErcHint {
   title: string
   hint: string
-  action?: IssueActionId
+  action?: DaemonActionId
 }
 
 /** Plain-language title and suggested fix for every ERC code the daemon emits. */
 export const ERC_HINTS: Record<string, ErcHint> = {
   UNKNOWN_BAY: { title: 'Bay not on this board', hint: 'Remove what refers to it, or switch to a board profile that has this bay.' },
-  WRONG_ZONE_POWER: { title: 'Power tile in the wrong zone', hint: 'Move the tile to a Power bay (P…): signal-zone contacts are not rated for its current.' },
-  SUBOPTIMAL_ZONE: { title: 'Tile outside its preferred zone', hint: 'It works, but the tile is meant for another zone. Move it there for the best fabric.' },
+  WRONG_ZONE_POWER: {
+    title: 'Power tile in the wrong zone',
+    hint: 'Move the tile to a Power bay (P…): signal-zone contacts are not rated for its current.',
+  },
+  SUBOPTIMAL_ZONE: {
+    title: 'Tile outside its preferred zone',
+    hint: 'It works, but the tile is meant for another zone. Move it there for the best fabric.',
+  },
   NON_FINITE_VALUE: { title: 'Value is not a number', hint: 'Re-enter the rail voltage or the net limits as plain numbers.' },
   UNKNOWN_RAIL: { title: 'Unknown rail name', hint: 'Clear this rail and pick one from the bay inspector list.' },
   INVALID_ZONE_RAIL: { title: 'Rail not available in this zone', hint: 'Clear it; each zone only has the rails listed in its inspector.' },
   NONZERO_GND: { title: 'Ground rail is not 0 V', hint: 'Set the ground rail back to 0 V.' },
-  RAIL_POLARITY_ERROR: { title: 'Rail has the wrong polarity', hint: 'Positive rails need a voltage ≥ 0 V and VNEG needs ≤ 0 V. Flip the sign in the bay inspector.' },
-  ZONE_VOLTAGE_LIMIT: { title: 'Rail beyond the zone limit', hint: 'Lower the rail into the zone limit shown in the message, or move the tile to a zone that allows it.' },
-  OVERVOLTAGE_RAIL: { title: 'Rail above the tile rating', hint: "Lower the rail to the tile's max supply (shown in the message), or seat a tile rated for that voltage." },
+  RAIL_POLARITY_ERROR: {
+    title: 'Rail has the wrong polarity',
+    hint: 'Positive rails need a voltage ≥ 0 V and VNEG needs ≤ 0 V. Flip the sign in the bay inspector.',
+  },
+  ZONE_VOLTAGE_LIMIT: {
+    title: 'Rail beyond the zone limit',
+    hint: 'Lower the rail into the zone limit shown in the message, or move the tile to a zone that allows it.',
+  },
+  OVERVOLTAGE_RAIL: {
+    title: 'Rail above the tile rating',
+    hint: "Lower the rail to the tile's max supply (shown in the message), or seat a tile rated for that voltage.",
+  },
   UNDERVOLTAGE_RAIL: { title: 'Rail below the tile minimum', hint: "Raise the rail to at least the tile's minimum supply." },
-  NEGATIVE_RAIL_UNSUPPORTED: { title: 'Negative rail on a single-supply tile', hint: 'Clear VNEG in this bay: the tile has no negative supply pin.' },
-  SUPPLY_SPAN_EXCEEDED: { title: 'VPOS to VNEG span too wide', hint: 'Reduce VPOS or bring VNEG closer to 0 V so the total span is within the tile rating.' },
-  INVALID_VOLTAGE_RANGE: { title: 'Net limits are reversed', hint: "Disconnect the net and reconnect it with min voltage ≤ max voltage." },
+  NEGATIVE_RAIL_UNSUPPORTED: {
+    title: 'Negative rail on a single-supply tile',
+    hint: 'Clear VNEG in this bay: the tile has no negative supply pin.',
+  },
+  SUPPLY_SPAN_EXCEEDED: {
+    title: 'VPOS to VNEG span too wide',
+    hint: 'Reduce VPOS or bring VNEG closer to 0 V so the total span is within the tile rating.',
+  },
+  INVALID_VOLTAGE_RANGE: { title: 'Net limits are reversed', hint: 'Disconnect the net and reconnect it with min voltage ≤ max voltage.' },
   INVALID_CURRENT: { title: 'Negative net current', hint: 'Reconnect the net with a current estimate ≥ 0 mA.' },
   UNKNOWN_ENDPOINT: { title: 'Net points at nothing', hint: 'Disconnect the net and rewire it to pins that exist.' },
   EMPTY_BAY_NET: { title: 'Net wired to an empty bay', hint: 'Seat a tile in that bay, or disconnect the net from it.' },
   INVALID_PIN: { title: 'Net uses a missing pin', hint: 'The seated tile has fewer pins. Rewire the net or seat the intended tile.' },
-  PIN_OVERVOLTAGE: { title: 'Net swings past a pin rating', hint: "Reduce the net's max/min voltage, or connect it to a pin rated for that swing." },
-  BACKPOWER_UNPOWERED_TILE: { title: 'Net back-powers an unpowered tile', hint: "Set the tile's supply rail, or disconnect the net from it, so its ESD diodes are not powering it." },
-  PIN_ESD_OVERVOLTAGE: { title: 'Net beyond ESD clamp range', hint: "Keep the net within the tile's supply rails ±0.3 V, or raise the tile's rail." },
+  PIN_OVERVOLTAGE: {
+    title: 'Net swings past a pin rating',
+    hint: "Reduce the net's max/min voltage, or connect it to a pin rated for that swing.",
+  },
+  BACKPOWER_UNPOWERED_TILE: {
+    title: 'Net back-powers an unpowered tile',
+    hint: "Set the tile's supply rail, or disconnect the net from it, so its ESD diodes are not powering it.",
+  },
+  PIN_ESD_OVERVOLTAGE: {
+    title: 'Net beyond ESD clamp range',
+    hint: "Keep the net within the tile's supply rails ±0.3 V, or raise the tile's rail.",
+  },
   RAIL_TO_RAIL_SHORT: { title: 'Net shorts two rails', hint: 'Disconnect the net: it ties two different supply rails together.' },
   RAIL_TO_GND_SHORT: { title: 'Rail shorted to ground', hint: 'Disconnect the net: it connects a supply directly to GND.' },
   PIN_RAIL_GND_SHORT: { title: 'Supply pin shorted to ground', hint: 'Disconnect the net: a positive supply pin is wired to GND.' },
   NEG_RAIL_GND_SHORT: { title: 'VNEG shorted to ground', hint: 'Disconnect the net: the negative supply is wired to GND.' },
   POS_NEG_RAIL_SHORT: { title: 'Positive and negative supply shorted', hint: 'Disconnect the net: it ties PWR_POS to PWR_NEG.' },
   DIG_MULTI_DRIVER: { title: 'Two outputs drive one net', hint: 'Leave one DIG_OUT on the net, or use open-drain pins with a pull-up.' },
-  OD_PUSHPULL_CONFLICT: { title: 'Open-drain mixed with push-pull', hint: 'Use only open-drain pins on this bus, or move the push-pull pin to its own net.' },
-  ANALOG_MULTI_DRIVER: { title: 'Two analog drivers fight', hint: 'Keep one low-impedance analog output on the net; add a resistor tile between drivers if you need both.' },
-  UNROUTED_NET: { title: 'Net is not routed', hint: 'Run Route all. If it still fails, the fabric is full: free a lane or move a tile.', action: 'route_all' },
-  ANALOG_ON_FPGA: { title: 'Analog signal on the FPGA fabric', hint: 'Set the net class to ANALOG so it routes through the CH446Q matrix instead.' },
-  OD_ON_FPGA_PUSHPULL: { title: 'Open-drain net on push-pull FPGA lane', hint: 'Set the net class to OPEN_DRAIN so it uses the SN74CB3Q OD bus.' },
-  BUS_COLLISION: { title: 'Two nets share one bus lane', hint: 'Run Route all again; if it repeats, remove one of the nets from that lane.', action: 'route_all' },
-  CROSSPOINT_OVERVOLTAGE: { title: 'Net exceeds the CH446Q ±6 V limit', hint: 'Move the net to an ADG1414 HV_ABUS lane (±15 V).', action: 'move_net_hv' },
-  CROSSPOINT_VNEG_LIMIT: { title: 'Net below the crosspoint negative limit', hint: 'Move the net to an HV_ABUS lane, or keep it above the CH446Q negative limit.', action: 'move_net_hv' },
-  CROSSPOINT_OVERCURRENT: { title: 'Too much current through a crosspoint', hint: 'Lower the current estimate or move the load to a Power bay with heavy contacts.' },
-  SWITCH_OVERVOLTAGE: { title: 'Net exceeds its switch rating', hint: "Reduce the net's declared swing, or for an analog net move it to an HV_ABUS lane (±15 V)." },
+  OD_PUSHPULL_CONFLICT: {
+    title: 'Open-drain mixed with push-pull',
+    hint: 'Use only open-drain pins on this bus, or move the push-pull pin to its own net.',
+  },
+  ANALOG_MULTI_DRIVER: {
+    title: 'Two analog drivers fight',
+    hint: 'Keep one low-impedance analog output on the net; add a resistor tile between drivers if you need both.',
+  },
+  UNROUTED_NET: {
+    title: 'Net is not routed',
+    hint: 'Run Route all. If it still fails, the fabric is full: free a lane or move a tile.',
+    action: 'route_all',
+  },
+  ANALOG_ON_FPGA: {
+    title: 'Analog signal on the FPGA fabric',
+    hint: 'Set the net class to ANALOG so it routes through the CH446Q matrix instead.',
+  },
+  OD_ON_FPGA_PUSHPULL: {
+    title: 'Open-drain net on push-pull FPGA lane',
+    hint: 'Set the net class to OPEN_DRAIN so it uses the SN74CB3Q OD bus.',
+  },
+  BUS_COLLISION: {
+    title: 'Two nets share one bus lane',
+    hint: 'Run Route all again; if it repeats, remove one of the nets from that lane.',
+    action: 'route_all',
+  },
+  CROSSPOINT_OVERVOLTAGE: {
+    title: 'Net exceeds the CH446Q ±6 V limit',
+    hint: 'Move the net to an ADG1414 HV_ABUS lane (±15 V).',
+    action: 'move_net_hv',
+  },
+  CROSSPOINT_VNEG_LIMIT: {
+    title: 'Net below the crosspoint negative limit',
+    hint: 'Move the net to an HV_ABUS lane, or keep it above the CH446Q negative limit.',
+    action: 'move_net_hv',
+  },
+  CROSSPOINT_OVERCURRENT: {
+    title: 'Too much current through a crosspoint',
+    hint: 'Lower the current estimate or move the load to a Power bay with heavy contacts.',
+  },
+  SWITCH_OVERVOLTAGE: {
+    title: 'Net exceeds its switch rating',
+    hint: "Reduce the net's declared swing, or for an analog net move it to an HV_ABUS lane (±15 V).",
+  },
   SWITCH_OVERCURRENT: { title: 'Net current above switch rating', hint: 'Reduce the current or route through Power-zone relays.' },
   OCP_LIMIT_EXCEEDED: { title: 'Load above the current limit', hint: 'Raise the rail OCP limit in the bay inspector, or reduce the load.' },
-  SUPPLY_OCP_TRIP: { title: 'Bench supply tripped at power-up', hint: 'Raise the supply current limit or soft-start time, or add an expected-transient rule (Instruments, Bench Supply).' },
+  SUPPLY_OCP_TRIP: {
+    title: 'Bench supply tripped at power-up',
+    hint: 'Raise the supply current limit or soft-start time, or add an expected-transient rule (Instruments, Bench Supply).',
+  },
   ESTOP_LATCHED: { title: 'E-STOP is latched', hint: 'Inspect the board, then Clear E-STOP in the header.', action: 'clear_estop' },
-  PROJECT_TILE_UNREGISTERED: { title: 'Project tile not registered', hint: 'Assemble the tile and register it in the Design tab before energizing.', action: 'open_design' },
-  PROJECT_TILE_UNKNOWN: { title: 'Unknown project tile', hint: 'Register the tile in the Design tab, or seat the planned one.', action: 'open_design' },
-  FORCE_SENSE_SHARED: { title: 'Current and measurement share switches', hint: 'Give the current path and the measurement or reference separate paths that meet only at the pad: feed from the bay pad, stack the path, or use a Kelvin pair.' },
+  PROJECT_TILE_UNREGISTERED: {
+    title: 'Project tile not registered',
+    hint: 'Assemble the tile and register it in the Design tab before energizing.',
+    action: 'open_design',
+  },
+  PROJECT_TILE_UNKNOWN: {
+    title: 'Unknown project tile',
+    hint: 'Register the tile in the Design tab, or seat the planned one.',
+    action: 'open_design',
+  },
+  FORCE_SENSE_SHARED: {
+    title: 'Current and measurement share switches',
+    hint: 'Give the current path and the measurement or reference separate paths that meet only at the pad: feed from the bay pad, stack the path, or use a Kelvin pair.',
+  },
 }
 
-const ACTION_LABELS: Record<IssueActionId, string> = {
+// Actions the daemon may name in a structured error. Local-only actions (load_subcct) are left out.
+type DaemonActionId = Exclude<IssueActionId, 'load_subcct'>
+const ACTION_LABELS: Record<DaemonActionId, string> = {
   de_energize: 'De-energize',
   de_energize_retry: 'De-energize and retry',
   clear_estop: 'Clear E-STOP',
@@ -164,7 +245,12 @@ export function issueFromErc(e: ERCIssue): Issue {
   }
   return {
     code: e.code,
-    title: h?.title ?? e.code.replace(/_/g, ' ').toLowerCase().replace(/^./, (c) => c.toUpperCase()),
+    title:
+      h?.title ??
+      e.code
+        .replace(/_/g, ' ')
+        .toLowerCase()
+        .replace(/^./, (c) => c.toUpperCase()),
     message: e.message,
     hint: e.hint ?? h?.hint,
     refs,
@@ -190,6 +276,18 @@ export function issueFromError(err: unknown, attempted?: string): Issue {
       attempted,
     }
   }
+  if (err instanceof ApiError && err.timedOut) {
+    return {
+      code: 'TIMEOUT',
+      title: 'The daemon did not answer',
+      message,
+      hint: 'Check that the Tessera daemon is still running (the link lamp in the header). The action may still finish; the board view updates when it does.',
+      refs: emptyRefs(),
+      actions: [],
+      blocking: false,
+      attempted,
+    }
+  }
   const status = err instanceof ApiError ? err.status : 0
   return {
     code: status ? `HTTP_${status}` : 'ERROR',
@@ -209,7 +307,11 @@ export function withUndo(issue: Issue, history: { can_undo: boolean; undo: Array
 }
 
 /** The local "this control is locked" issue, shown before anything is sent to the daemon. */
-export function lockedIssue(state: { power_enabled: boolean; estop_latched: boolean }, attempted: string, refs?: Partial<IssueRefs>): Issue {
+export function lockedIssue(
+  state: { power_enabled: boolean; estop_latched: boolean },
+  attempted: string,
+  refs?: Partial<IssueRefs>,
+): Issue {
   const r = { ...emptyRefs(), ...refs }
   if (state.estop_latched && !state.power_enabled) {
     return {
@@ -246,7 +348,9 @@ export function energizeRefusal(result: Record<string, unknown>): Issue | null {
   const findings = errors.map(issueFromErc)
   for (const n of failedNets) {
     if (!findings.some((f) => f.refs.nets.includes(n)))
-      findings.push(issueFromErc({ code: 'UNROUTED_NET', severity: 'ERROR', message: `Net '${n}' did not route.`, bay_id: null, net_name: n }))
+      findings.push(
+        issueFromErc({ code: 'UNROUTED_NET', severity: 'ERROR', message: `Net '${n}' did not route.`, bay_id: null, net_name: n }),
+      )
   }
   const refs = findings.reduce((acc, f) => mergeRefs(acc, f.refs), emptyRefs())
   const estop = !!result.blocked_by_estop
@@ -254,7 +358,11 @@ export function energizeRefusal(result: Record<string, unknown>): Issue | null {
   const n = findings.length
   return {
     code: estop ? 'ESTOP_LATCHED' : trip ? 'SUPPLY_OCP_TRIP' : 'ENERGIZE_BLOCKED',
-    title: estop ? 'Energize blocked by E-STOP' : trip ? 'Supply tripped at power-up' : `Energize blocked by ${n} ${n === 1 ? 'problem' : 'problems'}`,
+    title: estop
+      ? 'Energize blocked by E-STOP'
+      : trip
+        ? 'Supply tripped at power-up'
+        : `Energize blocked by ${n} ${n === 1 ? 'problem' : 'problems'}`,
     message: estop
       ? 'The emergency stop is latched.'
       : trip

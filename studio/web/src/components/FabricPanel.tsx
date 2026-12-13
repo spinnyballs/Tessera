@@ -84,12 +84,13 @@ export function FabricPanel({ state, onAction }: FabricPanelProps) {
           : 'No net is stacked.'}
         {Object.keys(spare).length > 0 && (
           <span className="block text-panel-500">
-            Spare lanes: {Object.entries(spare).map(([k, v]) => `${k} ${v}`).join(' · ')}
+            Spare lanes:{' '}
+            {Object.entries(spare)
+              .map(([k, v]) => `${k} ${v}`)
+              .join(' · ')}
           </span>
         )}
-        {moved.length > 0 && (
-          <span className="block text-amber-300">Moved to another lane on the last route: {moved.join(', ')}</span>
-        )}
+        {moved.length > 0 && <span className="block text-amber-300">Moved to another lane on the last route: {moved.join(', ')}</span>}
       </div>
 
       <div className="flex items-center gap-1.5 pt-1 border-t border-panel-800 text-[12px] font-semibold text-panel-100">
@@ -97,10 +98,14 @@ export function FabricPanel({ state, onAction }: FabricPanelProps) {
         Switch resistance
         <span
           data-testid="calibration-badge"
-          className={`ml-auto rounded px-1.5 py-0.5 font-mono text-[10px] ${
+          className={`ml-auto rounded px-1.5 py-0.5 font-mono text-[11px] ${
             measured ? 'bg-emerald-900/60 text-emerald-200' : 'bg-panel-800 text-panel-300'
           }`}
-          title={measured ? `Measured ${cal?.measured_at ?? ''}` : 'Datasheet values until this board is measured (#14 fabric self-test, #15 calibration)'}
+          title={
+            measured
+              ? `Measured ${cal?.measured_at ?? ''}`
+              : 'Datasheet values until this board is measured (#14 fabric self-test, #15 calibration)'
+          }
         >
           {measured ? `Measured · ${cal?.board_serial}` : 'Datasheet'}
         </span>
@@ -179,7 +184,7 @@ export function NetPathsSelect({
           await benchApi.setNetStack(net.name, paths)
         })
       }}
-      className="h-5 rounded border border-panel-700 bg-panel-850 px-0.5 text-[10px] font-mono text-panel-200"
+      className="h-5 rounded border border-panel-700 bg-panel-850 px-0.5 text-[11px] font-mono text-panel-200"
     >
       <option value="auto">Auto</option>
       <option value="1">1 path</option>

@@ -86,7 +86,11 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
   )
 
   return (
-    <section aria-label="Bench Δ audit" data-testid="delta-audit" className="bezel rounded-md border border-panel-800 flex flex-col min-w-0">
+    <section
+      aria-label="Bench Δ audit"
+      data-testid="delta-audit"
+      className="bezel rounded-md border border-panel-800 flex flex-col min-w-0"
+    >
       <div className="flex flex-wrap items-center gap-2 px-3 py-2 border-b border-panel-850">
         <span className="text-[14px] font-semibold text-panel-50">Δ Audit</span>
         {result && <span className="font-mono text-[11px] text-panel-400">{new Date(result.ranAt).toLocaleTimeString()}</span>}
@@ -163,14 +167,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
             <text x={PAD.l + PW / 2} y={H - 3} textAnchor="middle" {...TICK} fill="#c4c7bd">
               time (s)
             </text>
-            <text
-              x={10}
-              y={PAD.t + PH / 2}
-              textAnchor="middle"
-              {...TICK}
-              fill="#c4c7bd"
-              transform={`rotate(-90 10 ${PAD.t + PH / 2})`}
-            >
+            <text x={10} y={PAD.t + PH / 2} textAnchor="middle" {...TICK} fill="#c4c7bd" transform={`rotate(-90 10 ${PAD.t + PH / 2})`}>
               V_out (V)
             </text>
             <g clipPath="url(#delta-plot-frame)">
@@ -180,7 +177,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
           </svg>
           <table className="w-full font-mono text-[11.5px]" data-testid="delta-scorecard">
             <thead>
-              <tr className="text-[10px] text-panel-400 text-right">
+              <tr className="text-[11px] text-panel-400 text-right">
                 <th className="text-left font-medium py-1">METRIC</th>
                 <th className="font-medium py-1">IDEAL</th>
                 <th className="font-medium py-1">PREDICT</th>
@@ -202,7 +199,9 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
               ))}
             </tbody>
           </table>
-          {!liveAvailable && <p className="text-[12px] text-panel-400">Live column fills in once a HYBRID or HARDWARE backend is connected.</p>}
+          {!liveAvailable && (
+            <p className="text-[12px] text-panel-400">Live column fills in once a HYBRID or HARDWARE backend is connected.</p>
+          )}
         </div>
       )}
       {powerUp && (powerUp.transient_warnings.length > 0 || powerUp.trips.length > 0) && (

@@ -25,7 +25,11 @@ export function bayRange(ids: string[]): string {
 }
 
 export function zoneBudget(catalog: CatalogResponse): Record<ZoneType, number> {
-  return { DIGITAL: zoneBays(catalog, 'DIGITAL').length, ANALOG: zoneBays(catalog, 'ANALOG').length, POWER: zoneBays(catalog, 'POWER').length }
+  return {
+    DIGITAL: zoneBays(catalog, 'DIGITAL').length,
+    ANALOG: zoneBays(catalog, 'ANALOG').length,
+    POWER: zoneBays(catalog, 'POWER').length,
+  }
 }
 
 /** Physical instrument taps one board offers (AWG inputs, scope outputs). */

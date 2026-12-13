@@ -8,13 +8,22 @@ describe('SPICE include detection (the wizard asks for these files)', () => {
   })
 
   it('ignores includes inside a .subckt and in comments', () => {
-    const deck = ['.subckt AMP in out', '.include inner.lib', '.ends', '* .include commented.lib', 'R1 a b 1k ; .include trailing.lib'].join('\n')
+    const deck = [
+      '.subckt AMP in out',
+      '.include inner.lib',
+      '.ends',
+      '* .include commented.lib',
+      'R1 a b 1k ; .include trailing.lib',
+    ].join('\n')
     expect(spiceIncludes(deck)).toEqual([])
   })
 
   it('joins "+" continuation lines and handles CRLF files from Windows', () => {
     const lines = spiceLogicalLines('R1 a b\r\n+ 1k\r\nC1 a 0 1n')
-    expect(lines.map((l) => l.split(/\s+/))).toEqual([['R1', 'a', 'b', '1k'], ['C1', 'a', '0', '1n']])
+    expect(lines.map((l) => l.split(/\s+/))).toEqual([
+      ['R1', 'a', 'b', '1k'],
+      ['C1', 'a', '0', '1n'],
+    ])
   })
 })
 
