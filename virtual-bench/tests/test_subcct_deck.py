@@ -141,3 +141,17 @@ def test_matrix_decks_use_the_lumped_crossbar_delay():
     for sc in part.subccts:
         text = build_subcct_deck(dmap, spec, sc, mode="matrix").text
         assert not any(ln.startswith("T_") for ln in text.splitlines())
+
+
+def test_board_decks_keep_the_replayed_rails():
+    """A replayed coupled rail (24 V input, 3.3 V LDO) holds its net in the board deck as in the
+    isolated one. A local list in the matrix branch once shadowed ``rails``, so board decks fell back
+    to DC bench rails (vin24 not replayed at all) while isolated decks replayed them."""
+    dmap, spec, part = _dual_fan()
+    sc = next(s for s in part.subccts if "XINA.RG" in s.refs)
+    rails = {"v3v3": "PWL(0 0 1m 3.3)", "vin24": "PWL(0 0 1m 24)"}
+    for mode in ("ideal", "matrix"):
+        text = build_subcct_deck(dmap, spec, sc, mode=mode, rails=rails, analyses=[".tran 1u 1u"]).text
+        src = {ln.split()[0]: ln.split(None, 3)[3] for ln in text.splitlines() if ln.startswith("V_RAIL_")}
+        assert src.get("V_RAIL_v3v3") == rails["v3v3"], mode
+        assert src.get("V_RAIL_vin24") == rails["vin24"], mode
