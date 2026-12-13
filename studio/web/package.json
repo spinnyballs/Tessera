@@ -15,7 +15,7 @@
   "dependencies": {
     "@fontsource-variable/jetbrains-mono": "^5.3.1",
     "@fontsource/barlow-semi-condensed": "^5.3.1",
-    "lucide-react": "^0.511.0",
+    "lucide-react": "^1.89.0",
     "react": "^19.1.0",
     "react-dom": "^19.1.0"
   },
