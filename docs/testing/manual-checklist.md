@@ -6,8 +6,40 @@ Things CI and the cloud threads can't check: Windows browsers, the installed des
 Written 2026-12-13 against `main` at `4f945d4` plus open PRs 98 and 100-103. Sources: combined audit report
 (PR 99, `docs/audit/2026-12/README.md`), issue #67, PR 78, and the "for you to check" notes in PRs 100-103.
 
-**Suggested order:** do sections 1-3 on `main` today (they don't depend on the open PRs), then merge
-98 → 100 → 101 → 102 → 103 (103 needs a rebase after 102) and do section 4 on the updated `main`.
+**Suggested order:** sections 1-3 work on today's `main`, so they can come first. Then merge the PRs below
+and do section 4 on the updated `main` (or test each PR branch first, see below).
+
+## 0. PRs to merge
+
+State checked 2026-12-13 00:30 UTC: all 13 are open, not drafts, based on `main`, and each merges cleanly
+on its own. Merging them one after another in this order was tried in a scratch copy; the only clashes are
+the two marked below.
+
+**Audit reports (docs only, no code; any order, all merge cleanly together):**
+
+- [ ] [#91](https://github.com/spinnyballs/Tessera/pull/91) build, release and docs
+- [ ] [#92](https://github.com/spinnyballs/Tessera/pull/92) safety, interlocks, hardware and agent readiness
+- [ ] [#93](https://github.com/spinnyballs/Tessera/pull/93) frontend code quality
+- [ ] [#94](https://github.com/spinnyballs/Tessera/pull/94) backend and API
+- [ ] [#95](https://github.com/spinnyballs/Tessera/pull/95) UX and accessibility
+- [ ] [#96](https://github.com/spinnyballs/Tessera/pull/96) simulation and EDA
+- [ ] [#97](https://github.com/spinnyballs/Tessera/pull/97) new-user and red-team
+- [ ] [#98](https://github.com/spinnyballs/Tessera/pull/98) golden circuits (adds tests too; **must go before #103**)
+- [ ] [#99](https://github.com/spinnyballs/Tessera/pull/99) combined report: last of the reports, it links to all of the above
+
+**Fixes (merge after the reports, in this order):**
+
+- [ ] [#100](https://github.com/spinnyballs/Tessera/pull/100) daemon safety (backend only, clean)
+- [ ] [#101](https://github.com/spinnyballs/Tessera/pull/101) CI and build (clean)
+- [ ] [#102](https://github.com/spinnyballs/Tessera/pull/102) frontend: **conflicts with #101** in
+      `studio/web/package.json` / `package-lock.json` (both add dev tooling). Needs a rebase on `main`
+      after #101 merges; ask its thread to do it.
+- [ ] [#103](https://github.com/spinnyballs/Tessera/pull/103) simulation fixes: **conflicts with #102** in
+      `studio/web/src/App.tsx` and `lib/issues.ts` (Prettier reformat). Rebase after #102 merges.
+      It already contains #98's commits, so its diff shrinks once #98 is in.
+
+Wait for CI to go green after each rebase before merging the next one.
+
 To test a PR before merging instead:
 
 ```bat
