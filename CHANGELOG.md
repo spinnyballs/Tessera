@@ -33,6 +33,17 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   longer cancelled by the next merge.
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
+### Fixed
+- Simulation false-PASS holes from the 2026-12 audit (`docs/audit/2026-12/sim-fixes.md`): a `.meas`
+  with no value on the board or in the whole design now FAILs with ngspice's reason; decks that
+  measure in both `.ac` and `.tran` get every measurement; `4k7`-style values mean 4.7 k in the
+  import, build sheet and simulation; recombine keeps `i(L1)` measurements; a source the board has
+  no AWG for, and blank parts, are reported as partly simulated.
+- CH446Q switch rating is the datasheet 15 mA (was 25 mA), with a 10 mA design warning and a 100 mA
+  per-chip check; ERC refuses low-ohm power loads on signal switches, and board runs report and
+  fail on simulated switch overcurrent.
+- The "routing incomplete" banner names a missing HV tap instead of blaming lane exhaustion.
+
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 
 ### Added

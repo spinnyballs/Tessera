@@ -28,6 +28,7 @@ from typing import Dict, Iterable, List, Optional, Protocol, Sequence, Set, Tupl
 
 import numpy as np
 
+from .spice_expr import normalize_rkm_values
 from .spice_sim import _ensure_ngspice
 
 # ---------------------------------------------------------------------------
@@ -474,6 +475,20 @@ def parse_measurements(log: str, meas_names: Iterable[str]) -> Dict[str, Optiona
     return {k: out[k] for k in sorted(out)}
 
 
+_MEAS_ERR = re.compile(r"^\s*Error:\s*measure\s+['\"]?([A-Za-z_]\w*)['\"]?\s+(?:\S+\s*)?:\s*(.+?)\s*$", re.M | re.I)
+
+
+def parse_measurement_errors(log: str, meas_names: Iterable[str]) -> Dict[str, str]:
+    """ngspice's own reason for each failed ``.meas`` ("out of interval", "no such vector ...")."""
+    wanted = {m.lower() for m in meas_names}
+    out: Dict[str, str] = {}
+    for m in _MEAS_ERR.finditer(log):
+        key = m.group(1).lower()
+        if key in wanted and key not in out:
+            out[key] = m.group(2)
+    return out
+
+
 def _meas_names(main_text: str) -> List[str]:
     names = []
     for ln in logical_lines(main_text, "main")[1:]:
@@ -752,6 +767,82 @@ def _ngspice_version(exe: str) -> str:
         return ""
 
 
+def normalize_bundle_values(main_name: str, files: Dict[str, str]) -> Tuple[Dict[str, str], List[str]]:
+    """Rewrite RKM values (``4k7``, ``2R2``) on R/C/L lines so ngspice reads what the designer meant.
+
+    ngspice 42 reads ``4k7`` as 4 k; LTspice, KiCad and Tessera's own IR read 4.7 k (audit SIM-01).
+    Returns the new bundle and one note per rewritten value.
+    """
+    out: Dict[str, str] = {}
+    notes: List[str] = []
+    for name, text in files.items():
+        lines = text.splitlines(keepends=True)
+        changed = False
+        for i, raw in enumerate(lines):
+            if name == main_name and i == 0:
+                continue  # title line
+            new, ch = normalize_rkm_values(raw)
+            if ch:
+                lines[i] = new
+                changed = True
+                ref = raw.split()[0]
+                notes.extend(f"{ref}: {a} -> {b}" for a, b in ch)
+        out[name] = "".join(lines) if changed else text
+    return out, notes
+
+
+_MEAS_KINDS = ("ac", "dc", "tran", "op", "noise", "sp", "tf", "disto", "pz", "sens")
+
+
+def analysis_passes(main_text: str, analyses: Sequence[str]) -> List[List[str]]:
+    """Group the deck's analyses into ngspice runs so that every ``.meas`` gets evaluated.
+
+    ngspice evaluates ``.meas`` lines only against the last analysis it ran, so a deck with ``.ac``
+    and ``.tran`` loses its AC measurements (audit RT-06). When the deck measures in an analysis
+    that is not the last one, each analysis kind runs on its own. One pass otherwise.
+    """
+    kinds = list(dict.fromkeys(analyses))
+    if len(kinds) < 2:
+        return [kinds]
+    meas_kinds: List[str] = []
+    for ln in logical_lines(main_text, "main")[1:]:
+        tok = ln.text.split()
+        if tok[0].lower() in (".meas", ".measure") and len(tok) >= 2 and tok[1].lower() in _MEAS_KINDS:
+            meas_kinds.append(tok[1].lower())
+    if not meas_kinds or set(meas_kinds) <= {kinds[-1]}:
+        return [kinds]
+    return [[k] for k in kinds]
+
+
+def deck_for_pass(main_text: str, keep: Sequence[str]) -> str:
+    """Comment out the top-level analysis and ``.meas`` lines of every kind not in ``keep``."""
+    keep_set = {k.lower() for k in keep}
+    out: List[str] = []
+    depth = 0
+    dropping = False
+    for i, raw in enumerate(main_text.splitlines(keepends=True)):
+        stripped = raw.lstrip()
+        if i == 0:
+            out.append(raw)
+            continue
+        if stripped.startswith("+"):
+            out.append(("* " + raw) if dropping else raw)
+            continue
+        dropping = False
+        tok = stripped.split()
+        head = tok[0].lower() if tok else ""
+        if head == ".subckt":
+            depth += 1
+        elif head == ".ends":
+            depth = max(0, depth - 1)
+        elif depth == 0 and head in tuple(f".{k}" for k in _PLOT_KINDS) and head[1:] not in keep_set:
+            dropping = True
+        elif depth == 0 and head in (".meas", ".measure") and len(tok) >= 2 and tok[1].lower() not in keep_set:
+            dropping = True
+        out.append(("* [tessera: other analysis pass] " + raw) if dropping else raw)
+    return "".join(out)
+
+
 def run_deck(
     main_name: str,
     files: Dict[str, str],
@@ -779,6 +870,97 @@ def run_deck(
     if not info.analyses:
         raise DeckRejected("The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.")
     check_definitions(main_name, files, info)
+    files, rkm_notes = normalize_bundle_values(main_name, files)
+    passes = analysis_passes(files[main_name], info.analyses)
+    if len(passes) > 1:
+        kw = dict(signals=signals, max_points=max_points, timeout_s=timeout_s, max_output_mb=max_output_mb,
+                  max_memory_mb=max_memory_mb, interp=interp, capture=capture, capture_tol=capture_tol, cancel=cancel)
+        runs = []
+        for keep in passes:
+            sub = dict(files)
+            sub[main_name] = deck_for_pass(files[main_name], keep)
+            runs.append(_run_one_pass(main_name, sub, **kw))  # type: ignore[arg-type]
+        return _merge_passes(main_name, files, info, runs, passes, rkm_notes)
+    res = _run_one_pass(main_name, files, signals=signals, max_points=max_points, timeout_s=timeout_s,
+                        max_output_mb=max_output_mb, max_memory_mb=max_memory_mb, interp=interp, capture=capture,
+                        capture_tol=capture_tol, cancel=cancel)
+    if rkm_notes:
+        res["warnings"].insert(0, _rkm_warning(rkm_notes))  # type: ignore[union-attr]
+    return res
+
+
+def _rkm_warning(notes: Sequence[str]) -> str:
+    shown = "; ".join(notes[:8]) + ("…" if len(notes) > 8 else "")
+    return (f"Read {len(notes)} value(s) written with the letter as the decimal point the way LTspice and KiCad do "
+            f"({shown}). ngspice on its own would have stopped at the letter (4k7 = 4 k).")
+
+
+def _merge_passes(main_name: str, files: Dict[str, str], info: DeckInfo, runs: List[Dict[str, object]],
+                  passes: List[List[str]], rkm_notes: Sequence[str]) -> Dict[str, object]:
+    first = runs[0]
+    meas: Dict[str, Optional[float]] = {}
+    errors: Dict[str, str] = {}
+    for r in runs:
+        for k, v in r["measurements"].items():  # type: ignore[union-attr]
+            if v is not None or k not in meas:
+                meas[k] = v
+        for k, v in r.get("meas_errors", {}).items():  # type: ignore[union-attr]
+            errors.setdefault(k, v)
+    errors = {k: v for k, v in errors.items() if meas.get(k) is None}
+    warnings: List[str] = []
+    if rkm_notes:
+        warnings.append(_rkm_warning(rkm_notes))
+    warnings.append(
+        f"The deck measures in {len(passes)} analyses; ngspice evaluates .meas only for the last analysis it runs, "
+        f"so Tessera ran each analysis on its own ({', '.join('.' + p[0] for p in passes)}) and merged the results.")
+    failed = sorted(k for k, v in meas.items() if v is None)
+    if failed:
+        warnings.append(_failed_meas_warning(failed, errors))
+    for r in runs:
+        for w in r["warnings"]:  # type: ignore[union-attr]
+            if ".meas line(s) failed" not in w and w not in warnings:
+                warnings.append(w)
+    out = dict(first)
+    out.update({
+        "elapsed_s": round(sum(float(r["elapsed_s"]) for r in runs), 2),  # type: ignore[arg-type]
+        "analyses_in_deck": info.analyses,
+        "analysis_passes": passes,
+        "measurements": {k: meas[k] for k in sorted(meas)},
+        "meas_errors": errors,
+        "results": [e for r in runs for e in r["results"]],  # type: ignore[union-attr]
+        "warnings": warnings,
+        "log_tail": "\n".join(f"--- pass {i + 1} (.{p[0]}) ---\n{r['log_tail']}" for i, (p, r) in enumerate(zip(passes, runs))),
+    })
+    if any("captures" in r for r in runs):
+        caps: Dict[str, object] = {}
+        for r in runs:
+            for k, v in r.get("captures", {}).items():  # type: ignore[union-attr]
+                caps.setdefault(k, v)
+        out["captures"] = caps
+    return out
+
+
+def _failed_meas_warning(failed: Sequence[str], errors: Dict[str, str]) -> str:
+    parts = [f"{k} ({errors[k]})" if k in errors else k for k in failed[:12]]
+    return f"{len(failed)} .meas line(s) failed: {', '.join(parts)}{'…' if len(failed) > 12 else ''}."
+
+
+def _run_one_pass(
+    main_name: str,
+    files: Dict[str, str],
+    *,
+    signals: Optional[Sequence[str]],
+    max_points: int,
+    timeout_s: Optional[float],
+    max_output_mb: Optional[float],
+    max_memory_mb: Optional[float],
+    interp: bool,
+    capture: Sequence[str],
+    capture_tol: float,
+    cancel: Optional[CancelFlag],
+) -> Dict[str, object]:
+    check_cancel(cancel)
+    info = analyse_deck(main_name, files)
     chosen = choose_signals(info, signals)
     wanted_caps = list(dict.fromkeys(_normalize_signal(c) for c in capture))
     if wanted_caps:
@@ -897,8 +1079,9 @@ def run_deck(
     warnings: List[str] = []
     meas = parse_measurements(log, meas_names)
     failed = [k for k, v in meas.items() if v is None]
+    meas_errors = {k: v for k, v in parse_measurement_errors(log, meas_names).items() if meas.get(k) is None}
     if failed:
-        warnings.append(f"{len(failed)} .meas line(s) failed: {', '.join(failed[:12])}{'…' if len(failed) > 12 else ''}.")
+        warnings.append(_failed_meas_warning(failed, meas_errors))
     if not info.has_save:
         warnings.append(
             f"Saved {len(chosen)} signal(s) for plotting plus the .meas vectors; internal subcircuit nodes are not kept."
@@ -916,6 +1099,7 @@ def run_deck(
         "signals": chosen,
         "available_nodes": info.top_nodes,
         "measurements": meas,
+        "meas_errors": meas_errors,
         "results": results,
         **({"captures": captures} if wanted_caps else {}),
         "warnings": warnings,

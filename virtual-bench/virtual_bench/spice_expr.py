@@ -15,7 +15,7 @@ import math
 import re
 from typing import Callable, Dict, List, Mapping, Optional, Tuple
 
-__all__ = ["ExprError", "parse_number", "evaluate", "format_number"]
+__all__ = ["ExprError", "parse_number", "evaluate", "format_number", "rkm_to_spice", "normalize_rkm_values"]
 
 
 class ExprError(ValueError):
@@ -64,6 +64,60 @@ def parse_number(text: str) -> Optional[float]:
     if sc:
         val *= _SCALE[sc]
     return sign * val
+
+
+#: ``4k7``, ``2R2``, ``1meg5``: the multiplier letter doubles as the decimal point (IEC 60062 "RKM" code).
+_RKM = re.compile(r"(?P<sign>[+-]?)(?P<int>\d+)(?P<mult>meg|[rkmunp])(?P<frac>\d+)", re.I)
+
+
+def rkm_to_spice(token: str) -> Optional[str]:
+    """``4k7`` -> ``4.7k``, ``2R2`` -> ``2.2``; None if ``token`` is not an RKM value.
+
+    ngspice (42 and earlier) stops at the first letter, so it reads ``4k7`` as ``4k`` and ``2R2`` as
+    ``2``. LTspice and KiCad read them the way the designer meant (4.7 k, 2.2 ohm). Tessera keeps the
+    designer's meaning and writes the value in a form every simulator agrees on (audit SIM-01).
+    """
+    m = _RKM.fullmatch(token.strip())
+    if not m:
+        return None
+    mult = m.group("mult").lower()
+    suffix = "" if mult == "r" else ("meg" if mult == "meg" else mult)
+    return f"{m.group('sign')}{m.group('int')}.{m.group('frac')}{suffix}"
+
+
+_RKM_VALUE_KEYS = ("r", "c", "l", "value", "resistance", "capacitance", "inductance")
+
+
+def normalize_rkm_values(line: str) -> Tuple[str, List[Tuple[str, str]]]:
+    """Rewrite RKM values on an R, C or L element line. Returns the line and ``(old, new)`` pairs.
+
+    Only the value positions change (tokens after the two nodes, bare or as ``r=``/``c=``/``l=``),
+    so node and model names that happen to look like ``1k2`` are left alone.
+    """
+    stripped = line.lstrip()
+    if not stripped or stripped[0].upper() not in "RCL":
+        return line, []
+    parts = re.split(r"(\s+)", line)
+    changes: List[Tuple[str, str]] = []
+    word = 0  # index among non-space tokens
+    for i, tok in enumerate(parts):
+        if not tok or tok.isspace():
+            continue
+        word += 1
+        if word <= 3:  # name, node, node
+            continue
+        key, eq, val = tok.partition("=")
+        if eq and key.lower() in _RKM_VALUE_KEYS:
+            new = rkm_to_spice(val)
+            if new is not None:
+                parts[i] = f"{key}={new}"
+                changes.append((val, new))
+            continue
+        new = rkm_to_spice(tok)
+        if new is not None:
+            parts[i] = new
+            changes.append((tok, new))
+    return ("".join(parts), changes) if changes else (line, [])
 
 
 def format_number(x: float) -> str:

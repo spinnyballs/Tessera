@@ -85,7 +85,7 @@ and nothing else changes.
 | :-- | :-- | :-- |
 | R | `10 Ω`–`10 MΩ` | Below `10 Ω` the matrix's `130 Ω` dominates; above `10 MΩ` leakage and bus C dominate |
 | C | `100 pF`–`100 µF` | Below `~100 pF` the routed node's own `~110 pF` swamps it (parts `≤ 2 pF` are already `PARASITIC`); above `100 µF` the part is too tall |
-| L | signal-level only, `≤ 25 mA` | The CH446Q limit; power inductors stay power-zone tiles |
+| L | signal-level only, `≤ 15 mA` (10 mA design limit) | The CH446Q limit; power inductors stay power-zone tiles |
 | Voltage | caps `≥ 16 V` on ABUS (`±6 V`), `≥ 25 V` on `HV_ABUS` (`±15 V`) | Zone ceilings from ADR-001 Rev-1.1 |
 | Height | no fixed limit (the matrix can be raised and lowered); recorded per tile | Robot Z planning (§6) |
 

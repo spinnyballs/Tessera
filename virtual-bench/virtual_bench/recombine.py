@@ -229,12 +229,16 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
             nonlocal ok
             fn, a, b = m.group(1), m.group(2), m.group(3)
             if fn.lower() == "i":
-                k = owner.get(a.lower())
+                # The element now lives inside X_S<k>: ngspice names its branch current
+                # <letter>.<instance path>.<name>, e.g. i(L1) -> i(l.x_s1.l1), i(XB.L1) -> i(l.x_s1.xb.l1).
+                el = a.lower()
+                path = el.split(".")
+                k = owner.get(el)
                 ks = [k] if k is not None else []
                 ks += [j for j in sorted(elems_in) if j not in ks]
                 for j in ks:
-                    if a.lower() in elems_in[j]:
-                        return f"i(v.x_s{j}.{a.lower()})" if a.lower().startswith("v") else f"i({a})"
+                    if el in elems_in[j] or (len(path) > 1 and path[0] in elems_in[j]):
+                        return f"i({path[-1][0]}.x_s{j}.{el})"
                 ok = False
                 return m.group(0)
             na = where(a)
@@ -274,6 +278,7 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
     rec = build_recombined_deck(dmap, spec, part, analyses=analyses, mode=mode)
     whole = whole_measurements
     whole_s = None
+    wfail: Dict[str, str] = {}
     total = 1 if whole is not None else 2
     say = progress or (lambda _l, _d, _t: None)
     if whole is None:
@@ -282,6 +287,7 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         text = dmap.design.to_spice() if analyses is None else _with_analyses(dmap, analyses)
         wres = run_deck("whole.cir", {"whole.cir": text}, timeout_s=timeout_s, cancel=cancel)
         whole, whole_s = dict(wres["measurements"]), wres["elapsed_s"]  # type: ignore[arg-type]
+        wfail = dict(wres.get("meas_errors", {}))  # type: ignore[arg-type]
     solver_note = None
     check_cancel(cancel)
     say("recombined design", total - 1, total)
@@ -304,12 +310,23 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
         raise DeckRunError(f"The recombined design did not run: {e}") from e
     say("done", total, total)
     got: Dict[str, Optional[float]] = dict(res["measurements"])  # type: ignore[arg-type]
+    rerr: Dict[str, str] = dict(res.get("meas_errors", {}))  # type: ignore[arg-type]
     rows = []
     for name in rec.meas:
         w, r = whole.get(name), got.get(name)
         d = _pct(r, w)
-        rows.append({"id": f"meas:{name}", "label": name, "whole": w, "recombined": r, "delta_pct": d,
-                     "verdict": "N/A" if w is None or r is None else verdict(d)})
+        row = {"id": f"meas:{name}", "label": name, "whole": w, "recombined": r, "delta_pct": d,
+               "verdict": verdict(d)}
+        # A measurement nobody got a number for is not a pass (audit SIM-04, RT-07).
+        if w is None:
+            row["verdict"] = "FAIL"
+            row["note"] = "failed in the whole design" + (f" ({wfail[name]})" if name in wfail else "") + \
+                ", so it cannot be checked"
+        elif r is None:
+            row["verdict"] = "FAIL"
+            row["note"] = "ran in the whole design, no value in the recombined design" + \
+                (f" ({rerr[name]})" if name in rerr else "")
+        rows.append(row)
     return {
         "format": "tessera.recombination", "version": 1, "profile": part.profile, "mode": mode,
         "subccts": [sc.index for sc in part.subccts], "boundary_nets": rec.nets, "ports": {str(k): v for k, v in rec.ports.items()},

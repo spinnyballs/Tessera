@@ -187,6 +187,22 @@ export const ERC_HINTS: Record<string, ErcHint> = {
     title: 'Too much current through a crosspoint',
     hint: 'Lower the current estimate or move the load to a Power bay with heavy contacts.',
   },
+  CROSSPOINT_DERATING: {
+    title: 'CH446Q switch above its design limit',
+    hint: 'The current is under the 15 mA absolute maximum but above the 10 mA design limit. Use a larger resistor or a Power Zone path.',
+  },
+  CROSSPOINT_CHIP_OVERCURRENT: {
+    title: 'CH446Q chip over its 100 mA total',
+    hint: 'Too much current through one crosspoint IC. Spread the nets over other bays or lanes, or move loads to the Power Zone.',
+  },
+  SWITCH_OVERCURRENT_RISK: {
+    title: 'Power load on a signal switch',
+    hint: 'A low-ohm resistor on this net can draw far more than the switch rating. Put the load on a Power Zone relay path or a project tile.',
+  },
+  SWITCH_CURRENT_UNVERIFIED: {
+    title: 'Switch current may exceed its rating',
+    hint: 'Run Evaluate: the board run reports each switch current. Or use a larger resistor.',
+  },
   SWITCH_OVERVOLTAGE: {
     title: 'Net exceeds its switch rating',
     hint: "Reduce the net's declared swing, or for an analog net move it to an HV_ABUS lane (±15 V).",
@@ -374,5 +390,38 @@ export function energizeRefusal(result: Record<string, unknown>): Issue | null {
     blocking: true,
     attempted: 'energize',
     findings,
+  }
+}
+
+/**
+ * Banner for nets the router could not place. The hint comes from the router's own reasons: "the
+ * fabric ran out of lanes" is only right when it says so (an HV net on a pin with no HV tap is a
+ * placement problem, not a full fabric; audit RT-04).
+ */
+export function unroutedIssue(what: string, failed: Array<[string, string]>): Issue {
+  const nets = failed.map(([net]) => net)
+  const reasons = failed.map(([, why]) => why ?? '')
+  const noHvTap = reasons.some((r) => /no HV tap|HV_ANALOG net needs/i.test(r))
+  const exhausted = reasons.some((r) => /exhaustion|occupied|no free/i.test(r))
+  let hint: string
+  if (noHvTap)
+    hint =
+      'These nets swing past the ±6 V signal fabric, so they need an ADG1414 HV lane, and the pins they landed on have no HV tap. ' +
+      'Move the part to a bay pin with an HV tap, or run the circuit from ±6 V supplies or lower.'
+  else if (exhausted)
+    hint = 'The fabric ran out of lanes for these nets. Free a lane (remove or move a tile), or split the design into smaller Sub-CCTs.'
+  else hint = reasons.find((r) => r) ?? 'Run Route all again; the router gave no reason.'
+  const detail = failed
+    .slice(0, 3)
+    .map(([net, why]) => (why ? `${net}: ${why}` : net))
+    .join(' · ')
+  return {
+    code: 'UNROUTED_NET',
+    title: 'Routing incomplete',
+    message: `${what}: ${nets.slice(0, 6).join(', ')}${nets.length > 6 ? ', …' : ''}.${detail ? ` ${detail}` : ''}`,
+    hint,
+    refs: { bays: [], pins: [], nets: nets.slice(0, 6) },
+    actions: [{ id: 'route_all', label: 'Route all again' }],
+    blocking: false,
   }
 }

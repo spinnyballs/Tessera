@@ -148,6 +148,11 @@ class SpiceSubcktExport:
     t_pd_ns: float
     spice_text: str
     driver_endpoint: Optional[str] = None
+    #: Passive star routes: one entry per branch resistor, for current probes
+    #: (``{"endpoint", "element", "port", "inner", "r_ohm", "switches"}``; nodes are subcircuit-local).
+    branch_probes: List[dict] = field(default_factory=list)
+    #: Instance name in the board interconnect subcircuit (set by ``export_routing_to_spice``).
+    instance_name: str = ""
 
     def to_dict(self) -> dict:
         return {
@@ -244,6 +249,7 @@ def export_route_subckt(
 
     all_ports = ordered_ports + [ref_ident]
     is_fpga_active = allocation.resource == "FPGA_CROSSBAR"
+    probes: List[dict] = []
 
     lines: List[str] = [
         f"* Tessera Route-to-SPICE Back-Annotation: net={allocation.net_name} "
@@ -368,6 +374,9 @@ def export_route_subckt(
                 lines.append(f"L_br_{idx} n_mid_{idx} {hub_node} {_fmt_val(l_i, 'n')}")
             else:
                 lines.append(f"R_br_{idx} {port_i} {hub_node} {_fmt_val(r_i)}")
+            probes.append({"endpoint": br.endpoint, "element": f"R_br_{idx}", "port": port_i,
+                           "inner": f"n_mid_{idx}" if l_i > 0.0 else hub_node, "r_ohm": r_i,
+                           "switches": list(br.switches)})
 
         c_bus_shunt_pf = round(float(allocation.c_bus_shunt_pf), 3)
         c_hub_total = c_bus_shunt_pf + sum_c_bus_half
@@ -397,6 +406,7 @@ def export_route_subckt(
         t_pd_ns=allocation.t_pd_ns,
         spice_text=spice_text,
         driver_endpoint=selected_driver,
+        branch_probes=[] if is_fpga_active else probes,
     )
 
 
@@ -463,6 +473,7 @@ def export_routing_to_spice(
         )
         mapped_ports = [board_port_map[ep] for ep in ne.port_map] + [ref_ident]
         top_lines.append(f"{inst_name} {' '.join(mapped_ports)} {ne.subckt_name}")
+        ne.instance_name = inst_name
     top_lines.append(f".ends {top_name}")
 
     sections = [ne.spice_text.rstrip() for ne in net_exports]

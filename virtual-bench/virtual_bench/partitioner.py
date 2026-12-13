@@ -651,6 +651,14 @@ def _build(flow: _Flow, dmap: DesignMap, spec: BoardSpec, group_of: Dict[str, in
                 errs = sc.erc["errors"]
                 msg = ", ".join((e.get("code", "") if isinstance(e, dict) else str(e)) for e in errs[:4])
                 issues.append(ImportIssue("error", f"S{g}: ERC fails ({msg})", f"S{g}"))
+        # a design source the board has no instrument for is simulated ideally (audit G-1)
+        for t in pl.taps:
+            if t.get("sim_only") and t.get("role") in ("drive", "dc") and t.get("reason") != "boundary port":
+                n_awg = len(spec.awg_channels)
+                issues.append(ImportIssue(
+                    "warning", f"S{g}: source {t['reason']} on net '{t['net']}' gets no instrument (the {spec.profile_id} "
+                    f"board has {n_awg} AWG channel(s), all taken): it is simulated as an ideal source and the "
+                    "board results for that net are partly simulated.", f"S{g}"))
         sim_only = [p["net"] for p in sc.ports if p.get("sim_only") and p["kind"] != "virtual"]
         if sim_only:
             issues.append(ImportIssue("warning", f"S{g}: {len(sim_only)} boundary port(s) have no free tap or cannot be "
