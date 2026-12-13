@@ -40,8 +40,13 @@ export function usePartitions(projectKey: string) {
   const storageKey = partitionsKey(projectKey)
   const [part, setPart] = useState<PartitionState>(() => load(storageKey))
 
-  useEffect(() => {
+  const [seenKey, setSeenKey] = useState(storageKey)
+  if (seenKey !== storageKey) {
+    setSeenKey(storageKey)
     setPart(load(storageKey))
+  }
+
+  useEffect(() => {
     // A project open writes partitions straight to storage; pick them up.
     const onExternal = () => setPart(load(storageKey))
     window.addEventListener(PARTITIONS_EVENT, onExternal)

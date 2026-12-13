@@ -13,6 +13,8 @@ venv/
 .ruff_cache/
 .coverage
 htmlcov/
+coverage.xml
+coverage/
 
 # Frontend / Node (Tessera Studio / OS)
 node_modules/

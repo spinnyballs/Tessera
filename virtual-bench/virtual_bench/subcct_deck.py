@@ -30,7 +30,7 @@ from .partitioner import PLACEABLE, SubCct
 from .pin_maps import TILE_PIN_MAPS
 from .placer import Placement, _pin_endpoint, apply_placement, place_parts
 from .router import parse_endpoint
-from .spec import BoardSpec
+from .spec import SWITCH_MODELS, BoardSpec
 
 __all__ = ["SubCctDeck", "build_subcct_deck", "subcct_placement"]
 
@@ -52,6 +52,9 @@ class SubCctDeck:
     meas: List[str] = field(default_factory=list)  # .meas names kept
     routing: Optional[dict] = None
     erc: Optional[dict] = None
+    #: matrix mode: one peak-current ``.meas`` per rated switch branch (audit SIM-03):
+    #: ``{"meas", "net", "endpoint", "switches", "limit_a", "bank"}``
+    stress: List[dict] = field(default_factory=list)
     #: the deck in parts, for stitching Sub-CCTs together (stage 6): shared definitions, then the
     #: Sub-CCT's own lines (board interconnect, parts, sources, loads), then its directives
     defs: List[str] = field(default_factory=list, repr=False)
@@ -89,6 +92,42 @@ def _rewrite(line: str, n_nodes: int, nodes: List[str]) -> str:
         return line
     rest = parts[n_nodes + 1] if len(parts) > n_nodes + 1 else ""
     return " ".join([parts[0], *nodes] + ([rest] if rest else []))
+
+
+#: Switches whose rating is low enough that the board run checks their current (SIM-03).
+_RATED_BELOW_A = 1.0
+
+
+def _stress_probes(ex, outer: Dict[str, str], spec: BoardSpec) -> List[dict]:
+    """Current expressions for every branch of the board interconnect that goes through a switch
+    rated under ``_RATED_BELOW_A``: ``(v(port) - v(inner)) / R`` of its branch resistor."""
+    out: List[dict] = []
+    top = "xmatrix"
+    for ne in ex.net_exports:
+        inst = (ne.instance_name or "").lower()
+        if not inst:
+            continue
+        local_to_board = {v: k for k, v in ne.port_map.items()}  # subckt port -> endpoint key
+        for bp in ne.branch_probes:
+            rated = [SWITCH_MODELS[sw] for sw in bp["switches"] if sw in SWITCH_MODELS]
+            rated = [m for m in rated if m.i_max < _RATED_BELOW_A]
+            if not rated:
+                continue
+            weakest = min(rated, key=lambda m: m.i_max)
+
+            def vec(local: str) -> str:
+                ep = local_to_board.get(local)
+                if ep is not None:
+                    node = outer.get(ep, "")
+                    return "0" if node in ("", "0") else f"v({node.lower()})"
+                return f"v({top}.{inst}.{local.lower()})"
+
+            a, b = vec(bp["port"]), vec(bp["inner"])
+            expr = f"({a}-{b})/{bp['r_ohm']:.6g}" if b != "0" else f"{a}/{bp['r_ohm']:.6g}"
+            bank = spec.ch446q_port_bank_id(bp["endpoint"]) if "CH446Q_PASS" in bp["switches"] else None
+            out.append({"expr": expr, "net": ne.net_name, "endpoint": bp["endpoint"], "switches": bp["switches"],
+                        "switch": weakest.name, "limit_a": weakest.i_max, "bank": bank})
+    return out
 
 
 def build_subcct_deck(
@@ -353,6 +392,7 @@ def build_subcct_deck(
 
     # ---------------------------------------------------------------- matrix interconnect
     matrix_text = ""
+    stress_probes: List[dict] = []
     if mode == "matrix" and pl.nets:
         b = bench or VirtualBench(spec)
         res = apply_placement(b, pl)
@@ -371,6 +411,8 @@ def build_subcct_deck(
         extra.append(f"XMATRIX {' '.join(port_nodes)} 0 {ex.top_subckt_name}")
         matrix_text = ex.spice_text
         nodes_used.update(n.lower() for n in port_nodes)
+        outer = dict(zip(ex.port_map.keys(), port_nodes))  # endpoint key -> node in this deck
+        stress_probes = _stress_probes(ex, outer, spec)
     for ln in extra:
         toks = ln.split()
         elements.add(toks[0].lower())
@@ -417,6 +459,17 @@ def build_subcct_deck(
             continue
         directives.append(d.text)
     directives = list(analyses or []) + directives
+    if mode == "matrix" and keep_meas and matrix_text:
+        kind = next((k for k in ("tran", "dc") if any(d.split()[0].lower() == f".{k}" for d in directives if d.split())), None)
+        if kind:
+            for i, sp in enumerate(stress_probes):
+                name = f"tessera_isw{i}"
+                directives.append(f".meas {kind} {name} MAX par('abs({sp['expr']})')")
+                entry = {k: v for k, v in sp.items() if k != "expr"} | {"meas": name}
+                if kind == "tran":  # the rating is a continuous current: RMS over the run decides
+                    directives.append(f".meas tran {name}_rms RMS par('{sp['expr']}')")
+                    entry["meas_rms"] = f"{name}_rms"
+                deck.stress.append(entry)
 
     defs: List[str] = []
     if design.globals:

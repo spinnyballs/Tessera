@@ -194,7 +194,10 @@ describe('Studio app', () => {
 
     it('a refused Energize offers to undo the last edit', async () => {
       const be = await start(fx.ready())
-      be.on('POST /api/energize', () => ({ result: { energized: false, erc_errors: fx.ercFault().erc.errors.slice(0, 1) }, state: fx.ready() }))
+      be.on('POST /api/energize', () => ({
+        result: { energized: false, erc_errors: fx.ercFault().erc.errors.slice(0, 1) },
+        state: fx.ready(),
+      }))
       be.on('POST /api/history/undo', () => ({ undone: 'x', state: fx.empty(), design: null, history: fx.empty().history }))
       await userEvent.click(screen.getByTestId('energize-btn'))
       const dialog = await screen.findByTestId('issue-dialog')
@@ -205,7 +208,10 @@ describe('Studio app', () => {
     it('Energize refused by the daemon lists each problem; Show jumps to it on the board', async () => {
       const be = await start(fx.ready())
       const errors = fx.ercFault().erc.errors
-      be.on('POST /api/energize', () => ({ result: { energized: false, erc_passed: false, erc_errors: errors, failed_nets: [] }, state: fx.ready() }))
+      be.on('POST /api/energize', () => ({
+        result: { energized: false, erc_passed: false, erc_errors: errors, failed_nets: [] },
+        state: fx.ready(),
+      }))
       await userEvent.click(screen.getByTestId('energize-btn'))
       const dialog = await screen.findByTestId('issue-dialog')
       expect(dialog).toHaveTextContent('Energize blocked by 10 problems')
@@ -263,7 +269,14 @@ describe('Studio app', () => {
       const be = await start(fx.empty(), fx.designImported())
       be.on('POST /api/design/place', () => ({
         placement: {},
-        routing: { success: false, failed: [['VFAN2', 'no free ABUS'], ['TACH1', 'no free OD_BUS']], routed: 40 },
+        routing: {
+          success: false,
+          failed: [
+            ['VFAN2', 'no free ABUS'],
+            ['TACH1', 'no free OD_BUS'],
+          ],
+          routed: 40,
+        },
         state: fx.ready(),
         design: fx.designImported(),
       }))
@@ -276,7 +289,10 @@ describe('Studio app', () => {
     it('splits into Sub-CCTs and loads S1 on the board', async () => {
       const be = await start(fx.empty(), fx.designImported())
       be.on('POST /api/design/partition', () => ({ design: fx.designPartitioned() }))
-      be.on('POST /api/design/subcct/*', () => ({ state: { ...fx.ready(), active_design: 'dual_fan_demo · S1' }, design: fx.designPartitioned() }))
+      be.on('POST /api/design/subcct/*', () => ({
+        state: { ...fx.ready(), active_design: 'dual_fan_demo · S1' },
+        design: fx.designPartitioned(),
+      }))
       await userEvent.click(screen.getByRole('tab', { name: /Design/ }))
       await userEvent.click(await screen.findByRole('button', { name: 'Split into Sub-CCTs' }))
       expect(be.called('POST /api/design/partition')[0].body).toMatchObject({ assign: null, verify: true })

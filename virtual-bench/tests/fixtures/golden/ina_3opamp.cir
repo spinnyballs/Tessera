@@ -1,0 +1,41 @@
+* Golden: three-op-amp instrumentation amplifier (OPA172 on +/-5 V)
+* Gain = (1 + 2 R/Rg) (R3/R2) = (1 + 20k/2.2k) * 1 = 10.091
+* CMRR: one difference-stage resistor is 0.1 % high (R4 = 10.01 k), so Acm = e/(2+e) = 4.998e-4
+* and CMRR = 20 log10(10.091 / 4.998e-4) = 86.1 dB (op-amp macro has infinite CMRR itself).
+.include golden_models.lib
+VP   vp 0 5
+VN   vn 0 -5
+* (ngspice .meas cannot take PP of v(a,b); the two inputs are equal and opposite, so v(dp,dn)pp = 2 v(dp)pp)
+* differential channel: +-5 mV at 1 kHz around 0 V
+VDP  dp 0 SIN(0 5m 1k)
+VDN  dn 0 SIN(0 -5m 1k)
+XA1  dp a1n vp vn a1o OPA172
+XA2  dn a2n vp vn a2o OPA172
+RFA  a1o a1n 10k
+RFB  a2o a2n 10k
+RG   a1n a2n 2.2k
+R2A  a1o d1 10k
+R3A  d1 dout 10k
+R2B  a2o d2 10k
+R4B  d2 0 10.01k
+XA3  d2 d1 vp vn dout OPA172
+* common-mode channel: an identical INA with both inputs on one 1 V, 1 kHz sine
+VCM  cm 0 SIN(0 1 1k)
+XC1  cm c1n vp vn c1o OPA172
+XC2  cm c2n vp vn c2o OPA172
+RFC  c1o c1n 10k
+RFD  c2o c2n 10k
+RGC  c1n c2n 2.2k
+R2C  c1o e1 10k
+R3C  e1 cout 10k
+R2D  c2o e2 10k
+R4D  e2 0 10.01k
+XC3  e2 e1 vp vn cout OPA172
+.tran 1u 4m 0 1u
+.meas tran dp_pp PP v(dp) FROM=2m TO=4m
+.meas tran dout_pp PP v(dout) FROM=2m TO=4m
+.meas tran gain PARAM='dout_pp/(2*dp_pp)'
+.meas tran cm_in_pp PP v(cm) FROM=2m TO=4m
+.meas tran cm_out_pp PP v(cout) FROM=2m TO=4m
+.meas tran cmrr_db PARAM='20*log10(gain*cm_in_pp/cm_out_pp)'
+.end

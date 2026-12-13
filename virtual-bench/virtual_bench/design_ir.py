@@ -19,7 +19,7 @@ import re
 from dataclasses import dataclass, field
 from typing import Callable, Dict, Iterable, List, Optional, Sequence, Set, Tuple
 
-from .spice_expr import ExprError, evaluate, format_number, parse_number
+from .spice_expr import ExprError, evaluate, format_number, normalize_rkm_values, parse_number
 
 __all__ = [
     "Element",
@@ -763,6 +763,12 @@ def parse_spice_design(main_name: str, files: Dict[str, str]) -> Design:
             else:
                 design.directives.append(Directive(w, ln, where))
             continue
+        ln, rkm = normalize_rkm_values(ln)
+        if rkm:
+            p.issues.append(ImportIssue(
+                "warning", f"{toks[0]}: value {', '.join(f'{a} read as {b}' for a, b in rkm)}. ngspice 42 would read "
+                f"'{rkm[0][0]}' as '{re.match(r'[+-]?[0-9]+[A-Za-z]', rkm[0][0]).group(0).rstrip('rR')}'; Tessera writes "
+                f"'{rkm[0][1]}' into every deck it runs so the simulation matches the part you build.", where))
         el = _split_element(ln, known_models, known_subckts, p.issues, where)
         if el is None:
             continue
@@ -875,7 +881,9 @@ def parse_kicad_design(name: str, text: str) -> Design:
         letter = _KICAD_PREFIX.get(prefix.group(0).upper() if prefix else "", "X")
         nodes = [net for _, _, net in pins]
         if letter in ("R", "C", "L") and len(nodes) == 2:
-            el = Element(ref=ref if ref[0].upper() == letter else f"{letter}{ref}", nodes=nodes, rest=value,
+            # KiCad's own simulator reads 4k7 as 4.7k; write it so ngspice agrees (SIM-01).
+            rest = next((b for _a, b in normalize_rkm_values(f"{letter}x a b {value}")[1]), value)
+            el = Element(ref=ref if ref[0].upper() == letter else f"{letter}{ref}", nodes=nodes, rest=rest,
                          pin_names=names, value=value, footprint=footprint, where=f"{name}:{ref}")
         elif letter == "D" and len(nodes) == 2:
             el = Element(ref=ref, nodes=nodes, rest=value or "D", model=value or "D", pin_names=names,

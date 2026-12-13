@@ -252,6 +252,12 @@ class LogicalNet:
     min_voltage_v: float = 0.0
     #: Parallel paths wanted for this net (1 = never stack, None = the router's per-class default).
     stack: Optional[int] = None
+    #: Worst-case current the design's own parts could push through this net, mA (the placer derives
+    #: it from low-ohm resistors to a rail or ground: V / R). ERC compares it with the ratings of the
+    #: switches the route uses (audit SIM-03, G-2). None = not known.
+    current_bound_ma: Optional[float] = None
+    #: What sets ``current_bound_ma``, for the ERC message ("RL = 5 ohm to ground at 6 V").
+    current_bound_why: str = ""
 
     def to_dict(self) -> dict:
         d = {
@@ -264,6 +270,9 @@ class LogicalNet:
         }
         if self.stack is not None:
             d["stack"] = self.stack
+        if self.current_bound_ma is not None:
+            d["current_bound_ma"] = self.current_bound_ma
+            d["current_bound_why"] = self.current_bound_why
         return d
 
 

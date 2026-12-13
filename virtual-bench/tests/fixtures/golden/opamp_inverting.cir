@@ -1,0 +1,24 @@
+* Golden: inverting amplifier, OPA172 on +/-5 V, Rf/Rin = 10k/1k -> gain -10
+* Closed-loop -3 dB bandwidth = GBW / (1 + Rf/Rin) = 10 MHz / 11 = 909 kHz
+.include golden_models.lib
+VP   vp 0 5
+VN   vn 0 -5
+VIN  in 0 SIN(0 0.1 1k)
+VHF  hf 0 SIN(0 0.01 909.09k)
+XU1  0 n1 vp vn out OPA172
+R1   in n1 1k
+RF   out n1 10k
+RL   out 0 10k
+* bandwidth probe: an identical stage driven at the predicted -3 dB frequency
+XU2  0 n2 vp vn outhf OPA172
+R2   hf n2 1k
+RF2  outhf n2 10k
+RL2  outhf 0 10k
+.tran 20n 4m 0 20n
+.meas tran in_pp PP v(in) FROM=2m TO=4m
+.meas tran out_pp PP v(out) FROM=2m TO=4m
+.meas tran gain PARAM='-out_pp/in_pp'
+.meas tran hf_in_pp PP v(hf) FROM=3.9m TO=4m
+.meas tran hf_out_pp PP v(outhf) FROM=3.9m TO=4m
+.meas tran gain_at_bw PARAM='hf_out_pp/hf_in_pp/10'
+.end

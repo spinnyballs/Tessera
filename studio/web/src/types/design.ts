@@ -90,7 +90,19 @@ export interface Placement {
   spans: Record<string, string>
   sites: Record<
     string,
-    { type: string; bay?: string; channel?: number; rc?: string; pins?: number[]; part_id?: string; zone?: string; group?: string; layer?: number; position?: number; jumper?: string }
+    {
+      type: string
+      bay?: string
+      channel?: number
+      rc?: string
+      pins?: number[]
+      part_id?: string
+      zone?: string
+      group?: string
+      layer?: number
+      position?: number
+      jumper?: string
+    }
   >
   rails: Record<string, Record<string, number>>
   nets: PlacementNet[]
@@ -99,7 +111,20 @@ export interface Placement {
   sim_links: Array<{ ref?: string; net?: string; reason: string }>
   issues: ImportIssue[]
   /** ADR-003 project tiles in this placement, by loop group. */
-  project_tiles?: Record<string, { part_id: string; bay: string; status: 'planned' | 'registered'; pins: Record<string, number>; amps: string[]; passives: string[]; base_tile: string; board: string; topology: string }>
+  project_tiles?: Record<
+    string,
+    {
+      part_id: string
+      bay: string
+      status: 'planned' | 'registered'
+      pins: Record<string, number>
+      amps: string[]
+      passives: string[]
+      base_tile: string
+      board: string
+      topology: string
+    }
+  >
 }
 
 /** A net where a Sub-CCT meets another one (ADR-002 §5, #45). */
@@ -234,7 +259,11 @@ export interface ProjectTileGroup {
   /** planned: not registered yet · ok: registered and matches the design · mismatch: registered but its check fails */
   status: 'planned' | 'ok' | 'mismatch' | 'unavailable'
   record: ProjectTileRecord | null
-  check: { ok: boolean; problems: string[]; gains: Array<{ from: string; to: string; design: number; measured: number; error: number; tol: number; ok: boolean }> } | null
+  check: {
+    ok: boolean
+    problems: string[]
+    gains: Array<{ from: string; to: string; design: number; measured: number; error: number; tol: number; ok: boolean }>
+  } | null
 }
 
 export interface ProjectTilesView {
@@ -250,7 +279,14 @@ export interface RecombinationInfo {
   subccts: number[]
   boundary_nets: string[]
   ports: Record<string, Record<string, string>>
-  rows: Array<{ id: string; label: string; whole: number | null; recombined: number | null; delta_pct: number | null; verdict: EvalVerdict }>
+  rows: Array<{
+    id: string
+    label: string
+    whole: number | null
+    recombined: number | null
+    delta_pct: number | null
+    verdict: EvalVerdict
+  }>
   dropped: string[]
   verdict: EvalVerdict
   analyses: string[]
@@ -265,7 +301,7 @@ export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'N/A'
 export interface EvalRow {
   id: string
   label: string
-  kind: 'meas' | 'port'
+  kind: 'meas' | 'port' | 'stress'
   unit?: string
   whole: number | null
   isolated: number | null
@@ -283,7 +319,17 @@ export interface EvalPort {
   tap: string | null
   sim_only: boolean
   replay?: 'missing' | { points: number; model?: string }
-  load?: { model: 'rc' | 'current' | 'none'; R?: number | null; Rs?: number | null; Cs?: number | null; C?: number | null; I0?: number; fit_nrmse?: number; points?: number; note?: string }
+  load?: {
+    model: 'rc' | 'current' | 'none'
+    R?: number | null
+    Rs?: number | null
+    Cs?: number | null
+    C?: number | null
+    I0?: number
+    fit_nrmse?: number
+    points?: number
+    note?: string
+  }
 }
 
 export interface SubCctEvaluation {

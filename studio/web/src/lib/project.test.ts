@@ -40,7 +40,8 @@ describe('project files (*.tessera.json)', () => {
 
   it('rebuilds through the normal API in a safe order: reset, tiles, rails, nets, then route', async () => {
     const be = installFakeBackend()
-    for (const r of ['POST /api/rails', 'POST /api/nets', 'POST /api/supply', 'POST /api/board-profile']) be.on(r, () => ({ state: be.state }))
+    for (const r of ['POST /api/rails', 'POST /api/nets', 'POST /api/supply', 'POST /api/board-profile'])
+      be.on(r, () => ({ state: be.state }))
     const p = buildProject(fx.ready(), 'x')
     const current = fx.empty()
     current.board_profile = 'rev1'
@@ -72,4 +73,3 @@ describe('project files (*.tessera.json)', () => {
     expect(be.called('PUT /api/tiles/A0/pin-labels')[0].body).toEqual({ labels: { '6': 'Vout' } })
   })
 })
-

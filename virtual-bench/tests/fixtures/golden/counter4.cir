@@ -1,0 +1,27 @@
+* Golden: 4-bit ripple counter (four toggle flip-flops, XSPICE digital), 1 MHz clock
+* Each stage halves: Q0 = 500 kHz, Q1 = 250 kHz, Q2 = 125 kHz, Q3 = 62.5 kHz
+.model ADC1 adc_bridge(in_low=0.8 in_high=2.0)
+.model DAC1 dac_bridge(out_low=0 out_high=3.3 t_rise=2n t_fall=2n)
+.model TFF d_tff(clk_delay=5n set_delay=5n reset_delay=5n rise_delay=2n fall_delay=2n)
+.subckt COUNTER4 clk q0 q1 q2 q3 vdd gnd
+AIN  [clk] [dclk] ADC1
+AT0  dhi dclk dlo dlo dq0 dq0b TFF
+AT1  dhi dq0b dlo dlo dq1 dq1b TFF
+AT2  dhi dq1b dlo dlo dq2 dq2b TFF
+AT3  dhi dq2b dlo dlo dq3 dq3b TFF
+AOUT [dq0 dq1 dq2 dq3] [q0 q1 q2 q3] DAC1
+AHI  [vdd gnd] [dhi dlo] ADC1
+.ends COUNTER4
+VDD  vdd 0 3.3
+VCLK clk 0 PULSE(0 3.3 0 2n 2n 498n 1u)
+X1   clk q0 q1 q2 q3 vdd 0 COUNTER4
+R0   q0 0 100k
+R1   q1 0 100k
+R2   q2 0 100k
+R3   q3 0 100k
+.tran 5n 200u 0 5n
+.meas tran p0 TRIG v(q0) VAL=1.65 RISE=10 TARG v(q0) VAL=1.65 RISE=20
+.meas tran f0 PARAM='10/p0'
+.meas tran p3 TRIG v(q3) VAL=1.65 RISE=2 TARG v(q3) VAL=1.65 RISE=10
+.meas tran f3 PARAM='8/p3'
+.end

@@ -88,7 +88,8 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
         for sc in ev["subccts"]:
             md += [f"### {sc['name']}: {sc['verdict']}", ""]
             rows = [[r["label"], _num(r.get("whole")), _num(r.get("isolated")), _num(r.get("matrix")),
-                     _pct(r.get("iso_delta_pct")), _pct(r.get("delta_pct")), r["verdict"] + (f" ({r['note']})" if r.get("note") and r["verdict"] == "N/A" else "")]
+                     _pct(r.get("iso_delta_pct")), _pct(r.get("delta_pct")), r["verdict"] + (f" ({r['note']})" if r.get("note") and (r["verdict"] in ("N/A", "FAIL")
+                                                                     or r.get("kind") in ("meas", "stress")) else "")]
                     for r in sc["rows"]]
             if rows:
                 md += _table(["Metric", "Whole", "Isolated", "Board", "Δ isolated", "Δ board", "Verdict"], rows)
@@ -105,7 +106,8 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
                   f"**{rc['verdict']}** against the whole design ({rc.get('recombined_s', 0):.0f} s run).")
         md.append("")
         md += _table(["Metric", "Whole", "Recombined", "Δ", "Verdict"],
-                     [[r["label"], _num(r.get("whole")), _num(r.get("recombined")), _pct(r.get("delta_pct")), r["verdict"]]
+                     [[r["label"], _num(r.get("whole")), _num(r.get("recombined")), _pct(r.get("delta_pct")),
+                       r["verdict"] + (f" ({r['note']})" if r.get("note") else "")]
                       for r in rc["rows"]])
         if rc.get("dropped"):
             md += ["", f"Not measured ({len(rc['dropped'])}): " + "; ".join(d.split(':')[0].replace('.meas ', '') for d in rc["dropped"]) + "."]

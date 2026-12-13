@@ -3,6 +3,7 @@ import { Activity, FileDown, FileUp, FolderOpen, OctagonX, RotateCcw } from 'luc
 import type { BackendMode, BoardStateSnapshot, PresetSummary } from '../../types/bench'
 import { LockShield } from '../../lib/lock'
 import { isCircuitLocked, systemStatus, type SystemStatus } from '../../lib/safety'
+import { boardTitle } from '../../lib/benchTitle'
 
 export type StudioView = 'design' | 'macro' | 'schematic' | 'floorplan' | 'instruments'
 
@@ -22,6 +23,8 @@ interface StudioHeaderProps {
   onImport: () => void
   /** Undo / Redo softkeys, shown just before Open. */
   historyControls?: ReactNode
+  /** Name of the imported design, if any (drives the Design tab badge). */
+  designName?: string | null
 }
 
 const PILL: Record<SystemStatus, { label: string; className: string }> = {
@@ -46,7 +49,7 @@ const PILL: Record<SystemStatus, { label: string; className: string }> = {
 const MODES: BackendMode[] = ['SIMULATED', 'HYBRID', 'HARDWARE']
 
 const DOC_TABS: Array<{ id: StudioView; num: string; label: string; meta?: string }> = [
-  { id: 'design', num: '0', label: 'Design', meta: 'imported' },
+  { id: 'design', num: '0', label: 'Design' },
   { id: 'macro', num: '1', label: 'System Macro Sheet' },
   { id: 'schematic', num: '2', label: 'Sub-CCT Schematic' },
   { id: 'floorplan', num: '3', label: 'Floorplan' },
@@ -67,13 +70,14 @@ export function StudioHeader({
   onSaveProject,
   onImport,
   historyControls,
+  designName = null,
 }: StudioHeaderProps) {
   const status = systemStatus(state)
   const locked = isCircuitLocked(state)
   const errors = state?.erc.errors.length ?? 0
   const pill = PILL[status]
   const mode = state?.backend_mode ?? 'SIMULATED'
-  const activePreset = presets.find((p) => p.id === state?.active_preset)
+  const title = boardTitle(state, presets)
 
   return (
     <header className="shrink-0 select-none z-30 border-b border-panel-975" data-testid="studio-header">
@@ -81,6 +85,7 @@ export function StudioHeader({
         {/* E-STOP is always first and always enabled, whatever else is going on. */}
         <button
           type="button"
+          id="estop-button"
           data-testid="estop-btn"
           onClick={onEstop}
           aria-label="Emergency stop (Shift+Escape)"
@@ -89,9 +94,7 @@ export function StudioHeader({
         >
           <OctagonX className="h-4 w-4" aria-hidden />
           E-STOP
-          <kbd className="font-mono text-[11px] font-medium tracking-normal bg-black/25 rounded-[3px] px-1.5 py-0.5">
-            ⇧Esc
-          </kbd>
+          <kbd className="font-mono text-[11px] font-medium tracking-normal bg-black/25 rounded-[3px] px-1.5 py-0.5">⇧Esc</kbd>
         </button>
 
         <div
@@ -128,19 +131,13 @@ export function StudioHeader({
           className="readout flex rounded-[4px] overflow-hidden font-mono text-[11px] font-semibold"
         >
           {MODES.map((m) => (
-            <span
-              key={m}
-              className={`px-2 py-1.5 ${m === mode ? 'bg-signal-800 text-signal-100' : 'text-panel-500'}`}
-            >
+            <span key={m} className={`px-2 py-1.5 ${m === mode ? 'bg-signal-800 text-signal-100' : 'text-panel-500'}`}>
               {m}
             </span>
           ))}
         </div>
 
-        <div
-          data-testid="ws-link"
-          className="flex items-center gap-1.5 font-mono text-[12px] text-panel-300 whitespace-nowrap"
-        >
+        <div data-testid="ws-link" className="flex items-center gap-1.5 font-mono text-[12px] text-panel-300 whitespace-nowrap">
           <span className={`lamp ${wsConnected ? 'text-signal-400' : 'lamp-off'}`} aria-hidden />
           {wsConnected ? '/ws/events' : 'link lost, retrying'}
         </div>
@@ -154,34 +151,38 @@ export function StudioHeader({
 
         <div className="flex-1 min-w-4" />
 
-        <div className="hidden min-[1600px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]">
-          {activePreset ? activePreset.name : 'Untitled bench'}
+        <div
+          data-testid="bench-title"
+          title={title ?? 'Untitled bench'}
+          className="hidden min-[1200px]:block font-mono text-[13px] text-panel-200 truncate max-w-[320px]"
+        >
+          {title ?? 'Untitled bench'}
         </div>
 
         {historyControls}
 
         <LockShield inline what="open a project">
-        <label
-          title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
-          className={`softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 ${
-            locked || busyAction !== null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
-          }`}
-        >
-          <FolderOpen className="h-3.5 w-3.5" aria-hidden />
-          Open
-          <input
-            type="file"
-            accept=".json,.tessera.json"
-            className="sr-only"
-            data-testid="open-project"
-            disabled={locked || busyAction !== null}
-            onChange={(e) => {
-              const f = e.target.files?.[0]
-              if (f) onOpenProject(f)
-              e.target.value = ''
-            }}
-          />
-        </label>
+          <label
+            title={locked ? 'Locked while energized' : 'Open a *.tessera.json project'}
+            className={`softkey h-8 px-2.5 rounded-md border border-panel-975 text-panel-100 text-[13px] flex items-center gap-1.5 ${
+              locked || busyAction !== null ? 'opacity-40 cursor-not-allowed' : 'cursor-pointer'
+            }`}
+          >
+            <FolderOpen className="h-3.5 w-3.5" aria-hidden />
+            Open
+            <input
+              type="file"
+              accept=".json,.tessera.json"
+              className="sr-only"
+              data-testid="open-project"
+              disabled={locked || busyAction !== null}
+              onChange={(e) => {
+                const f = e.target.files?.[0]
+                if (f) onOpenProject(f)
+                e.target.value = ''
+              }}
+            />
+          </label>
         </LockShield>
         <button
           type="button"
@@ -204,48 +205,50 @@ export function StudioHeader({
         </button>
 
         <LockShield inline what="load a lab preset">
-        <select
-          aria-label="Load a lab preset"
-          data-testid="preset-select"
-          value=""
-          disabled={locked || busyAction !== null}
-          onChange={(e) => {
-            if (e.target.value) onLoadPreset(e.target.value)
-          }}
-          title={locked ? 'Locked while energized' : undefined}
-          className="softkey h-8 border border-panel-975 text-panel-100 text-[13px] rounded-md pl-2 pr-1 max-w-[240px] focus:outline-none disabled:opacity-50 cursor-pointer"
-        >
-          <option value="">Lab presets…</option>
-          {presets.map((p) => (
-            <option key={p.id} value={p.id}>
-              {p.has_intentional_fault ? '⚠ ' : ''}
-              {p.name}
-            </option>
-          ))}
-        </select>
+          <select
+            aria-label="Load a lab preset"
+            data-testid="preset-select"
+            value=""
+            disabled={locked || busyAction !== null}
+            onChange={(e) => {
+              if (e.target.value) onLoadPreset(e.target.value)
+            }}
+            title={locked ? 'Locked while energized' : undefined}
+            className="softkey h-8 border border-panel-975 text-panel-100 text-[13px] rounded-md pl-2 pr-1 max-w-[240px] focus:outline-none disabled:opacity-50 cursor-pointer"
+          >
+            <option value="">Lab presets…</option>
+            {presets.map((p) => (
+              <option key={p.id} value={p.id}>
+                {p.has_intentional_fault ? '⚠ ' : ''}
+                {p.name}
+              </option>
+            ))}
+          </select>
         </LockShield>
 
         <LockShield inline what="clear the board">
-        <button
-          type="button"
-          onClick={onReset}
-          disabled={locked || busyAction !== null}
-          title={locked ? 'Locked while energized' : 'Clear the board'}
-          aria-label="Clear the board"
-          className="softkey h-8 w-8 rounded-md border border-panel-975 text-panel-300 hover:text-panel-50 flex items-center justify-center disabled:opacity-40 cursor-pointer"
-        >
-          <RotateCcw className="h-3.5 w-3.5" aria-hidden />
-        </button>
+          <button
+            type="button"
+            onClick={onReset}
+            disabled={locked || busyAction !== null}
+            title={locked ? 'Locked while energized' : 'Clear the board'}
+            aria-label="Clear the board"
+            className="softkey h-8 w-8 rounded-md border border-panel-975 text-panel-300 hover:text-panel-50 flex items-center justify-center disabled:opacity-40 cursor-pointer"
+          >
+            <RotateCcw className="h-3.5 w-3.5" aria-hidden />
+          </button>
         </LockShield>
       </div>
 
-      <nav
-        aria-label="Documents"
-        className="bg-panel-950 px-3 pt-1 flex flex-wrap items-end gap-0.5"
-        role="tablist"
-      >
+      <div aria-label="Documents" className="bg-panel-950 px-3 pt-1 flex flex-wrap items-end gap-0.5" role="tablist">
         {DOC_TABS.map((t) => (
-          <DocTab key={t.id} active={view === t.id} onClick={() => onSelectView(t.id)} num={t.num} meta={t.meta}>
+          <DocTab
+            key={t.id}
+            active={view === t.id}
+            onClick={() => onSelectView(t.id)}
+            num={t.num}
+            meta={t.id === 'design' ? (designName ? 'imported' : 'none') : t.meta}
+          >
             {t.label}
           </DocTab>
         ))}
@@ -254,7 +257,7 @@ export function StudioHeader({
           <Activity className="h-3.5 w-3.5" aria-hidden />
           Instruments
         </DocTab>
-      </nav>
+      </div>
     </header>
   )
 }
@@ -279,9 +282,7 @@ function DocTab({
       aria-selected={active}
       onClick={onClick}
       className={`h-9 px-4 rounded-t-[5px] border border-b-0 text-[14px] font-semibold flex items-center gap-2 cursor-pointer whitespace-nowrap ${
-        active
-          ? 'bg-panel-900 border-panel-700 text-panel-50'
-          : 'border-transparent text-panel-400 hover:text-panel-100'
+        active ? 'bg-panel-900 border-panel-700 text-panel-50' : 'border-transparent text-panel-400 hover:text-panel-100'
       }`}
     >
       {num && <span className={`font-mono text-[11px] ${active ? 'text-signal-400' : 'text-panel-500'}`}>{num}</span>}

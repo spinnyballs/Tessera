@@ -1,4 +1,4 @@
-import { useEffect, useState, type InputHTMLAttributes } from 'react'
+import { useState, type InputHTMLAttributes } from 'react'
 
 type NativeProps = Omit<InputHTMLAttributes<HTMLInputElement>, 'type' | 'value' | 'defaultValue' | 'onChange'>
 
@@ -26,9 +26,12 @@ export function NumberInput({ value, onChange, onBlur, ...rest }: NumberInputPro
   const [text, setText] = useState(() => String(value))
 
   // Follow outside changes (a slider, a reset, a loaded project) without fighting the user's typing.
-  useEffect(() => {
-    setText((prev) => (parseNumberDraft(prev) === value ? prev : String(value)))
-  }, [value])
+  // Adjusted during render rather than in an effect, so there is no extra commit with stale text.
+  const [seen, setSeen] = useState(value)
+  if (!Object.is(seen, value)) {
+    setSeen(value)
+    if (parseNumberDraft(text) !== value) setText(String(value))
+  }
 
   return (
     <input

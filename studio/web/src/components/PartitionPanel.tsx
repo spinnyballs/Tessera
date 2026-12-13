@@ -51,10 +51,7 @@ function SubCctCard({ sc, budget, active, busy, locked, onLoad, onSimulate, onDo
           : { text: 'fits', cls: 'text-safety-live' }
   const placed = sc.refs.length
   return (
-    <li
-      className={`rounded border p-2 space-y-1 ${active ? 'border-signal-500' : 'border-panel-850'}`}
-      data-testid={`subcct-${sc.index}`}
-    >
+    <li className={`rounded border p-2 space-y-1 ${active ? 'border-signal-500' : 'border-panel-850'}`} data-testid={`subcct-${sc.index}`}>
       <div className="flex items-baseline gap-2">
         <span className="font-semibold text-panel-50 text-[13px]">{sc.name}</span>
         <span className="font-mono text-[11.5px] text-panel-300">
@@ -181,8 +178,8 @@ export function PartitionPanel({
       </div>
       {!p ? (
         <p className="text-[12px] text-panel-400">
-          Split the design into pieces that each fit one board. Cuts land on driven outputs where possible; feedback loops stay
-          whole; boundary nets are replayed by the AWG and measured on the scope.
+          Split the design into pieces that each fit one board. Cuts land on driven outputs where possible; feedback loops stay whole;
+          boundary nets are replayed by the AWG and measured on the scope.
         </p>
       ) : (
         <>

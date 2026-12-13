@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import ercSource from '../../../../virtual-bench/virtual_bench/erc.py?raw'
 import { ApiError } from '../api/client'
 import { fx } from '../test/fixtures'
-import { ERC_HINTS, energizeRefusal, issueFromErc, issueFromError, lockedIssue, refsFromText } from './issues'
+import { ERC_HINTS, energizeRefusal, issueFromErc, issueFromError, lockedIssue, refsFromText, unroutedIssue } from './issues'
 
 describe('issues', () => {
   it('has a plain title and suggested fix for every ERC code the checker can emit', () => {
@@ -29,7 +29,13 @@ describe('issues', () => {
     expect(i.hint).toMatch(/Lower the rail/)
     expect(i.refs.bays).toEqual(['D1'])
     expect(issueFromErc(zone).severity).toBe('error')
-    const hv = issueFromErc({ code: 'CROSSPOINT_OVERVOLTAGE', severity: 'ERROR', message: "Net 'VOUT' ...", bay_id: null, net_name: 'VOUT' })
+    const hv = issueFromErc({
+      code: 'CROSSPOINT_OVERVOLTAGE',
+      severity: 'ERROR',
+      message: "Net 'VOUT' ...",
+      bay_id: null,
+      net_name: 'VOUT',
+    })
     expect(hv.actions).toEqual([{ id: 'move_net_hv', label: 'Move VOUT to HV_ABUS', arg: 'VOUT' }])
   })
 
@@ -40,7 +46,10 @@ describe('issues', () => {
       message: 'Hardware interlock active: ...',
       hint: 'De-energize first.',
       refs: { bays: ['A1'] },
-      actions: [{ id: 'de_energize_retry', label: 'De-energize and retry' }, { id: 'self_destruct', label: 'nope' }],
+      actions: [
+        { id: 'de_energize_retry', label: 'De-energize and retry' },
+        { id: 'self_destruct', label: 'nope' },
+      ],
       blocking: true,
     })
     const i = issueFromError(err, 'set A1.VPOS')
@@ -63,5 +72,21 @@ describe('issues', () => {
     expect(r.findings!.at(-1)!.refs.nets).toEqual(['LOST'])
     expect(r.refs.bays).toEqual(expect.arrayContaining(['D0', 'D1']))
     expect(energizeRefusal({ energized: true })).toBeNull()
+  })
+})
+
+describe('unroutedIssue (audit RT-04)', () => {
+  it('blames the missing HV tap, not lane exhaustion, for an HV net on an untapped pin', () => {
+    const i = unroutedIssue('Placed, but 1 net(s) did not route', [
+      ['OUT', "HV_ANALOG net needs an ADG1414 HV_ABUS lane but endpoints ['A2.P2'] have no HV tap (taps: A0-A2 P1/P6/P7)"],
+    ])
+    expect(i.hint).toMatch(/HV tap/)
+    expect(i.hint).not.toMatch(/ran out of lanes/)
+    expect(i.message).toContain('OUT')
+  })
+
+  it('keeps the lane-exhaustion hint when the router says the fabric is full', () => {
+    const i = unroutedIssue('x', [['N1', 'Analog bus exhaustion (all ABUS/BRIDGE lines occupied)']])
+    expect(i.hint).toMatch(/ran out of lanes/)
   })
 })

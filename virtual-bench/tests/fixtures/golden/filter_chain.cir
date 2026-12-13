@@ -1,0 +1,34 @@
+* Golden: 4th-order Butterworth low-pass (two unity-gain Sallen-Key stages, f0 = 1 kHz),
+* then a x2 non-inverting stage and a x(-1) inverting stage: H(0) = -2, |H(f0)| = 2/sqrt(2) = 1.4142
+* Stage A: Q = 0.5412 (R = 10 k, C1 = 17.227 nF, C2 = 14.703 nF)
+* Stage B: Q = 1.3066 (R = 10 k, C1 = 41.590 nF, C2 = 6.0905 nF)
+* Four op-amp loops: more than the three analog bays of Rev-1, so Studio has to split it.
+* Input 0.1 V DC + 0.5 V sine at 1 kHz: out avg = -0.200 V, out pp = 2 * 0.5 * 1.4142 = 1.4142 V
+.include golden_models.lib
+VP   vp 0 5
+VN   vn 0 -5
+VIN  in 0 SIN(0.1 0.5 1k)
+R1A  in a1 10k
+R2A  a1 b1 10k
+C1A  a1 s1 17.227n
+C2A  b1 0 14.703n
+XU1  b1 s1 vp vn s1 OPA172
+R1B  s1 a2 10k
+R2B  a2 b2 10k
+C1B  a2 s2 41.590n
+C2B  b2 0 6.0905n
+XU2  b2 s2 vp vn s2 OPA172
+XU3  s2 n3 vp vn s3 OPA172
+RF3  s3 n3 10k
+RG3  n3 0 10k
+XU4  0 n4 vp vn out OPA172
+RI4  s3 n4 10k
+RF4  out n4 10k
+RL   out 0 10k
+.tran 1u 16m 0 1u
+.meas tran out_avg AVG v(out) FROM=12m TO=16m
+.meas tran out_pp PP v(out) FROM=12m TO=16m
+.meas tran in_pp PP v(in) FROM=12m TO=16m
+.meas tran gain_f0 PARAM='out_pp/in_pp'
+.meas tran s2_pp PP v(s2) FROM=12m TO=16m
+.end

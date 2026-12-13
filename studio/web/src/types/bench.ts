@@ -202,7 +202,7 @@ export interface CalibrationSummary {
   profile_id: string
   board_serial: string
   revision: string
-  source: 'datasheet' | 'measured' | string
+  source: 'datasheet' | 'measured' | (string & {})
   measured_at: string | null
   switches: number
   lanes: number
@@ -621,7 +621,7 @@ export interface SpiceRunResponse {
 /** A long ngspice job with live progress and a cancel (issue #67). `done`/`total` count ngspice runs. */
 export interface SimJob {
   id: string
-  kind: 'deck' | 'evaluate' | 'recombine' | string
+  kind: 'deck' | 'evaluate' | 'recombine' | (string & {})
   title: string
   state: 'running' | 'cancelling' | 'done' | 'cancelled' | 'failed'
   /** The run in progress, e.g. "whole design" or "S1 matrix". */

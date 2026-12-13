@@ -197,7 +197,9 @@ SWITCH_MODELS: Dict[str, SwitchModel] = {
         name="CH446Q_PASS",
         r_on=65.0,
         c_gnd=22e-12,
-        i_max=0.025,
+        # WCH CH446 datasheet §6: 15 mA continuous per switch is the absolute maximum, 100 mA per
+        # chip in total (CH446Q_CHIP_I_MAX). It was 25 mA here before the 2026-12 audit (SIM-02).
+        i_max=0.015,
         v_min=-6.0,
         v_max=6.0,
         t_pd_ns=0.0,
@@ -1013,6 +1015,12 @@ def _default_rc_block_values() -> Dict[str, dict]:
 # (VDD-VEE <= 13.2 V recommended, 16 V abs max), so any routed signal beyond +/-6 V
 # must use the ADG1414 HV_ABUS lanes instead.
 CH446Q_SIGNAL_LIMIT_V: float = 6.0
+
+# CH446Q current: ``SWITCH_MODELS["CH446Q_PASS"].i_max`` (15 mA) is the datasheet absolute maximum per
+# switch, so ERC refuses anything above it. Above the design limit (about two thirds of it, the usual
+# derating) ERC warns. The chip total is the sum over every switch of one IC (audit SIM-02).
+CH446Q_DESIGN_LIMIT_A: float = 0.010
+CH446Q_CHIP_I_MAX: float = 0.100
 ADG1414_SIGNAL_LIMIT_V: float = 15.0
 
 REV1_ANALOG_BUS_COUNT: int = 12

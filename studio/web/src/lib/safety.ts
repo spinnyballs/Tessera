@@ -12,7 +12,7 @@ export function systemStatus(state: BoardStateSnapshot | null): SystemStatus {
 }
 
 /** Circuit-mutating actions are refused (HTTP 409) while rails are live or E-STOP is latched. */
-export function isCircuitLocked(state: BoardStateSnapshot | null): boolean {
+export function isCircuitLocked(state: Pick<BoardStateSnapshot, 'power_enabled' | 'estop_latched'> | null): boolean {
   return !!state && (state.power_enabled || state.estop_latched)
 }
 

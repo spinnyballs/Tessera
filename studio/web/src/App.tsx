@@ -19,12 +19,24 @@ import { EvaluationPanel } from './components/EvaluationPanel'
 import { RecombinePanel } from './components/RecombinePanel'
 import type { DeckRunState } from './components/DeckRunPanel'
 import { useDeltaAudit } from './hooks/useDeltaAudit'
-import { PARTITIONS_EVENT } from './hooks/usePartitions'
+import { PARTITIONS_EVENT, type PartitionState } from './hooks/usePartitions'
 import { applyProject, buildProject, downloadText, parseProject, partitionsKey } from './lib/project'
 import type { Waveform } from './lib/importers'
 import { useGlobalEstop } from './hooks/useGlobalEstop'
+import { PanelBoundary } from './components/shell/ErrorBoundary'
+import { shareStructure } from './lib/shareStructure'
+import { boardTitle } from './lib/benchTitle'
 import { IssueDialog, RefChips } from './components/shell/IssueDialog'
-import { energizeRefusal, issueFromError, withUndo, lockedIssue, type Issue, type IssueAction, type IssueRefs } from './lib/issues'
+import {
+  energizeRefusal,
+  issueFromError,
+  withUndo,
+  lockedIssue,
+  unroutedIssue,
+  type Issue,
+  type IssueAction,
+  type IssueRefs,
+} from './lib/issues'
 import { LockProvider, LockShield, type LockApi } from './lib/lock'
 import { isCircuitLocked } from './lib/safety'
 import { moveNetToHv } from './lib/boardActions'
@@ -33,21 +45,50 @@ import { useUndoRedoKeys } from './hooks/useUndoRedoKeys'
 import type { BoardStateSnapshot, CatalogResponse, EventRecord, SimJob } from './types/bench'
 import type { DesignView as DesignData } from './types/design'
 
-function unroutedIssue(what: string, nets: string[]): Issue {
-  return {
-    code: 'UNROUTED_NET',
-    title: 'Routing incomplete',
-    message: `${what}: ${nets.slice(0, 6).join(', ')}${nets.length > 6 ? ', …' : ''}.`,
-    hint: 'The fabric ran out of lanes for these nets. Free a lane (remove or move a tile), or split the design into smaller Sub-CCTs.',
-    refs: { bays: [], pins: [], nets: nets.slice(0, 6) },
-    actions: [{ id: 'route_all', label: 'Route all again' }],
-    blocking: false,
+const VIEW_NAMES: Record<StudioView, string> = {
+  design: 'Design',
+  macro: 'System Macro Sheet',
+  schematic: 'Sub-CCT Schematic',
+  floorplan: 'Floorplan',
+  instruments: 'Instruments',
+}
+
+/** Keyboard bypass links (audit UX-07): hidden until focused, first in the tab order. */
+function SkipLinks() {
+  const jump = (id: string) => (e: React.MouseEvent | React.KeyboardEvent) => {
+    e.preventDefault()
+    document.getElementById(id)?.focus()
   }
+  const cls =
+    'sr-only focus:not-sr-only focus:fixed focus:top-2 focus:left-2 focus:z-[100] focus:px-3 focus:py-2 focus:rounded-md focus:bg-signal-800 focus:text-white focus:text-[14px] focus:font-semibold focus:outline-2 focus:outline-signal-300'
+  return (
+    <nav aria-label="Skip links" data-testid="skip-links">
+      <a href="#estop-button" onClick={jump('estop-button')} className={cls}>
+        Skip to E-STOP and safety controls
+      </a>
+      <a href="#main-view" onClick={jump('main-view')} className={cls}>
+        Skip to main view
+      </a>
+      <a href="#transport-bar" onClick={jump('transport-bar')} className={cls}>
+        Skip to Route, Energize and Run
+      </a>
+    </nav>
+  )
 }
 
 export default function App() {
   const [catalog, setCatalog] = useState<CatalogResponse | null>(null)
-  const [state, setState] = useState<BoardStateSnapshot | null>(null)
+  const [state, setRawState] = useState<BoardStateSnapshot | null>(null)
+  // Every snapshot goes through structural sharing: unchanged parts keep their identity, and an
+  // identical snapshot does not re-render at all (audit FE-06).
+  const setState = useCallback(
+    (next: BoardStateSnapshot | null | ((prev: BoardStateSnapshot | null) => BoardStateSnapshot | null)) =>
+      setRawState((prev) => {
+        const n = typeof next === 'function' ? next(prev) : next
+        return prev && n ? shareStructure(prev, n) : n
+      }),
+    [],
+  )
   const [events, setEvents] = useState<EventRecord[]>([])
   const [wsConnected, setWsConnected] = useState(false)
   const [activeView, setActiveView] = useState<StudioView>('floorplan')
@@ -65,7 +106,7 @@ export default function App() {
   const [deckRun, setDeckRun] = useState<DeckRunState | null>(null)
   const [design, setDesign] = useState<DesignData | null>(null)
   const [auditFloating, setAuditFloating] = useState(false)
-  const audit = useDeltaAudit(useCallback((m: string) => setErrorBanner(m), []))
+  const audit = useDeltaAudit(setErrorBanner)
 
   const wsRef = useRef<WebSocket | null>(null)
 
@@ -81,19 +122,19 @@ export default function App() {
         benchApi
           .getDesign()
           .then((d) => !cancelled && setDesign(d.design))
-          .catch(() => undefined)
+          .catch((err: unknown) => {
+            if (!cancelled) setBanner(issueFromError(err, 'load the imported design'))
+          })
       })
       .catch((err) => {
         if (!cancelled) {
-          setErrorBanner(
-            `Unable to connect to BenchBackend daemon (${err instanceof Error ? err.message : String(err)}).`,
-          )
+          setErrorBanner(`Unable to connect to BenchBackend daemon (${err instanceof Error ? err.message : String(err)}).`)
         }
       })
     return () => {
       cancelled = true
     }
-  }, [])
+  }, [setErrorBanner, setState])
 
   // The board profile can change at runtime (24-bay default, Rev-1 proof board): refetch the catalog.
   const profileId = state?.board_profile
@@ -109,7 +150,7 @@ export default function App() {
     return () => {
       cancelled = true
     }
-  }, [profileId, catalog])
+  }, [profileId, catalog, setErrorBanner])
 
   // Live WebSocket stream with auto-reconnect
   useEffect(() => {
@@ -129,7 +170,7 @@ export default function App() {
       ws.onmessage = (evt) => {
         if (!active) return
         try {
-          const msg = JSON.parse(evt.data) as { type: string; payload: unknown }
+          const msg = JSON.parse(String(evt.data)) as { type: string; payload: unknown }
           if (msg.type === 'state_snapshot') {
             const snap = msg.payload as BoardStateSnapshot
             setState(snap)
@@ -167,8 +208,9 @@ export default function App() {
               )
             }
           }
-        } catch {
-          // ignore malformed frames
+        } catch (err) {
+          // a malformed frame must not take the stream down; leave a trace for debugging
+          console.warn('[Tessera Studio] ignored a malformed WebSocket frame', err)
         }
       }
 
@@ -189,10 +231,16 @@ export default function App() {
       if (retryTimer !== null) window.clearTimeout(retryTimer)
       wsRef.current?.close()
     }
-  }, [])
+  }, [setState])
 
+  // Several actions can be in flight (a WS-triggered refresh during an edit, a long simulation):
+  // the busy label is the newest one still running, and clears only when all have finished (FE-04).
+  const inflight = useRef(new Map<number, string>())
+  const nextOp = useRef(0)
   const runAction = useCallback(async (label: string, fn: () => Promise<void>) => {
     setBanner(null)
+    const op = ++nextOp.current
+    inflight.current.set(op, label)
     setBusyAction(label)
     try {
       await fn()
@@ -206,7 +254,9 @@ export default function App() {
         } else setBanner(iss)
       }
     } finally {
-      setBusyAction(null)
+      inflight.current.delete(op)
+      const rest = Array.from(inflight.current.values())
+      setBusyAction(rest.length ? rest[rest.length - 1] : null)
     }
   }, [])
 
@@ -216,21 +266,20 @@ export default function App() {
     setBoardFocus({ ...refs, nonce: Date.now() })
   }, [])
 
-  const stateRef = useRef(state)
-  stateRef.current = state
+  const powerEnabled = state?.power_enabled ?? false
+  const estopLatched = state?.estop_latched ?? false
+  const hasState = state !== null
   const lockApi: LockApi = useMemo(
     () => ({
-      locked: isCircuitLocked(state),
-      reason: state?.estop_latched && !state.power_enabled ? 'Locked while E-STOP is latched' : 'Locked while energized',
+      locked: isCircuitLocked(hasState ? { power_enabled: powerEnabled, estop_latched: estopLatched } : null),
+      reason: estopLatched && !powerEnabled ? 'Locked while E-STOP is latched' : 'Locked while energized',
       block: (attempted, refs) => {
-        const s = stateRef.current
-        if (!s) return
+        if (!hasState) return
         retryRef.current = null
-        setIssue(lockedIssue(s, attempted, refs))
+        setIssue(lockedIssue({ power_enabled: powerEnabled, estop_latched: estopLatched }, attempted, refs))
       },
     }),
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-    [state?.power_enabled, state?.estop_latched],
+    [hasState, powerEnabled, estopLatched],
   )
 
   const runIssueAction = (a: IssueAction) => {
@@ -281,15 +330,27 @@ export default function App() {
       case 'show_erc':
         showOnBoard({ bays: [], pins: [], nets: [], tab: 'erc' })
         break
+      case 'load_subcct':
+        if (a.arg) void doLoadSubcct(Number(a.arg))
+        break
     }
   }
 
+  // E-STOP does not go through runAction: it never waits for, or clears, another action's busy
+  // state, and the request uses the client's priority lane (no queue, short timeout).
   const handleEstop = useCallback(() => {
-    runAction('estop', async () => {
-      const res = await benchApi.estop('operator_estop')
-      setState(res.state)
-    })
-  }, [runAction])
+    benchApi.estop('operator_estop').then(
+      (res) => setState(res.state),
+      (err: unknown) =>
+        setBanner({
+          ...issueFromError(err, 'trigger the E-STOP'),
+          code: 'ESTOP_UNCONFIRMED',
+          title: 'E-STOP not confirmed',
+          hint: 'Press E-STOP again. If the daemon still does not answer, switch the bench supply off by hand.',
+          blocking: false,
+        }),
+    )
+  }, [setState])
 
   useGlobalEstop(handleEstop)
 
@@ -306,7 +367,7 @@ export default function App() {
         // undoing a project-tile registration or a board switch changes the tile library
         setCatalog(await benchApi.getCatalog())
       }),
-    [runAction],
+    [runAction, setState],
   )
   const canStep = busyAction === null
   useUndoRedoKeys(
@@ -325,15 +386,18 @@ export default function App() {
       }
     }
     const key = state.active_preset ?? 'custom'
-    let partitions
+    let partitions: PartitionState | undefined
     try {
-      partitions = JSON.parse(window.localStorage.getItem(partitionsKey(key)) ?? 'null') ?? undefined
+      partitions = (JSON.parse(window.localStorage.getItem(partitionsKey(key)) ?? 'null') as PartitionState | null) ?? undefined
     } catch {
       partitions = undefined
     }
-    const name =
-      catalog?.presets.find((p) => p.id === state.active_preset)?.name ?? design?.name ?? 'Untitled bench'
-    const slug = name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '') || 'bench'
+    const name = boardTitle(state, catalog?.presets ?? []) ?? design?.name ?? 'Untitled bench'
+    const slug =
+      name
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '_')
+        .replace(/^_|_$/g, '') || 'bench'
     downloadText(`${slug}.tessera.json`, JSON.stringify(buildProject(state, name, partitions, workspace), null, 2))
   }
 
@@ -356,22 +420,46 @@ export default function App() {
       setState(res.state)
       setDesign(res.design)
       if (res.routing && !res.routing.success) {
-        const failed = res.routing.failed.map(([net]) => net)
+        const failed = res.routing.failed
         setBanner(withUndo(unroutedIssue(`Placed, but ${failed.length} net(s) did not route`, failed), res.state.history))
       }
     })
 
-  const loadSubcct = (index: number) =>
+  const doLoadSubcct = (index: number) =>
     runAction('load sub-cct', async () => {
       const res = await benchApi.loadSubcct(index)
       setState(res.state)
       setDesign(res.design)
       setActiveView('floorplan')
       if (res.routing && !res.routing.success) {
-        const failed = res.routing.failed.map(([net]) => net)
+        const failed = res.routing.failed
         setBanner(withUndo(unroutedIssue(`S${index} loaded, but ${failed.length} net(s) did not route`, failed), res.state.history))
       }
     })
+
+  // Loading a Sub-CCT replaces whatever is on the board. Ask first when the board holds something
+  // else (a preset, a hand-built bench, or another design), and say that Undo brings it back.
+  const loadSubcct = (index: number) => {
+    if (!state || !design) return
+    const target = `${design.name} · S${index}`
+    const onBoard = Object.keys(state.seated_tiles).length > 0 || state.nets.length > 0
+    if (!onBoard || state.active_design === target || activeSubcct(state.active_design, design.name) !== null) {
+      void doLoadSubcct(index)
+      return
+    }
+    retryRef.current = null
+    setIssue({
+      code: 'CONFIRM_REPLACE_BOARD',
+      title: `Replace the board with S${index}?`,
+      message: `Loading S${index} of ${design.name} removes what is on the board now (${boardTitle(state, catalog?.presets ?? []) ?? 'a hand-built bench'}: ${Object.keys(state.seated_tiles).length} tile(s), ${state.nets.length} net(s)).`,
+      hint: 'You can bring the current board back with Undo (Ctrl+Z), or save it first with Save.',
+      refs: { bays: [], pins: [], nets: [] },
+      actions: [{ id: 'load_subcct', label: `Replace with S${index}`, arg: String(index) }],
+      blocking: true,
+      severity: 'warning',
+      attempted: `load S${index} on the board`,
+    })
+  }
 
   const simulateSubcct = (index: number, mode: 'matrix' | 'ideal') =>
     runAction('sub-cct deck', async () => {
@@ -413,359 +501,372 @@ export default function App() {
 
   return (
     <LockProvider value={lockApi}>
-    <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
-      <StudioHeader
-        state={state}
-        presets={catalog?.presets ?? []}
-        wsConnected={wsConnected}
-        view={activeView}
-        onSelectView={setActiveView}
-        onLoadPreset={(presetId) =>
-          runAction('preset', async () => {
-            const res = await benchApi.loadPreset(presetId)
-            setState(res.state)
-          })
-        }
-        onEstop={handleEstop}
-        onClearEstop={() =>
-          runAction('clear-estop', async () => {
-            const res = await benchApi.clearEstop()
-            setState(res.state)
-          })
-        }
-        onReset={() =>
-          runAction('reset', async () => {
-            const res = await benchApi.resetBoard()
-            setState(res.state)
-          })
-        }
-        busyAction={busyAction}
-        onOpenProject={openProject}
-        onSaveProject={saveProject}
-        onImport={() => setImportOpen(true)}
-        historyControls={
-          <HistoryControls
-            history={state?.history}
-            busy={busyAction !== null}
-            onUndo={() => void stepHistory('undo')}
-            onRedo={() => void stepHistory('redo')}
-            onUndoSteps={(n) => void stepHistory('undo', n)}
-            onRedoSteps={(n) => void stepHistory('redo', n)}
-          />
-        }
-      />
-
-      {banner && (
-        <div
-          data-testid="error-banner"
-          data-code={banner.code}
-          className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-[13px] text-rose-100 flex items-start justify-between gap-2"
-        >
-          <div className="flex items-start gap-2 min-w-0">
-            <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
-            <div className="space-y-1 min-w-0">
-              <div>
-                {banner.code !== 'ERROR' && !banner.code.startsWith('HTTP_') && (
-                  <strong className="font-semibold text-rose-50 mr-1.5">{banner.title}:</strong>
-                )}
-                <span>{banner.message}</span>
-              </div>
-              {banner.hint && (
-                <div data-testid="error-banner-hint" className="flex items-start gap-1.5 text-rose-50/90">
-                  <Lightbulb className="h-3.5 w-3.5 text-amber-300 shrink-0 mt-0.5" aria-hidden />
-                  <span>
-                    <span className="font-semibold">Suggested fix: </span>
-                    {banner.hint}
-                  </span>
-                </div>
-              )}
-              {(banner.actions.length > 0 || banner.refs.bays.length + banner.refs.pins.length + banner.refs.nets.length > 0) && (
-                <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
-                  <RefChips refs={banner.refs} onShow={(r) => showOnBoard(r)} testid="banner-ref" />
-                  {banner.actions.map((a) => (
-                    <button
-                      key={a.id}
-                      type="button"
-                      onClick={() => {
-                        setBanner(null)
-                        runIssueAction(a)
-                      }}
-                      className="h-6 px-2 rounded border border-rose-400/70 text-rose-50 text-[11.5px] font-semibold hover:bg-rose-900 cursor-pointer"
-                    >
-                      {a.label}
-                    </button>
-                  ))}
-                </div>
-              )}
-            </div>
-          </div>
-          <button
-            type="button"
-            aria-label="Dismiss"
-            onClick={() => setBanner(null)}
-            className="text-rose-300 hover:text-white cursor-pointer"
-          >
-            <X className="h-4 w-4" />
-          </button>
-        </div>
-      )}
-
-      {!catalog || !state ? (
-        <div className="flex-1 flex items-center justify-center text-sm font-mono text-panel-400">
-          Connecting to Tessera BenchBackend daemon...
-        </div>
-      ) : activeView === 'design' ? (
-        <DesignView
-          catalog={catalog}
+      <div className="h-screen w-screen flex flex-col overflow-hidden bg-panel-950 text-panel-100">
+        <SkipLinks />
+        <StudioHeader
           state={state}
-          design={design}
-          busy={busyAction !== null}
+          presets={catalog?.presets ?? []}
+          wsConnected={wsConnected}
+          view={activeView}
+          onSelectView={setActiveView}
+          onLoadPreset={(presetId) =>
+            runAction('preset', async () => {
+              const res = await benchApi.loadPreset(presetId)
+              setState(res.state)
+            })
+          }
+          onEstop={handleEstop}
+          onClearEstop={() =>
+            runAction('clear-estop', async () => {
+              const res = await benchApi.clearEstop()
+              setState(res.state)
+            })
+          }
+          onReset={() =>
+            runAction('reset', async () => {
+              const res = await benchApi.resetBoard()
+              setState(res.state)
+            })
+          }
+          busyAction={busyAction}
+          onOpenProject={openProject}
+          onSaveProject={saveProject}
           onImport={() => setImportOpen(true)}
-          onPlace={placeDesign}
-          onSettings={(settings) =>
-            runAction('design settings', async () => {
-              setDesign((await benchApi.updateDesignSettings(settings)).design)
-            })
-          }
-          onClear={() =>
-            runAction('clear design', async () => {
-              await benchApi.clearDesign()
-              setDesign(null)
-              setState(await benchApi.getState())
-            })
-          }
-          onDownloadDeck={() => benchApi.getDesignDeck()}
-          onLoadSubcct={loadSubcct}
-          onSimulateSubcct={simulateSubcct}
-          onDownloadSubcctDeck={(index, mode) =>
-            runAction('sub-cct deck', async () => {
-              const d = await benchApi.getSubcctDeck(index, mode)
-              downloadText(d.name, d.text)
-            })
-          }
-          onPartition={(assign) =>
-            runAction('partition design', async () => {
-              setDesign((await benchApi.partitionDesign(assign)).design)
-            })
-          }
-          onProjectTiles={(enabled) =>
-            runAction('project tiles', async () => {
-              setDesign((await benchApi.partitionDesign(undefined, true, enabled)).design)
-            })
-          }
-          onRegisterProjectTile={(group, values, height_mm, board) =>
-            runAction('register project tile', async () => {
-              setDesign((await benchApi.registerProjectTile({ group, values, height_mm, board })).design)
-              setCatalog(await benchApi.getCatalog())
-            })
-          }
-          onRemoveProjectTile={(id) =>
-            runAction('remove project tile', async () => {
-              setDesign((await benchApi.removeProjectTile(id)).design)
-            })
-          }
-          onDownloadBuildSheet={() =>
-            runAction('build sheet', async () => {
-              const r = await benchApi.getBuildSheet()
-              downloadText(r.name, r.markdown)
-            })
-          }
-        >
-          {design?.partition && (
-            <EvaluationPanel
-              name={design.name}
-              partition={design.partition}
-              evaluation={design.evaluation ?? null}
+          designName={design?.name ?? null}
+          historyControls={
+            <HistoryControls
+              history={state?.history}
               busy={busyAction !== null}
-              simBusy={!!state.sim_busy}
-              onEvaluate={(analyses) =>
-                runAction('evaluate sub-ccts', async () => {
-                  setDesign((await benchApi.evaluateDesign({ analyses })).design)
-                })
-              }
+              onUndo={() => void stepHistory('undo')}
+              onRedo={() => void stepHistory('redo')}
+              onUndoSteps={(n) => void stepHistory('undo', n)}
+              onRedoSteps={(n) => void stepHistory('redo', n)}
             />
-          )}
-          {design?.partition && (
-            <RecombinePanel
-              partition={design.partition}
-              recombination={design.recombination ?? null}
-              busy={busyAction !== null}
-              simBusy={!!state.sim_busy}
-              onRecombine={() =>
-                runAction('recombine', async () => {
-                  setDesign((await benchApi.recombineDesign()).design)
-                })
-              }
-              onReport={() =>
-                runAction('design report', async () => {
-                  const r = await benchApi.getDesignReport()
-                  downloadText(r.name, r.markdown)
-                })
-              }
-            />
-          )}
-        </DesignView>
-      ) : activeView === 'floorplan' ? (
-        <div className="flex-1 min-h-0 flex flex-col">
-          {design?.partition && design.partition.subccts.length > 0 && (
-            <div className="shrink-0 px-3 py-1.5 border-b border-panel-850 flex items-center gap-1.5 text-[12px]" data-testid="subcct-stepper">
-              <span className="text-panel-400 mr-1">{design.name} Sub-CCTs</span>
-              {design.partition.subccts.map((sc) => {
-                const on = activeSubcct(state.active_design, design.name) === sc.index
-                return (
-                  <LockShield key={sc.index} inline locked={state.power_enabled && sc.fits} what={`load ${sc.name} on the board`}>
-                  <button
-                    type="button"
-                    disabled={!sc.fits || busyAction !== null || state.power_enabled}
-                    onClick={() => loadSubcct(sc.index)}
-                    title={sc.fits ? `Load ${sc.name} on the board` : `${sc.name} does not fit the board`}
-                    className={`h-6 px-2 rounded border font-mono cursor-pointer disabled:opacity-40 ${on ? 'border-signal-500 text-signal-100 bg-signal-900/40' : 'border-panel-700 text-panel-300'}`}
-                  >
-                    {sc.name}
-                  </button>
-                  </LockShield>
-                )
-              })}
+          }
+        />
+
+        {banner && (
+          <div
+            data-testid="error-banner"
+            data-code={banner.code}
+            className="shrink-0 bg-rose-950/90 border-b border-rose-600/80 px-4 py-2 text-[13px] text-rose-100 flex items-start justify-between gap-2"
+          >
+            <div className="flex items-start gap-2 min-w-0">
+              <AlertCircle className="h-4 w-4 text-rose-400 shrink-0 mt-0.5" />
+              <div className="space-y-1 min-w-0">
+                <div>
+                  {banner.code !== 'ERROR' && !banner.code.startsWith('HTTP_') && (
+                    <strong className="font-semibold text-rose-50 mr-1.5">{banner.title}:</strong>
+                  )}
+                  <span>{banner.message}</span>
+                </div>
+                {banner.hint && (
+                  <div data-testid="error-banner-hint" className="flex items-start gap-1.5 text-rose-50/90">
+                    <Lightbulb className="h-3.5 w-3.5 text-amber-300 shrink-0 mt-0.5" aria-hidden />
+                    <span>
+                      <span className="font-semibold">Suggested fix: </span>
+                      {banner.hint}
+                    </span>
+                  </div>
+                )}
+                {(banner.actions.length > 0 || banner.refs.bays.length + banner.refs.pins.length + banner.refs.nets.length > 0) && (
+                  <div className="flex flex-wrap items-center gap-1.5 pt-0.5">
+                    <RefChips refs={banner.refs} onShow={(r) => showOnBoard(r)} testid="banner-ref" />
+                    {banner.actions.map((a) => (
+                      <button
+                        key={a.id}
+                        type="button"
+                        onClick={() => {
+                          setBanner(null)
+                          runIssueAction(a)
+                        }}
+                        className="h-6 px-2 rounded border border-rose-400/70 text-rose-50 text-[11.5px] font-semibold hover:bg-rose-900 cursor-pointer"
+                      >
+                        {a.label}
+                      </button>
+                    ))}
+                  </div>
+                )}
+              </div>
             </div>
-          )}
-          <BoardCanvas
-            catalog={catalog}
-            state={state}
-            onAction={runAction}
-            onDesign={setDesign}
-            focus={boardFocus}
-            onHistory={busyAction === null ? (verb) => void stepHistory(verb) : undefined}
-          />
-        </div>
-      ) : activeView === 'schematic' ? (
-        <SchematicView catalog={catalog} state={state} />
-      ) : activeView === 'instruments' ? (
-        <div className="flex-1 min-h-0 flex flex-col gap-2 p-2" data-testid="instrument-dock">
-          <div className="flex-1 min-h-0 flex gap-2">
-            {!auditFloating && <div className="w-[540px] shrink-0 overflow-y-auto">{auditPanel}</div>}
-            <div className="flex-1 min-w-0 flex flex-col rounded-md border border-panel-800 overflow-hidden">
-              <InstrumentRack
-                state={state}
-                onError={(m) => setErrorBanner(m)}
-                deckRun={deckRun}
-                onDeckRerun={(signals) => deckRun && void simulateDeck(deckRun.deck, deckRun.files, signals)}
-                onReference={setReference}
-              />
-            </div>
+            <button
+              type="button"
+              aria-label="Dismiss"
+              onClick={() => setBanner(null)}
+              className="text-rose-300 hover:text-white cursor-pointer"
+            >
+              <X className="h-4 w-4" />
+            </button>
           </div>
-          <EventTimeline events={events} marks={audit.marks} />
-        </div>
-      ) : (
-        design?.partition && design.partition.subccts.length > 0 ? (
-          <DesignMacroSheet
-            catalog={catalog}
-            design={design}
-            activeIndex={activeSubcct(state.active_design, design.name)}
-            onOpenDesign={() => setActiveView('design')}
-            onLoad={loadSubcct}
-            locked={state.power_enabled || state.estop_latched}
-          />
-        ) : (
-          <MacroSheet catalog={catalog} state={state} onOpenSchematic={() => setActiveView('schematic')} />
-        )
-      )}
+        )}
 
-      {state && auditFloating && <FloatingWindow title="Δ Audit">{auditPanel}</FloatingWindow>}
+        <main id="main-view" tabIndex={-1} aria-label={VIEW_NAMES[activeView]} className="flex-1 min-h-0 flex flex-col outline-none">
+          <PanelBoundary name={VIEW_NAMES[activeView]} resetKey={activeView}>
+            {!catalog || !state ? (
+              <div className="flex-1 flex items-center justify-center text-sm font-mono text-panel-400">
+                Connecting to Tessera BenchBackend daemon...
+              </div>
+            ) : activeView === 'design' ? (
+              <DesignView
+                catalog={catalog}
+                state={state}
+                design={design}
+                busy={busyAction !== null}
+                onImport={() => setImportOpen(true)}
+                onPlace={placeDesign}
+                onSettings={(settings) =>
+                  runAction('design settings', async () => {
+                    setDesign((await benchApi.updateDesignSettings(settings)).design)
+                  })
+                }
+                onClear={() =>
+                  runAction('clear design', async () => {
+                    await benchApi.clearDesign()
+                    setDesign(null)
+                    setState(await benchApi.getState())
+                  })
+                }
+                onDownloadDeck={() => benchApi.getDesignDeck()}
+                onLoadSubcct={loadSubcct}
+                onSimulateSubcct={simulateSubcct}
+                onDownloadSubcctDeck={(index, mode) =>
+                  runAction('sub-cct deck', async () => {
+                    const d = await benchApi.getSubcctDeck(index, mode)
+                    downloadText(d.name, d.text)
+                  })
+                }
+                onPartition={(assign) =>
+                  runAction('partition design', async () => {
+                    setDesign((await benchApi.partitionDesign(assign)).design)
+                  })
+                }
+                onProjectTiles={(enabled) =>
+                  runAction('project tiles', async () => {
+                    setDesign((await benchApi.partitionDesign(undefined, true, enabled)).design)
+                  })
+                }
+                onRegisterProjectTile={(group, values, height_mm, board) =>
+                  runAction('register project tile', async () => {
+                    setDesign((await benchApi.registerProjectTile({ group, values, height_mm, board })).design)
+                    setCatalog(await benchApi.getCatalog())
+                  })
+                }
+                onRemoveProjectTile={(id) =>
+                  runAction('remove project tile', async () => {
+                    setDesign((await benchApi.removeProjectTile(id)).design)
+                  })
+                }
+                onDownloadBuildSheet={() =>
+                  runAction('build sheet', async () => {
+                    const r = await benchApi.getBuildSheet()
+                    downloadText(r.name, r.markdown)
+                  })
+                }
+              >
+                {design?.partition && (
+                  <EvaluationPanel
+                    name={design.name}
+                    partition={design.partition}
+                    evaluation={design.evaluation ?? null}
+                    busy={busyAction !== null}
+                    simBusy={!!state.sim_busy}
+                    onEvaluate={(analyses) =>
+                      runAction('evaluate sub-ccts', async () => {
+                        setDesign((await benchApi.evaluateDesign({ analyses })).design)
+                      })
+                    }
+                  />
+                )}
+                {design?.partition && (
+                  <RecombinePanel
+                    partition={design.partition}
+                    recombination={design.recombination ?? null}
+                    busy={busyAction !== null}
+                    simBusy={!!state.sim_busy}
+                    onRecombine={() =>
+                      runAction('recombine', async () => {
+                        setDesign((await benchApi.recombineDesign()).design)
+                      })
+                    }
+                    onReport={() =>
+                      runAction('design report', async () => {
+                        const r = await benchApi.getDesignReport()
+                        downloadText(r.name, r.markdown)
+                      })
+                    }
+                  />
+                )}
+              </DesignView>
+            ) : activeView === 'floorplan' ? (
+              <div className="flex-1 min-h-0 flex flex-col">
+                {design?.partition && design.partition.subccts.length > 0 && (
+                  <div
+                    className="shrink-0 px-3 py-1.5 border-b border-panel-850 flex items-center gap-1.5 text-[12px]"
+                    data-testid="subcct-stepper"
+                  >
+                    <span className="text-panel-400 mr-1">{design.name} Sub-CCTs</span>
+                    {design.partition.subccts.map((sc) => {
+                      const on = activeSubcct(state.active_design, design.name) === sc.index
+                      return (
+                        <LockShield key={sc.index} inline locked={state.power_enabled && sc.fits} what={`load ${sc.name} on the board`}>
+                          <button
+                            type="button"
+                            disabled={!sc.fits || busyAction !== null || state.power_enabled}
+                            onClick={() => loadSubcct(sc.index)}
+                            title={sc.fits ? `Load ${sc.name} on the board` : `${sc.name} does not fit the board`}
+                            className={`h-6 px-2 rounded border font-mono cursor-pointer disabled:opacity-40 ${on ? 'border-signal-500 text-signal-100 bg-signal-900/40' : 'border-panel-700 text-panel-300'}`}
+                          >
+                            {sc.name}
+                          </button>
+                        </LockShield>
+                      )
+                    })}
+                  </div>
+                )}
+                <BoardCanvas
+                  catalog={catalog}
+                  state={state}
+                  onAction={runAction}
+                  onDesign={setDesign}
+                  focus={boardFocus}
+                  onHistory={busyAction === null ? (verb) => void stepHistory(verb) : undefined}
+                />
+              </div>
+            ) : activeView === 'schematic' ? (
+              <SchematicView catalog={catalog} state={state} />
+            ) : activeView === 'instruments' ? (
+              <div className="flex-1 min-h-0 flex flex-col gap-2 p-2" data-testid="instrument-dock">
+                <div className="flex-1 min-h-0 flex gap-2">
+                  {!auditFloating && <div className="w-[540px] shrink-0 overflow-y-auto">{auditPanel}</div>}
+                  <div className="flex-1 min-w-0 flex flex-col rounded-md border border-panel-800 overflow-hidden">
+                    <InstrumentRack
+                      state={state}
+                      onError={(m) => setErrorBanner(m)}
+                      deckRun={deckRun}
+                      onDeckRerun={(signals) => deckRun && void simulateDeck(deckRun.deck, deckRun.files, signals)}
+                      onReference={setReference}
+                    />
+                  </div>
+                </div>
+                <EventTimeline events={events} marks={audit.marks} />
+              </div>
+            ) : design?.partition && design.partition.subccts.length > 0 ? (
+              <DesignMacroSheet
+                catalog={catalog}
+                design={design}
+                activeIndex={activeSubcct(state.active_design, design.name)}
+                onOpenDesign={() => setActiveView('design')}
+                onLoad={loadSubcct}
+                locked={state.power_enabled || state.estop_latched}
+              />
+            ) : (
+              <MacroSheet catalog={catalog} state={state} onOpenSchematic={() => setActiveView('schematic')} />
+            )}
+          </PanelBoundary>
+        </main>
 
-      {importOpen && catalog && state && (
-        <ImportWizard
-          catalog={catalog}
+        {state && auditFloating && (
+          <FloatingWindow title="Δ Audit">
+            <PanelBoundary name="Δ Audit">{auditPanel}</PanelBoundary>
+          </FloatingWindow>
+        )}
+
+        {importOpen && catalog && state && (
+          <PanelBoundary name="Import">
+            <ImportWizard
+              catalog={catalog}
+              state={state}
+              onClose={() => setImportOpen(false)}
+              onReference={setReference}
+              onSimulate={(deck, files) => void simulateDeck(deck, files)}
+              onImported={(d) => {
+                setDesign(d)
+                void benchApi.getState().then(setState)
+              }}
+              onPlaceDesign={() => {
+                setImportOpen(false)
+                setActiveView('floorplan')
+                void placeDesign()
+              }}
+              onOpenDesign={() => {
+                setImportOpen(false)
+                setActiveView('design')
+              }}
+            />
+          </PanelBoundary>
+        )}
+
+        <TransportBar
           state={state}
-          onClose={() => setImportOpen(false)}
-          onReference={setReference}
-          onSimulate={(deck, files) => void simulateDeck(deck, files)}
-          onImported={(d) => {
-            setDesign(d)
-            void benchApi.getState().then(setState)
-          }}
-          onPlaceDesign={() => {
-            setImportOpen(false)
-            setActiveView('floorplan')
-            placeDesign()
-          }}
-          onOpenDesign={() => {
-            setImportOpen(false)
-            setActiveView('design')
-          }}
-        />
-      )}
-
-      <TransportBar
-        state={state}
-        busyAction={busyAction}
-        onRoute={() =>
-          runAction('route', async () => {
-            const res = await benchApi.routeAll()
-            setState(res.state)
-          })
-        }
-        onEnergize={() =>
-          runAction('energize', async () => {
-            const res = await benchApi.energize()
-            setState(res.state)
-            const refusal = energizeRefusal(res.result)
-            if (refusal) {
-              retryRef.current = null
-              setIssue(withUndo(refusal, res.state.history))
-            }
-          })
-        }
-        onEnergizeBlocked={(reason) => {
-          if (!state) return
-          retryRef.current = null
-          if (state.estop_latched) setIssue(lockedIssue(state, 'energize'))
-          else if (state.erc.errors.length > 0 || (state.routing?.failed_nets.length ?? 0) > 0)
-            setIssue(
-              withUndo(
-                energizeRefusal({ energized: false, erc_errors: state.erc.errors, failed_nets: state.routing?.failed_nets ?? [] })!,
-                state.history,
-              ),
-            )
-          else
-            setIssue({
-              code: 'NOTHING_TO_ENERGIZE',
-              title: "Can't energize yet",
-              message: `${reason}.`,
-              hint: 'Drag a tile from the tile library onto a bay, set its rails, wire its pins, then Energize.',
-              refs: { bays: [], pins: [], nets: [] },
-              actions: [],
-              blocking: true,
-              attempted: 'energize',
+          busyAction={busyAction}
+          onRoute={() =>
+            runAction('route', async () => {
+              const res = await benchApi.routeAll()
+              setState(res.state)
             })
-        }}
-        onDeEnergize={() =>
-          runAction('de-energize', async () => {
-            const res = await benchApi.deEnergize()
-            setState(res.state)
-          })
-        }
-        onRunAudit={runAudit}
-        auditRunning={audit.running}
-        onCancelSim={(jobId) => {
-          benchApi.cancelSim(jobId).catch((err) => setBanner(issueFromError(err, 'cancel the simulation')))
-        }}
-      />
-
-      <EventConsole events={events} onClearLocal={() => setEvents([])} />
-
-      {issue && (
-        <IssueDialog
-          issue={issue}
-          busy={busyAction !== null}
-          onClose={() => {
+          }
+          onEnergize={() =>
+            runAction('energize', async () => {
+              const res = await benchApi.energize()
+              setState(res.state)
+              const refusal = energizeRefusal(res.result)
+              if (refusal) {
+                retryRef.current = null
+                setIssue(withUndo(refusal, res.state.history))
+              }
+            })
+          }
+          onEnergizeBlocked={(reason) => {
+            if (!state) return
             retryRef.current = null
-            setIssue(null)
+            if (state.estop_latched) setIssue(lockedIssue(state, 'energize'))
+            else if (state.erc.errors.length > 0 || (state.routing?.failed_nets.length ?? 0) > 0)
+              setIssue(
+                withUndo(
+                  energizeRefusal({ energized: false, erc_errors: state.erc.errors, failed_nets: state.routing?.failed_nets ?? [] })!,
+                  state.history,
+                ),
+              )
+            else
+              setIssue({
+                code: 'NOTHING_TO_ENERGIZE',
+                title: "Can't energize yet",
+                message: `${reason}.`,
+                hint: 'Drag a tile from the tile library onto a bay, set its rails, wire its pins, then Energize.',
+                refs: { bays: [], pins: [], nets: [] },
+                actions: [],
+                blocking: true,
+                attempted: 'energize',
+              })
           }}
-          onAction={runIssueAction}
-          onShow={(r) => showOnBoard(r)}
+          onDeEnergize={() =>
+            runAction('de-energize', async () => {
+              const res = await benchApi.deEnergize()
+              setState(res.state)
+            })
+          }
+          onRunAudit={runAudit}
+          auditRunning={audit.running}
+          onCancelSim={(jobId) => {
+            benchApi.cancelSim(jobId).catch((err) => setBanner(issueFromError(err, 'cancel the simulation')))
+          }}
         />
-      )}
-    </div>
+
+        <EventConsole events={events} onClearLocal={() => setEvents([])} />
+
+        {issue && (
+          <IssueDialog
+            issue={issue}
+            busy={busyAction !== null}
+            onClose={() => {
+              retryRef.current = null
+              setIssue(null)
+            }}
+            onAction={runIssueAction}
+            onShow={(r) => showOnBoard(r)}
+          />
+        )}
+      </div>
     </LockProvider>
   )
 }

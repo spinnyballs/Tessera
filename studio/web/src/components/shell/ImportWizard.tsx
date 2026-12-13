@@ -51,8 +51,7 @@ const CLASS_TONE: Record<PartClass, string> = {
 }
 
 /** "My deck (v2).cir" -> "My_deck__v2_.cir": the sandbox and the importer take plain file names. */
-const safeName = (name: string, fallback: string) =>
-  name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '') || fallback
+const safeName = (name: string, fallback: string) => name.replace(/[^A-Za-z0-9._-]/g, '_').replace(/^[^A-Za-z0-9]+/, '') || fallback
 
 /**
  * Import wizard: a SPICE deck (.cir/.sp/.subckt, with its .include/.lib files) or a KiCad .net
@@ -61,7 +60,16 @@ const safeName = (name: string, fallback: string) =>
  * placed and wired on the board, or opened in the Design view. A .csv waveform becomes the
  * Δ audit reference curve.
  */
-export function ImportWizard({ catalog, state, onClose, onReference, onSimulate, onImported, onPlaceDesign, onOpenDesign }: ImportWizardProps) {
+export function ImportWizard({
+  catalog,
+  state,
+  onClose,
+  onReference,
+  onSimulate,
+  onImported,
+  onPlaceDesign,
+  onOpenDesign,
+}: ImportWizardProps) {
   const [fileName, setFileName] = useState<string | null>(null)
   const [kind, setKind] = useState<'spice' | 'kicad' | null>(null)
   const [deckText, setDeckText] = useState<string | null>(null)
@@ -145,7 +153,9 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
   }
 
   return (
+    // eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-static-element-interactions -- backdrop click closes; Escape does the same from the keyboard
     <div className="fixed inset-0 z-50 bg-black/60 flex items-center justify-center p-6" onClick={onClose}>
+      {/* eslint-disable-next-line jsx-a11y/click-events-have-key-events, jsx-a11y/no-noninteractive-element-interactions -- only stops the backdrop handler */}
       <div
         role="dialog"
         aria-modal="true"
@@ -195,7 +205,9 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
               ))}
             </p>
             <label className="text-[12px] text-panel-300 inline-flex items-center gap-2 cursor-pointer">
-              <span className="softkey h-7 px-2.5 rounded-md border border-panel-975 inline-flex items-center">Add .include / .lib files</span>
+              <span className="softkey h-7 px-2.5 rounded-md border border-panel-975 inline-flex items-center">
+                Add .include / .lib files
+              </span>
               <input
                 type="file"
                 multiple
@@ -210,14 +222,15 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
         {design && classes && (
           <div className="space-y-3" data-testid="import-design">
             <p className="text-[13px] text-panel-300">
-              {design.summary.source_kind === 'kicad' ? 'KiCad' : 'SPICE'} design <span className="text-panel-50 font-semibold">{design.name}</span>:{' '}
-              {design.summary.top_level_parts} top-level parts, {design.summary.subckts} subcircuits, {design.summary.nets} nets
+              {design.summary.source_kind === 'kicad' ? 'KiCad' : 'SPICE'} design{' '}
+              <span className="text-panel-50 font-semibold">{design.name}</span>: {design.summary.top_level_parts} top-level parts,{' '}
+              {design.summary.subckts} subcircuits, {design.summary.nets} nets
               {design.summary.analyses.length ? `, analyses ${design.summary.analyses.join(', ')}` : ''}
               {design.summary.meas ? `, ${design.summary.meas} .meas` : ''}. After expanding buildable subcircuits:{' '}
-              <span className="text-signal-200">{classes.TILE} on tiles</span>, {classes.PASSIVE} passives, {classes.ABSORBED} carried by tiles,{' '}
-              {classes.SOURCE + classes.OFFBOARD} stood in by instruments,{' '}
-              <span className={classes.BLANK ? 'text-safety-warn' : ''}>{classes.BLANK} waiting for blank tiles</span>, {classes.SIM_ONLY + classes.PARASITIC + classes.SUPPLY}{' '}
-              simulation only. Nets wire automatically through the tile pin maps.
+              <span className="text-signal-200">{classes.TILE} on tiles</span>, {classes.PASSIVE} passives, {classes.ABSORBED} carried by
+              tiles, {classes.SOURCE + classes.OFFBOARD} stood in by instruments,{' '}
+              <span className={classes.BLANK ? 'text-safety-warn' : ''}>{classes.BLANK} waiting for blank tiles</span>,{' '}
+              {classes.SIM_ONLY + classes.PARASITIC + classes.SUPPLY} simulation only. Nets wire automatically through the tile pin maps.
             </p>
 
             {issues.length > 0 && (
@@ -235,8 +248,8 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
               <div className="rounded-md border border-panel-700 p-3 space-y-2" data-testid="import-simulate">
                 <p className="text-[13px] text-panel-200">
                   <span className="font-semibold text-panel-50">Simulate as-is</span> runs the deck's own analyses and .meas lines in
-                  ngspice (batch mode, sandboxed: no .control blocks, includes only from the files you upload). Nothing is placed on
-                  the board. Results open in the instrument dock.
+                  ngspice (batch mode, sandboxed: no .control blocks, includes only from the files you upload). Nothing is placed on the
+                  board. Results open in the instrument dock.
                 </p>
                 <button
                   type="button"
@@ -265,7 +278,7 @@ export function ImportWizard({ catalog, state, onClose, onReference, onSimulate,
             <div className="max-h-72 overflow-y-auto">
               <table className="w-full font-mono text-[12px]" data-testid="import-mapping">
                 <thead className="sticky top-0 bg-panel-900">
-                  <tr className="text-left text-[10px] text-panel-400">
+                  <tr className="text-left text-[11px] text-panel-400">
                     <th className="font-medium py-1">PART</th>
                     <th className="font-medium py-1">VALUE / MODEL</th>
                     <th className="font-medium py-1">CLASS</th>
