@@ -897,12 +897,16 @@ def run_deck(
             sub = dict(files)
             sub[main_name] = deck_for_pass(files[main_name], keep)
             runs.append(_run_one_pass(main_name, sub, **kw))  # type: ignore[arg-type]
-        return _merge_passes(main_name, files, info, runs, passes, rkm_notes)
-    res = _run_one_pass(main_name, files, signals=signals, max_points=max_points, timeout_s=timeout_s,
-                        max_output_mb=max_output_mb, max_memory_mb=max_memory_mb, interp=interp, capture=capture,
-                        capture_tol=capture_tol, cancel=cancel)
-    if rkm_notes:
-        res["warnings"].insert(0, _rkm_warning(rkm_notes))  # type: ignore[union-attr]
+        res = _merge_passes(main_name, files, info, runs, passes, rkm_notes)
+    else:
+        res = _run_one_pass(main_name, files, signals=signals, max_points=max_points, timeout_s=timeout_s,
+                            max_output_mb=max_output_mb, max_memory_mb=max_memory_mb, interp=interp, capture=capture,
+                            capture_tol=capture_tol, cancel=cancel)
+        if rkm_notes:
+            res["warnings"].insert(0, _rkm_warning(rkm_notes))  # type: ignore[union-attr]
+    zero_pw = zero_width_pulses(files) if "tran" in info.analyses else []
+    if zero_pw:
+        res["warnings"].append(_pulse_warning(zero_pw, res.get("ngspice_version")))  # type: ignore[union-attr]
     return res
 
 
@@ -910,6 +914,48 @@ def _rkm_warning(notes: Sequence[str]) -> str:
     shown = "; ".join(notes[:8]) + ("…" if len(notes) > 8 else "")
     return (f"Read {len(notes)} value(s) written with the letter as the decimal point the way LTspice and KiCad do "
             f"({shown}). ngspice on its own would have stopped at the letter (4k7 = 4 k).")
+
+
+_PULSE_CALL = re.compile(r"\bpulse\s*\(([^)]*)\)", re.I)
+_PULSE_BARE = re.compile(r"\bpulse\s+([^()]*)$", re.I)
+_ZERO_LITERAL = re.compile(r"^[+-]?(?:0+\.?0*|\.0+)(?:e[+-]?\d+)?[a-z]*$", re.I)
+
+
+def zero_width_pulses(files: Dict[str, str]) -> List[str]:
+    """Names of V/I sources whose PULSE has a literal pulse width of 0 (anywhere in the bundle).
+
+    ngspice changed what that means. Up to ngspice 45 a PW of 0 is "not given": the source holds its
+    pulsed level to the end of the run (to the next period, with a jump, when PER is shorter) and
+    sets no breakpoint at that edge. From ngspice 46 (voltage sources) and 47 (current sources) it
+    is a zero-width pulse with a breakpoint at every corner, as in LTspice. A sawtooth written as
+    ``PULSE(0 1 0 {T-10n} 10n 0 T)`` therefore steps over its reset edge on the old versions and
+    resolves it on the new ones, which moves every spike that edge causes (docs/investigations/
+    2026-12-ngspice-pulse-zero-width.md). Only a literal 0 is seen; a width given as a parameter is not.
+    """
+    out: List[str] = []
+    for name, text in files.items():
+        for ln in logical_lines(text, name):
+            tok = ln.text.split()
+            if not tok or tok[0][0].lower() not in "vi":
+                continue
+            m = _PULSE_CALL.search(ln.text) or _PULSE_BARE.search(ln.text)
+            if not m:
+                continue
+            args = [a for a in re.split(r"[\s,]+", m.group(1).strip()) if a]
+            if len(args) > 5 and _ZERO_LITERAL.match(args[5].strip("{}'")):
+                if tok[0] not in out:
+                    out.append(tok[0])
+    return out
+
+
+def _pulse_warning(names: Sequence[str], version: object) -> str:
+    shown = ", ".join(names[:8]) + ("…" if len(names) > 8 else "")
+    return (f"{len(names)} PULSE source(s) have a pulse width of 0 ({shown}). ngspice 46 and newer read that as a "
+            "zero-width pulse (a sawtooth, as LTspice does); ngspice 45 and older read 0 as \"not given\", hold the "
+            "level and put no breakpoint on that edge, so the solver steps over it. "
+            f"This run used ngspice {version or '(unknown version)'}. Fast-edge results (switching spikes, ripple "
+            "peak-to-peak) differ between the two; give the pulse a small width of its own (for example 10n) to get "
+            "the same waveform on every version.")
 
 
 def _merge_passes(main_name: str, files: Dict[str, str], info: DeckInfo, runs: List[Dict[str, object]],
