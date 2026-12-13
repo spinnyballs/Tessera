@@ -37,8 +37,8 @@ Pull requests are based directly on `main`, one per stage; PRs are not stacked.
 
 | Phase | Milestone | Status |
 | :--- | :--- | :--- |
-| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.10 Done** (0.10: design import → Sub-CCT split → Δ audit → recombine) · **0.11 core done** (passive and project tiles, fabric rules, progress/cancel, undo/redo, error popups, pin labels, desktop app); open: Windows cancel check (#67) |
-| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & Blank Tiles | Ready to start once Studio software is finished. Rev-1 is module 1 of the 24-bay board; build B vs A′ still open (#70); FPGA logic-cell decision #31 due before P1.3 |
+| **Phase 0** | Digital Twin, Simulation Suite & Tessera Studio | **0.1–0.10 Done** (0.10: design import → Sub-CCT split → Δ audit → recombine) · **0.11 core done** (passive and project tiles, fabric rules, progress/cancel, undo/redo, error popups, pin labels, desktop app; Windows cancel and installer checked by hand, #67 closed) · **Studio audit 2026-12** ([report](docs/audit/2026-12/README.md), about 2.4 / 5): first fixes merged (E-STOP latch and lock, false-PASS verdicts, switch ratings, locked deps, lint, Windows CI), Gate 1 items open |
+| **Phase 1** | Manual-Swap 8-Bay Rev-1 Proof Baseboard & Blank Tiles | Ready to start once Studio software is finished. Rev-1 is module 1 of the 24-bay board, built as three modules on a backplane (ADR-004, decided 2026-12-13; backplane #83); FPGA logic-cell decision #31 due before P1.3 |
 | **Phase 2** | Guarded Local MCP Bench & Live Sim-to-Real Fuzzing Loop | Planned |
 | **Phase 3** | Enclosed Cartesian Tile Swapper & Unattended Monte Carlo Runs | Planned |
 

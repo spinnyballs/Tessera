@@ -30,6 +30,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   changelog.
 
 ### Changed
+- User guide: 21 of 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
+  fixes (E-STOP latch, switch ratings, FAIL instead of N/A, partly simulated rows), keyboard tile
+  placement, plot units, the launcher's Ctrl+C and the chosen 24-bay build. Section 7 keeps its
+  2026-12-12 numbers until the dual-fan S2 Δ audit runs again. README and roadmap status synced.
 - ADR-004 is accepted: the 24-bay board is three Rev-1 modules on a backplane
   (`tessera-24-modular`). The one-A4-board option (`tessera-24-a4`) is parked as the fallback;
   its design note, script and profile stay. Studio's profile list now marks the flat
