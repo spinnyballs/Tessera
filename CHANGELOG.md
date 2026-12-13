@@ -18,6 +18,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Ground-truth note on the dual-fan 12 V ripple: hand calculation, convergence on ngspice 42 and
   47, what the board model adds, and recommendations for ripple rows
   (`docs/investigations/2026-12-12v-ripple-ground-truth.md`, with a script that reproduces it).
+- Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
+  and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
@@ -48,6 +50,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- The dual-fan Δ audit no longer depends on the ngspice version. S2's 12 V ripple read -7 % on
+  ngspice 42 and +30 % on ngspice 47 because ngspice 46 changed what a PULSE source with a pulse
+  width of 0 means (before: hold to the end of the run, no breakpoints; now: zero width). The demo
+  deck's sawtooth ramps and the fixtures with the same idiom now give an explicit width, so every
+  version from 42 to 47 resolves the fan turn-on edge. Root cause, proof and recommendations:
+  `docs/investigations/2026-12-ngspice-pulse-zero-width.md`.
 - Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
   axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
   Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).

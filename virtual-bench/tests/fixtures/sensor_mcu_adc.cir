@@ -56,7 +56,7 @@ Rq   vdd gnd 16.5k
 * MCU (behavioural): duty = code0 / 32768 plus code1 / 65536, 20 kHz PWM, 3.3 V out
 .subckt RP2040 code0 code1 pwm1 vdd gnd
 Bd   d gnd V=min(max(v(code0,gnd)/32768 + v(code1,gnd)/65536, 0), 1)
-Vrmp rmp gnd PULSE(0 1 0 {50u-10n} 10n 0 50u)
+Vrmp rmp gnd PULSE(0 1 0 {50u-10n} 10n 10n 50u)
 Bp   p gnd V=v(d,gnd) > v(rmp,gnd) ? v(vdd,gnd) : 0
 Rp   p pwm1 50
 Rq   vdd gnd 132

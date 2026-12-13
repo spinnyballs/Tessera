@@ -221,7 +221,7 @@ All values come from ngspice-42 with nominal parts and zero op-amp offset. Δ-au
 |---|---|---|
 | Fan 1 supply current, S2 / S4 | `ifan1_s2`, `ifan1_s4` | 54 mA / 199 mA |
 | Fan 2 supply current, S2 / S4 (40 %) | `ifan2_s2`, `ifan2_s4` | 20.6 mA / 20.6 mA |
-| Fan 2 peak current | `ifan2_peak` | 0.60 A |
+| Fan 2 peak current | `ifan2_peak` | 0.77 A (includes a 1.5 ns diode-charge spike at each PWM turn-on; 0.64 A without it) |
 | INA180 output / ADC code, S4 | `imon_s4`, `code_i_s4` | 0.993 V / 7943 (0.1 Ω × 50 × 199 mA) |
 | Fan speed, S4 (1 = rated) | `w1_s4`, `w2_s4` | 0.997 / 0.450 |
 | Fan 1 tach period at 62.5 % | `tach1_per` | 9.93 ms (≈ 3020 rpm, 2 pulses per revolution) |
@@ -230,7 +230,7 @@ All values come from ngspice-42 with nominal parts and zero op-amp offset. Δ-au
 
 ## Open risks
 
-1. **Fan current vs the per-bay eFuse limits.** The running currents are small against the POWER zone's 3 A default (5 A max): 0.02-0.2 A average and 0.60 A peak. A stalled or starting fan 2 draws about 1 A (12 V across its 12 Ω winding) for a moment. The fans are **not** the power-up problem. An earlier revision of this README reported an 8.0 A inrush; that came from the stimulus (an ideal 24 V source stepped in 0.5 ms into a 100 µF bulk cap plus the buck input caps), not from the fans, and no real bench supply delivers it. The deck now uses a CV/CC bench supply model instead:
+1. **Fan current vs the per-bay eFuse limits.** The running currents are small against the POWER zone's 3 A default (5 A max): 0.02-0.2 A average and 0.77 A peak. A stalled or starting fan 2 draws about 1 A (12 V across its 12 Ω winding) for a moment. The fans are **not** the power-up problem. An earlier revision of this README reported an 8.0 A inrush; that came from the stimulus (an ideal 24 V source stepped in 0.5 ms into a 100 µF bulk cap plus the buck input caps), not from the fans, and no real bench supply delivers it. The deck now uses a CV/CC bench supply model instead:
    - With `ILIM=5` and soft start off, the supply holds the 5 A limit for 0.54 ms while it charges the 2 × 60 µF buck input capacitance (50 µF bulk + 10 µF ceramic per TPS5430 tile), then returns to CV. Each P bay sees 2.5 A, under its 3 A eFuse. The preset marks this as an **expected transient** (SUPPLY, ≤ 1 ms in CC, inside 0-5 ms after energize), so Studio energizes with a warning in the Δ audit and event log. Without the rule, energize aborts with `SUPPLY_OCP_TRIP`.
    - With soft start on (`SOFTSTART=1`, `T_SS=5m`), the peak stays under the limit: about 0.65 A in Studio's lumped model and 1.17 A in the deck, which also includes the 5 V buck starting up. No warning.
    - On hardware, a real eFuse dv/dt setting or staged P-bay enable does the same job.
