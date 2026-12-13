@@ -1,6 +1,6 @@
 import { useMemo, useState } from 'react'
 import type { LogicAnalyzerSample } from '../types/bench'
-import { fmtSI, formatTicks, niceTicks } from '../lib/axis'
+import { biggerPrefixes, fmtSIUnit, formatTicksWithUnit, niceTicks, parseAxisLabel, siExponent } from '../lib/axis'
 
 export interface PlotSeries {
   id: string
@@ -30,12 +30,6 @@ interface LinePlotProps {
   yDomain?: [number, number]
 }
 
-function fmtLogTick(v: number): string {
-  if (v >= 1e6) return `${(v / 1e6).toFixed(v % 1e6 === 0 ? 0 : 1)}M`
-  if (v >= 1e3) return `${(v / 1e3).toFixed(v % 1e3 === 0 ? 0 : 1)}k`
-  return v >= 1 ? v.toFixed(0) : fmtSI(v, 2)
-}
-
 const TICK_FILL = '#a7aba0'
 const AXIS_FILL = '#c4c7bd'
 
@@ -43,7 +37,13 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
   const [hoverIdx, setHoverIdx] = useState<number | null>(null)
   const W = 560
   const H = height
-  const pad = { l: 58, r: 16, t: 14, b: 36 }
+  const pad = { l: 66, r: 16, t: 14, b: 36 }
+  // Ticks carry the unit ("400 ns", "1.2 µs", "10 kHz"); the axis title keeps the quantity.
+  const xAxis = parseAxisLabel(xLabel)
+  const yAxis = parseAxisLabel(yLabel)
+  // Optional user-chosen prefix per axis (only bigger than automatic); null = automatic.
+  const [xExp, setXExp] = useState<number | null>(null)
+  const [yExp, setYExp] = useState<number | null>(null)
   const pw = W - pad.l - pad.r
   const ph = H - pad.t - pad.b
 
@@ -90,9 +90,12 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
     const t = niceTicks(bounds.yMin, bounds.yMax, 5)
     const eps = (bounds.yMax - bounds.yMin) * 1e-6
     const values = t.values.filter((v) => v >= bounds.yMin - eps && v <= bounds.yMax + eps)
-    const labels = formatTicks(values, t.step)
-    return values.map((v, i) => ({ v, label: labels[i] }))
-  }, [bounds])
+    const base = values.map((v) => v * yAxis.factor)
+    const auto = siExponent(base)
+    const exp = yExp !== null && yExp > auto ? yExp : auto
+    const labels = formatTicksWithUnit(base, t.step * yAxis.factor, yAxis.base, exp)
+    return { ticks: values.map((v, i) => ({ v, label: labels[i] })), auto, exp }
+  }, [bounds, yAxis.factor, yAxis.base, yExp])
   const xTicks = useMemo(() => {
     if (logX) {
       const eMin = Math.ceil(Math.log10(Math.max(1e-9, bounds.xMin)))
@@ -100,14 +103,25 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
       const arr: number[] = []
       for (let e = eMin; e <= eMax; e++) arr.push(10 ** e)
       const vals = arr.length > 0 ? arr : [bounds.xMin, bounds.xMax]
-      return vals.map((v) => ({ v, label: fmtLogTick(v) }))
+      const auto = siExponent(vals.map((v) => v * xAxis.factor))
+      const exp = xExp !== null && xExp > auto ? xExp : null
+      return {
+        ticks: vals.map((v) => ({ v, label: fmtSIUnit(v * xAxis.factor, xAxis.base, 3, exp ?? undefined) })),
+        auto,
+        exp: exp ?? auto,
+      }
     }
     const t = niceTicks(bounds.xMin, bounds.xMax, 6)
     const eps = (bounds.xMax - bounds.xMin) * 1e-6
     const values = t.values.filter((v) => v >= bounds.xMin - eps && v <= bounds.xMax + eps)
-    const labels = formatTicks(values, t.step)
-    return values.map((v, i) => ({ v, label: labels[i] }))
-  }, [bounds, logX])
+    const base = values.map((v) => v * xAxis.factor)
+    const auto = siExponent(base)
+    const exp = xExp !== null && xExp > auto ? xExp : auto
+    const labels = formatTicksWithUnit(base, t.step * xAxis.factor, xAxis.base, exp)
+    return { ticks: values.map((v, i) => ({ v, label: labels[i] })), auto, exp }
+  }, [bounds, logX, xAxis.factor, xAxis.base, xExp])
+  const xForced = xExp !== null && xExp > xTicks.auto ? xExp : undefined
+  const yForced = yExp !== null && yExp > yTicks.auto ? yExp : undefined
 
   const primary = series[0]
   const hoverXVal = hoverIdx !== null && primary && hoverIdx < primary.xs.length ? primary.xs[hoverIdx] : null
@@ -117,6 +131,12 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
       <div className="flex items-center justify-between gap-2 flex-wrap">
         <span className="text-[13px] font-semibold text-panel-200">{title}</span>
         <div className="flex items-center gap-3 flex-wrap">
+          {xAxis.base && (
+            <UnitPicker axis="X" title={title} unit={xAxis.base} auto={xTicks.auto} value={xForced ?? null} onChange={setXExp} />
+          )}
+          {yAxis.base && (
+            <UnitPicker axis="Y" title={title} unit={yAxis.base} auto={yTicks.auto} value={yForced ?? null} onChange={setYExp} />
+          )}
           {series.map((s) => (
             <span key={s.id} className="inline-flex items-center gap-1.5 text-[11px] font-mono text-panel-300">
               <span className="inline-block h-2 w-2 rounded-full" style={{ backgroundColor: s.color }} />
@@ -147,7 +167,7 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
         }}
       >
         {/* Grid */}
-        {yTicks.map((yt, idx) => {
+        {yTicks.ticks.map((yt, idx) => {
           const py = mapY(yt.v)
           return (
             <g key={`yt-${idx}`}>
@@ -158,7 +178,7 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
             </g>
           )
         })}
-        {xTicks.map((xt, idx) => {
+        {xTicks.ticks.map((xt, idx) => {
           const px = mapX(xt.v)
           return (
             <g key={`xt-${idx}`}>
@@ -181,7 +201,7 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
         {/* Axis border & labels */}
         <rect x={pad.l} y={pad.t} width={pw} height={ph} fill="none" stroke="#3b3e38" strokeWidth="1" />
         <text x={pad.l + pw / 2} y={H - 4} textAnchor="middle" fill={AXIS_FILL} fontSize="10" fontFamily="monospace">
-          {xLabel}
+          {xAxis.title}
         </text>
         <text
           x={12}
@@ -192,7 +212,7 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
           fontFamily="monospace"
           transform={`rotate(-90 12 ${pad.t + ph / 2})`}
         >
-          {yLabel}
+          {yAxis.title}
         </text>
 
         {/* Reference Lines */}
@@ -251,14 +271,14 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
         {hoverIdx !== null && hoverXVal !== null ? (
           <>
             <span>
-              X = <strong className="text-panel-200">{fmtSI(hoverXVal)}</strong>
+              X = <strong className="text-panel-200">{fmtSIUnit(hoverXVal * xAxis.factor, xAxis.base, 4, xForced)}</strong>
             </span>
             <div className="flex items-center gap-3 overflow-hidden">
               {series
                 .filter((s) => hoverIdx < s.ys.length)
                 .map((s) => (
                   <span key={s.id} style={{ color: s.color }}>
-                    {s.label}: {fmtSI(s.ys[hoverIdx])}
+                    {s.label}: {fmtSIUnit(s.ys[hoverIdx] * yAxis.factor, yAxis.base, 4, yForced)}
                   </span>
                 ))}
             </div>
@@ -268,6 +288,45 @@ export function LinePlot({ title, xLabel, yLabel, series, logX = false, refLines
         )}
       </div>
     </div>
+  )
+}
+
+/** Per-axis unit choice: automatic, or a bigger prefix (100 kHz -> 0.1 MHz). Smaller prefixes aren't offered. */
+function UnitPicker({
+  axis,
+  title,
+  unit,
+  auto,
+  value,
+  onChange,
+}: {
+  axis: 'X' | 'Y'
+  title: string
+  unit: string
+  auto: number
+  value: number | null
+  onChange: (exponent: number | null) => void
+}) {
+  const options = biggerPrefixes(auto, unit)
+  if (options.length === 0) return null
+  return (
+    <label className="inline-flex items-center gap-1 text-[11px] font-mono text-panel-400">
+      {axis}
+      <select
+        aria-label={`${title}: ${axis} axis unit`}
+        data-testid={`unit-${axis.toLowerCase()}`}
+        className="bg-panel-900 border border-panel-800 rounded px-1 py-0 text-panel-200"
+        value={value === null ? 'auto' : String(value)}
+        onChange={(e) => onChange(e.target.value === 'auto' ? null : Number(e.target.value))}
+      >
+        <option value="auto">Auto</option>
+        {options.map((o) => (
+          <option key={o.exponent} value={o.exponent}>
+            {o.label}
+          </option>
+        ))}
+      </select>
+    </label>
   )
 }
 

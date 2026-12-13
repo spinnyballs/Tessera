@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { fmtSI, formatTicks, niceStep, niceTicks } from './axis'
+import { fmtSI, fmtSIUnit, formatTicks, formatTicksWithUnit, niceStep, niceTicks, parseAxisLabel } from './axis'
 
 describe('axis helpers', () => {
   it('rounds steps to 1/2/2.5/5 x 10^n', () => {
@@ -40,5 +40,23 @@ describe('axis helpers', () => {
     expect(fmtSI(5)).toBe('5')
     expect(fmtSI(-0.02)).toBe('-20m')
     expect(fmtSI(0)).toBe('0')
+  })
+
+  it('parses axis units into SI base and scale', () => {
+    expect(parseAxisLabel('Time (ns)')).toMatchObject({ name: 'Time', base: 's', factor: 1e-9, title: 'Time' })
+    expect(parseAxisLabel('Frequency (Hz)')).toMatchObject({ base: 'Hz', factor: 1 })
+    expect(parseAxisLabel('Load Current I_load (mA)')).toMatchObject({ name: 'Load Current I_load', base: 'A', factor: 1e-3 })
+    expect(parseAxisLabel('Gain (dB)')).toMatchObject({ base: '', title: 'Gain (dB)' })
+    expect(parseAxisLabel('V / A')).toMatchObject({ base: '', title: 'V / A' })
+  })
+
+  it('formats ticks and readouts with prefix and unit', () => {
+    const t = niceTicks(0, 1.2e-6, 4)
+    expect(formatTicksWithUnit(t.values, t.step, 's')).toEqual(['0 s', '0.5 µs', '1.0 µs', '1.5 µs'])
+    expect(formatTicksWithUnit([0, 50e3, 100e3], 50e3, 'Hz', 6)).toEqual(['0 Hz', '0.05 MHz', '0.10 MHz'])
+    expect(fmtSIUnit(100e3, 'Hz', 3, 6)).toBe('0.1 MHz')
+    expect(fmtSIUnit(1500, 'Hz')).toBe('1.5 kHz')
+    expect(fmtSIUnit(-0.0025, 'V')).toBe('-2.5 mV')
+    expect(fmtSIUnit(3, '')).toBe('3')
   })
 })

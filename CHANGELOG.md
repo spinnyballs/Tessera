@@ -36,6 +36,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
+  axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
+  Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).
 - Ctrl+C in the launcher no longer hangs on "Waiting for connections to close" while a browser
   tab is open (Windows). The daemon closes open connections after 3 s, the launcher polls instead of
   blocking, and a second Ctrl+C forces it to stop. The desktop daemon uses the same 3 s limit.
