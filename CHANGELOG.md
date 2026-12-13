@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Ground-truth note on the dual-fan 12 V ripple: hand calculation, convergence on ngspice 42 and
+  47, what the board model adds, and recommendations for ripple rows
+  (`docs/investigations/2026-12-12v-ripple-ground-truth.md`, with a script that reproduces it).
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
