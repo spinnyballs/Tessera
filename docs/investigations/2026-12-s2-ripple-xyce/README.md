@@ -3,8 +3,10 @@
 **Question.** In the dual-fan Δ audit, Sub-CCT S2's `v12_pp` (12 V ripple, peak-to-peak over 14–15 ms) reads
 +30 % on the board with ngspice 47 but −7 % with ngspice 42. Is that a simulator bug, a Studio bug, or a real
 effect? This note runs the same decks in a second, independent SPICE engine (Xyce 7.10) as a tiebreaker. It is
-one of four parallel investigations; the others cover the ngspice version bisect, the true ripple value, and
-minimal repros / stress tests.
+one of four parallel investigations; the others cover the ngspice version bisect
+([`2026-12-ngspice-pulse-zero-width.md`](../2026-12-ngspice-pulse-zero-width.md)), the true ripple value, and
+minimal repros / stress tests. All runs here use the dual-fan deck as it was on `main` at `3e4710e`, before
+that fix gave its PULSE sources explicit pulse widths.
 
 ## Answer
 
