@@ -495,8 +495,8 @@ Earlier runs showed the 12 V ripple doubling on the board and the analog rail `a
 
 | Row | Reference | Isolated | Board | What it is |
 | :-- | :-- | :-- | :-- | :-- |
-| S2 `v12_pp` (12 V ripple) | 49.2 mV | 50.4 mV | 64.1 mV (+30 %) | A 1.5 ns fan turn-on spike across the board's 12 V path; about −6 % in a 20 MHz bandwidth, which is how Studio now scores it by default, with a ⚡ flag on the row (Finding 3) |
-| S2 `temp_amp_pp_s1` (INA output, segment 1) | 1.6 mV | 1.6 mV | 4.0 mV | Not ripple: the reference still settling after power-up. On the board the INA also leaks some of its rising 2.5 V common-mode voltage through the switch in front of its reference pin (Finding 2) |
+| S2 `v12_pp` (12 V ripple) | 49.2 mV | 50.4 mV | 64.1 mV (+30 %) | A 1.5 ns fan turn-on spike across the board's 12 V path; −5 % (WARN) in a 20 MHz bandwidth, which is how Studio now scores it by default, with a ⚡ flag on the row (Finding 3) |
+| S2 `temp_amp_pp_s1` (INA output, segment 1) | 1.6 mV | 1.6 mV | 4.0 mV | Not ripple: the reference still settling after power-up. On the board the INA also leaks some of its rising 2.5 V common-mode voltage through the switch in front of its reference pin (Finding 2). With the **Ripple only** band (2 kHz to 20 MHz) the drift drops out and the row reads +5.5 % (WARN) |
 | S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 176 µV, 19 µV | 1.7 mV, 0.29 mV | Fan-2 PWM coupling through the design's 0.5 pF `CPAR`. The isolated run now matches; on the board the thermocouple is an AWG with 50 Ω behind it, so the same coupling makes about 10 times the spike. Far below one ADC code's worth of temperature |
 
 The warnings: S1 `v5_pp` (+4.7 %) and `avdd_pp` (+7.6 %; its isolated run is already 22 % off, so that one is the split, not the matrix), fan-2 duty in segments 2 and 3 (+3 %), and the `pwm2` waveform handed from S2 to S1 (6.6 % RMS error). One switch check also warns: the tach line that AWG2 drives into S2 peaks at 15.9 mA through a `CH446Q`, just over its 15 mA rating (the design limit is 10 mA). Studio's advice is to move that load onto a Power Zone path or a project tile.

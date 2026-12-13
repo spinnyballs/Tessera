@@ -94,6 +94,33 @@ The isolated column now agrees with the whole design (within 3 % and 11 %), so t
 longer the problem. What is left is the board, and it is either the known reference-pin issue or the
 bench's thermocouple stand-in. Both are far below one ADC code's worth of temperature.
 
+## The ripple band filter (added after the findings above)
+
+Roshan asked for a filter that can be switched on and set to a band. The Δ audit and recombine now
+score PP and RMS rows through a band chosen in Studio (full band, scope 20 MHz, ripple only
+2 kHz–20 MHz, or custom corners; per-row overrides). Each side is a second-order filter with its
+−3 dB point at the corner, run on ngspice's own time steps for the whole, isolated and board runs
+alike; ngspice's own values stay on the row. New designs start at 20 MHz. Two checks run whatever the
+band: a ⚡ flag when a PP row's full-band value is more than 1.2 times its value below 20 MHz (with the
+run, time and width; board decks have no trace inductance, so the real board decides), and the
+zero-length rows ngspice 47 writes at tight steps are left out. See the user guide, step 6.
+
+S2 on this branch (main's PULSE fix merged), board Δ against the whole design:
+
+| `.meas` | Full band (42 / 47) | Scope 20 MHz (42 / 47) | Ripple 2 kHz–20 MHz (47) |
+| :-- | :-- | :-- | :-- |
+| `v12_pp` | +30 % FAIL (both) | −7.3 % / −5.4 % WARN, ⚡ 1.0 ns at 14.4 / 14.6 ms in the board run (63–64 mV full band, 46 mV below 20 MHz) | −2.6 % WARN |
+| `temp_amp_pp_s1` | +147 % FAIL | +146 % FAIL (no spike: it is drift) | **+5.5 % WARN** (36 µV whole, 38 µV board) |
+| `temp_amp_pp_s4` | +960 % FAIL | +975 % FAIL | +1080 % FAIL (152 µV vs 1.8 mV) |
+| `temp_out_pp_s4` | +3400 % FAIL | +3400–3650 % FAIL | +2060 % FAIL (8.3 µV vs 178 µV) |
+| `avdd_pp` | PASS | PASS (−0.2 / −0.1 %) | PASS (−0.3 %) |
+
+So the band settles two of the four: `v12_pp` was the nanosecond spike (flagged, not scored at
+20 MHz) and `temp_amp_pp_s1` was start-up drift (gone above 2 kHz). The two segment-4 rows stay FAIL in
+every band because the extra board signal is in band: the 25 kHz `CPAR` coupling into a 50 Ω AWG
+stand-in for the thermocouple. That one is about the bench's stand-in, not the matrix, and only the
+real board can confirm it.
+
 Open, for Roshan:
 
 - **How to judge tiny ripple rows.** A relative band (2 % / 10 %) on a 10 µV reading fails on solver
