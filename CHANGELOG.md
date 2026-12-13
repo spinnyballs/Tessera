@@ -15,6 +15,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
+  host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
   The Python twin, the Studio API (`/openapi.json`), the web UI and the desktop app all report
   `0.11.0`; before this they said `0.1.0`, `0.7.0`, `0.6.0` and `0.11.0`.

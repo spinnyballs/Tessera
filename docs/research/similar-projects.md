@@ -2,7 +2,8 @@
 
 Status: research note, 2026-12-12. Read-only survey of public pages, papers and datasheets; no code or hardware
 files were copied. Companion to [jumperless-lessons.md](jumperless-lessons.md) (PR 82), which covers Jumperless
-itself and is not repeated here.
+itself and is not repeated here. See also [io-dock-lessons.md](io-dock-lessons.md) for the
+IO Dock RP2040 USB board (protocol, SDK and agent-tooling lessons for #14/#18).
 
 Tessera sits where several older ideas meet: programmable breadboards, instrumented "smart" breadboards from HCI
 research, relay-matrix remote labs, on-chip analog routing (PSoC, FPAAs), ATE switching matrices, and, more
