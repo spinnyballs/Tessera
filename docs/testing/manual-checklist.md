@@ -98,7 +98,7 @@ If Studio was already running, the launcher ignores `--slow-sim` (max 60 s); res
 
 If all pass, #67 can be closed.
 
-**Result 2026-12-13 (Roshan, uwu-lap):** Cancel works on Windows with `--slow-sim`.
+**Result 2026-12-13 (Roshan, uwu-lap and main PC):** Cancel works on Windows with `--slow-sim`.
 
 ## 3. Windows desktop installer (PR 78)
 
