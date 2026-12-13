@@ -120,19 +120,25 @@ Get `tessera-studio-windows` from the latest green **Studio desktop app** run on
 - [ ] 3.11 Shift+Esc in the app (the "App" column of section 1).
 - [ ] 3.12 Optional: Settings → Apps → uninstall Tessera Studio. Expected: removed cleanly.
 
+**Result 2026-12-13 (Roshan, uwu-lap):** part 3 all passed, no issues.
+
 ## 4. Smoke tests for the audit-fix PRs
+
+**Must do (about 10 minutes): 4.1, 4.4, 4.15, 4.16, 4.21.** The rest are optional: automated tests
+already cover them (PR 100: 15 tests, PR 102: 16, PR 103: 24). All four PRs are merged; pull `main` and
+run `tessera-studio.bat --rebuild` first.
 
 ### PR 98 (golden circuits) — docs and tests only
 - [ ] 4.0 Nothing to click. CI green is enough.
 
 ### PR 100 (daemon safety: E-STOP latch, interlocks, logging)
-- [ ] 4.1 Energize the dual-fan preset, press E-STOP, then **Load preset** (any). Expected: the preset loads
+- [ ] **★** 4.1 Energize the dual-fan preset, press E-STOP, then **Load preset** (any). Expected: the preset loads
       but the pill still says `E-STOP LATCHED` and Energize is refused until **Clear E-STOP**.
       (Before this PR, loading a preset silently cleared the latch.)
 - [ ] 4.2 Same with **Clear board**, with placing an imported design, and with loading a Sub-CCT. Expected:
       latch stays every time.
 - [ ] 4.3 Edits while latched (move a tile, change a rail). Expected: allowed, latch stays (decision D1 a).
-- [ ] 4.4 Energize, then **Load preset**. Expected: refused with an interlock popup offering
+- [ ] **★** 4.4 Energize, then **Load preset**. Expected: refused with an interlock popup offering
       **De-energize and retry**; that button works. Same for **Clear board** (decision D2 a).
 - [ ] 4.5 Start an Evaluate, then try Split or Import in the Design tab. Expected: refused as "simulation busy"
       until the run ends or is cancelled.
@@ -151,9 +157,9 @@ Get `tessera-studio-windows` from the latest green **Studio desktop app** run on
 ### PR 102 (frontend: boundaries, keyboard, contrast, header)
 - [ ] 4.14 Header shows `dual_fan_demo` after loading the preset, and `dual_fan_demo › S1` with a Sub-CCT
       loaded (not "Untitled bench"), at your normal window width.
-- [ ] 4.15 Text is easier to read: grey labels and small text are larger/brighter. Nothing overflows at
+- [ ] **★** 4.15 Text is easier to read: grey labels and small text are larger/brighter. Nothing overflows at
       1366×768 or 125-150 % Windows scaling.
-- [ ] 4.16 Keyboard only: Tab to a tile card, Enter, Tab to a bay header, Enter. Expected: tile placed in that
+- [ ] **★** 4.16 Keyboard only: Tab to a tile card, Enter, Tab to a bay header, Enter. Expected: tile placed in that
       bay. First Tab on page load shows "Skip to E-STOP and safety controls".
 - [ ] 4.17 Type a new rail voltage but don't press Apply; wait for other updates (e.g. move a tile). Expected:
       typed value stays, field has an amber border and "Apply •".
@@ -164,7 +170,7 @@ Get `tessera-studio-windows` from the latest green **Studio desktop app** run on
 - [ ] 4.20 With the daemon stopped, click an ordinary action. Expected: after ~30 s "The daemon did not answer".
 
 ### PR 103 (simulation false-PASS fixes)
-- [ ] 4.21 Save this as `rkm.cir` and Import → Simulate as-is:
+- [ ] **★** 4.21 Save this as `rkm.cir` and Import → Simulate as-is:
       ```
       * 4k7 test
       V1 in 0 DC 5
