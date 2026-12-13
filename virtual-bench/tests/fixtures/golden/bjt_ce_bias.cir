@@ -1,0 +1,24 @@
+* Golden: 2N3904 common-emitter, voltage-divider bias from 5 V
+* R1 = 33 k, R2 = 10 k, RC = 2.2 k, RE = 1 k (bypassed by 100 uF), Cin = 10 uF
+* Hand: Vth = 1.163 V, Rth = 7.674 k, beta ~ 416, Vbe from Is -> IC ~ 0.51 mA, VC ~ 3.87 V
+* Small-signal gain with RE bypassed: -gm RC || RL ~ -(IC/Vt)(2.2k||10k) ~ -35.5
+.include golden_models.lib
+VCC  vcc 0 5
+VIN  in 0 SIN(0 1m 1k)
+CIN  in b 10u
+R1   vcc b 33k
+R2   b 0 10k
+RC   vcc c 2.2k
+RE   e 0 1k
+CE   e 0 100u
+COUT c o 10u
+RL   o 0 10k
+Q1   c b e Q2N3904
+.tran 1u 40m 0 1u
+.meas tran vc AVG v(c) FROM=30m TO=40m
+.meas tran ve AVG v(e) FROM=30m TO=40m
+.meas tran ic PARAM='(5-vc)/2.2k'
+.meas tran out_pp PP v(o) FROM=30m TO=40m
+.meas tran in_pp PP v(in) FROM=30m TO=40m
+.meas tran gain PARAM='-out_pp/in_pp'
+.end

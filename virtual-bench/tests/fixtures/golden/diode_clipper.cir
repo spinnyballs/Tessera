@@ -1,0 +1,11 @@
+* Golden: anti-parallel 1N4148 shunt clipper behind 1 k, driven with a 5 V, 1 kHz sine
+* Clip level: solve (5 - Vd)/1k = Is (exp(Vd/(N Vt)) - 1) with the series RS -> ~0.653 V (hand calc)
+.include golden_models.lib
+VIN  in 0 SIN(0 5 1k)
+R1   in out 1k
+D1   out 0 D1N4148
+D2   0 out D1N4148
+.tran 0.5u 4m 0 0.5u
+.meas tran vmax MAX v(out) FROM=2m TO=4m
+.meas tran vmin MIN v(out) FROM=2m TO=4m
+.end

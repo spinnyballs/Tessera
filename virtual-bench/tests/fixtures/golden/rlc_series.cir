@@ -1,0 +1,14 @@
+* Golden: series RLC band-pass, L = 10 mH, C = 100 nF, R = 31.62 ohm
+* f0 = 1/(2 pi sqrt(LC)) = 5.033 kHz; Q = sqrt(L/C)/R = 10.00
+* Driven at f0: |I| R = Vin (gain 1, phase 0) and |V(C)| = Q * Vin
+VIN  in 0 SIN(0 0.1 5032.92)
+R1   in a 31.62
+L1   a b 10m
+C1   b 0 100n
+.tran 0.2u 8m 0 0.2u
+.meas tran in_pp PP v(in) FROM=6m TO=8m
+.meas tran i_pp PP i(VIN) FROM=6m TO=8m
+.meas tran vc_pp PP v(b) FROM=6m TO=8m
+.meas tran gain_r PARAM='i_pp*31.62/in_pp'
+.meas tran q PARAM='vc_pp/in_pp'
+.end

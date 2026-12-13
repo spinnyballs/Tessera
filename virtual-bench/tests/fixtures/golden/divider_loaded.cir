@@ -1,0 +1,10 @@
+* Golden: 10 k / 10 k divider from 5 V with a 10 k load -> Vout = 5 * 5k/15k = 1.6667 V
+* Unloaded it would be 2.500 V; Thevenin source resistance 5 k.
+VIN  in 0 DC 5
+R1   in out 10k
+R2   out 0 10k
+RL   out 0 10k
+.tran 1u 1m 0 1u
+.meas tran vout AVG v(out) FROM=0.5m TO=1m
+.meas tran iload AVG i(VIN) FROM=0.5m TO=1m
+.end
