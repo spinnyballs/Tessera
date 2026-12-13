@@ -44,6 +44,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Simulate as-is no longer comes back empty on decks built from KiCad netlists: nets named
+  `unconnected-(D2-Pad4)` are left out of the default plotted signals (ngspice could not parse them
+  in the output block).
 - Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
   axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
   Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).
