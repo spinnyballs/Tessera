@@ -1,0 +1,23 @@
+* Sallen-Key 2nd order low-pass, fc ~ 1 kHz, unity gain, OPA172-ish
+.subckt OPA172 inp inn out vcc vee
+Rin inp inn 10Meg
+E1 n1 0 inp inn 100k
+R1 n1 n2 1k
+C1 n2 0 15.9u
+Eout out 0 n2 0 1
+.ends
+V1 vcc 0 DC 12
+V2 vee 0 DC -12
+VIN in 0 DC 0 AC 1 SIN(0 1 500)
+R1 in n1 10k
+R2 n1 n2 10k
+C1 n1 out 22n
+C2 n2 0 10n
+XU1 n2 out out vcc vee OPA172
+RL out 0 10k
+.ac dec 50 10 100k
+.tran 10u 10m
+.meas ac gain_dc find v(out) at=10
+.meas ac f3db when v(out)=0.7071
+.meas tran vpp pp v(out) from=4m to=10m
+.end

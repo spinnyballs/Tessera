@@ -1,0 +1,11 @@
+* LTspice exported netlist
+V1 N001 0 15
+V2 0 N002 15
+XU1 N003 out N001 N002 out LT1001
+R1 in N003 10k
+C1 N003 0 10n
+V3 in 0 SINE(0 1 1k) AC 1
+.ac oct 10 1 1Meg
+.lib LTC.lib
+.backanno
+.end
