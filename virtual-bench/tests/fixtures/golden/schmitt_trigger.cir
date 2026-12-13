@@ -1,0 +1,17 @@
+* Golden: inverting Schmitt trigger, OPA172 on 5 V, positive feedback 100 k / 10 k to a 2.5 V reference
+* The output rails at 0.02 V and 4.98 V (the macro's rail-to-rail swing), so the thresholds are
+*   V+ = (2.5 x 100k + Vout x 10k)/110k:  2.7255 V rising, 2.2745 V falling, hysteresis 450.9 mV
+.include golden_models.lib
+VP   vp 0 5
+VREF ref 0 2.5
+* slow triangle (0.5 mV/us) so the op-amp's own switching delay moves the reading by under 0.1 %
+VIN  in 0 PULSE(0 5 0 10m 10m 1u 20.002m)
+XU1  p in vp 0 out OPA172
+R1   ref p 10k
+R2   out p 100k
+RL   out 0 100k
+.tran 1u 45m 0 2u
+.meas tran vth_hi FIND v(in) WHEN v(out)=2.5 FALL=2
+.meas tran vth_lo FIND v(in) WHEN v(out)=2.5 RISE=2
+.meas tran hyst PARAM='vth_hi-vth_lo'
+.end

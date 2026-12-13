@@ -1,0 +1,11 @@
+* Golden: PWM into an RC filter, 10 k / 100 nF (tau = 1 ms), 3.3 V, 10 kHz, D = 0.4
+* Average = D V = 1.320 V
+* Ripple (exact, steady state): V (1 - e^(-DT/tau)) (1 - e^(-(1-D)T/tau)) / (1 - e^(-T/tau)) = 79.18 mV pp
+* (first order: V D (1-D) T/tau = 79.2 mV). The 10 ns edges are part of the 40 us on time.
+VPWM in 0 PULSE(0 3.3 0 10n 10n 39.99u 100u)
+R1   in out 10k
+C1   out 0 100n
+.tran 100n 14m 0 100n
+.meas tran vavg AVG v(out) FROM=12m TO=14m
+.meas tran ripple_pp PP v(out) FROM=12m TO=14m
+.end

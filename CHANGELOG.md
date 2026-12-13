@@ -15,6 +15,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Ripple reproducers, seven more golden circuits (PWM filter ripple, chopped load, ESR-dominated buck,
+  boost, op-amp slew, Schmitt trigger) and a stress-test layer for the twin: solver-option and
+  ngspice-version sweeps, generated large designs, chains of Sub-CCTs, 38 malformed decks, cancel and
+  limits. Findings RS-1 to RS-14 in `docs/audit/2026-12/ripple-stress.md`; fragile behaviour is
+  recorded as strict xfails. Slow cases need `--run-slow`; the version matrix needs
+  `TESSERA_NGSPICE_ALT`.
 - Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
   and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,

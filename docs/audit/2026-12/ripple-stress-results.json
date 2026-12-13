@@ -1,0 +1,2126 @@
+{
+ "ngspice": {
+  "default": "47 (source build, CI configuration)",
+  "alt": "42 (Ubuntu 24.04 package for the version matrix; source build for the solver sweep)"
+ },
+ "solver": {
+  "fan_pwm_spike": {
+   "default": {
+    "ngspice default": {
+     "iavg": 0.0203852,
+     "imin": -0.227348,
+     "ipk": 0.62426,
+     "ipk_late": 0.61734,
+     "v12bw": 0.0309407,
+     "v12pp": 0.0979518
+    },
+    "dual-fan": {
+     "iavg": 0.0204714,
+     "imin": -0.053079,
+     "ipk": 0.600759,
+     "ipk_late": 0.54652,
+     "v12bw": 0.0109095,
+     "v12pp": 0.0701482
+    },
+    "gear": {
+     "iavg": 0.0203421,
+     "imin": -0.0620952,
+     "ipk": 0.63317,
+     "ipk_late": 0.54762,
+     "v12bw": 0.0109005,
+     "v12pp": 0.0713294
+    },
+    "loose": {
+     "iavg": 0.0204053,
+     "imin": -0.090469,
+     "ipk": 0.640318,
+     "ipk_late": 0.291863,
+     "v12bw": 0.0151222,
+     "v12pp": 0.0438657
+    },
+    "tight": {
+     "iavg": 0.0204046,
+     "imin": -0.0623648,
+     "ipk": 0.635328,
+     "ipk_late": 0.534336,
+     "v12bw": 0.0109785,
+     "v12pp": 0.0698083
+    },
+    "tight gear": {
+     "iavg": 0.020402,
+     "imin": -0.0628325,
+     "ipk": 0.636455,
+     "ipk_late": 0.536268,
+     "v12bw": 0.0109701,
+     "v12pp": 0.0700881
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "iavg": 0.02036384,
+     "imin": -0.2284508,
+     "ipk": 0.7570254,
+     "ipk_late": 0.6229036,
+     "v12bw": 0.03120115,
+     "v12pp": 0.09872293
+    },
+    "dual-fan": {
+     "iavg": 0.0203415,
+     "imin": -0.05420593,
+     "ipk": 0.6276299,
+     "ipk_late": 0.5363049,
+     "v12bw": 0.01078384,
+     "v12pp": 0.06908443
+    },
+    "gear": {
+     "iavg": 0.02038697,
+     "imin": -0.05964484,
+     "ipk": 0.6313371,
+     "ipk_late": 0.5364344,
+     "v12bw": 0.01089983,
+     "v12pp": 0.0697343
+    },
+    "loose": {
+     "iavg": 0.02041794,
+     "imin": -0.3579065,
+     "ipk": 0.6307769,
+     "ipk_late": 0.6172023,
+     "v12bw": 0.02865816,
+     "v12pp": 0.1133423
+    },
+    "tight": {
+     "iavg": 0.02040767,
+     "imin": -0.06236525,
+     "ipk": 0.634156,
+     "ipk_late": 0.5344525,
+     "v12bw": 0.0109853,
+     "v12pp": 0.06981888
+    },
+    "tight gear": {
+     "iavg": 0.02040238,
+     "imin": -0.06287802,
+     "ipk": 0.6374462,
+     "ipk_late": 0.5357902,
+     "v12bw": 0.01096455,
+     "v12pp": 0.07003684
+    }
+   }
+  },
+  "fan_pwm_spike_pw0": {
+   "default": {
+    "ngspice default": {
+     "iavg": 0.0203855,
+     "imin": -0.0660184,
+     "ipk": 0.660311,
+     "ipk_late": 0.637559,
+     "v12bw": 0.014173,
+     "v12pp": 0.0823063
+    },
+    "dual-fan": {
+     "iavg": 0.0202845,
+     "imin": -0.0472152,
+     "ipk": 0.488455,
+     "ipk_late": 0.405592,
+     "v12bw": 0.0107556,
+     "v12pp": 0.0529767
+    },
+    "gear": {
+     "iavg": 0.0204204,
+     "imin": -0.0603066,
+     "ipk": 0.63342,
+     "ipk_late": 0.53593,
+     "v12bw": 0.0109121,
+     "v12pp": 0.0697525
+    },
+    "loose": {
+     "iavg": 0.0206362,
+     "imin": -0.0507766,
+     "ipk": 0.24699,
+     "ipk_late": 0.15793,
+     "v12bw": 0.0136786,
+     "v12pp": 0.0235314
+    },
+    "tight": {
+     "iavg": 0.0204157,
+     "imin": -0.0642109,
+     "ipk": 0.634667,
+     "ipk_late": 0.533719,
+     "v12bw": 0.0109802,
+     "v12pp": 0.06995
+    },
+    "tight gear": {
+     "iavg": 0.0204145,
+     "imin": -0.0628557,
+     "ipk": 0.637506,
+     "ipk_late": 0.536189,
+     "v12bw": 0.0109636,
+     "v12pp": 0.0700801
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "iavg": 0.02033573,
+     "imin": -0.1684205,
+     "ipk": 0.6553977,
+     "ipk_late": 0.2100885,
+     "v12bw": 0.01332287,
+     "v12pp": 0.04426998
+    },
+    "dual-fan": {
+     "iavg": 0.02048048,
+     "imin": -0.05309299,
+     "ipk": 0.2469898,
+     "ipk_late": 0.07980987,
+     "v12bw": 0.01047867,
+     "v12pp": 0.01642686
+    },
+    "gear": {
+     "iavg": 0.0204303,
+     "imin": -0.05907216,
+     "ipk": 0.6260156,
+     "ipk_late": 0.5367321,
+     "v12bw": 0.01095946,
+     "v12pp": 0.06970149
+    },
+    "loose": {
+     "iavg": 0.02036086,
+     "imin": -0.18321,
+     "ipk": 0.2469898,
+     "ipk_late": 0.21995,
+     "v12bw": 0.01326942,
+     "v12pp": 0.04715336
+    },
+    "tight": {
+     "iavg": 0.02040376,
+     "imin": -0.07683146,
+     "ipk": 0.5345006,
+     "ipk_late": 0.5345006,
+     "v12bw": 0.01099347,
+     "v12pp": 0.07151703
+    },
+    "tight gear": {
+     "iavg": 0.02040394,
+     "imin": -0.06291169,
+     "ipk": 0.6351886,
+     "ipk_late": 0.5364632,
+     "v12bw": 0.0109861,
+     "v12pp": 0.07011864
+    }
+   }
+  },
+  "buck12_pwm_load": {
+   "default": {
+    "ngspice default": {
+     "il_pp": 1.34724,
+     "v12_avg": 12.0628,
+     "v12_pp": 0.0550117,
+     "vcap_pp": 0.0550115
+    },
+    "dual-fan": {
+     "il_pp": 1.33031,
+     "v12_avg": 12.0627,
+     "v12_pp": 0.0539252,
+     "vcap_pp": 0.053925
+    },
+    "gear": {
+     "il_pp": 1.33501,
+     "v12_avg": 12.0629,
+     "v12_pp": 0.0552863,
+     "vcap_pp": 0.0552861
+    },
+    "loose": {
+     "il_pp": 1.35883,
+     "v12_avg": 12.063,
+     "v12_pp": 0.0552162,
+     "vcap_pp": 0.055216
+    },
+    "tight": {
+     "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
+    },
+    "tight gear": {
+     "il_pp": 1.35089,
+     "v12_avg": 12.0629,
+     "v12_pp": 0.0566957,
+     "vcap_pp": 0.0566955
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "il_pp": 1.332299,
+     "v12_avg": 12.0631,
+     "v12_pp": 0.05596143,
+     "vcap_pp": 0.05596123
+    },
+    "dual-fan": {
+     "il_pp": 1.32051,
+     "v12_avg": 12.06289,
+     "v12_pp": 0.0539169,
+     "vcap_pp": 0.0539167
+    },
+    "gear": {
+     "il_pp": 1.33435,
+     "v12_avg": 12.06266,
+     "v12_pp": 0.05529042,
+     "vcap_pp": 0.05529022
+    },
+    "loose": {
+     "il_pp": 1.337547,
+     "v12_avg": 12.06316,
+     "v12_pp": 0.05403109,
+     "vcap_pp": 0.05403089
+    },
+    "tight": {
+     "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
+    },
+    "tight gear": {
+     "il_pp": 1.35559,
+     "v12_avg": 12.06282,
+     "v12_pp": 0.05596139,
+     "vcap_pp": 0.05596119
+    }
+   }
+  },
+  "buck12_pwm_load_board": {
+   "default": {
+    "ngspice default": {
+     "il_pp": 1.42283,
+     "v12_avg": 12.0649,
+     "v12_pp": 0.0621884,
+     "vcap_pp": 0.0537895
+    },
+    "dual-fan": {
+     "il_pp": 1.35814,
+     "v12_avg": 12.0647,
+     "v12_pp": 0.0620159,
+     "vcap_pp": 0.053617
+    },
+    "gear": {
+     "il_pp": 1.35791,
+     "v12_avg": 12.0643,
+     "v12_pp": 0.061727,
+     "vcap_pp": 0.0533281
+    },
+    "loose": {
+     "il_pp": 1.41011,
+     "v12_avg": 12.0649,
+     "v12_pp": 0.0644881,
+     "vcap_pp": 0.0560892
+    },
+    "tight": {
+     "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
+    },
+    "tight gear": {
+     "il_pp": 1.42236,
+     "v12_avg": 12.0642,
+     "v12_pp": 0.0647839,
+     "vcap_pp": 0.056385
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "il_pp": 1.388988,
+     "v12_avg": 12.06487,
+     "v12_pp": 0.06629265,
+     "vcap_pp": 0.0578938
+    },
+    "dual-fan": {
+     "il_pp": 1.350523,
+     "v12_avg": 12.06478,
+     "v12_pp": 0.06105811,
+     "vcap_pp": 0.05265919
+    },
+    "gear": {
+     "il_pp": 1.357857,
+     "v12_avg": 12.0648,
+     "v12_pp": 0.06330293,
+     "vcap_pp": 0.05490404
+    },
+    "loose": {
+     "il_pp": 1.404755,
+     "v12_avg": 12.0648,
+     "v12_pp": 0.06654476,
+     "vcap_pp": 0.05814594
+    },
+    "tight": {
+     "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
+    },
+    "tight gear": {
+     "il_pp": 1.419618,
+     "v12_avg": 12.06443,
+     "v12_pp": 0.06642526,
+     "vcap_pp": 0.05802646
+    }
+   }
+  },
+  "pwm_rc_ripple": {
+   "default": {
+    "ngspice default": {
+     "ripple_pp": 0.0792254,
+     "vavg": 1.32005
+    },
+    "dual-fan": {
+     "ripple_pp": 0.0792245,
+     "vavg": 1.32005
+    },
+    "gear": {
+     "ripple_pp": 0.0792245,
+     "vavg": 1.32005
+    },
+    "loose": {
+     "ripple_pp": 0.0792254,
+     "vavg": 1.32005
+    },
+    "tight": {
+     "ripple_pp": 0.0792254,
+     "vavg": 1.32005
+    },
+    "tight gear": {
+     "ripple_pp": 0.0792245,
+     "vavg": 1.32005
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "ripple_pp": 0.07919539,
+     "vavg": 1.320059
+    },
+    "dual-fan": {
+     "ripple_pp": 0.07919497,
+     "vavg": 1.320058
+    },
+    "gear": {
+     "ripple_pp": 0.07919497,
+     "vavg": 1.320058
+    },
+    "loose": {
+     "ripple_pp": 0.07919539,
+     "vavg": 1.320059
+    },
+    "tight": {
+     "ripple_pp": 0.07919539,
+     "vavg": 1.320059
+    },
+    "tight gear": {
+     "ripple_pp": 0.07919497,
+     "vavg": 1.320058
+    }
+   }
+  },
+  "pulsed_load_bank": {
+   "default": {
+    "ngspice default": {
+     "ripple_pp": 0.0328052,
+     "vavg": 11.9961
+    },
+    "dual-fan": {
+     "ripple_pp": 0.0328054,
+     "vavg": 11.9961
+    },
+    "gear": {
+     "ripple_pp": 0.0328054,
+     "vavg": 11.9961
+    },
+    "loose": {
+     "ripple_pp": 0.0328052,
+     "vavg": 11.9961
+    },
+    "tight": {
+     "ripple_pp": 0.0328052,
+     "vavg": 11.9961
+    },
+    "tight gear": {
+     "ripple_pp": 0.0328054,
+     "vavg": 11.9961
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "ripple_pp": 0.03280521,
+     "vavg": 11.99613
+    },
+    "dual-fan": {
+     "ripple_pp": 0.03280544,
+     "vavg": 11.99613
+    },
+    "gear": {
+     "ripple_pp": 0.03280544,
+     "vavg": 11.99613
+    },
+    "loose": {
+     "ripple_pp": 0.03280521,
+     "vavg": 11.99613
+    },
+    "tight": {
+     "ripple_pp": 0.03280521,
+     "vavg": 11.99613
+    },
+    "tight gear": {
+     "ripple_pp": 0.03280544,
+     "vavg": 11.99613
+    }
+   }
+  },
+  "buck_esr_ripple": {
+   "default": {
+    "ngspice default": {
+     "il_pp": 0.663235,
+     "ripple_pp": 0.0329176,
+     "vout": 4.99892
+    },
+    "dual-fan": {
+     "il_pp": 0.663217,
+     "ripple_pp": 0.0329157,
+     "vout": 4.99892
+    },
+    "gear": {
+     "il_pp": 0.663217,
+     "ripple_pp": 0.0329157,
+     "vout": 4.99892
+    },
+    "loose": {
+     "il_pp": 0.663235,
+     "ripple_pp": 0.0329176,
+     "vout": 4.99892
+    },
+    "tight": {
+     "il_pp": 0.663235,
+     "ripple_pp": 0.0329176,
+     "vout": 4.99892
+    },
+    "tight gear": {
+     "il_pp": 0.663217,
+     "ripple_pp": 0.0329157,
+     "vout": 4.99892
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "il_pp": 0.6632354,
+     "ripple_pp": 0.03291757,
+     "vout": 4.99892
+    },
+    "dual-fan": {
+     "il_pp": 0.6632174,
+     "ripple_pp": 0.0329157,
+     "vout": 4.99892
+    },
+    "gear": {
+     "il_pp": 0.6632174,
+     "ripple_pp": 0.0329157,
+     "vout": 4.99892
+    },
+    "loose": {
+     "il_pp": 0.6632354,
+     "ripple_pp": 0.03291757,
+     "vout": 4.99892
+    },
+    "tight": {
+     "il_pp": 0.6632354,
+     "ripple_pp": 0.03291757,
+     "vout": 4.99892
+    },
+    "tight gear": {
+     "il_pp": 0.6632174,
+     "ripple_pp": 0.0329157,
+     "vout": 4.99892
+    }
+   }
+  },
+  "boost_openloop": {
+   "default": {
+    "ngspice default": {
+     "il_pp": 0.125043,
+     "ripple_pp": 0.0569772,
+     "vout": 9.99738
+    },
+    "dual-fan": {
+     "il_pp": 0.12504,
+     "ripple_pp": 0.0569761,
+     "vout": 9.99738
+    },
+    "gear": {
+     "il_pp": 0.12504,
+     "ripple_pp": 0.0569761,
+     "vout": 9.99738
+    },
+    "loose": {
+     "il_pp": 0.125043,
+     "ripple_pp": 0.0569772,
+     "vout": 9.99738
+    },
+    "tight": {
+     "il_pp": 0.125043,
+     "ripple_pp": 0.0569772,
+     "vout": 9.99738
+    },
+    "tight gear": {
+     "il_pp": 0.12504,
+     "ripple_pp": 0.0569761,
+     "vout": 9.99738
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "il_pp": 0.125043,
+     "ripple_pp": 0.05697718,
+     "vout": 9.99738
+    },
+    "dual-fan": {
+     "il_pp": 0.1250405,
+     "ripple_pp": 0.05697612,
+     "vout": 9.99738
+    },
+    "gear": {
+     "il_pp": 0.1250405,
+     "ripple_pp": 0.05697612,
+     "vout": 9.99738
+    },
+    "loose": {
+     "il_pp": 0.125043,
+     "ripple_pp": 0.05697718,
+     "vout": 9.99738
+    },
+    "tight": {
+     "il_pp": 0.125043,
+     "ripple_pp": 0.05697718,
+     "vout": 9.99738
+    },
+    "tight gear": {
+     "il_pp": 0.1250405,
+     "ripple_pp": 0.05697612,
+     "vout": 9.99738
+    }
+   }
+  },
+  "schmitt_trigger": {
+   "default": {
+    "ngspice default": {
+     "hyst": 0.453367,
+     "vth_hi": 2.72656,
+     "vth_lo": 2.27319
+    },
+    "dual-fan": {
+     "hyst": 0.453174,
+     "vth_hi": 2.72651,
+     "vth_lo": 2.27334
+    },
+    "gear": {
+     "hyst": 0.453327,
+     "vth_hi": 2.7265,
+     "vth_lo": 2.27317
+    },
+    "loose": {
+     "hyst": 0.453323,
+     "vth_hi": 2.72657,
+     "vth_lo": 2.27325
+    },
+    "tight": {
+     "hyst": 0.453476,
+     "vth_hi": 2.72657,
+     "vth_lo": 2.27309
+    },
+    "tight gear": {
+     "hyst": 0.453468,
+     "vth_hi": 2.72657,
+     "vth_lo": 2.2731
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "hyst": 0.453379,
+     "vth_hi": 2.726575,
+     "vth_lo": 2.273197
+    },
+    "dual-fan": {
+     "hyst": 0.453193,
+     "vth_hi": 2.726504,
+     "vth_lo": 2.27331
+    },
+    "gear": {
+     "hyst": 0.453302,
+     "vth_hi": 2.726502,
+     "vth_lo": 2.2732
+    },
+    "loose": {
+     "hyst": 0.453407,
+     "vth_hi": 2.726584,
+     "vth_lo": 2.273177
+    },
+    "tight": {
+     "hyst": 0.453478,
+     "vth_hi": 2.726572,
+     "vth_lo": 2.273094
+    },
+    "tight gear": {
+     "hyst": 0.453462,
+     "vth_hi": 2.726562,
+     "vth_lo": 2.2731
+    }
+   }
+  },
+  "opamp_slew": {
+   "default": {
+    "ngspice default": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.51352e-08,
+     "t_slew": 2.4144e-07
+    },
+    "dual-fan": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.50992e-08,
+     "t_slew": 2.4144e-07
+    },
+    "gear": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.50992e-08,
+     "t_slew": 2.4144e-07
+    },
+    "loose": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.51352e-08,
+     "t_slew": 2.4144e-07
+    },
+    "tight": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.51352e-08,
+     "t_slew": 2.4144e-07
+    },
+    "tight gear": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.50992e-08,
+     "t_slew": 2.4144e-07
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.513554e-08,
+     "t_slew": 2.4144e-07
+    },
+    "dual-fan": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.509879e-08,
+     "t_slew": 2.4144e-07
+    },
+    "gear": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.509879e-08,
+     "t_slew": 2.4144e-07
+    },
+    "loose": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.513554e-08,
+     "t_slew": 2.4144e-07
+    },
+    "tight": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.513554e-08,
+     "t_slew": 2.4144e-07
+    },
+    "tight gear": {
+     "slew_v_per_us": 9.94036,
+     "t_rise": 3.509993e-08,
+     "t_slew": 2.4144e-07
+    }
+   }
+  },
+  "ne555_astable": {
+   "default": {
+    "ngspice default": {
+     "duty": 0.51834,
+     "freq": 6795.8,
+     "period": 0.0014715,
+     "thigh": 7.62735e-05
+    },
+    "dual-fan": {
+     "duty": 0.518218,
+     "freq": 6802.2,
+     "period": 0.00147011,
+     "thigh": 7.61839e-05
+    },
+    "gear": {
+     "duty": 0.518136,
+     "freq": 6800.92,
+     "period": 0.00147039,
+     "thigh": 7.61862e-05
+    },
+    "loose": {
+     "duty": 0.517881,
+     "freq": 6795.79,
+     "period": 0.0014715,
+     "thigh": 7.62063e-05
+    },
+    "tight": {
+     "duty": 0.518161,
+     "freq": 6803.31,
+     "period": 0.00146987,
+     "thigh": 7.6163e-05
+    },
+    "tight gear": {
+     "duty": 0.517992,
+     "freq": 6799.54,
+     "period": 0.00147069,
+     "thigh": 7.61804e-05
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "duty": 0.51834,
+     "freq": 6795.8,
+     "period": 0.001471497,
+     "thigh": 7.627354e-05
+    },
+    "dual-fan": {
+     "duty": 0.518218,
+     "freq": 6802.2,
+     "period": 0.001470114,
+     "thigh": 7.618392e-05
+    },
+    "gear": {
+     "duty": 0.518136,
+     "freq": 6800.92,
+     "period": 0.00147039,
+     "thigh": 7.618621e-05
+    },
+    "loose": {
+     "duty": 0.517881,
+     "freq": 6795.79,
+     "period": 0.0014715,
+     "thigh": 7.620625e-05
+    },
+    "tight": {
+     "duty": 0.518161,
+     "freq": 6803.31,
+     "period": 0.001469872,
+     "thigh": 7.616304e-05
+    },
+    "tight gear": {
+     "duty": 0.517992,
+     "freq": 6799.54,
+     "period": 0.001470687,
+     "thigh": 7.618036e-05
+    }
+   }
+  },
+  "diode_clipper": {
+   "default": {
+    "ngspice default": {
+     "vmax": 0.653228,
+     "vmin": -0.653228
+    },
+    "dual-fan": {
+     "vmax": 0.653228,
+     "vmin": -0.653228
+    },
+    "gear": {
+     "vmax": 0.653228,
+     "vmin": -0.653228
+    },
+    "loose": {
+     "vmax": 0.653228,
+     "vmin": -0.653228
+    },
+    "tight": {
+     "vmax": 0.653228,
+     "vmin": -0.653228
+    },
+    "tight gear": {
+     "vmax": 0.653228,
+     "vmin": -0.653228
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "vmax": 0.6532282,
+     "vmin": -0.6532282
+    },
+    "dual-fan": {
+     "vmax": 0.6532282,
+     "vmin": -0.6532282
+    },
+    "gear": {
+     "vmax": 0.6532282,
+     "vmin": -0.6532282
+    },
+    "loose": {
+     "vmax": 0.6532282,
+     "vmin": -0.6532282
+    },
+    "tight": {
+     "vmax": 0.6532282,
+     "vmin": -0.6532282
+    },
+    "tight gear": {
+     "vmax": 0.6532282,
+     "vmin": -0.6532282
+    }
+   }
+  },
+  "bjt_ce_bias": {
+   "default": {
+    "ngspice default": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.002,
+     "out_pp": 0.0660264,
+     "vc": 3.93671,
+     "ve": 0.487197
+    },
+    "dual-fan": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.002,
+     "out_pp": 0.0660264,
+     "vc": 3.93671,
+     "ve": 0.487197
+    },
+    "gear": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.002,
+     "out_pp": 0.0660264,
+     "vc": 3.93671,
+     "ve": 0.487197
+    },
+    "loose": {
+     "gain": -33.0311,
+     "ic": 0.000483311,
+     "in_pp": 0.002,
+     "out_pp": 0.0660621,
+     "vc": 3.93672,
+     "ve": 0.487163
+    },
+    "tight": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.002,
+     "out_pp": 0.0660266,
+     "vc": 3.93671,
+     "ve": 0.487197
+    },
+    "tight gear": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.002,
+     "out_pp": 0.0660266,
+     "vc": 3.93671,
+     "ve": 0.487197
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.001999997,
+     "out_pp": 0.06602643,
+     "vc": 3.936707,
+     "ve": 0.4871968
+    },
+    "dual-fan": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.001999997,
+     "out_pp": 0.06602643,
+     "vc": 3.936707,
+     "ve": 0.4871968
+    },
+    "gear": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.001999997,
+     "out_pp": 0.06602643,
+     "vc": 3.936707,
+     "ve": 0.4871968
+    },
+    "loose": {
+     "gain": -33.0311,
+     "ic": 0.000483311,
+     "in_pp": 0.001999997,
+     "out_pp": 0.06606215,
+     "vc": 3.936715,
+     "ve": 0.4871632
+    },
+    "tight": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.001999997,
+     "out_pp": 0.06602659,
+     "vc": 3.936707,
+     "ve": 0.487197
+    },
+    "tight gear": {
+     "gain": -33.0133,
+     "ic": 0.000483315,
+     "in_pp": 0.001999997,
+     "out_pp": 0.06602659,
+     "vc": 3.936707,
+     "ve": 0.487197
+    }
+   }
+  },
+  "buck_openloop": {
+   "default": {
+    "ngspice default": {
+     "il_pp": 0.663224,
+     "ripple_pp": 0.00884609,
+     "vout": 4.99893
+    },
+    "dual-fan": {
+     "il_pp": 0.663212,
+     "ripple_pp": 0.00884976,
+     "vout": 4.99893
+    },
+    "gear": {
+     "il_pp": 0.663212,
+     "ripple_pp": 0.00884976,
+     "vout": 4.99893
+    },
+    "loose": {
+     "il_pp": 0.663224,
+     "ripple_pp": 0.00884609,
+     "vout": 4.99893
+    },
+    "tight": {
+     "il_pp": 0.663224,
+     "ripple_pp": 0.00884609,
+     "vout": 4.99893
+    },
+    "tight gear": {
+     "il_pp": 0.663212,
+     "ripple_pp": 0.00884976,
+     "vout": 4.99893
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "il_pp": 0.6632235,
+     "ripple_pp": 0.008846088,
+     "vout": 4.99893
+    },
+    "dual-fan": {
+     "il_pp": 0.6632061,
+     "ripple_pp": 0.008846415,
+     "vout": 4.99893
+    },
+    "gear": {
+     "il_pp": 0.6632061,
+     "ripple_pp": 0.008846415,
+     "vout": 4.99893
+    },
+    "loose": {
+     "il_pp": 0.6632235,
+     "ripple_pp": 0.008846088,
+     "vout": 4.99893
+    },
+    "tight": {
+     "il_pp": 0.6632235,
+     "ripple_pp": 0.008846088,
+     "vout": 4.99893
+    },
+    "tight gear": {
+     "il_pp": 0.6632061,
+     "ripple_pp": 0.008846415,
+     "vout": 4.99893
+    }
+   }
+  },
+  "buck_ripple": {
+   "default": {
+    "ngspice default": {
+     "il_pp": 1.84264,
+     "ripple_pp": 0.156293,
+     "vout": 4.90817
+    },
+    "dual-fan": {
+     "il_pp": 1.89246,
+     "ripple_pp": 0.145524,
+     "vout": 4.92696
+    },
+    "gear": {
+     "il_pp": 1.87355,
+     "ripple_pp": 0.157973,
+     "vout": 4.90671
+    },
+    "loose": {
+     "il_pp": 1.84064,
+     "ripple_pp": 0.155898,
+     "vout": 4.9083
+    },
+    "tight": {
+     "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
+    },
+    "tight gear": {
+     "il_pp": 1.89253,
+     "ripple_pp": 0.14996,
+     "vout": 4.91752
+    }
+   },
+   "alt": {
+    "ngspice default": {
+     "il_pp": 1.830039,
+     "ripple_pp": 0.1799949,
+     "vout": 4.907229
+    },
+    "dual-fan": {
+     "il_pp": 1.892335,
+     "ripple_pp": 0.1464406,
+     "vout": 4.923206
+    },
+    "gear": {
+     "il_pp": 1.851882,
+     "ripple_pp": 0.1524787,
+     "vout": 4.907581
+    },
+    "loose": {
+     "il_pp": 1.919127,
+     "ripple_pp": 0.1403697,
+     "vout": 4.931561
+    },
+    "tight": {
+     "error": "DeckRunError: ngspice stopped: the run timed out after 90 s (limit TESSERA_SPICE_TIMEOUT_S)."
+    },
+    "tight gear": {
+     "il_pp": 1.897222,
+     "ripple_pp": 0.153207,
+     "vout": 4.917458
+    }
+   }
+  }
+ },
+ "versions": {
+  "rc_lowpass": {
+   "default": {
+    "gain": 0.707106,
+    "in_pp": 2.0,
+    "out_pp": 1.41421,
+    "phase_deg": -45.0,
+    "tdelay": 0.000125
+   },
+   "alt": {
+    "gain": 0.707106,
+    "in_pp": 2.0,
+    "out_pp": 1.414212,
+    "phase_deg": -45.0,
+    "tdelay": 0.0001250001
+   }
+  },
+  "rc_lowpass_10k": {
+   "default": {
+    "gain": 0.707106,
+    "in_pp": 2.0,
+    "out_pp": 1.41421,
+    "phase_deg": -45.0,
+    "tdelay": 0.000125
+   },
+   "alt": {
+    "gain": 0.707106,
+    "in_pp": 1.999999,
+    "out_pp": 1.414212,
+    "phase_deg": -45.0,
+    "tdelay": 0.0001250001
+   }
+  },
+  "rc_highpass": {
+   "default": {
+    "gain": 0.707107,
+    "in_pp": 2.0,
+    "out_pp": 1.41421,
+    "phase_deg": 45.0,
+    "tlead": 0.000125
+   },
+   "alt": {
+    "gain": 0.707107,
+    "in_pp": 2.0,
+    "out_pp": 1.414214,
+    "phase_deg": 45.0,
+    "tlead": 0.0001249999
+   }
+  },
+  "rlc_series": {
+   "default": {
+    "gain_r": 0.999996,
+    "i_pp": 0.00632508,
+    "in_pp": 0.2,
+    "q": 10.0008,
+    "vc_pp": 2.00016
+   },
+   "alt": {
+    "gain_r": 0.999996,
+    "i_pp": 0.006325085,
+    "in_pp": 0.2,
+    "q": 10.0008,
+    "vc_pp": 2.00016
+   }
+  },
+  "divider_loaded": {
+   "default": {
+    "iload": -0.000333333,
+    "vout": 1.66667
+   },
+   "alt": {
+    "iload": -0.0003333333,
+    "vout": 1.666667
+   }
+  },
+  "opamp_inverting": {
+   "default": {
+    "gain": -9.99988,
+    "gain_at_bw": 0.702609,
+    "hf_in_pp": 0.0199911,
+    "hf_out_pp": 0.140459,
+    "in_pp": 0.2,
+    "out_pp": 1.99998
+   },
+   "alt": {
+    "gain": -9.99988,
+    "gain_at_bw": 0.702609,
+    "hf_in_pp": 0.01999112,
+    "hf_out_pp": 0.1404595,
+    "in_pp": 0.2,
+    "out_pp": 1.999976
+   }
+  },
+  "opamp_noninverting": {
+   "default": {
+    "gain": 10.9999,
+    "gain_at_bw": 0.702603,
+    "hf_in_pp": 0.0199911,
+    "hf_out_pp": 0.154504,
+    "in_pp": 0.2,
+    "out_pp": 2.19997
+   },
+   "alt": {
+    "gain": 10.9999,
+    "gain_at_bw": 0.702603,
+    "hf_in_pp": 0.01999112,
+    "hf_out_pp": 0.154504,
+    "in_pp": 0.2,
+    "out_pp": 2.199974
+   }
+  },
+  "sallen_key_lp": {
+   "default": {
+    "gain": 0.707102,
+    "in_pp": 2.0,
+    "out_pp": 1.4142,
+    "phase_deg": -90.013,
+    "tdelay": 0.000222175
+   },
+   "alt": {
+    "gain": 0.707102,
+    "in_pp": 2.0,
+    "out_pp": 1.414203,
+    "phase_deg": -90.013,
+    "tdelay": 0.0002221753
+   }
+  },
+  "filter_chain": {
+   "default": {
+    "gain_f0": 1.41431,
+    "in_pp": 0.999998,
+    "out_avg": -0.200019,
+    "out_pp": 1.41431,
+    "s2_pp": 0.707157
+   },
+   "alt": {
+    "gain_f0": 1.41431,
+    "in_pp": 0.9999985,
+    "out_avg": -0.2000188,
+    "out_pp": 1.41431,
+    "s2_pp": 0.7071574
+   }
+  },
+  "ina_3opamp": {
+   "default": {
+    "cm_in_pp": 2.0,
+    "cm_out_pp": 0.000999507,
+    "cmrr_db": 86.1055,
+    "dout_pp": 0.201866,
+    "dp_pp": 0.00999999,
+    "gain": 10.0933
+   },
+   "alt": {
+    "cm_in_pp": 1.999998,
+    "cm_out_pp": 0.0009995073,
+    "cmrr_db": 86.1055,
+    "dout_pp": 0.201866,
+    "dp_pp": 0.00999999,
+    "gain": 10.0933
+   }
+  },
+  "diode_clipper": {
+   "default": {
+    "vmax": 0.653228,
+    "vmin": -0.653228
+   },
+   "alt": {
+    "vmax": 0.6532282,
+    "vmin": -0.6532282
+   }
+  },
+  "bjt_ce_bias": {
+   "default": {
+    "gain": -33.0133,
+    "ic": 0.000483315,
+    "in_pp": 0.002,
+    "out_pp": 0.0660264,
+    "vc": 3.93671,
+    "ve": 0.487197
+   },
+   "alt": {
+    "gain": -33.0133,
+    "ic": 0.000483315,
+    "in_pp": 0.001999997,
+    "out_pp": 0.06602643,
+    "vc": 3.936707,
+    "ve": 0.4871968
+   }
+  },
+  "ne555_astable": {
+   "default": {
+    "duty": 0.51834,
+    "freq": 6795.8,
+    "period": 0.0014715,
+    "thigh": 7.62735e-05
+   },
+   "alt": {
+    "duty": 0.51834,
+    "freq": 6795.8,
+    "period": 0.001471497,
+    "thigh": 7.627354e-05
+   }
+  },
+  "counter4": {
+   "default": {
+    "f0": 500000.0,
+    "f3": 62500.0,
+    "p0": 2e-05,
+    "p3": 0.000128
+   },
+   "alt": {
+    "f0": 500000.0,
+    "f3": 62500.0,
+    "p0": 2e-05,
+    "p3": 0.000128
+   }
+  },
+  "buck_openloop": {
+   "default": {
+    "il_pp": 0.663224,
+    "ripple_pp": 0.00884609,
+    "vout": 4.99893
+   },
+   "alt": {
+    "il_pp": 0.6632235,
+    "ripple_pp": 0.008846088,
+    "vout": 4.99893
+   }
+  },
+  "buck_ripple": {
+   "default": {
+    "il_pp": 1.84264,
+    "ripple_pp": 0.156293,
+    "vout": 4.90817
+   },
+   "alt": {
+    "il_pp": 1.830039,
+    "ripple_pp": 0.1799949,
+    "vout": 4.907229
+   }
+  },
+  "pwm_rc_ripple": {
+   "default": {
+    "ripple_pp": 0.0792254,
+    "vavg": 1.32005
+   },
+   "alt": {
+    "ripple_pp": 0.07919539,
+    "vavg": 1.320059
+   }
+  },
+  "pwm_rc_ripple_1k": {
+   "default": {
+    "ripple_pp": 0.0792254,
+    "vavg": 1.32005
+   },
+   "alt": {
+    "ripple_pp": 0.07919539,
+    "vavg": 1.320059
+   }
+  },
+  "pulsed_load_bank": {
+   "default": {
+    "ripple_pp": 0.0328052,
+    "vavg": 11.9961
+   },
+   "alt": {
+    "ripple_pp": 0.03280521,
+    "vavg": 11.99613
+   }
+  },
+  "buck_esr_ripple": {
+   "default": {
+    "il_pp": 0.663235,
+    "ripple_pp": 0.0329176,
+    "vout": 4.99892
+   },
+   "alt": {
+    "il_pp": 0.6632354,
+    "ripple_pp": 0.03291757,
+    "vout": 4.99892
+   }
+  },
+  "boost_openloop": {
+   "default": {
+    "il_pp": 0.125043,
+    "ripple_pp": 0.0569772,
+    "vout": 9.99738
+   },
+   "alt": {
+    "il_pp": 0.125043,
+    "ripple_pp": 0.05697718,
+    "vout": 9.99738
+   }
+  },
+  "opamp_slew": {
+   "default": {
+    "slew_v_per_us": 9.94036,
+    "t_rise": 3.51352e-08,
+    "t_slew": 2.4144e-07
+   },
+   "alt": {
+    "slew_v_per_us": 9.94036,
+    "t_rise": 3.513554e-08,
+    "t_slew": 2.4144e-07
+   }
+  },
+  "schmitt_trigger": {
+   "default": {
+    "hyst": 0.453367,
+    "vth_hi": 2.72656,
+    "vth_lo": 2.27319
+   },
+   "alt": {
+    "hyst": 0.453379,
+    "vth_hi": 2.726575,
+    "vth_lo": 2.273197
+   }
+  },
+  "fan_pwm_spike": {
+   "default": {
+    "iavg": 0.0204714,
+    "imin": -0.053079,
+    "ipk": 0.600759,
+    "ipk_late": 0.54652,
+    "v12bw": 0.0109095,
+    "v12pp": 0.0701482
+   },
+   "alt": {
+    "iavg": 0.0203415,
+    "imin": -0.05420593,
+    "ipk": 0.6276299,
+    "ipk_late": 0.5363049,
+    "v12bw": 0.01078384,
+    "v12pp": 0.06908443
+   }
+  },
+  "fan_pwm_spike_pw0": {
+   "default": {
+    "iavg": 0.0202845,
+    "imin": -0.0472152,
+    "ipk": 0.488455,
+    "ipk_late": 0.405592,
+    "v12bw": 0.0107556,
+    "v12pp": 0.0529767
+   },
+   "alt": {
+    "iavg": 0.02048048,
+    "imin": -0.05309299,
+    "ipk": 0.2469898,
+    "ipk_late": 0.07980987,
+    "v12bw": 0.01047867,
+    "v12pp": 0.01642686
+   }
+  },
+  "buck12_pwm_load": {
+   "default": {
+    "il_pp": 1.33031,
+    "v12_avg": 12.0627,
+    "v12_pp": 0.0539252,
+    "vcap_pp": 0.053925
+   },
+   "alt": {
+    "il_pp": 1.32051,
+    "v12_avg": 12.06289,
+    "v12_pp": 0.0539169,
+    "vcap_pp": 0.0539167
+   }
+  },
+  "buck12_pwm_load_board": {
+   "default": {
+    "il_pp": 1.35814,
+    "v12_avg": 12.0647,
+    "v12_pp": 0.0620159,
+    "vcap_pp": 0.053617
+   },
+   "alt": {
+    "il_pp": 1.350523,
+    "v12_avg": 12.06478,
+    "v12_pp": 0.06105811,
+    "vcap_pp": 0.05265919
+   }
+  }
+ },
+ "edge": {
+  "empty": {
+   "what": "empty file",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.02,
+   "run": "DeckRejected: The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.",
+   "run_s": 0.0,
+   "import_expected_to_flag": false
+  },
+  "only_comment": {
+   "what": "title line only",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRejected: The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.",
+   "run_s": 0.0,
+   "import_expected_to_flag": false
+  },
+  "no_end": {
+   "what": "no .end line",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "crlf": {
+   "what": "Windows line endings",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "bom": {
+   "what": "UTF-8 byte-order mark",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "tabs": {
+   "what": "tabs instead of spaces",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "semicolon_comment": {
+   "what": "inline ; comment",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "long_line": {
+   "what": "1.5 MB on one line",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.16,
+   "import_expected_to_flag": false
+  },
+  "many_continuations": {
+   "what": "20 000 continuation lines",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.01,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.19,
+   "import_expected_to_flag": false
+  },
+  "unicode_ref": {
+   "what": "non-ASCII reference",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "title_is_element": {
+   "what": "no title line: SPICE swallows the first element (V1) as the title",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.0",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "duplicate_ref": {
+   "what": "two parts named R1",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.1,
+   "import_expected_to_flag": true
+  },
+  "negative_r": {
+   "what": "negative resistance",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = -1000000000.0",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "huge_value": {
+   "what": "value overflows a double",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.0",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "nan_value": {
+   "what": "value is not a number",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.11,
+   "import_expected_to_flag": true
+  },
+  "no_value": {
+   "what": "resistor without a value",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.0",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "one_node": {
+   "what": "resistor with one node",
+   "import": "error: r1: needs 2 nodes, found 1; not imported.",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.0",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "m_is_milli": {
+   "what": "1M means 1 milliohm in SPICE",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.999999",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "no_ground": {
+   "what": "no node 0 anywhere",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = -0.24975",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "voltage_source_loop": {
+   "what": "two sources fight over one node",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: The circuit did not converge in ngspice (operating point or timestep failure). Check for voltage-source loops, floating nodes or missing gro",
+   "run_s": 0.1,
+   "import_expected_to_flag": false
+  },
+  "param_cycle": {
+   "what": ".param defined in a circle",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.11,
+   "import_expected_to_flag": true
+  },
+  "param_undefined": {
+   "what": "undefined parameter",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.1,
+   "import_expected_to_flag": true
+  },
+  "deep_parens": {
+   "what": "3000 nested parentheses",
+   "import": "TRACEBACK RecursionError: maximum recursion depth exceeded",
+   "import_flags_it": false,
+   "import_s": 0.01,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.11,
+   "import_expected_to_flag": false
+  },
+  "self_subckt": {
+   "what": "subcircuit that instantiates itself",
+   "import": "warning: x0 (loop): no catalog tile (x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: nested too deeply). queued for ",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice could not find a subcircuit definition: x0.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1 a b loop. Upload the ve",
+   "run_s": 0.11,
+   "import_expected_to_flag": true
+  },
+  "mutual_subckt": {
+   "what": "two subcircuits that instantiate each other",
+   "import": "warning: x0 (aa): no catalog tile (x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: x1: nested too deeply). queued for a ",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice could not find a subcircuit definition: x0.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1.x1 a b aa. Upload the vend",
+   "run_s": 0.11,
+   "import_expected_to_flag": true
+  },
+  "unterminated_subckt": {
+   "what": ".subckt without .ends",
+   "import": "warning: '.tran' inside subcircuit 'foo' kept in the subcircuit.; warning: '.meas' inside subcircuit 'foo' kept in the subcircuit.",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRejected: The deck has no analysis line (.op, .dc, .ac or .tran), so there is nothing to run.",
+   "run_s": 0.0,
+   "import_expected_to_flag": true
+  },
+  "include_cycle": {
+   "what": "include files that include each other",
+   "import": "error: includes nested too deeply at 'b.inc'.",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice crashed (signal 11). Large decks can also hit the memory limit (2048 MB, TESSERA_SPICE_MAX_MEMORY_MB).",
+   "run_s": 0.11,
+   "import_expected_to_flag": true
+  },
+  "include_self": {
+   "what": "deck includes itself",
+   "import": "error: includes nested too deeply at 'm.cir'.",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.1,
+   "import_expected_to_flag": true
+  },
+  "include_traversal": {
+   "what": "include outside the upload",
+   "import": "error: '../../etc/passwd' was not uploaded with the deck; its definitions are missing.; error: unknown element letter '*' in '* missing include: .include ../../etc/pa'; it was not imported.",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRejected: m.cir line 3: '../../etc/passwd' points outside the uploaded files.",
+   "run_s": 0.0,
+   "import_expected_to_flag": true
+  },
+  "long_node_name": {
+   "what": "20 000-character node name",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.02,
+   "run": "DeckRunError: ngspice crashed (signal 6). Large decks can also hit the memory limit (2048 MB, TESSERA_SPICE_MAX_MEMORY_MB).",
+   "run_s": 0.11,
+   "import_expected_to_flag": false
+  },
+  "tran_zero_step": {
+   "what": ".tran with a zero step",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.11,
+   "import_expected_to_flag": false
+  },
+  "tran_negative": {
+   "what": ".tran with a negative stop time",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.11,
+   "import_expected_to_flag": false
+  },
+  "tran_garbage": {
+   "what": ".tran with words for numbers",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: ngspice produced no results (exit code 1). Last log lines:",
+   "run_s": 0.11,
+   "import_expected_to_flag": false
+  },
+  "meas_missing_node": {
+   "what": ".meas on a node that does not exist",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRunError: A .meas or .save line names a vector the circuit does not have: as.",
+   "run_s": 0.11,
+   "import_expected_to_flag": false
+  },
+  "meas_duplicate_name": {
+   "what": "two .meas with the same name",
+   "import": "ok",
+   "import_flags_it": false,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": true
+  },
+  "null_byte": {
+   "what": "NUL byte in the text",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "DeckRejected: 'm.cir' is not a text file.",
+   "run_s": 0.0,
+   "import_expected_to_flag": false
+  },
+  "bsource_div0": {
+   "what": "B-source dividing by zero",
+   "import": "ok",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 1e+35",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  },
+  "coupled_inductors": {
+   "what": "K coupling",
+   "import": "warning: l1 (1m): inductor value has no tile (10 uh only). queued for a blank tile (power).; warning: l2 (1m): inductor value has no tile (10 uh only). queued for a blank tile (power).",
+   "import_flags_it": true,
+   "import_s": 0.0,
+   "run": "ran: vb = 0.5",
+   "run_s": 0.13,
+   "import_expected_to_flag": false
+  }
+ },
+ "scale": {
+  "divider_bank(10) on rev1": {
+   "parts": 21,
+   "subccts": 5,
+   "feasible": true,
+   "parse_s": 0.0,
+   "map_s": 0.0,
+   "partition_s": 0.02,
+   "issue": ""
+  },
+  "divider_bank(10) on tessera-24-modular": {
+   "parts": 21,
+   "subccts": 2,
+   "feasible": false,
+   "parse_s": 0.0,
+   "map_s": 0.0,
+   "partition_s": 0.06,
+   "issue": "S1: ERC fails (CROSSPOINT_OVERCURRENT)"
+  },
+  "divider_bank(25) on rev1": {
+   "parts": 51,
+   "subccts": 12,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.09,
+   "issue": ""
+  },
+  "divider_bank(25) on tessera-24-modular": {
+   "parts": 51,
+   "subccts": 3,
+   "feasible": false,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.12,
+   "issue": "S1: ERC fails (CROSSPOINT_OVERCURRENT)"
+  },
+  "divider_bank(50) on rev1": {
+   "parts": 101,
+   "subccts": 25,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.45,
+   "issue": ""
+  },
+  "divider_bank(50) on tessera-24-modular": {
+   "parts": 101,
+   "subccts": 7,
+   "feasible": false,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.38,
+   "issue": "S1: ERC fails (CROSSPOINT_OVERCURRENT)"
+  },
+  "divider_bank(100) on rev1": {
+   "parts": 201,
+   "subccts": 50,
+   "feasible": true,
+   "parse_s": 0.002,
+   "map_s": 0.002,
+   "partition_s": 3.6,
+   "issue": ""
+  },
+  "divider_bank(100) on tessera-24-modular": {
+   "parts": 201,
+   "subccts": 13,
+   "feasible": false,
+   "parse_s": 0.002,
+   "map_s": 0.002,
+   "partition_s": 1.6,
+   "issue": "S1: ERC fails (CROSSPOINT_OVERCURRENT)"
+  },
+  "divider_bank(200) on rev1": {
+   "parts": 401,
+   "subccts": 100,
+   "feasible": true,
+   "parse_s": 0.004,
+   "map_s": 0.004,
+   "partition_s": 37.65,
+   "issue": ""
+  },
+  "divider_bank(200) on tessera-24-modular": {
+   "parts": 401,
+   "subccts": 25,
+   "feasible": false,
+   "parse_s": 0.004,
+   "map_s": 0.004,
+   "partition_s": 10.42,
+   "issue": "S1: ERC fails (CROSSPOINT_OVERCURRENT)"
+  },
+  "follower_chain(4) on rev1": {
+   "parts": 8,
+   "subccts": 2,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.01,
+   "issue": ""
+  },
+  "follower_chain(4) on tessera-24-modular": {
+   "parts": 8,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.0,
+   "partition_s": 0.03,
+   "issue": ""
+  },
+  "follower_chain(8) on rev1": {
+   "parts": 12,
+   "subccts": 4,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.02,
+   "issue": ""
+  },
+  "follower_chain(8) on tessera-24-modular": {
+   "parts": 12,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.04,
+   "issue": ""
+  },
+  "follower_chain(16) on rev1": {
+   "parts": 20,
+   "subccts": 8,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.05,
+   "issue": ""
+  },
+  "follower_chain(16) on tessera-24-modular": {
+   "parts": 20,
+   "subccts": 2,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.08,
+   "issue": ""
+  },
+  "follower_chain(32) on rev1": {
+   "parts": 36,
+   "subccts": 16,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.002,
+   "partition_s": 0.19,
+   "issue": ""
+  },
+  "follower_chain(32) on tessera-24-modular": {
+   "parts": 36,
+   "subccts": 4,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.002,
+   "partition_s": 0.22,
+   "issue": ""
+  },
+  "gain_chain(4) on rev1": {
+   "parts": 23,
+   "subccts": 3,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.02,
+   "issue": ""
+  },
+  "gain_chain(4) on tessera-24-modular": {
+   "parts": 23,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.04,
+   "issue": ""
+  },
+  "gain_chain(8) on rev1": {
+   "parts": 43,
+   "subccts": 7,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.06,
+   "issue": ""
+  },
+  "gain_chain(8) on tessera-24-modular": {
+   "parts": 43,
+   "subccts": 2,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.09,
+   "issue": ""
+  },
+  "gain_chain(16) on rev1": {
+   "parts": 83,
+   "subccts": 15,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.002,
+   "partition_s": 0.24,
+   "issue": ""
+  },
+  "gain_chain(16) on tessera-24-modular": {
+   "parts": 83,
+   "subccts": 4,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.002,
+   "partition_s": 0.3,
+   "issue": ""
+  },
+  "inverter_chain(2) on rev1": {
+   "parts": 10,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.0,
+   "partition_s": 0.0,
+   "issue": ""
+  },
+  "inverter_chain(2) on tessera-24-modular": {
+   "parts": 10,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.0,
+   "partition_s": 0.03,
+   "issue": ""
+  },
+  "inverter_chain(4) on rev1": {
+   "parts": 16,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.0,
+   "partition_s": 0.0,
+   "issue": ""
+  },
+  "inverter_chain(4) on tessera-24-modular": {
+   "parts": 16,
+   "subccts": 1,
+   "feasible": true,
+   "parse_s": 0.001,
+   "map_s": 0.0,
+   "partition_s": 0.03,
+   "issue": ""
+  },
+  "inverter_chain(8) on rev1": {
+   "parts": 28,
+   "subccts": 2,
+   "feasible": false,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.0,
+   "issue": "Feedback loop XU1, RI1, RF1, XU2, RI2, RF2, XU3, RI3 does not fit one rev1 board on its own: XU4: no free analog bay for OPA172_OPAMP; XU5: "
+  },
+  "inverter_chain(8) on tessera-24-modular": {
+   "parts": 28,
+   "subccts": 2,
+   "feasible": false,
+   "parse_s": 0.001,
+   "map_s": 0.001,
+   "partition_s": 0.03,
+   "issue": "Feedback loop XU1, RI1, RF1, XU2, RI2, RF2, XU3, RI3 does not fit one tessera-24-modular board on its own: RF2: no free analog bay for a pas"
+  }
+ },
+ "chain": {
+  "gain_chain(4) on rev1": {
+   "subccts": 3,
+   "evaluate_s": 1.1,
+   "worst_subcct_delta_pct": 1.530222953344304,
+   "eval_verdict": "FAIL",
+   "fail_rows": [
+    "gain"
+   ],
+   "recombined_gain": 0.961667,
+   "recombine_verdict": "WARN"
+  },
+  "gain_chain(8) on rev1": {
+   "subccts": 7,
+   "evaluate_s": 2.3,
+   "worst_subcct_delta_pct": 1.5316245059920954,
+   "eval_verdict": "FAIL",
+   "fail_rows": [
+    "gain"
+   ],
+   "recombined_gain": 0.912727,
+   "recombine_verdict": "WARN"
+  },
+  "gain_chain(16) on rev1": {
+   "subccts": 15,
+   "evaluate_s": 4.8,
+   "worst_subcct_delta_pct": 1.5345537093798225,
+   "eval_verdict": "FAIL",
+   "fail_rows": [
+    "gain"
+   ],
+   "recombined_gain": 0.822206,
+   "recombine_verdict": "FAIL"
+  }
+ },
+ "note": "Edge, scale and chain sections and the unchanged golden decks: main before PR 120. The fan-spike, buck12 and buck_ripple rows were re-measured after PR 120 (explicit PULSE widths) merged."
+}
