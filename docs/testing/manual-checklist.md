@@ -120,7 +120,7 @@ Get `tessera-studio-windows` from the latest green **Studio desktop app** run on
 - [ ] 3.11 Shift+Esc in the app (the "App" column of section 1).
 - [ ] 3.12 Optional: Settings → Apps → uninstall Tessera Studio. Expected: removed cleanly.
 
-**Result 2026-12-13 (Roshan, uwu-lap):** part 3 all passed, no issues.
+**Result 2026-12-13 (Roshan):** part 3 all passed, no issues, including on his main PC, which has no ngspice, Python or Node installed: the standalone app works on a clean machine with its bundled ngspice.
 
 ## 4. Smoke tests for the audit-fix PRs
 
