@@ -34,5 +34,7 @@ updates every package; CI fails if they disagree. Tags and releases are cut by t
 
 ## Reporting problems
 
-Use the issue forms on GitHub. For anything that could let Studio drive hardware unsafely (an
-interlock, ERC or E-STOP bypass), say so in the title so it is triaged first.
+Use the issue forms on GitHub for normal bugs and feature requests. For security vulnerabilities or
+anything that could let Studio drive hardware unsafely (an interlock, ERC, sandbox, or E-STOP
+bypass), **do not open a public issue** — follow [`SECURITY.md`](SECURITY.md) to report it
+privately.
