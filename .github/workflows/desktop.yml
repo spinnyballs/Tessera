@@ -4,32 +4,36 @@ name: Studio desktop app
 # daemon frozen with PyInstaller, with ngspice bundled on Windows. Each build is smoke-tested
 # end to end (dual-fan preset, ngspice scope lab, import, split, evaluate) before and after
 # installing, on a runner with no ngspice of its own on Windows.
+#
+# When it runs (policy: docs/testing/ci.md): on non-draft PRs that touch the desktop build
+# itself, by hand (Actions > Studio desktop app > Run workflow), and as part of Full CI
+# (ci.yml: weekly, v* tags, PRs labelled "full-ci"), which calls it through workflow_call.
 
 on:
-  push:
-    branches: [main]
   pull_request:
     branches: [main]
+    types: [opened, synchronize, reopened, ready_for_review]
     paths:
-      - "studio/**"
+      - "studio/desktop/**"
       - "requirements/build.*"
-      - "virtual-bench/virtual_bench/**"
-      - "virtual-bench/rtl/*.v"
-      - "docs/designs/dual-fan-demo/**"
       - ".github/workflows/desktop.yml"
+  workflow_call:
   workflow_dispatch:
 
 permissions:
   contents: read
 
 concurrency:
-  group: desktop-${{ github.ref }}
-  # Cancel superseded PR builds only: every main commit keeps its installers.
+  # github.workflow is the caller's name under workflow_call, so a Full CI call and a
+  # path-triggered PR build of the same branch don't cancel each other.
+  group: desktop-${{ github.workflow }}-${{ github.ref }}
+  # Cancel superseded PR builds only: tag, weekly and manual builds keep their installers.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
   package:
     name: package (${{ matrix.name }})
+    if: ${{ !github.event.pull_request.draft }}
     strategy:
       fail-fast: false
       matrix:
@@ -45,7 +49,7 @@ jobs:
             backend: studio/desktop/build/backend/tessera-backend/tessera-backend
             smoke_flags: ""
     runs-on: ${{ matrix.os }}
-    timeout-minutes: 60
+    timeout-minutes: 30
 
     steps:
       - name: Checkout repository

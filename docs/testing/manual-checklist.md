@@ -102,8 +102,9 @@ If all pass, #67 can be closed.
 
 ## 3. Windows desktop installer (PR 78)
 
-Get `tessera-studio-windows` from the latest green **Studio desktop app** run on `main` in GitHub Actions
-(artifacts expire after 90 days), unzip it.
+Get `tessera-studio-windows` from the latest green **Full CI** run, or start **Studio desktop app** by hand
+on `main` (Actions > Studio desktop app > Run workflow) and take it from that run (artifacts expire after
+90 days), unzip it.
 
 - [ ] 3.1 Run `Tessera Studio_<version>_x64-setup.exe`. Expected: SmartScreen "Windows protected your PC"
       (unsigned) → More info → Run anyway; installs without admin; Start menu entry appears.
