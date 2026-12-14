@@ -264,7 +264,8 @@ lines when the 32 run out.
 about `180 × 400 mm` in all), so a module's left and right edges face its neighbours. One long edge
 takes the backplane connector; the other is free. Putting the backplane on the **power-zone edge**
 (the 5 A relay buses and 24 V come from the backplane) leaves the **digital-zone edge free for the
-slot**, next to the FPGA. This needs confirming when #13 fixes the module outline.
+slot**, next to the FPGA. **Decided (Roshan, 2026-12-14): backplane on the power-zone edge, MCU slot
+on the digital-zone edge.** #13 checks it against the real module outline.
 
 **One slot per module (settled by side placement).** Every module is the same design built three
 times, and each FPGA only sees its own module's ports. There are no digital global lanes on the
@@ -272,7 +273,7 @@ backplane (only 2 open-drain lanes), so a single slot on the backplane could not
 modules' bays at speed. So each module carries its own slot connector; the backplane connector
 (about 92 pins) doesn't change.
 
-**Connector (recommendation).** About 62 contacts: 32 digital, 8 analog, 6 programming
+**Connector (decided, Roshan, 2026-12-14: 2 × 32 right-angle 0.1" box header).** About 62 contacts: 32 digital, 8 analog, 6 programming
 (SWDIO, SWCLK, RESET, BOOT, UART TX/RX), 4 power (2 × 3.3 V, 2 × 5 V), 1 ID and ~11 grounds
 interleaved with the fast lines. A **2 × 32 right-angle shrouded 2.54 mm box header** (keyed, 81 mm
 long) fits along a 120 mm module edge and:
@@ -389,9 +390,12 @@ slot, to test the tile itself.
 5. **Schema:** fold the card and tile fields into the PR 130 proposal (`form`, `core_chip`,
    `module_pin`, `core_pin`, `absorbed`, alternate functions, the stored pin map).
 
-Still open for Roshan: confirm the backplane goes on the power-zone edge so the slot gets the
-digital-zone edge, and the connector (2 × 32 right-angle box header recommended; card edge if the
-ribbon-cable option isn't wanted).
+**Decided (Roshan, 2026-12-14):** MCU slot is the primary path, as a side plug-in, one per module;
+the generic MCU tile is the fallback; 32 digital lines on an ECP5 `LFE5U-25F` in caBGA-256 (boards
+are PCBA-assembled, so hand-soldering is not a criterion); backplane on the power-zone edge and the
+slot on the digital-zone edge; slot connector is a 2 × 32 right-angle 0.1" keyed box header. Nothing
+is left open in this note; follow-ups go to #13 (module outline, slot header, 6-layer stack), #31
+(FPGA), #11 (qualify the header with the backplane connector) and #14 (supervisor as debug probe).
 
 ## Sources
 
