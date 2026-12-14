@@ -209,8 +209,8 @@ for KEY_N_DOCK's dock.
 
 ## 6. How Studio would know the pinout
 
-This builds on the part-identity proposal in PR 130 (`docs/research/part-identity-in-eda.md`, not
-merged yet):
+This builds on the part-identity proposal in PR 130
+([`part-identity-in-eda.md`](part-identity-in-eda.md); the note is merged, the schema is not built yet):
 
 - An MCU card is a `TileDef` with `form="socket"` (dev-board adapter) or `form="module"` (bare-chip
   card) and `core_chip` set, for example `RP2040`.
