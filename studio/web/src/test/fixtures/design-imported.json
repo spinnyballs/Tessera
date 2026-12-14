@@ -1640,6 +1640,7 @@
     "instrument": null,
     "kind": "B",
     "label": "V={VIN_NOM}*min(time/{T_RAMP}, 1)",
+    "match": null,
     "nodes": [
      "vt",
      "0"
@@ -1651,6 +1652,7 @@
     ],
     "reason": "behavioural or simulation-only element",
     "ref": "Bvt",
+    "substitute": null,
     "tile": null,
     "top_ref": "Bvt",
     "value": null,
@@ -1667,6 +1669,7 @@
     "instrument": null,
     "kind": "B",
     "label": "I=min(max((v(vt)-v(vin_src))/0.1, 0), {I",
+    "match": null,
     "nodes": [
      "0",
      "vin_b"
@@ -1678,6 +1681,7 @@
     ],
     "reason": "behavioural or simulation-only element",
     "ref": "Bsup",
+    "substitute": null,
     "tile": null,
     "top_ref": "Bsup",
     "value": null,
@@ -1694,6 +1698,7 @@
     "instrument": null,
     "kind": "V",
     "label": "DC 0",
+    "match": null,
     "nodes": [
      "vin_b",
      "vin_src"
@@ -1705,6 +1710,7 @@
     ],
     "reason": "0 V ammeter (current probe)",
     "ref": "VIIN",
+    "substitute": null,
     "tile": null,
     "top_ref": "VIIN",
     "value": null,
@@ -1721,6 +1727,7 @@
     "instrument": null,
     "kind": "C",
     "label": "1u",
+    "match": null,
     "nodes": [
      "vin_src",
      "0"
@@ -1732,6 +1739,7 @@
     ],
     "reason": "test fixture around 'vin_b' (driven only in simulation)",
     "ref": "Csup",
+    "substitute": null,
     "tile": null,
     "top_ref": "Csup",
     "value": 1e-06,
@@ -1748,6 +1756,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1Meg",
+    "match": null,
     "nodes": [
      "vin_src",
      "0"
@@ -1759,6 +1768,7 @@
     ],
     "reason": "test fixture around 'vin_b' (driven only in simulation)",
     "ref": "Rsup",
+    "substitute": null,
     "tile": null,
     "top_ref": "Rsup",
     "value": 1000000.0,
@@ -1775,6 +1785,7 @@
     "instrument": null,
     "kind": "R",
     "label": "50m",
+    "match": null,
     "nodes": [
      "vin_src",
      "vin24"
@@ -1786,6 +1797,7 @@
     ],
     "reason": "test fixture around 'vin_b' (driven only in simulation)",
     "ref": "RSRC",
+    "substitute": null,
     "tile": null,
     "top_ref": "RSRC",
     "value": 0.05,
@@ -1802,6 +1814,7 @@
     "instrument": null,
     "kind": "B",
     "label": "V=i(VIIN) > {0.99*ILIM} ? 1 : 0",
+    "match": null,
     "nodes": [
      "ccf",
      "0"
@@ -1813,6 +1826,7 @@
     ],
     "reason": "behavioural or simulation-only element",
     "ref": "Bccf",
+    "substitute": null,
     "tile": null,
     "top_ref": "Bccf",
     "value": null,
@@ -1829,6 +1843,7 @@
     "instrument": null,
     "kind": "V",
     "label": "PWL(0 25 8m 25 8.2m 45 24m 45 24.2m 65 3",
+    "match": null,
     "nodes": [
      "t_hot",
      "0"
@@ -1840,6 +1855,7 @@
     ],
     "reason": "stimulus for a simulation-only model",
     "ref": "VTH",
+    "substitute": null,
     "tile": null,
     "top_ref": "VTH",
     "value": null,
@@ -1856,6 +1872,7 @@
     "instrument": null,
     "kind": "V",
     "label": "DC {TCJ_C}",
+    "match": null,
     "nodes": [
      "t_amb",
      "0"
@@ -1867,6 +1884,7 @@
     ],
     "reason": "stimulus for a simulation-only model",
     "ref": "VTA",
+    "substitute": null,
     "tile": null,
     "top_ref": "VTA",
     "value": null,
@@ -1883,6 +1901,7 @@
     "instrument": null,
     "kind": "V",
     "label": "PWL(0 800 16m 800 16.2m 50 32m 50)",
+    "match": null,
     "nodes": [
      "lux",
      "0"
@@ -1894,6 +1913,7 @@
     ],
     "reason": "stimulus for a simulation-only model",
     "ref": "VLUX",
+    "substitute": null,
     "tile": null,
     "top_ref": "VLUX",
     "value": null,
@@ -1902,6 +1922,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "VIN",
       "PH",
@@ -1925,6 +1946,12 @@
     "instrument": null,
     "kind": "X",
     "label": "TPS5430",
+    "match": {
+     "evidence": "model TPS5430 = TPS5430",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "TPS5430_BUCK"
+    },
     "nodes": [
      "vin24",
      "xb12.ph",
@@ -1942,6 +1969,7 @@
     ],
     "reason": "",
     "ref": "XB12.XU",
+    "substitute": null,
     "tile": "TPS5430_BUCK",
     "top_ref": "XB12",
     "value": null,
@@ -1958,6 +1986,7 @@
     "instrument": null,
     "kind": "D",
     "label": "B340A",
+    "match": null,
     "nodes": [
      "0",
      "xb12.ph"
@@ -1969,6 +1998,7 @@
     ],
     "reason": "catch diode on the TPS5430 carrier",
     "ref": "XB12.D1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": null,
@@ -1977,6 +2007,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "L_IN",
       "L_OUT"
@@ -1994,6 +2025,7 @@
     "instrument": null,
     "kind": "L",
     "label": "10uH",
+    "match": null,
     "nodes": [
      "xb12.ph",
      "xb12.lx"
@@ -2005,6 +2037,7 @@
     ],
     "reason": "",
     "ref": "XB12.L1",
+    "substitute": null,
     "tile": "INDUCTOR_10UH",
     "top_ref": "XB12",
     "value": 9.999999999999999e-06,
@@ -2021,6 +2054,7 @@
     "instrument": null,
     "kind": "R",
     "label": "25m",
+    "match": null,
     "nodes": [
      "xb12.lx",
      "v12"
@@ -2032,6 +2066,7 @@
     ],
     "reason": "DCR of XB12.L1",
     "ref": "XB12.RL1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 0.025,
@@ -2048,6 +2083,7 @@
     "instrument": null,
     "kind": "C",
     "label": "50u",
+    "match": null,
     "nodes": [
      "vin24",
      "xb12.cbkx"
@@ -2059,6 +2095,7 @@
     ],
     "reason": "input capacitors on the TPS5430 carrier (60 uF)",
     "ref": "XB12.Cbk",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 4.9999999999999996e-05,
@@ -2075,6 +2112,7 @@
     "instrument": null,
     "kind": "R",
     "label": "30m",
+    "match": null,
     "nodes": [
      "xb12.cbkx",
      "0"
@@ -2086,6 +2124,7 @@
     ],
     "reason": "ESR of XB12.Cbk",
     "ref": "XB12.RCbk",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 0.03,
@@ -2102,6 +2141,7 @@
     "instrument": null,
     "kind": "C",
     "label": "10u",
+    "match": null,
     "nodes": [
      "vin24",
      "xb12.cinx"
@@ -2113,6 +2153,7 @@
     ],
     "reason": "input capacitors on the TPS5430 carrier (60 uF)",
     "ref": "XB12.Cin",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 9.999999999999999e-06,
@@ -2129,6 +2170,7 @@
     "instrument": null,
     "kind": "R",
     "label": "5m",
+    "match": null,
     "nodes": [
      "xb12.cinx",
      "0"
@@ -2140,6 +2182,7 @@
     ],
     "reason": "ESR of XB12.Cin",
     "ref": "XB12.RCin",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 0.005,
@@ -2156,6 +2199,7 @@
     "instrument": null,
     "kind": "C",
     "label": "47u",
+    "match": null,
     "nodes": [
      "v12",
      "xb12.co1x"
@@ -2167,6 +2211,7 @@
     ],
     "reason": "output capacitors on the inductor carrier",
     "ref": "XB12.Co1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 4.7e-05,
@@ -2183,6 +2228,7 @@
     "instrument": null,
     "kind": "R",
     "label": "80m",
+    "match": null,
     "nodes": [
      "xb12.co1x",
      "0"
@@ -2194,6 +2240,7 @@
     ],
     "reason": "ESR of XB12.Co1",
     "ref": "XB12.RCo1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 0.08,
@@ -2210,6 +2257,7 @@
     "instrument": null,
     "kind": "C",
     "label": "10u",
+    "match": null,
     "nodes": [
      "v12",
      "xb12.co2x"
@@ -2221,6 +2269,7 @@
     ],
     "reason": "output capacitors on the inductor carrier",
     "ref": "XB12.Co2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 9.999999999999999e-06,
@@ -2237,6 +2286,7 @@
     "instrument": null,
     "kind": "R",
     "label": "5m",
+    "match": null,
     "nodes": [
      "xb12.co2x",
      "0"
@@ -2248,6 +2298,7 @@
     ],
     "reason": "ESR of XB12.Co2",
     "ref": "XB12.RCo2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 0.005,
@@ -2264,6 +2315,7 @@
     "instrument": null,
     "kind": "R",
     "label": "88700",
+    "match": null,
     "nodes": [
      "v12",
      "xb12.fb"
@@ -2275,6 +2327,7 @@
     ],
     "reason": "link:VSENSE:feedback divider (top) populated on the TPS5430 carrier",
     "ref": "XB12.Rtop",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 88700.0,
@@ -2291,6 +2344,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10000",
+    "match": null,
     "nodes": [
      "xb12.fb",
      "0"
@@ -2302,6 +2356,7 @@
     ],
     "reason": "feedback divider (bottom) populated on the TPS5430 carrier",
     "ref": "XB12.Rbot",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB12",
     "value": 10000.0,
@@ -2310,6 +2365,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "VIN",
       "PH",
@@ -2333,6 +2389,12 @@
     "instrument": null,
     "kind": "X",
     "label": "TPS5430",
+    "match": {
+     "evidence": "model TPS5430 = TPS5430",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "TPS5430_BUCK"
+    },
     "nodes": [
      "vin24",
      "xb5.ph",
@@ -2350,6 +2412,7 @@
     ],
     "reason": "",
     "ref": "XB5.XU",
+    "substitute": null,
     "tile": "TPS5430_BUCK",
     "top_ref": "XB5",
     "value": null,
@@ -2366,6 +2429,7 @@
     "instrument": null,
     "kind": "D",
     "label": "B340A",
+    "match": null,
     "nodes": [
      "0",
      "xb5.ph"
@@ -2377,6 +2441,7 @@
     ],
     "reason": "catch diode on the TPS5430 carrier",
     "ref": "XB5.D1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": null,
@@ -2385,6 +2450,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "L_IN",
       "L_OUT"
@@ -2402,6 +2468,7 @@
     "instrument": null,
     "kind": "L",
     "label": "10uH",
+    "match": null,
     "nodes": [
      "xb5.ph",
      "xb5.lx"
@@ -2413,6 +2480,7 @@
     ],
     "reason": "",
     "ref": "XB5.L1",
+    "substitute": null,
     "tile": "INDUCTOR_10UH",
     "top_ref": "XB5",
     "value": 9.999999999999999e-06,
@@ -2429,6 +2497,7 @@
     "instrument": null,
     "kind": "R",
     "label": "25m",
+    "match": null,
     "nodes": [
      "xb5.lx",
      "v5"
@@ -2440,6 +2509,7 @@
     ],
     "reason": "DCR of XB5.L1",
     "ref": "XB5.RL1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 0.025,
@@ -2456,6 +2526,7 @@
     "instrument": null,
     "kind": "C",
     "label": "50u",
+    "match": null,
     "nodes": [
      "vin24",
      "xb5.cbkx"
@@ -2467,6 +2538,7 @@
     ],
     "reason": "input capacitors on the TPS5430 carrier (60 uF)",
     "ref": "XB5.Cbk",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 4.9999999999999996e-05,
@@ -2483,6 +2555,7 @@
     "instrument": null,
     "kind": "R",
     "label": "30m",
+    "match": null,
     "nodes": [
      "xb5.cbkx",
      "0"
@@ -2494,6 +2567,7 @@
     ],
     "reason": "ESR of XB5.Cbk",
     "ref": "XB5.RCbk",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 0.03,
@@ -2510,6 +2584,7 @@
     "instrument": null,
     "kind": "C",
     "label": "10u",
+    "match": null,
     "nodes": [
      "vin24",
      "xb5.cinx"
@@ -2521,6 +2596,7 @@
     ],
     "reason": "input capacitors on the TPS5430 carrier (60 uF)",
     "ref": "XB5.Cin",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 9.999999999999999e-06,
@@ -2537,6 +2613,7 @@
     "instrument": null,
     "kind": "R",
     "label": "5m",
+    "match": null,
     "nodes": [
      "xb5.cinx",
      "0"
@@ -2548,6 +2625,7 @@
     ],
     "reason": "ESR of XB5.Cin",
     "ref": "XB5.RCin",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 0.005,
@@ -2564,6 +2642,7 @@
     "instrument": null,
     "kind": "C",
     "label": "47u",
+    "match": null,
     "nodes": [
      "v5",
      "xb5.co1x"
@@ -2575,6 +2654,7 @@
     ],
     "reason": "output capacitors on the inductor carrier",
     "ref": "XB5.Co1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 4.7e-05,
@@ -2591,6 +2671,7 @@
     "instrument": null,
     "kind": "R",
     "label": "80m",
+    "match": null,
     "nodes": [
      "xb5.co1x",
      "0"
@@ -2602,6 +2683,7 @@
     ],
     "reason": "ESR of XB5.Co1",
     "ref": "XB5.RCo1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 0.08,
@@ -2618,6 +2700,7 @@
     "instrument": null,
     "kind": "C",
     "label": "10u",
+    "match": null,
     "nodes": [
      "v5",
      "xb5.co2x"
@@ -2629,6 +2712,7 @@
     ],
     "reason": "output capacitors on the inductor carrier",
     "ref": "XB5.Co2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 9.999999999999999e-06,
@@ -2645,6 +2729,7 @@
     "instrument": null,
     "kind": "R",
     "label": "5m",
+    "match": null,
     "nodes": [
      "xb5.co2x",
      "0"
@@ -2656,6 +2741,7 @@
     ],
     "reason": "ESR of XB5.Co2",
     "ref": "XB5.RCo2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 0.005,
@@ -2672,6 +2758,7 @@
     "instrument": null,
     "kind": "R",
     "label": "30900",
+    "match": null,
     "nodes": [
      "v5",
      "xb5.fb"
@@ -2683,6 +2770,7 @@
     ],
     "reason": "link:VSENSE:feedback divider (top) populated on the TPS5430 carrier",
     "ref": "XB5.Rtop",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 30900.0,
@@ -2699,6 +2787,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10000",
+    "match": null,
     "nodes": [
      "xb5.fb",
      "0"
@@ -2710,6 +2799,7 @@
     ],
     "reason": "feedback divider (bottom) populated on the TPS5430 carrier",
     "ref": "XB5.Rbot",
+    "substitute": null,
     "tile": null,
     "top_ref": "XB5",
     "value": 10000.0,
@@ -2726,6 +2816,7 @@
     "instrument": "ELOAD",
     "kind": "R",
     "label": "2.4k",
+    "match": null,
     "nodes": [
      "v12",
      "0"
@@ -2737,6 +2828,7 @@
     ],
     "reason": "load resistor on a power net; the E-load stands in",
     "ref": "RPL12",
+    "substitute": null,
     "tile": null,
     "top_ref": "RPL12",
     "value": 2400.0,
@@ -2754,6 +2846,7 @@
     "instrument": null,
     "kind": "X",
     "label": "TLV755",
+    "match": null,
     "nodes": [
      "v5",
      "v3v3",
@@ -2767,6 +2860,7 @@
     ],
     "reason": "no catalog tile (Bset is a behavioural or simulation-only element)",
     "ref": "XLDO3",
+    "substitute": null,
     "tile": null,
     "top_ref": "XLDO3",
     "value": null,
@@ -2784,6 +2878,7 @@
     "instrument": null,
     "kind": "X",
     "label": "TLV755",
+    "match": null,
     "nodes": [
      "v3v3",
      "v1v8",
@@ -2797,6 +2892,7 @@
     ],
     "reason": "no catalog tile (Bset is a behavioural or simulation-only element)",
     "ref": "XLDO1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XLDO1",
     "value": null,
@@ -2813,6 +2909,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10",
+    "match": null,
     "nodes": [
      "v5",
      "avdd"
@@ -2824,6 +2921,7 @@
     ],
     "reason": "conditions the 'avdd' supply; the bay rails provide it on the bench",
     "ref": "RAF",
+    "substitute": null,
     "tile": null,
     "top_ref": "RAF",
     "value": 10.0,
@@ -2840,6 +2938,7 @@
     "instrument": null,
     "kind": "C",
     "label": "47u",
+    "match": null,
     "nodes": [
      "avdd",
      "cafx"
@@ -2851,6 +2950,7 @@
     ],
     "reason": "conditions the 'avdd' supply; the bay rails provide it on the bench",
     "ref": "CAF",
+    "substitute": null,
     "tile": null,
     "top_ref": "CAF",
     "value": 4.7e-05,
@@ -2867,6 +2967,7 @@
     "instrument": null,
     "kind": "R",
     "label": "0.2",
+    "match": null,
     "nodes": [
      "cafx",
      "0"
@@ -2878,6 +2979,7 @@
     ],
     "reason": "ESR of CAF",
     "ref": "RCAF",
+    "substitute": null,
     "tile": null,
     "top_ref": "RCAF",
     "value": 0.2,
@@ -2896,6 +2998,7 @@
     "instrument": "AWG",
     "kind": "X",
     "label": "TC_TYPE_K",
+    "match": null,
     "nodes": [
      "tc_p",
      "vcm",
@@ -2911,6 +3014,7 @@
     ],
     "reason": "sensor or load model; an instrument stands in on the bench",
     "ref": "XTC",
+    "substitute": null,
     "tile": null,
     "top_ref": "XTC",
     "value": null,
@@ -2927,6 +3031,7 @@
     "instrument": null,
     "kind": "C",
     "label": "{C_PWM_TC}",
+    "match": null,
     "nodes": [
      "fan2_n",
      "tc_p"
@@ -2938,6 +3043,7 @@
     ],
     "reason": "stray coupling capacitance",
     "ref": "CPAR",
+    "substitute": null,
     "tile": null,
     "top_ref": "CPAR",
     "value": 5e-13,
@@ -2954,6 +3060,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1k",
+    "match": null,
     "nodes": [
      "tc_p",
      "tcf_p"
@@ -2965,6 +3072,7 @@
     ],
     "reason": "",
     "ref": "RTF1",
+    "substitute": null,
     "tile": null,
     "top_ref": "RTF1",
     "value": 1000.0,
@@ -2981,6 +3089,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1k",
+    "match": null,
     "nodes": [
      "vcm",
      "tcf_n"
@@ -2992,6 +3101,7 @@
     ],
     "reason": "",
     "ref": "RTF2",
+    "substitute": null,
     "tile": null,
     "top_ref": "RTF2",
     "value": 1000.0,
@@ -3008,6 +3118,7 @@
     "instrument": null,
     "kind": "C",
     "label": "100n",
+    "match": null,
     "nodes": [
      "tcf_p",
      "tcf_n"
@@ -3019,6 +3130,7 @@
     ],
     "reason": "",
     "ref": "CTF",
+    "substitute": null,
     "tile": null,
     "top_ref": "CTF",
     "value": 1.0000000000000001e-07,
@@ -3035,6 +3147,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10k",
+    "match": null,
     "nodes": [
      "v3v3",
      "xref.vcmd"
@@ -3046,6 +3159,7 @@
     ],
     "reason": "",
     "ref": "XREF.R1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XREF",
     "value": 10000.0,
@@ -3062,6 +3176,7 @@
     "instrument": null,
     "kind": "R",
     "label": "31.6k",
+    "match": null,
     "nodes": [
      "xref.vcmd",
      "0"
@@ -3073,6 +3188,7 @@
     ],
     "reason": "",
     "ref": "XREF.R2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XREF",
     "value": 31600.0,
@@ -3089,6 +3205,7 @@
     "instrument": null,
     "kind": "C",
     "label": "1u",
+    "match": null,
     "nodes": [
      "xref.vcmd",
      "0"
@@ -3100,6 +3217,7 @@
     ],
     "reason": "",
     "ref": "XREF.C1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XREF",
     "value": 1e-06,
@@ -3108,6 +3226,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3131,6 +3250,12 @@
     "instrument": null,
     "kind": "X",
     "label": "LM358",
+    "match": {
+     "evidence": "model LM358 = LM358",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "LM358_DUAL_OPAMP"
+    },
     "nodes": [
      "xref.vcmd",
      "vcm",
@@ -3148,6 +3273,7 @@
     ],
     "reason": "",
     "ref": "XREF.XU5A",
+    "substitute": null,
     "tile": "LM358_DUAL_OPAMP",
     "top_ref": "XREF",
     "value": null,
@@ -3164,6 +3290,7 @@
     "instrument": null,
     "kind": "R",
     "label": "12.1k",
+    "match": null,
     "nodes": [
      "v3v3",
      "xref.vrefd"
@@ -3175,6 +3302,7 @@
     ],
     "reason": "",
     "ref": "XREF.R3",
+    "substitute": null,
     "tile": null,
     "top_ref": "XREF",
     "value": 12100.0,
@@ -3191,6 +3319,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1k",
+    "match": null,
     "nodes": [
      "xref.vrefd",
      "0"
@@ -3202,6 +3331,7 @@
     ],
     "reason": "",
     "ref": "XREF.R4",
+    "substitute": null,
     "tile": null,
     "top_ref": "XREF",
     "value": 1000.0,
@@ -3218,6 +3348,7 @@
     "instrument": null,
     "kind": "C",
     "label": "1u",
+    "match": null,
     "nodes": [
      "xref.vrefd",
      "0"
@@ -3229,6 +3360,7 @@
     ],
     "reason": "",
     "ref": "XREF.C2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XREF",
     "value": 1e-06,
@@ -3237,6 +3369,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3260,6 +3393,12 @@
     "instrument": null,
     "kind": "X",
     "label": "LM358",
+    "match": {
+     "evidence": "model LM358 = LM358",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "LM358_DUAL_OPAMP"
+    },
     "nodes": [
      "xref.vrefd",
      "vref_ina",
@@ -3277,6 +3416,7 @@
     ],
     "reason": "",
     "ref": "XREF.XU5B",
+    "substitute": null,
     "tile": "LM358_DUAL_OPAMP",
     "top_ref": "XREF",
     "value": null,
@@ -3285,6 +3425,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3308,6 +3449,12 @@
     "instrument": null,
     "kind": "X",
     "label": "OPA172",
+    "match": {
+     "evidence": "model OPA172 = OPA172",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "OPA172_OPAMP"
+    },
     "nodes": [
      "tcf_p",
      "xina.n1m",
@@ -3325,6 +3472,7 @@
     ],
     "reason": "",
     "ref": "XINA.XU1",
+    "substitute": null,
     "tile": "OPA172_OPAMP",
     "top_ref": "XINA",
     "value": null,
@@ -3333,6 +3481,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3356,6 +3505,12 @@
     "instrument": null,
     "kind": "X",
     "label": "OPA172",
+    "match": {
+     "evidence": "model OPA172 = OPA172",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "OPA172_OPAMP"
+    },
     "nodes": [
      "tcf_n",
      "xina.n2m",
@@ -3373,6 +3528,7 @@
     ],
     "reason": "",
     "ref": "XINA.XU2",
+    "substitute": null,
     "tile": "OPA172_OPAMP",
     "top_ref": "XINA",
     "value": null,
@@ -3389,6 +3545,7 @@
     "instrument": null,
     "kind": "R",
     "label": "49900",
+    "match": null,
     "nodes": [
      "xina.s1p",
      "xina.n1m"
@@ -3400,6 +3557,7 @@
     ],
     "reason": "",
     "ref": "XINA.RF1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 49900.0,
@@ -3416,6 +3574,7 @@
     "instrument": null,
     "kind": "R",
     "label": "150",
+    "match": null,
     "nodes": [
      "xina.n1m",
      "xina.n2m"
@@ -3427,6 +3586,7 @@
     ],
     "reason": "",
     "ref": "XINA.RG",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 150.0,
@@ -3443,6 +3603,7 @@
     "instrument": null,
     "kind": "R",
     "label": "49900",
+    "match": null,
     "nodes": [
      "xina.s1n",
      "xina.n2m"
@@ -3454,6 +3615,7 @@
     ],
     "reason": "",
     "ref": "XINA.RF2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 49900.0,
@@ -3470,6 +3632,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10000",
+    "match": null,
     "nodes": [
      "xina.s1n",
      "xina.dm"
@@ -3481,6 +3644,7 @@
     ],
     "reason": "",
     "ref": "XINA.RD1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 10000.0,
@@ -3497,6 +3661,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10000",
+    "match": null,
     "nodes": [
      "xina.dm",
      "temp_amp"
@@ -3508,6 +3673,7 @@
     ],
     "reason": "",
     "ref": "XINA.RD2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 10000.0,
@@ -3524,6 +3690,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10000",
+    "match": null,
     "nodes": [
      "xina.s1p",
      "xina.dp"
@@ -3535,6 +3702,7 @@
     ],
     "reason": "",
     "ref": "XINA.RD3",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 10000.0,
@@ -3551,6 +3719,7 @@
     "instrument": null,
     "kind": "R",
     "label": "10000",
+    "match": null,
     "nodes": [
      "xina.dp",
      "vref_ina"
@@ -3562,6 +3731,7 @@
     ],
     "reason": "",
     "ref": "XINA.RD4",
+    "substitute": null,
     "tile": null,
     "top_ref": "XINA",
     "value": 10000.0,
@@ -3570,6 +3740,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3593,6 +3764,12 @@
     "instrument": null,
     "kind": "X",
     "label": "OPA172",
+    "match": {
+     "evidence": "model OPA172 = OPA172",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "OPA172_OPAMP"
+    },
     "nodes": [
      "xina.dp",
      "xina.dm",
@@ -3610,6 +3787,7 @@
     ],
     "reason": "",
     "ref": "XINA.XU3",
+    "substitute": null,
     "tile": "OPA172_OPAMP",
     "top_ref": "XINA",
     "value": null,
@@ -3626,6 +3804,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1k",
+    "match": null,
     "nodes": [
      "temp_amp",
      "temp_out"
@@ -3637,6 +3816,7 @@
     ],
     "reason": "",
     "ref": "RAA1",
+    "substitute": null,
     "tile": null,
     "top_ref": "RAA1",
     "value": 1000.0,
@@ -3653,6 +3833,7 @@
     "instrument": null,
     "kind": "C",
     "label": "100n",
+    "match": null,
     "nodes": [
      "temp_out",
      "0"
@@ -3664,6 +3845,7 @@
     ],
     "reason": "",
     "ref": "CAA1",
+    "substitute": null,
     "tile": null,
     "top_ref": "CAA1",
     "value": 1.0000000000000001e-07,
@@ -3681,6 +3863,7 @@
     "instrument": "DMM_SMU",
     "kind": "X",
     "label": "PHOTODIODE",
+    "match": null,
     "nodes": [
      "pd_k",
      "0",
@@ -3694,6 +3877,7 @@
     ],
     "reason": "sensor or load model; an instrument stands in on the bench",
     "ref": "XPD",
+    "substitute": null,
     "tile": null,
     "top_ref": "XPD",
     "value": null,
@@ -3702,6 +3886,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3725,6 +3910,12 @@
     "instrument": null,
     "kind": "X",
     "label": "OPA172",
+    "match": {
+     "evidence": "model OPA172 = OPA172",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "OPA172_OPAMP"
+    },
     "nodes": [
      "0",
      "pd_k",
@@ -3742,6 +3933,7 @@
     ],
     "reason": "",
     "ref": "XTIA.XU4",
+    "substitute": null,
     "tile": "OPA172_OPAMP",
     "top_ref": "XTIA",
     "value": null,
@@ -3758,6 +3950,7 @@
     "instrument": null,
     "kind": "R",
     "label": "47000",
+    "match": null,
     "nodes": [
      "light_tia",
      "pd_k"
@@ -3769,6 +3962,7 @@
     ],
     "reason": "",
     "ref": "XTIA.Rf",
+    "substitute": null,
     "tile": null,
     "top_ref": "XTIA",
     "value": 47000.0,
@@ -3785,6 +3979,7 @@
     "instrument": null,
     "kind": "C",
     "label": "1e-08",
+    "match": null,
     "nodes": [
      "light_tia",
      "pd_k"
@@ -3796,6 +3991,7 @@
     ],
     "reason": "",
     "ref": "XTIA.Cf",
+    "substitute": null,
     "tile": null,
     "top_ref": "XTIA",
     "value": 1e-08,
@@ -3812,6 +4008,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1k",
+    "match": null,
     "nodes": [
      "light_tia",
      "light_out"
@@ -3823,6 +4020,7 @@
     ],
     "reason": "",
     "ref": "RAA2",
+    "substitute": null,
     "tile": null,
     "top_ref": "RAA2",
     "value": 1000.0,
@@ -3839,6 +4037,7 @@
     "instrument": null,
     "kind": "C",
     "label": "100n",
+    "match": null,
     "nodes": [
      "light_out",
      "0"
@@ -3850,6 +4049,7 @@
     ],
     "reason": "",
     "ref": "CAA2",
+    "substitute": null,
     "tile": null,
     "top_ref": "CAA2",
     "value": 1.0000000000000001e-07,
@@ -3858,6 +4058,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "I_IN",
       "I_OUT"
@@ -3875,6 +4076,7 @@
     "instrument": null,
     "kind": "R",
     "label": "0.1",
+    "match": null,
     "nodes": [
      "v5",
      "fan1_s"
@@ -3886,6 +4088,7 @@
     ],
     "reason": "",
     "ref": "RSH1",
+    "substitute": null,
     "tile": "SHUNT_100MOHM",
     "top_ref": "RSH1",
     "value": 0.1,
@@ -3902,6 +4105,7 @@
     "instrument": null,
     "kind": "V",
     "label": "DC 0",
+    "match": null,
     "nodes": [
      "fan1_s",
      "fan1_p"
@@ -3913,6 +4117,7 @@
     ],
     "reason": "0 V ammeter (current probe)",
     "ref": "VIS1",
+    "substitute": null,
     "tile": null,
     "top_ref": "VIS1",
     "value": null,
@@ -3921,6 +4126,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "IN_POS",
       "IN_NEG",
@@ -3944,6 +4150,12 @@
     "instrument": null,
     "kind": "X",
     "label": "INA180A2",
+    "match": {
+     "evidence": "model INA180A2 = INA180",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "INA219_CSA"
+    },
     "nodes": [
      "v5",
      "fan1_s",
@@ -3961,6 +4173,7 @@
     ],
     "reason": "",
     "ref": "XINA180",
+    "substitute": null,
     "tile": "INA219_CSA",
     "top_ref": "XINA180",
     "value": null,
@@ -3977,6 +4190,7 @@
     "instrument": null,
     "kind": "R",
     "label": "1k",
+    "match": null,
     "nodes": [
      "imon_raw",
      "imon"
@@ -3988,6 +4202,7 @@
     ],
     "reason": "",
     "ref": "RAA3",
+    "substitute": null,
     "tile": null,
     "top_ref": "RAA3",
     "value": 1000.0,
@@ -4004,6 +4219,7 @@
     "instrument": null,
     "kind": "C",
     "label": "100n",
+    "match": null,
     "nodes": [
      "imon",
      "0"
@@ -4015,6 +4231,7 @@
     ],
     "reason": "",
     "ref": "CAA3",
+    "substitute": null,
     "tile": null,
     "top_ref": "CAA3",
     "value": 1.0000000000000001e-07,
@@ -4034,6 +4251,7 @@
     "instrument": null,
     "kind": "X",
     "label": "FAN_LS_DRIVER",
+    "match": null,
     "nodes": [
      "pwm1",
      "fan1_p",
@@ -4051,6 +4269,7 @@
     ],
     "reason": "no catalog tile (Bdrv is a behavioural or simulation-only element)",
     "ref": "XDRV1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XDRV1",
     "value": null,
@@ -4068,6 +4287,7 @@
     "instrument": "ELOAD",
     "kind": "X",
     "label": "FAN_BLDC",
+    "match": null,
     "nodes": [
      "fan1_p",
      "fan1_n",
@@ -4081,6 +4301,7 @@
     ],
     "reason": "sensor or load model; an instrument stands in on the bench",
     "ref": "XFAN1",
+    "substitute": null,
     "tile": null,
     "top_ref": "XFAN1",
     "value": null,
@@ -4097,6 +4318,7 @@
     "instrument": null,
     "kind": "C",
     "label": "100u",
+    "match": null,
     "nodes": [
      "v5",
      "cfb1x"
@@ -4108,6 +4330,7 @@
     ],
     "reason": "output capacitors on the inductor carrier",
     "ref": "CFB1",
+    "substitute": null,
     "tile": null,
     "top_ref": "CFB1",
     "value": 9.999999999999999e-05,
@@ -4124,6 +4347,7 @@
     "instrument": null,
     "kind": "R",
     "label": "0.15",
+    "match": null,
     "nodes": [
      "cfb1x",
      "0"
@@ -4135,6 +4359,7 @@
     ],
     "reason": "ESR of CFB1",
     "ref": "RCFB1",
+    "substitute": null,
     "tile": null,
     "top_ref": "RCFB1",
     "value": 0.15,
@@ -4151,6 +4376,7 @@
     "instrument": null,
     "kind": "C",
     "label": "220u",
+    "match": null,
     "nodes": [
      "v12",
      "cfb2x"
@@ -4162,6 +4388,7 @@
     ],
     "reason": "output capacitors on the inductor carrier",
     "ref": "CFB2",
+    "substitute": null,
     "tile": null,
     "top_ref": "CFB2",
     "value": 0.00021999999999999998,
@@ -4178,6 +4405,7 @@
     "instrument": null,
     "kind": "R",
     "label": "0.12",
+    "match": null,
     "nodes": [
      "cfb2x",
      "0"
@@ -4189,6 +4417,7 @@
     ],
     "reason": "ESR of CFB2",
     "ref": "RCFB2",
+    "substitute": null,
     "tile": null,
     "top_ref": "RCFB2",
     "value": 0.12,
@@ -4197,6 +4426,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "I_IN",
       "I_OUT"
@@ -4214,6 +4444,7 @@
     "instrument": null,
     "kind": "R",
     "label": "0.1",
+    "match": null,
     "nodes": [
      "v12",
      "fan2_s"
@@ -4225,6 +4456,7 @@
     ],
     "reason": "",
     "ref": "RSH2",
+    "substitute": null,
     "tile": "SHUNT_100MOHM",
     "top_ref": "RSH2",
     "value": 0.1,
@@ -4241,6 +4473,7 @@
     "instrument": null,
     "kind": "V",
     "label": "DC 0",
+    "match": null,
     "nodes": [
      "fan2_s",
      "fan2_p"
@@ -4252,6 +4485,7 @@
     ],
     "reason": "0 V ammeter (current probe)",
     "ref": "VIS2",
+    "substitute": null,
     "tile": null,
     "top_ref": "VIS2",
     "value": null,
@@ -4271,6 +4505,7 @@
     "instrument": null,
     "kind": "X",
     "label": "FAN_LS_DRIVER",
+    "match": null,
     "nodes": [
      "pwm2",
      "fan2_p",
@@ -4288,6 +4523,7 @@
     ],
     "reason": "no catalog tile (Bdrv is a behavioural or simulation-only element)",
     "ref": "XDRV2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XDRV2",
     "value": null,
@@ -4305,6 +4541,7 @@
     "instrument": "ELOAD",
     "kind": "X",
     "label": "FAN_BLDC",
+    "match": null,
     "nodes": [
      "fan2_p",
      "fan2_n",
@@ -4318,6 +4555,7 @@
     ],
     "reason": "sensor or load model; an instrument stands in on the bench",
     "ref": "XFAN2",
+    "substitute": null,
     "tile": null,
     "top_ref": "XFAN2",
     "value": null,
@@ -4326,6 +4564,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "AIN0",
       "AIN1",
@@ -4359,6 +4598,12 @@
     "instrument": null,
     "kind": "X",
     "label": "ADS1115",
+    "match": {
+     "evidence": "model ADS1115 = ADS1115",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "ADS1115_ADC"
+    },
     "nodes": [
      "temp_out",
      "light_out",
@@ -4382,6 +4627,7 @@
     ],
     "reason": "simulation-only pins: code0, code1, code2",
     "ref": "XADC",
+    "substitute": null,
     "tile": "ADS1115_ADC",
     "top_ref": "XADC",
     "value": null,
@@ -4390,6 +4636,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       null,
       null,
@@ -4434,6 +4681,12 @@
     "instrument": null,
     "kind": "X",
     "label": "RP2040",
+    "match": {
+     "evidence": "model RP2040 is the RP2040 on this Seeed XIAO RP2040 Carrier (behavioural model, form unknown)",
+     "level": "CORE",
+     "needs_confirm": false,
+     "part_id": "RP2040_XIAO"
+    },
     "nodes": [
      "code_t",
      "code_l",
@@ -4465,6 +4718,7 @@
     ],
     "reason": "simulation-only pins: code_t, code_l, code_i, tcj_c",
     "ref": "XMCU",
+    "substitute": null,
     "tile": "RP2040_XIAO",
     "top_ref": "XMCU",
     "value": null,
@@ -4486,6 +4740,7 @@
     "instrument": null,
     "kind": "X",
     "label": "I2C_LSHIFT",
+    "match": null,
     "nodes": [
      "sda_h",
      "scl_h",
@@ -4507,6 +4762,7 @@
     ],
     "reason": "no catalog tile (M1 (MOSFET) has no tile)",
     "ref": "XLS",
+    "substitute": null,
     "tile": null,
     "top_ref": "XLS",
     "value": null,
@@ -4515,6 +4771,7 @@
    {
     "absorbed_by": null,
     "assignment": {
+     "absorbed": [],
      "functions": [
       "SDA",
       "SCL",
@@ -4543,6 +4800,12 @@
     "instrument": null,
     "kind": "X",
     "label": "SHT40",
+    "match": {
+     "evidence": "model SHT40 = SHT40",
+     "level": "EQUIVALENT",
+     "needs_confirm": false,
+     "part_id": "SHT40_I2C"
+    },
     "nodes": [
      "sda_l",
      "scl_l",
@@ -4562,6 +4825,7 @@
     ],
     "reason": "simulation-only pins: t_amb, tcj_c",
     "ref": "XSHT",
+    "substitute": null,
     "tile": "SHT40_I2C",
     "top_ref": "XSHT",
     "value": null,

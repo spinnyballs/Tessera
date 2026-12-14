@@ -82,7 +82,7 @@
   "redo_count": 0,
   "undo": [
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:36+00:00",
     "domains": [
      "board"
     ],
@@ -90,7 +90,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:36+00:00",
     "domains": [
      "board"
     ],
@@ -98,7 +98,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:36+00:00",
     "domains": [
      "board"
     ],
@@ -106,7 +106,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:36+00:00",
     "domains": [
      "board"
     ],
@@ -114,7 +114,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:35+00:00",
     "domains": [
      "board"
     ],
@@ -122,7 +122,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:35+00:00",
     "domains": [
      "board"
     ],
@@ -168,7 +168,7 @@
    "message": "E-STOP latch cleared by operator (rails remain OFF until ENERGIZE).",
    "severity": "INFO",
    "source": "safety",
-   "timestamp": "2026-12-13T09:42:16.775+00:00"
+   "timestamp": "2026-12-14T00:01:36.009+00:00"
   },
   {
    "data": {},
@@ -176,7 +176,7 @@
    "message": "Board cleared to empty state (all tiles, rails, nets removed).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-13T09:42:16.795+00:00"
+   "timestamp": "2026-12-14T00:01:36.020+00:00"
   },
   {
    "data": {
@@ -195,7 +195,7 @@
    "message": "Placed PT_S4 into bay A1 (ANALOG zone).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-13T09:42:16.799+00:00"
+   "timestamp": "2026-12-14T00:01:36.025+00:00"
   },
   {
    "data": {
@@ -214,7 +214,7 @@
    "message": "Placed PT_S4 into bay A2 (ANALOG zone).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-13T09:42:16.815+00:00"
+   "timestamp": "2026-12-14T00:01:36.030+00:00"
   },
   {
    "data": {
@@ -238,7 +238,7 @@
    "message": "Connected net 'V3V3' (3 endpoints).",
    "severity": "INFO",
    "source": "router",
-   "timestamp": "2026-12-13T09:42:16.827+00:00"
+   "timestamp": "2026-12-14T00:01:36.036+00:00"
   }
  ],
  "routing": {
@@ -362,12 +362,16 @@
   "A1": {
    "amp_channels": 0,
    "apriltag_id": 208,
+   "category": "passive",
+   "core_chip": "",
    "description": "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered to its own pin, the bay GND pad or the bay VPOS/VNEG rail pad. Dividers with their filter caps, RC low-pass to ground, star networks: the common node stays on the tile and needs no route of its own unless something else uses it (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PT_S4",
    "part_name": "Passive tile PT-S4 Strap (4 positions around a common node M)",
    "pins": {
@@ -500,12 +504,16 @@
   "A2": {
    "amp_channels": 0,
    "apriltag_id": 208,
+   "category": "passive",
+   "core_chip": "",
    "description": "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered to its own pin, the bay GND pad or the bay VPOS/VNEG rail pad. Dividers with their filter caps, RC low-pass to ground, star networks: the common node stays on the tile and needs no route of its own unless something else uses it (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PT_S4",
    "part_name": "Passive tile PT-S4 Strap (4 positions around a common node M)",
    "pins": {

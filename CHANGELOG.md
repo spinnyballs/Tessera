@@ -18,6 +18,15 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Research note on giving a design's MCU all its IO: an MCU slot as a plug-in on the side of each
   module (dev-board adapter cards, per-pin labels, ECP5 FPGA), a generic 2U/3U MCU tile with a
   pin-assignment step as the fallback, and how the importer picks (`docs/research/mcu-sub-board.md`).
+- Research note `docs/research/part-identity-in-eda.md`: how KiCad, Altium, Eagle/Fusion, OrCAD CIS,
+  Horizon, Octopart/Nexar, SnapEDA/Ultra Librarian, LCSC/JLCPCB and InvenTree store part identity,
+  packages and pin maps, with a proposed `TileDef`/`TilePinMap` schema, tile matching order
+  and a staged import flow (read, confirm, make tiles, Studio-ise). Follow-up to the bare-RP2040
+  mismatch found in the KEY_N_DOCK trial.
+- Tiles carry their part identity: `form` (chip, module, discrete, socket, stage), `part`
+  (manufacturer, MPN, package, pin count, supplier SKUs), `core_chip` and `category`. The KiCad
+  importer keeps each symbol's description, library part, fields (MPN, Manufacturer, LCSC...) and
+  pin numbers and types. Imported parts show how they matched their tile (`match`: level and evidence).
 - Ripple reproducers, seven more golden circuits (PWM filter ripple, chopped load, ESR-dominated buck,
   boost, op-amp slew, Schmitt trigger) and a stress-test layer for the twin: solver-option and
   ngspice-version sweeps, generated large designs, chains of Sub-CCTs, 38 malformed decks, cancel and
@@ -82,6 +91,13 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- A bare chip is no longer put on a module tile that carries the same chip: the tile matcher used
+  a substring of the part's value, so KEY_N_DOCK's bare RP2040 landed on the XIAO RP2040 tile with
+  IOVDD (3.3 V) wired to SCK. Matching is now by supplier SKU, manufacturer + MPN and whole MPN
+  identifiers; a bare chip only gets a "module can stand in" note and stays a blank tile until you
+  set it to Tile. Pin assignment strips `NAME_<number>` pin-name suffixes, uses package pin tables,
+  and never gives a supply, ground or not-connected pin a GPIO. The XIAO RP2040 SDA/SCL aliases
+  pointed at GPIO4/GPIO5 (D4/D5 are GPIO6/GPIO7) and are fixed.
 - Simulate as-is no longer comes back empty on decks built from KiCad netlists: nets named
   `unconnected-(D2-Pad4)` are left out of the default plotted signals (ngspice could not parse them
   in the output block).

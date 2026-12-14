@@ -7,6 +7,8 @@ import math
 from dataclasses import asdict, dataclass, field, replace
 from typing import Dict, FrozenSet, List, Literal, Optional, Sequence, Tuple
 
+from .part_identity import PartRef
+
 
 ZoneType = Literal["DIGITAL", "ANALOG", "POWER"]
 PinRole = Literal[
@@ -366,6 +368,16 @@ class TileDef:
     positions: Tuple[Tuple[int, int], ...] = ()
     #: Project tiles (ADR-003 §4b): the registered record's ID; empty for catalog tiles.
     project_tile: str = ""
+    #: What the tile physically carries (part_identity.TILE_FORMS): ``chip`` (a bare IC on the
+    #: carrier), ``module`` (a vendor module with its own core chip, regulator, crystal...),
+    #: ``discrete``, ``socket`` (user-loaded positions) or ``stage`` (an IC plus its companions).
+    form: str = "chip"
+    #: The fitted orderable part (manufacturer, base MPN, package, pin count, supplier SKUs).
+    part: Optional[PartRef] = None
+    #: Base MPN of the main IC: "RP2040" on the XIAO RP2040 module tile; the part's own MPN on a chip tile.
+    core_chip: str = ""
+    #: Coarse category: mcu, opamp, adc, sensor, csa, buck, inductor, shunt, passive.
+    category: str = ""
 
     @property
     def required_rails(self) -> Tuple[str, ...]:
@@ -382,6 +394,7 @@ class TileDef:
         d["pins"] = {str(k): v.to_dict() for k, v in self.pins.items()}
         d["power_pads"] = list(self.power_pads)
         d["positions"] = [list(p) for p in self.positions]
+        d["part"] = self.part.to_dict() if self.part else None
         return d
 
     @classmethod
@@ -418,6 +431,10 @@ class TileDef:
             height_mm=float(data.get("height_mm", 0.0)),
             positions=tuple(tuple(int(x) for x in pos) for pos in data.get("positions", ())),  # type: ignore[misc]
             project_tile=str(data.get("project_tile", "")),
+            form=str(data.get("form", "chip")),
+            part=PartRef.from_dict(data.get("part")),
+            core_chip=str(data.get("core_chip", "")),
+            category=str(data.get("category", "")),
         )
 
 
@@ -839,7 +856,40 @@ def _make_tile_library() -> Dict[str, TileDef]:
     }
 
 
-TILE_LIBRARY: Dict[str, TileDef] = _make_tile_library()
+#: Part identity of each catalog tile (docs/research/part-identity-in-eda.md §5.1):
+#: part_id -> (form, fitted part, core chip, category). Package and pin count are filled in only
+#: where the carrier fixes them; 0 / "" means "not fixed yet".
+_TILE_IDENTITY: Dict[str, Tuple[str, Optional[PartRef], str, str]] = {
+    "RP2040_XIAO": ("module", PartRef("Seeed Studio", "102010428", "MODULE-14", 14), "RP2040", "mcu"),
+    "ESP32C3_MINI": ("module", PartRef("Espressif", "ESP32-C3-MINI-1", "MODULE"), "ESP32-C3", "mcu"),
+    "BME280_I2C": ("chip", PartRef("Bosch Sensortec", "BME280", "LGA-8", 8), "BME280", "sensor"),
+    "SHT40_I2C": ("chip", PartRef("Sensirion", "SHT40", "DFN-4", 4), "SHT40", "sensor"),
+    "MCP3202_SPI_ADC": ("chip", PartRef("Microchip", "MCP3202", "", 8), "MCP3202", "adc"),
+    "ADS1115_ADC": ("chip", PartRef("Texas Instruments", "ADS1115", "", 10), "ADS1115", "adc"),
+    "OPA172_OPAMP": ("chip", PartRef("Texas Instruments", "OPA172"), "OPA172", "opamp"),
+    "LM358_DUAL_OPAMP": ("chip", PartRef("", "LM358", "", 8), "LM358", "opamp"),
+    "INA219_CSA": ("chip", PartRef("Texas Instruments", "INA180", "SOT-23-5", 5), "INA180", "csa"),
+    "OPA2172_DUAL": ("chip", PartRef("Texas Instruments", "OPA2172", "", 8), "OPA2172", "opamp"),
+    "OPA4172_QUAD": ("chip", PartRef("Texas Instruments", "OPA4172", "SOIC-14", 14), "OPA4172", "opamp"),
+    "TPS5430_BUCK": ("stage", PartRef("Texas Instruments", "TPS5430", "", 8), "TPS5430", "buck"),
+    "INDUCTOR_10UH": ("discrete", None, "", "inductor"),
+    "SHUNT_100MOHM": ("discrete", None, "", "shunt"),
+    "PASSIVE_RC_PAIR": ("socket", None, "", "passive"),
+    "PT_Q4": ("socket", None, "", "passive"),
+    "PT_S4": ("socket", None, "", "passive"),
+    "PT_G4": ("socket", None, "", "passive"),
+}
+
+
+def _with_identity(lib: Dict[str, TileDef]) -> Dict[str, TileDef]:
+    out = {}
+    for pid, tile in lib.items():
+        form, part, core, cat = _TILE_IDENTITY.get(pid, ("chip", None, "", ""))
+        out[pid] = replace(tile, form=form, part=part, core_chip=core, category=cat)
+    return out
+
+
+TILE_LIBRARY: Dict[str, TileDef] = _with_identity(_make_tile_library())
 
 
 def register_tile(tile: TileDef) -> TileDef:
