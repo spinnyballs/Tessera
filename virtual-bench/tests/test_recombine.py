@@ -8,6 +8,7 @@ import pytest
 
 from virtual_bench.design_ir import parse_spice_design
 from virtual_bench.design_map import map_design
+from dual_fan_ref import overrides_for
 from virtual_bench.design_report import design_report
 from virtual_bench.partitioner import partition_design
 from virtual_bench.recombine import build_recombined_deck, recombine
@@ -35,7 +36,7 @@ needs_ngspice = pytest.mark.skipif(not _has_ngspice(), reason="ngspice not found
 
 def _setup(path: Path, profile: str):
     design = parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")})
-    dmap = map_design(design)
+    dmap = map_design(design, overrides=overrides_for(design.source_files[0]))
     spec = build_board_spec(profile)
     return design, dmap, spec, partition_design(dmap, spec, loop_local=_MATRIX_LOOPS.get(path.name, True))
 
@@ -69,7 +70,7 @@ def test_off_board_model_outputs_cross_to_the_subccts_that_read_them():
 def test_unfit_partition_cannot_be_recombined():
     # with its loops routed through the matrix (project tiles off) the dual-fan does not fit Rev-1
     design = parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")})
-    dmap = map_design(design)
+    dmap = map_design(design, overrides=overrides_for(design.source_files[0]))
     spec = build_board_spec("rev1")
     part = partition_design(dmap, spec, loop_local=False)
     assert not part.feasible

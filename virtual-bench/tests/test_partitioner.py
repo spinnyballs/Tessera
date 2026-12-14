@@ -8,6 +8,7 @@ import pytest
 
 from virtual_bench.design_ir import parse_spice_design
 from virtual_bench.design_map import map_design
+from dual_fan_ref import overrides_for
 from virtual_bench.partitioner import Partition, check_partition, partition_design
 from virtual_bench.spec import build_board_spec
 
@@ -16,7 +17,7 @@ DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-
 
 
 def _map(path: Path):
-    return map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
+    return map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}), overrides=overrides_for(path))
 
 
 @pytest.fixture(scope="module")
@@ -111,6 +112,15 @@ def test_dual_fan_24_bay_fits_and_rev1_reports_why_not(dual_fan):
     assert len(big.cut_nets) <= len(small.cut_nets)
     # the I2C bus between the MCU and the level shifter can only be cut as SIM-ONLY
     assert any(c["bus"] for c in small.cut_nets)
+
+
+def test_dual_fan_with_skipped_parts_fits_one_24_bay_board():
+    """Left SKIPPED (the import default), the five parts with no tile take no bay: one Sub-CCT."""
+    dm = map_design(parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")}))
+    assert dm.counts()["SKIPPED"] == 5
+    part = partition_design(dm, build_board_spec("tessera-24"))
+    assert part.feasible and len(part.subccts) == 1
+    _assert_valid(part, dm)
 
 
 def test_dual_fan_project_tiles_shrink_the_analog_zone(dual_fan):

@@ -10,6 +10,7 @@ import pytest
 from virtual_bench.deck_runner import compress_pwl, run_deck
 from virtual_bench.design_ir import parse_spice_design
 from virtual_bench.design_map import map_design
+from dual_fan_ref import overrides_for
 from virtual_bench.partitioner import partition_design
 from virtual_bench.spec import build_board_spec
 from virtual_bench.spice_sim import _ensure_ngspice
@@ -36,7 +37,7 @@ needs_ngspice = pytest.mark.skipif(not _has_ngspice(), reason="ngspice not found
 
 
 def _setup(path: Path, profile: str):
-    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
+    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}), overrides=overrides_for(path))
     spec = build_board_spec(profile)
     return dmap, spec, partition_design(dmap, spec, loop_local=_MATRIX_LOOPS.get(path.name, True))
 

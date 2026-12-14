@@ -1,8 +1,19 @@
 /** Imported-design pipeline types (ADR-002, issues #44-#48), mirroring the daemon's JSON. */
 
-export type PartClass = 'TILE' | 'PASSIVE' | 'ABSORBED' | 'PARASITIC' | 'SOURCE' | 'OFFBOARD' | 'BLANK' | 'SIM_ONLY' | 'SUPPLY'
+export type PartClass = 'TILE' | 'PASSIVE' | 'ABSORBED' | 'PARASITIC' | 'SOURCE' | 'OFFBOARD' | 'SKIPPED' | 'BLANK' | 'SIM_ONLY' | 'SUPPLY'
 
-export const PART_CLASSES: PartClass[] = ['TILE', 'PASSIVE', 'ABSORBED', 'PARASITIC', 'SOURCE', 'OFFBOARD', 'BLANK', 'SIM_ONLY', 'SUPPLY']
+export const PART_CLASSES: PartClass[] = [
+  'TILE',
+  'PASSIVE',
+  'ABSORBED',
+  'PARASITIC',
+  'SOURCE',
+  'OFFBOARD',
+  'SKIPPED',
+  'BLANK',
+  'SIM_ONLY',
+  'SUPPLY',
+]
 
 export const PART_CLASS_INFO: Record<PartClass, { label: string; hint: string }> = {
   TILE: { label: 'Tile', hint: 'A catalog tile; pins wired through its pin map' },
@@ -11,7 +22,8 @@ export const PART_CLASS_INFO: Record<PartClass, { label: string; hint: string }>
   PARASITIC: { label: 'Parasitic', hint: 'ESR, DCR, 0 V ammeter or stray C: simulation keeps it, no hardware' },
   SOURCE: { label: 'Instrument', hint: 'An AWG, SMU or the bench supply stands in for this source' },
   OFFBOARD: { label: 'Off-board', hint: 'Sensor or load model; an instrument stands in on the bench' },
-  BLANK: { label: 'Blank tile', hint: 'Real part with no tile yet: needs a blank tile (P1.2)' },
+  SKIPPED: { label: 'Skipped', hint: 'No tile in the library: stays in simulation, not on the board (set Blank tile to reserve a bay)' },
+  BLANK: { label: 'Blank tile', hint: 'Real part with no tile yet: a bay is reserved for a blank tile (P1.2)' },
   SIM_ONLY: { label: 'Sim only', hint: 'Behavioural model, test fixture or stimulus: simulation only' },
   SUPPLY: { label: 'Supply', hint: 'Rail conditioning; the bay rails supply it on the bench' },
 }
@@ -47,6 +59,19 @@ export interface MappedPart {
   reason: string
   override: boolean
   directions: string[]
+  /** How the tile was found (part-identity matcher); null for parts that are not tiles. */
+  match?: TileMatch | null
+  /** A module tile built around this bare chip: set the part to Tile to use it (needs your OK). */
+  substitute?: string | null
+}
+
+export type MatchLevel = 'EXACT' | 'EQUIVALENT' | 'CORE' | 'CORE_SUBSTITUTE'
+
+export interface TileMatch {
+  part_id: string
+  level: MatchLevel
+  evidence: string
+  needs_confirm: boolean
 }
 
 export interface ENet {
@@ -184,16 +209,48 @@ export interface PartitionInfo {
   issues: ImportIssue[]
 }
 
+/** Import stages: the netlist is read, the user confirms it, then tiles are made (Studio-ise needs 'tiled'). */
+export type DesignStage = 'read' | 'confirmed' | 'tiled'
+
+/** One top-level part as read from the netlist (before any tile matching). */
+export interface NetlistPart {
+  ref: string
+  kind: string
+  value: string
+  model: string | null
+  footprint: string
+  lib_part: string
+  description: string
+  mpn: string
+  manufacturer: string
+  skus: Array<[string, string]>
+  pins: number
+  pin_names: string[]
+  nodes: string[]
+}
+
+export interface NetlistNet {
+  name: string
+  ground: boolean
+  /** "ref.pin" members */
+  pins: string[]
+}
+
 export interface DesignView {
   name: string
+  /** Import stage; designs saved before the stages existed come back as 'tiled'. */
+  stage: DesignStage
   summary: DesignSummary
   report: ImportIssue[]
+  /** The netlist as parsed (import stage 1). */
+  netlist: { parts: NetlistPart[]; nets: NetlistNet[] }
+  /** Parts matched to tiles: null until the tiles are made. */
   map: {
     summary: { parts: number; classes: Record<PartClass, number>; tiles: Record<string, number>; nets: Record<string, number> }
     parts: MappedPart[]
     nets: ENet[]
     issues: ImportIssue[]
-  }
+  } | null
   overrides: Record<string, string>
   rail_voltages: Record<string, number>
   placement: Placement | null

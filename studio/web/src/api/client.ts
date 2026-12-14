@@ -324,8 +324,14 @@ export const benchApi = {
   }) => apiFetch<FuzzerCaptureResponse>('/api/instruments/fuzzer', { lane: 'long', method: 'POST', body: JSON.stringify(payload) }),
 
   // ---- Design import pipeline (ADR-002) ----
+  /** Import stage 1: parse the netlist only (stage 'read'). */
   importDesign: (main: string, files: Record<string, string>, kind?: 'spice' | 'kicad') =>
     apiFetch<{ design: DesignView }>('/api/design/import', { lane: 'long', method: 'POST', body: JSON.stringify({ main, files, kind }) }),
+  /** Import stage 2: the netlist is correct (or, with false, go back to checking it; tiles are dropped). */
+  confirmDesign: (confirmed = true) =>
+    apiFetch<{ design: DesignView }>('/api/design/confirm', { method: 'POST', body: JSON.stringify({ confirmed }) }),
+  /** Import stage 3: match parts to tiles; parts with no tile are skipped with a warning. */
+  makeDesignTiles: () => apiFetch<{ design: DesignView }>('/api/design/tiles', { lane: 'long', method: 'POST' }),
   getDesign: () => apiFetch<{ design: DesignView | null }>('/api/design'),
   clearDesign: () => apiFetch<{ design: null }>('/api/design', { method: 'DELETE' }),
   updateDesignSettings: (payload: { overrides?: Record<string, string>; rail_voltages?: Record<string, number> }) =>

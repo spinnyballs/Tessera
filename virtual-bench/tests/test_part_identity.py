@@ -218,7 +218,7 @@ def test_knd_bare_rp2040_is_not_put_on_the_xiao_tile():
     m = map_design(parse_kicad_design("dock.net", _knd_like_netlist()))
     u = m.part("XU101")
     assert u is not None
-    assert u.cls == "BLANK" and u.tile is None
+    assert u.cls == "SKIPPED" and u.tile is None
     assert u.match is not None and u.match.level == "CORE_SUBSTITUTE"
     assert u.substitute == "RP2040_XIAO" and "bare RP2040" in u.reason
 

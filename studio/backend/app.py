@@ -25,6 +25,7 @@ from .schemas import (
     NetStackRequest,
     StackPolicyRequest,
     BoardProfileRequest,
+    DesignConfirmRequest,
     DesignImportRequest,
     DesignPlaceRequest,
     DesignEvaluateRequest,
@@ -435,6 +436,20 @@ def create_app(
     async def import_design(req: DesignImportRequest) -> Dict[str, Any]:
         try:
             return {"design": await active_backend.import_design(req)}
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/confirm")
+    async def confirm_design(req: Optional[DesignConfirmRequest] = None) -> Dict[str, Any]:
+        try:
+            return await active_backend.confirm_design(req or DesignConfirmRequest())
+        except Exception as exc:
+            raise _translate_error(exc) from exc
+
+    @app.post("/api/design/tiles")
+    async def make_design_tiles() -> Dict[str, Any]:
+        try:
+            return await active_backend.make_design_tiles()
         except Exception as exc:
             raise _translate_error(exc) from exc
 

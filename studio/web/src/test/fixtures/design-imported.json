@@ -18,22 +18,22 @@
  "map": {
   "issues": [
    {
-    "message": "XLDO3 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "message": "XLDO3 (TLV755): set by you (BLANK). Queued for a blank tile (POWER).",
     "severity": "warning",
     "where": "XLDO3"
    },
    {
-    "message": "XLDO1 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "message": "XLDO1 (TLV755): set by you (BLANK). Queued for a blank tile (POWER).",
     "severity": "warning",
     "where": "XLDO1"
    },
    {
-    "message": "XDRV1 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "message": "XDRV1 (FAN_LS_DRIVER): set by you (BLANK). Queued for a blank tile (POWER).",
     "severity": "warning",
     "where": "XDRV1"
    },
    {
-    "message": "XDRV2 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+    "message": "XDRV2 (FAN_LS_DRIVER): set by you (BLANK). Queued for a blank tile (POWER).",
     "severity": "warning",
     "where": "XDRV2"
    },
@@ -48,7 +48,7 @@
     "where": "XMCU"
    },
    {
-    "message": "XLS (I2C_LSHIFT): no catalog tile (M1 (MOSFET) has no tile). Queued for a blank tile (DIGITAL).",
+    "message": "XLS (I2C_LSHIFT): set by you (BLANK). Queued for a blank tile (DIGITAL).",
     "severity": "warning",
     "where": "XLS"
    },
@@ -2852,13 +2852,13 @@
      "v3v3",
      "0"
     ],
-    "override": false,
+    "override": true,
     "pins": [
      "in",
      "out",
      "gnd"
     ],
-    "reason": "no catalog tile (Bset is a behavioural or simulation-only element)",
+    "reason": "set by you (BLANK)",
     "ref": "XLDO3",
     "substitute": null,
     "tile": null,
@@ -2884,13 +2884,13 @@
      "v1v8",
      "0"
     ],
-    "override": false,
+    "override": true,
     "pins": [
      "in",
      "out",
      "gnd"
     ],
-    "reason": "no catalog tile (Bset is a behavioural or simulation-only element)",
+    "reason": "set by you (BLANK)",
     "ref": "XLDO1",
     "substitute": null,
     "tile": null,
@@ -4259,7 +4259,7 @@
      "v5",
      "0"
     ],
-    "override": false,
+    "override": true,
     "pins": [
      "pwm",
      "fanp",
@@ -4267,7 +4267,7 @@
      "vdrv",
      "gnd"
     ],
-    "reason": "no catalog tile (Bdrv is a behavioural or simulation-only element)",
+    "reason": "set by you (BLANK)",
     "ref": "XDRV1",
     "substitute": null,
     "tile": null,
@@ -4513,7 +4513,7 @@
      "v5",
      "0"
     ],
-    "override": false,
+    "override": true,
     "pins": [
      "pwm",
      "fanp",
@@ -4521,7 +4521,7 @@
      "vdrv",
      "gnd"
     ],
-    "reason": "no catalog tile (Bdrv is a behavioural or simulation-only element)",
+    "reason": "set by you (BLANK)",
     "ref": "XDRV2",
     "substitute": null,
     "tile": null,
@@ -4750,7 +4750,7 @@
      "v1v8",
      "0"
     ],
-    "override": false,
+    "override": true,
     "pins": [
      "sda_h",
      "scl_h",
@@ -4760,7 +4760,7 @@
      "vl",
      "gnd"
     ],
-    "reason": "no catalog tile (M1 (MOSFET) has no tile)",
+    "reason": "set by you (BLANK)",
     "ref": "XLS",
     "substitute": null,
     "tile": null,
@@ -4840,6 +4840,7 @@
     "PARASITIC": 17,
     "PASSIVE": 24,
     "SIM_ONLY": 9,
+    "SKIPPED": 0,
     "SOURCE": 0,
     "SUPPLY": 2,
     "TILE": 16
@@ -4866,7 +4867,1415 @@
   }
  },
  "name": "dual_fan_demo",
- "overrides": {},
+ "netlist": {
+  "nets": [
+   {
+    "ground": true,
+    "name": "0",
+    "pins": [
+     "Bvt.2",
+     "Bsup.1",
+     "Csup.2",
+     "Rsup.2",
+     "Bccf.2",
+     "VTH.2",
+     "VTA.2",
+     "VLUX.2",
+     "XB12.3",
+     "XB5.3",
+     "RPL12.2",
+     "XLDO3.3",
+     "XLDO1.3",
+     "RCAF.2",
+     "XREF.3",
+     "XINA.6",
+     "CAA1.2",
+     "XPD.2",
+     "XTIA.4",
+     "CAA2.2",
+     "XINA180.5",
+     "CAA3.2",
+     "XDRV1.5",
+     "RCFB1.2",
+     "RCFB2.2",
+     "XDRV2.5",
+     "XADC.8",
+     "XMCU.12",
+     "XLS.7",
+     "XSHT.4"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "avdd",
+    "pins": [
+     "RAF.2",
+     "CAF.1",
+     "XREF.2",
+     "XINA.5",
+     "XTIA.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "cafx",
+    "pins": [
+     "CAF.2",
+     "RCAF.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "ccf",
+    "pins": [
+     "Bccf.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "cfb1x",
+    "pins": [
+     "CFB1.2",
+     "RCFB1.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "cfb2x",
+    "pins": [
+     "CFB2.2",
+     "RCFB2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "code_i",
+    "pins": [
+     "XADC.6",
+     "XMCU.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "code_l",
+    "pins": [
+     "XADC.5",
+     "XMCU.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "code_t",
+    "pins": [
+     "XADC.4",
+     "XMCU.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "en12",
+    "pins": [
+     "XB12.4",
+     "XMCU.9"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "fan1_n",
+    "pins": [
+     "XDRV1.3",
+     "XFAN1.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "fan1_p",
+    "pins": [
+     "VIS1.2",
+     "XDRV1.2",
+     "XFAN1.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "fan1_s",
+    "pins": [
+     "RSH1.2",
+     "VIS1.1",
+     "XINA180.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "fan2_n",
+    "pins": [
+     "CPAR.1",
+     "XDRV2.3",
+     "XFAN2.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "fan2_p",
+    "pins": [
+     "VIS2.2",
+     "XDRV2.2",
+     "XFAN2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "fan2_s",
+    "pins": [
+     "RSH2.2",
+     "VIS2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "imon",
+    "pins": [
+     "RAA3.2",
+     "CAA3.1",
+     "XADC.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "imon_raw",
+    "pins": [
+     "XINA180.3",
+     "RAA3.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "light_out",
+    "pins": [
+     "RAA2.2",
+     "CAA2.1",
+     "XADC.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "light_tia",
+    "pins": [
+     "XTIA.2",
+     "RAA2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "lux",
+    "pins": [
+     "VLUX.1",
+     "XPD.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "pd_k",
+    "pins": [
+     "XPD.1",
+     "XTIA.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "pwm1",
+    "pins": [
+     "XDRV1.1",
+     "XMCU.7"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "pwm2",
+    "pins": [
+     "XDRV2.1",
+     "XMCU.8"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "scl_h",
+    "pins": [
+     "XMCU.10",
+     "XLS.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "scl_l",
+    "pins": [
+     "XLS.4",
+     "XSHT.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "sda_h",
+    "pins": [
+     "XLS.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "sda_l",
+    "pins": [
+     "XLS.3",
+     "XSHT.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "t_amb",
+    "pins": [
+     "VTA.1",
+     "XTC.4",
+     "XSHT.5"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "t_hot",
+    "pins": [
+     "VTH.1",
+     "XTC.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "tach1",
+    "pins": [
+     "XFAN1.3",
+     "XMCU.5"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "tach2",
+    "pins": [
+     "XFAN2.3",
+     "XMCU.6"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "tc_p",
+    "pins": [
+     "XTC.1",
+     "CPAR.2",
+     "RTF1.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "tcf_n",
+    "pins": [
+     "RTF2.2",
+     "CTF.2",
+     "XINA.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "tcf_p",
+    "pins": [
+     "RTF1.2",
+     "CTF.1",
+     "XINA.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "tcj_c",
+    "pins": [
+     "XMCU.4",
+     "XSHT.6"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "temp_amp",
+    "pins": [
+     "XINA.4",
+     "RAA1.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "temp_out",
+    "pins": [
+     "RAA1.2",
+     "CAA1.1",
+     "XADC.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "v12",
+    "pins": [
+     "XB12.2",
+     "RPL12.1",
+     "CFB2.1",
+     "RSH2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "v1v8",
+    "pins": [
+     "XLDO1.2",
+     "XLS.6",
+     "XSHT.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "v3v3",
+    "pins": [
+     "XLDO3.2",
+     "XLDO1.1",
+     "XREF.1",
+     "XINA180.4",
+     "XADC.7",
+     "XMCU.11",
+     "XLS.5"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "v5",
+    "pins": [
+     "XB5.2",
+     "XLDO3.1",
+     "RAF.1",
+     "RSH1.1",
+     "XINA180.1",
+     "XDRV1.4",
+     "CFB1.1",
+     "XDRV2.4"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "vcm",
+    "pins": [
+     "XTC.2",
+     "RTF2.1",
+     "XREF.4"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "vin24",
+    "pins": [
+     "RSRC.2",
+     "XB12.1",
+     "XB5.1",
+     "XB5.4"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "vin_b",
+    "pins": [
+     "Bsup.2",
+     "VIIN.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "vin_src",
+    "pins": [
+     "VIIN.2",
+     "Csup.1",
+     "Rsup.1",
+     "RSRC.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "vref_ina",
+    "pins": [
+     "XREF.5",
+     "XINA.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "vt",
+    "pins": [
+     "Bvt.1"
+    ]
+   }
+  ],
+  "parts": [
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "B",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "vt",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "Bvt",
+    "skus": [],
+    "value": "V={VIN_NOM}*min(time/{T_RAMP}, 1)"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "B",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "0",
+     "vin_b"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "Bsup",
+    "skus": [],
+    "value": "I=min(max((v(vt)-v(vin_src))/0.1, 0), {ILIM})"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "V",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "vin_b",
+     "vin_src"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "VIIN",
+    "skus": [],
+    "value": "DC 0"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "vin_src",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "Csup",
+    "skus": [],
+    "value": "1u"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "vin_src",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "Rsup",
+    "skus": [],
+    "value": "1Meg"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "vin_src",
+     "vin24"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RSRC",
+    "skus": [],
+    "value": "50m"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "B",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "ccf",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "Bccf",
+    "skus": [],
+    "value": "V=i(VIIN) > {0.99*ILIM} ? 1 : 0"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "V",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "t_hot",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "VTH",
+    "skus": [],
+    "value": "PWL(0 25 8m 25 8.2m 45 24m 45 24.2m 65 32m 65)"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "V",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "t_amb",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "VTA",
+    "skus": [],
+    "value": "DC {TCJ_C}"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "V",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "lux",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "VLUX",
+    "skus": [],
+    "value": "PWL(0 800 16m 800 16.2m 50 32m 50)"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "BUCK_STAGE",
+    "mpn": "",
+    "nodes": [
+     "vin24",
+     "v12",
+     "0",
+     "en12"
+    ],
+    "pin_names": [],
+    "pins": 4,
+    "ref": "XB12",
+    "skus": [],
+    "value": "BUCK_STAGE"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "BUCK_STAGE",
+    "mpn": "",
+    "nodes": [
+     "vin24",
+     "v5",
+     "0",
+     "vin24"
+    ],
+    "pin_names": [],
+    "pins": 4,
+    "ref": "XB5",
+    "skus": [],
+    "value": "BUCK_STAGE"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "v12",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RPL12",
+    "skus": [],
+    "value": "2.4k"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "TLV755",
+    "mpn": "",
+    "nodes": [
+     "v5",
+     "v3v3",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 3,
+    "ref": "XLDO3",
+    "skus": [],
+    "value": "TLV755"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "TLV755",
+    "mpn": "",
+    "nodes": [
+     "v3v3",
+     "v1v8",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 3,
+    "ref": "XLDO1",
+    "skus": [],
+    "value": "TLV755"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "v5",
+     "avdd"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RAF",
+    "skus": [],
+    "value": "10"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "avdd",
+     "cafx"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CAF",
+    "skus": [],
+    "value": "47u"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "cafx",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RCAF",
+    "skus": [],
+    "value": "0.2"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "TC_TYPE_K",
+    "mpn": "",
+    "nodes": [
+     "tc_p",
+     "vcm",
+     "t_hot",
+     "t_amb"
+    ],
+    "pin_names": [],
+    "pins": 4,
+    "ref": "XTC",
+    "skus": [],
+    "value": "TC_TYPE_K"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "fan2_n",
+     "tc_p"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CPAR",
+    "skus": [],
+    "value": "{C_PWM_TC}"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "tc_p",
+     "tcf_p"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RTF1",
+    "skus": [],
+    "value": "1k"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "vcm",
+     "tcf_n"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RTF2",
+    "skus": [],
+    "value": "1k"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "tcf_p",
+     "tcf_n"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CTF",
+    "skus": [],
+    "value": "100n"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "REF_BUFFERS",
+    "mpn": "",
+    "nodes": [
+     "v3v3",
+     "avdd",
+     "0",
+     "vcm",
+     "vref_ina"
+    ],
+    "pin_names": [],
+    "pins": 5,
+    "ref": "XREF",
+    "skus": [],
+    "value": "REF_BUFFERS"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "INAMP_3OA",
+    "mpn": "",
+    "nodes": [
+     "tcf_p",
+     "tcf_n",
+     "vref_ina",
+     "temp_amp",
+     "avdd",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 6,
+    "ref": "XINA",
+    "skus": [],
+    "value": "INAMP_3OA"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "temp_amp",
+     "temp_out"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RAA1",
+    "skus": [],
+    "value": "1k"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "temp_out",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CAA1",
+    "skus": [],
+    "value": "100n"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "PHOTODIODE",
+    "mpn": "",
+    "nodes": [
+     "pd_k",
+     "0",
+     "lux"
+    ],
+    "pin_names": [],
+    "pins": 3,
+    "ref": "XPD",
+    "skus": [],
+    "value": "PHOTODIODE"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "LIGHT_TIA",
+    "mpn": "",
+    "nodes": [
+     "pd_k",
+     "light_tia",
+     "avdd",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 4,
+    "ref": "XTIA",
+    "skus": [],
+    "value": "LIGHT_TIA"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "light_tia",
+     "light_out"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RAA2",
+    "skus": [],
+    "value": "1k"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "light_out",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CAA2",
+    "skus": [],
+    "value": "100n"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "v5",
+     "fan1_s"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RSH1",
+    "skus": [],
+    "value": "0.1"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "V",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "fan1_s",
+     "fan1_p"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "VIS1",
+    "skus": [],
+    "value": "DC 0"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "INA180A2",
+    "mpn": "",
+    "nodes": [
+     "v5",
+     "fan1_s",
+     "imon_raw",
+     "v3v3",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 5,
+    "ref": "XINA180",
+    "skus": [],
+    "value": "INA180A2"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "imon_raw",
+     "imon"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RAA3",
+    "skus": [],
+    "value": "1k"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "imon",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CAA3",
+    "skus": [],
+    "value": "100n"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "FAN_LS_DRIVER",
+    "mpn": "",
+    "nodes": [
+     "pwm1",
+     "fan1_p",
+     "fan1_n",
+     "v5",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 5,
+    "ref": "XDRV1",
+    "skus": [],
+    "value": "FAN_LS_DRIVER"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "FAN_BLDC",
+    "mpn": "",
+    "nodes": [
+     "fan1_p",
+     "fan1_n",
+     "tach1"
+    ],
+    "pin_names": [],
+    "pins": 3,
+    "ref": "XFAN1",
+    "skus": [],
+    "value": "FAN_BLDC"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "v5",
+     "cfb1x"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CFB1",
+    "skus": [],
+    "value": "100u"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "cfb1x",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RCFB1",
+    "skus": [],
+    "value": "0.15"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "C",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "v12",
+     "cfb2x"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "CFB2",
+    "skus": [],
+    "value": "220u"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "cfb2x",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RCFB2",
+    "skus": [],
+    "value": "0.12"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "R",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "v12",
+     "fan2_s"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "RSH2",
+    "skus": [],
+    "value": "0.1"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "V",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "fan2_s",
+     "fan2_p"
+    ],
+    "pin_names": [],
+    "pins": 2,
+    "ref": "VIS2",
+    "skus": [],
+    "value": "DC 0"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "FAN_LS_DRIVER",
+    "mpn": "",
+    "nodes": [
+     "pwm2",
+     "fan2_p",
+     "fan2_n",
+     "v5",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 5,
+    "ref": "XDRV2",
+    "skus": [],
+    "value": "FAN_LS_DRIVER"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "FAN_BLDC",
+    "mpn": "",
+    "nodes": [
+     "fan2_p",
+     "fan2_n",
+     "tach2"
+    ],
+    "pin_names": [],
+    "pins": 3,
+    "ref": "XFAN2",
+    "skus": [],
+    "value": "FAN_BLDC"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "ADS1115",
+    "mpn": "",
+    "nodes": [
+     "temp_out",
+     "light_out",
+     "imon",
+     "code_t",
+     "code_l",
+     "code_i",
+     "v3v3",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 8,
+    "ref": "XADC",
+    "skus": [],
+    "value": "ADS1115"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "RP2040",
+    "mpn": "",
+    "nodes": [
+     "code_t",
+     "code_l",
+     "code_i",
+     "tcj_c",
+     "tach1",
+     "tach2",
+     "pwm1",
+     "pwm2",
+     "en12",
+     "scl_h",
+     "v3v3",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 12,
+    "ref": "XMCU",
+    "skus": [],
+    "value": "RP2040"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "I2C_LSHIFT",
+    "mpn": "",
+    "nodes": [
+     "sda_h",
+     "scl_h",
+     "sda_l",
+     "scl_l",
+     "v3v3",
+     "v1v8",
+     "0"
+    ],
+    "pin_names": [],
+    "pins": 7,
+    "ref": "XLS",
+    "skus": [],
+    "value": "I2C_LSHIFT"
+   },
+   {
+    "description": "",
+    "footprint": "",
+    "kind": "X",
+    "lib_part": "",
+    "manufacturer": "",
+    "model": "SHT40",
+    "mpn": "",
+    "nodes": [
+     "sda_l",
+     "scl_l",
+     "v1v8",
+     "0",
+     "t_amb",
+     "tcj_c"
+    ],
+    "pin_names": [],
+    "pins": 6,
+    "ref": "XSHT",
+    "skus": [],
+    "value": "SHT40"
+   }
+  ]
+ },
+ "overrides": {
+  "XDRV1": "BLANK",
+  "XDRV2": "BLANK",
+  "XLDO1": "BLANK",
+  "XLDO3": "BLANK",
+  "XLS": "BLANK"
+ },
  "partition": null,
  "placement": null,
  "project_tiles": {
@@ -5126,22 +6535,22 @@
  "recombination": null,
  "report": [
   {
-   "message": "XLDO3 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "message": "XLDO3 (TLV755): set by you (BLANK). Queued for a blank tile (POWER).",
    "severity": "warning",
    "where": "XLDO3"
   },
   {
-   "message": "XLDO1 (TLV755): no catalog tile (Bset is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "message": "XLDO1 (TLV755): set by you (BLANK). Queued for a blank tile (POWER).",
    "severity": "warning",
    "where": "XLDO1"
   },
   {
-   "message": "XDRV1 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "message": "XDRV1 (FAN_LS_DRIVER): set by you (BLANK). Queued for a blank tile (POWER).",
    "severity": "warning",
    "where": "XDRV1"
   },
   {
-   "message": "XDRV2 (FAN_LS_DRIVER): no catalog tile (Bdrv is a behavioural or simulation-only element). Queued for a blank tile (POWER).",
+   "message": "XDRV2 (FAN_LS_DRIVER): set by you (BLANK). Queued for a blank tile (POWER).",
    "severity": "warning",
    "where": "XDRV2"
   },
@@ -5156,7 +6565,7 @@
    "where": "XMCU"
   },
   {
-   "message": "XLS (I2C_LSHIFT): no catalog tile (M1 (MOSFET) has no tile). Queued for a blank tile (DIGITAL).",
+   "message": "XLS (I2C_LSHIFT): set by you (BLANK). Queued for a blank tile (DIGITAL).",
    "severity": "warning",
    "where": "XLS"
   },
@@ -5166,6 +6575,7 @@
    "where": "XSHT"
   }
  ],
+ "stage": "tiled",
  "summary": {
   "analyses": [
    "tran"

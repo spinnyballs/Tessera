@@ -288,13 +288,30 @@ This is the core workflow: bring in a design you drew elsewhere, and find out ho
 
 If the board is energized, press **De-energize** first.
 
-### Step 1: import
+### Step 1: import and check the netlist
 
 Click **Import…** and choose the `.cir` file (or a `.sp`, `.subckt`, or KiCad `.net`). If the deck uses `.include` or `.lib` files, add them with **Add .include / .lib files**.
 
-![Import wizard](user-guide/img/06-import-wizard.png)
+An import goes in three steps, shown at the top of the Import window: **Check netlist**, **Make tiles**, **Studio-ise**. Nothing is turned into tiles until you say the netlist is right.
 
-Studio reads every element and sorts it into a **class** (the full list is in the [glossary](#9-glossary)). For the dual-fan design: 50 top-level parts, which become 94 once the subcircuits are opened up, of which 16 go on tiles, 24 are passives, 16 are carried by a tile (like a buck's catch diode), 17 are parasitics (ESR and the like), 5 are stood in for by instruments, 9 are simulation-only stimuli, 2 are supply filtering that the bench rails replace, and 5 have no tile yet (the two LDOs, two fan drivers and the I²C level shifter, which are listed in orange and go to the blank-tile queue).
+![Import wizard: check the netlist](user-guide/img/06-import-wizard.png)
+
+First Studio only reads the file. The window lists every top-level part with its value or model, footprint, manufacturer part number (MPN) and pin count, and a **nets** list you can open to see which pins each net joins. For the dual-fan design that is 50 top-level parts. Read it like you would read a netlist printout: are all the parts there, and do the nets join what your schematic joins? **Simulate as-is** (step 2 below) already works here. When the netlist is right, press **Netlist is correct**.
+
+### Step 1b: make tiles
+
+Press **Make tiles**. Studio matches every part to a tile in the library (by MPN, then package, then the chip a module carries; the match level shows in the **MATCH** column, and hovering it shows the evidence) and sorts it into a **class** (the full list is in the [glossary](#9-glossary)). For the dual-fan design: the 50 top-level parts become 94 once the subcircuits are opened up, of which 16 go on tiles, 24 are passives, 16 are carried by a tile (like a buck's catch diode), 17 are parasitics (ESR and the like), 5 are stood in for by instruments, 9 are simulation-only stimuli, and 2 are supply filtering that the bench rails replace.
+
+![Import wizard: tiles made, skipped parts warned about](user-guide/img/06b-import-tiles.png)
+
+**5 parts have no tile in the library**: the two LDOs, the two fan drivers and the I²C level shifter. Studio **skips** them, with a warning: they stay in every simulation as their models, but nothing is placed for them. Each skipped part has two buttons:
+
+- **Reserve blank tile** keeps a bay free for a blank tile you will build (Phase 1). Use it when the part has to be on the real board.
+- **Use \<tile\>** appears when a module tile is built around the same chip (a bare RP2040 and the XIAO RP2040 tile). The module's pins map by the chip's own pin names, but it is a different board, so Studio only uses it when you say so.
+
+To follow the rest of this guide with the same numbers, press **Reserve blank tile** for all five parts. (Skipped parts take no bay, so without the reservations the dual-fan fits one 24-bay board as a single Sub-CCT.)
+
+**Back to netlist** returns to the first step and drops the tiles (Undo brings them back). The Design tab, placing, splitting and evaluating all wait until tiles are made; before that they say **Design has no tiles yet** and point back to the Import window.
 
 Nothing is on the board yet.
 
@@ -315,7 +332,7 @@ Press **Simulate as-is**. Studio runs your deck in ngspice exactly as you wrote 
 
 ### Step 3: place and wire the whole design
 
-Choosing the file in step 1 already loaded the design into the **Design** tab. Press **Place & wire whole design** there (or **Place & wire on the board** in the Import window). Studio puts tiles into bays, passives into RC banks or passive tiles, and routes the nets. For the dual-fan design, the Design tab then reports that **4 parts did not fit**: the two LDOs and the two fan drivers have no tile yet, and no power bay is left to reserve for their blank tiles. The whole design needs 10 power bays, and one 24-bay board has 6. That is normal for a real design, and it is why the next step exists.
+Making tiles in step 1b loaded the design into the **Design** tab. Press **Place & wire whole design** there (or **Place & wire on the board** in the Import window). Studio puts tiles into bays, passives into RC banks or passive tiles, and routes the nets. For the dual-fan design, the Design tab then reports that **4 parts did not fit**: the two LDOs and the two fan drivers have no tile yet, and no power bay is left to reserve for their blank tiles. The whole design needs 10 power bays, and one 24-bay board has 6. That is normal for a real design, and it is why the next step exists.
 
 ### Step 4: split into Sub-CCTs
 
@@ -419,7 +436,7 @@ What it does:
 - **FAIL**: more than 10 % off
 - **N/A**: this Sub-CCT cannot judge this measurement (it only reads an input that was replayed into it, or a quantity shared with other Sub-CCTs, like the total input current). A measurement that got no value on the board, or failed in the whole design, is a **FAIL** with ngspice's reason, never N/A.
 
-A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
+A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a skipped part, a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
 
 **The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning is the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
 
@@ -525,7 +542,9 @@ The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Ever
 | **Zone** | A group of bays with the same wiring: digital (D), analog (A) or power (P). |
 | **Board profile** | How many bays of each zone the board has. `rev1` = 8 bays (3D + 3A + 2P); `tessera-24` = 24 bays (9D + 9A + 6P) on one flat matrix (placeholder); `tessera-24-modular` = the chosen three-module build; `tessera-24-a4` = parked. |
 | **Tile** | A chip on a small snap-in carrier with a pinout file. `1U` = 18 × 18 mm, `2U` = 36 × 18 mm. |
-| **Blank tile** | A part that has no tile yet. It goes to the blank-tile queue for Phase 1. A bare chip whose chip a module tile carries (a bare RP2040 and the XIAO RP2040 tile) also stays a blank tile, with a note naming the module; set its class to **Tile** to put the module in its place. |
+| **Blank tile** | A part with no tile that you chose to keep a bay for (**Reserve blank tile**, or its class set to **Blank tile**). It goes to the blank-tile queue for Phase 1 and is simulated with its model until the tile exists. |
+| **Skipped** | A part with no tile in the library. Studio warns about it and leaves it off the board; it stays in simulation as its model. A bare chip whose chip a module tile carries (a bare RP2040 and the XIAO RP2040 tile) is skipped too, with a **Use \<tile\>** button; set its class to **Tile** to put the module in its place. |
+| **Import steps** | **Check netlist** (read only), **Make tiles** (match parts to tiles), **Studio-ise** (place, split, evaluate). Projects saved before the steps existed open at Studio-ise. |
 | **Net** | A set of pins that should be connected (one wire on a schematic). |
 | **Routing / route class** | Choosing which switches connect a net, and through which kind of fabric (ABUS, HV_ABUS, BRIDGE, OD_BUS, FPGA_XBAR, POWER_RELAY). |
 | **Matrix** | All of the board's switches together. Not a perfect wire: each path adds resistance and capacitance. |
@@ -544,7 +563,7 @@ The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Ever
 | **Digital twin** | The simulated board that Studio runs against today (`SIMULATED` mode). |
 | **Preset** | A ready-made board setup (tiles, rails, nets) you load from **Lab presets…**. |
 | **Design IR** | Studio's internal copy of an imported design. It can write the deck back out unchanged. |
-| **Part class** | What Studio decided a part is: `Tile`, `Passive`, `On tile` (carried by another tile), `Parasitic` (ESR, stray pF), `Instrument` / `Off-board` (a bench instrument stands in), `Sim only` (test stimulus), `Supply` (rail filtering the bench rails replace), `Blank tile`. |
+| **Part class** | What Studio decided a part is: `Tile`, `Passive`, `On tile` (carried by another tile), `Parasitic` (ESR, stray pF), `Instrument` / `Off-board` (a bench instrument stands in), `Sim only` (test stimulus), `Supply` (rail filtering the bench rails replace), `Skipped` (no tile, simulation only), `Blank tile` (no tile, bay reserved). |
 | **Simulate as-is** | Running the imported deck untouched in ngspice. Its results are the reference. |
 | **.meas** | A measurement line written in the SPICE deck (e.g. average 12 V). The numbers that get scored. |
 | **Sub-CCT** | Sub-circuit: one piece of a design that fits on the board by itself. Named `S1`, `S2`, … |
@@ -559,7 +578,7 @@ The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Ever
 | **Δ audit** | Scoring results against a reference. The **bench Δ audit** scores the instrument labs; the **Δ audit by Sub-CCT** scores each piece of an imported design. |
 | **Isolated / board** | In the Sub-CCT Δ audit: the piece with perfect wiring, and the piece through the matrix. |
 | **PASS / WARN / FAIL / N/A** | Δ within 2 % / within 10 % / more than 10 % or no value / this piece cannot judge this measurement. |
-| **Partly simulated** | A result row that reads a part the bench cannot wire (a blank tile, or a source with no free instrument); that part is in the run as its model only. |
+| **Partly simulated** | A result row that reads a part the bench cannot wire (a skipped part, a blank tile, or a source with no free instrument); that part is in the run as its model only. |
 | **Recombine** | Rebuilding the whole design from its Sub-CCTs on their boards, cabled together, and scoring it against the reference. |
 | **Design report** | Markdown summary of import, split, Δ audit and recombine. |
 | **Macro sheet** | The one-page view of Sub-CCT blocks, their cables and verdicts. |

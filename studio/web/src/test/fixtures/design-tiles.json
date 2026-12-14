@@ -1,0 +1,1427 @@
+{
+ "band": {
+  "default": {
+   "f_hi": 20000000.0,
+   "f_lo": null
+  },
+  "rows": {}
+ },
+ "band_rows": [],
+ "evaluation": null,
+ "map": {
+  "issues": [
+   {
+    "message": "XU1 (RP2040): no catalog tile for this part: bare RP2040 (QFN 56 pins); the Seeed XIAO RP2040 Carrier module can stand in for it, but its supply, crystal, flash and USB pins are handled on the module. Set the part to TILE to use it.",
+    "severity": "warning",
+    "where": "XU1"
+   },
+   {
+    "message": "XU2 (BME280_I2C): pins GND, VDD have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+    "severity": "info",
+    "where": "XU2"
+   },
+   {
+    "message": "XU4 (W25Q16JVSS): no catalog tile; skipped: no tile in the library, stays in simulation only (set it to Blank tile to reserve a bay).",
+    "severity": "warning",
+    "where": "XU4"
+   }
+  ],
+  "nets": [
+   {
+    "kind": "rail",
+    "members": [
+     "+3v3"
+    ],
+    "name": "+3v3",
+    "pins": [
+     [
+      "XU1",
+      0
+     ],
+     [
+      "XU1",
+      3
+     ],
+     [
+      "XU1",
+      6
+     ],
+     [
+      "XU2",
+      1
+     ],
+     [
+      "XU2",
+      5
+     ],
+     [
+      "XU2",
+      7
+     ],
+     [
+      "XU3",
+      4
+     ],
+     [
+      "XU4",
+      7
+     ],
+     [
+      "R1",
+      1
+     ],
+     [
+      "R2",
+      1
+     ],
+     [
+      "C1",
+      0
+     ]
+    ],
+    "voltage": 3.3
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "sda"
+    ],
+    "name": "sda",
+    "pins": [
+     [
+      "XU1",
+      1
+     ],
+     [
+      "XU2",
+      2
+     ],
+     [
+      "R1",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "scl"
+    ],
+    "name": "scl",
+    "pins": [
+     [
+      "XU1",
+      2
+     ],
+     [
+      "XU2",
+      3
+     ],
+     [
+      "R2",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "dvdd"
+    ],
+    "name": "dvdd",
+    "pins": [
+     [
+      "XU1",
+      4
+     ],
+     [
+      "XU1",
+      7
+     ],
+     [
+      "C2",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "adc_in"
+    ],
+    "name": "adc_in",
+    "pins": [
+     [
+      "XU1",
+      5
+     ],
+     [
+      "XU3",
+      3
+     ],
+     [
+      "R3",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "qspi_sd3"
+    ],
+    "name": "qspi_sd3",
+    "pins": [
+     [
+      "XU1",
+      8
+     ],
+     [
+      "XU4",
+      6
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "qspi_sclk"
+    ],
+    "name": "qspi_sclk",
+    "pins": [
+     [
+      "XU1",
+      9
+     ],
+     [
+      "XU4",
+      5
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "qspi_sd0"
+    ],
+    "name": "qspi_sd0",
+    "pins": [
+     [
+      "XU1",
+      10
+     ],
+     [
+      "XU4",
+      4
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "qspi_sd2"
+    ],
+    "name": "qspi_sd2",
+    "pins": [
+     [
+      "XU1",
+      11
+     ],
+     [
+      "XU4",
+      2
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "qspi_sd1"
+    ],
+    "name": "qspi_sd1",
+    "pins": [
+     [
+      "XU1",
+      12
+     ],
+     [
+      "XU4",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "qspi_ss"
+    ],
+    "name": "qspi_ss",
+    "pins": [
+     [
+      "XU1",
+      13
+     ],
+     [
+      "XU4",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "ground",
+    "members": [
+     "0"
+    ],
+    "name": "0",
+    "pins": [
+     [
+      "XU1",
+      14
+     ],
+     [
+      "XU2",
+      0
+     ],
+     [
+      "XU2",
+      4
+     ],
+     [
+      "XU2",
+      6
+     ],
+     [
+      "XU3",
+      2
+     ],
+     [
+      "XU4",
+      3
+     ],
+     [
+      "R4",
+      1
+     ],
+     [
+      "R5",
+      1
+     ],
+     [
+      "C1",
+      1
+     ],
+     [
+      "C2",
+      1
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "fb"
+    ],
+    "name": "fb",
+    "pins": [
+     [
+      "XU3",
+      0
+     ],
+     [
+      "R3",
+      1
+     ],
+     [
+      "R4",
+      0
+     ]
+    ],
+    "voltage": null
+   },
+   {
+    "kind": "signal",
+    "members": [
+     "sense"
+    ],
+    "name": "sense",
+    "pins": [
+     [
+      "XU3",
+      1
+     ],
+     [
+      "R5",
+      0
+     ]
+    ],
+    "voltage": null
+   }
+  ],
+  "parts": [
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SKIPPED",
+    "directions": [
+     "supply",
+     "bidir",
+     "bidir",
+     "supply",
+     "supply",
+     "bidir",
+     "in",
+     "out",
+     "out",
+     "out",
+     "out",
+     "out",
+     "out",
+     "out",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "RP2040",
+    "match": {
+     "evidence": "bare RP2040 (QFN 56 pins); the Seeed XIAO RP2040 Carrier module can stand in for it, but its supply, crystal, flash and USB pins are handled on the module. Set the part to TILE to use it.",
+     "level": "CORE_SUBSTITUTE",
+     "needs_confirm": true,
+     "part_id": "RP2040_XIAO"
+    },
+    "nodes": [
+     "+3v3",
+     "sda",
+     "scl",
+     "+3v3",
+     "dvdd",
+     "adc_in",
+     "+3v3",
+     "dvdd",
+     "qspi_sd3",
+     "qspi_sclk",
+     "qspi_sd0",
+     "qspi_sd2",
+     "qspi_sd1",
+     "qspi_ss",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "IOVDD",
+     "GPIO6",
+     "GPIO7",
+     "IOVDD",
+     "DVDD",
+     "GPIO28_ADC2",
+     "VREG_IN",
+     "VREG_VOUT",
+     "QSPI_SD3",
+     "QSPI_SCLK",
+     "QSPI_SD0",
+     "QSPI_SD2",
+     "QSPI_SD1",
+     "QSPI_SS",
+     "GND"
+    ],
+    "reason": "no catalog tile for this part: bare RP2040 (QFN 56 pins); the Seeed XIAO RP2040 Carrier module can stand in for it, but its supply, crystal, flash and USB pins are handled on the module. Set the part to TILE to use it.",
+    "ref": "XU1",
+    "substitute": "RP2040_XIAO",
+    "tile": null,
+    "top_ref": "XU1",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "absorbed": [],
+     "functions": [
+      "GND",
+      "CSB",
+      "SDA",
+      "SCL",
+      "SDO_ADDR",
+      "VDD",
+      null,
+      null
+     ],
+     "method": "names",
+     "notes": [],
+     "part_id": "BME280_I2C",
+     "virtual": [
+      "GND",
+      "VDD"
+     ]
+    },
+    "cls": "TILE",
+    "directions": [
+     "supply",
+     "in",
+     "bidir",
+     "bidir",
+     "in",
+     "supply",
+     "virtual",
+     "virtual"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "BME280",
+    "match": {
+     "evidence": "MPN BME280 (Bosch Sensortec)",
+     "level": "EXACT",
+     "needs_confirm": false,
+     "part_id": "BME280_I2C"
+    },
+    "nodes": [
+     "0",
+     "+3v3",
+     "sda",
+     "scl",
+     "0",
+     "+3v3",
+     "0",
+     "+3v3"
+    ],
+    "override": false,
+    "pins": [
+     "GND",
+     "CSB",
+     "SDI",
+     "SCK",
+     "SDO",
+     "VDDIO",
+     "GND",
+     "VDD"
+    ],
+    "reason": "simulation-only pins: GND, VDD",
+    "ref": "XU2",
+    "substitute": null,
+    "tile": "BME280_I2C",
+    "top_ref": "XU2",
+    "value": null,
+    "zone": "DIGITAL"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": {
+     "absorbed": [],
+     "functions": [
+      "IN_NEG",
+      "IN_POS",
+      "V-",
+      "OUT",
+      "V+"
+     ],
+     "method": "numbers",
+     "notes": [],
+     "part_id": "OPA172_OPAMP",
+     "virtual": []
+    },
+    "cls": "TILE",
+    "directions": [
+     "in",
+     "in",
+     "supply",
+     "out",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "OPA172",
+    "match": {
+     "evidence": "MPN OPA172IDR (Texas Instruments)",
+     "level": "EXACT",
+     "needs_confirm": false,
+     "part_id": "OPA172_OPAMP"
+    },
+    "nodes": [
+     "fb",
+     "sense",
+     "0",
+     "adc_in",
+     "+3v3"
+    ],
+    "override": false,
+    "pins": [
+     "-",
+     "+",
+     "V-",
+     "~",
+     "V+"
+    ],
+    "reason": "",
+    "ref": "XU3",
+    "substitute": null,
+    "tile": "OPA172_OPAMP",
+    "top_ref": "XU3",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "SKIPPED",
+    "directions": [
+     "bidir",
+     "bidir",
+     "bidir",
+     "supply",
+     "bidir",
+     "bidir",
+     "bidir",
+     "supply"
+    ],
+    "instrument": null,
+    "kind": "X",
+    "label": "W25Q16JVSS",
+    "match": null,
+    "nodes": [
+     "qspi_ss",
+     "qspi_sd1",
+     "qspi_sd2",
+     "0",
+     "qspi_sd0",
+     "qspi_sclk",
+     "qspi_sd3",
+     "+3v3"
+    ],
+    "override": false,
+    "pins": [
+     "~{CS}",
+     "DO(IO1)",
+     "IO2",
+     "GND",
+     "DI(IO0)",
+     "CLK",
+     "IO3",
+     "VCC"
+    ],
+    "reason": "no catalog tile; skipped: no tile in the library, stays in simulation only (set it to Blank tile to reserve a bay)",
+    "ref": "XU4",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "XU4",
+    "value": null,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "4.7k",
+    "match": null,
+    "nodes": [
+     "sda",
+     "+3v3"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "R1",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "R1",
+    "value": 4700.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "4.7k",
+    "match": null,
+    "nodes": [
+     "scl",
+     "+3v3"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "R2",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "R2",
+    "value": 4700.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10k",
+    "match": null,
+    "nodes": [
+     "adc_in",
+     "fb"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "R3",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "R3",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "10k",
+    "match": null,
+    "nodes": [
+     "fb",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "R4",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "R4",
+    "value": 10000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "R",
+    "label": "100k",
+    "match": null,
+    "nodes": [
+     "sense",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "R5",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "R5",
+    "value": 100000.0,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "100n",
+    "match": null,
+    "nodes": [
+     "+3v3",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "C1",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "C1",
+    "value": 1.0000000000000001e-07,
+    "zone": "ANALOG"
+   },
+   {
+    "absorbed_by": null,
+    "assignment": null,
+    "cls": "PASSIVE",
+    "directions": [
+     "bidir",
+     "bidir"
+    ],
+    "instrument": null,
+    "kind": "C",
+    "label": "1u",
+    "match": null,
+    "nodes": [
+     "dvdd",
+     "0"
+    ],
+    "override": false,
+    "pins": [
+     "1",
+     "2"
+    ],
+    "reason": "",
+    "ref": "C2",
+    "substitute": null,
+    "tile": null,
+    "top_ref": "C2",
+    "value": 1e-06,
+    "zone": "ANALOG"
+   }
+  ],
+  "summary": {
+   "classes": {
+    "ABSORBED": 0,
+    "BLANK": 0,
+    "OFFBOARD": 0,
+    "PARASITIC": 0,
+    "PASSIVE": 7,
+    "SIM_ONLY": 0,
+    "SKIPPED": 2,
+    "SOURCE": 0,
+    "SUPPLY": 0,
+    "TILE": 2
+   },
+   "nets": {
+    "ground": 1,
+    "power": 0,
+    "rail": 1,
+    "signal": 12,
+    "virtual": 0
+   },
+   "parts": 11,
+   "tiles": {
+    "BME280_I2C": 1,
+    "OPA172_OPAMP": 1
+   }
+  }
+ },
+ "name": "sensor_node",
+ "netlist": {
+  "nets": [
+   {
+    "ground": true,
+    "name": "0",
+    "pins": [
+     "XU1.57",
+     "XU2.1",
+     "XU2.5",
+     "XU2.7",
+     "XU3.4",
+     "XU4.4",
+     "R4.2",
+     "R5.2",
+     "C1.2",
+     "C2.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "+3V3",
+    "pins": [
+     "XU1.1",
+     "XU1.10",
+     "XU1.44",
+     "XU2.2",
+     "XU2.6",
+     "XU2.8",
+     "XU3.7",
+     "XU4.8",
+     "R1.2",
+     "R2.2",
+     "C1.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "ADC_IN",
+    "pins": [
+     "XU1.40",
+     "XU3.6",
+     "R3.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "DVDD",
+    "pins": [
+     "XU1.23",
+     "XU1.45",
+     "C2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "FB",
+    "pins": [
+     "XU3.2",
+     "R3.2",
+     "R4.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "QSPI_SCLK",
+    "pins": [
+     "XU1.52",
+     "XU4.6"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "QSPI_SD0",
+    "pins": [
+     "XU1.53",
+     "XU4.5"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "QSPI_SD1",
+    "pins": [
+     "XU1.55",
+     "XU4.2"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "QSPI_SD2",
+    "pins": [
+     "XU1.54",
+     "XU4.3"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "QSPI_SD3",
+    "pins": [
+     "XU1.51",
+     "XU4.7"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "QSPI_SS",
+    "pins": [
+     "XU1.56",
+     "XU4.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "SCL",
+    "pins": [
+     "XU1.9",
+     "XU2.4",
+     "R2.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "SDA",
+    "pins": [
+     "XU1.8",
+     "XU2.3",
+     "R1.1"
+    ]
+   },
+   {
+    "ground": false,
+    "name": "SENSE",
+    "pins": [
+     "XU3.3",
+     "R5.1"
+    ]
+   }
+  ],
+  "parts": [
+   {
+    "description": "Bare RP2040 microcontroller",
+    "footprint": "Package_DFN_QFN:QFN-56-1EP_7x7mm_P0.4mm_EP3.2x3.2mm",
+    "kind": "X",
+    "lib_part": "MCU_RaspberryPi:RP2040",
+    "manufacturer": "Raspberry Pi",
+    "model": "RP2040",
+    "mpn": "RP2040",
+    "nodes": [
+     "+3V3",
+     "SDA",
+     "SCL",
+     "+3V3",
+     "DVDD",
+     "ADC_IN",
+     "+3V3",
+     "DVDD",
+     "QSPI_SD3",
+     "QSPI_SCLK",
+     "QSPI_SD0",
+     "QSPI_SD2",
+     "QSPI_SD1",
+     "QSPI_SS",
+     "0"
+    ],
+    "pin_names": [
+     "IOVDD",
+     "GPIO6",
+     "GPIO7",
+     "IOVDD",
+     "DVDD",
+     "GPIO28_ADC2",
+     "VREG_IN",
+     "VREG_VOUT",
+     "QSPI_SD3",
+     "QSPI_SCLK",
+     "QSPI_SD0",
+     "QSPI_SD2",
+     "QSPI_SD1",
+     "QSPI_SS",
+     "GND"
+    ],
+    "pins": 15,
+    "ref": "XU1",
+    "skus": [
+     [
+      "LCSC",
+      "C2040"
+     ]
+    ],
+    "value": "RP2040"
+   },
+   {
+    "description": "Pressure, humidity and temperature sensor",
+    "footprint": "Package_LGA:Bosch_LGA-8_2.5x2.5mm_Layout4x2_ClockwisePinNumbering",
+    "kind": "X",
+    "lib_part": "Sensor:BME280",
+    "manufacturer": "Bosch Sensortec",
+    "model": "BME280",
+    "mpn": "BME280",
+    "nodes": [
+     "0",
+     "+3V3",
+     "SDA",
+     "SCL",
+     "0",
+     "+3V3",
+     "0",
+     "+3V3"
+    ],
+    "pin_names": [
+     "GND",
+     "CSB",
+     "SDI",
+     "SCK",
+     "SDO",
+     "VDDIO",
+     "GND",
+     "VDD"
+    ],
+    "pins": 8,
+    "ref": "XU2",
+    "skus": [
+     [
+      "LCSC",
+      "C92489"
+     ]
+    ],
+    "value": "BME280"
+   },
+   {
+    "description": "36 V single op amp",
+    "footprint": "Package_SO:SOIC-8_3.9x4.9mm_P1.27mm",
+    "kind": "X",
+    "lib_part": "Amplifier_Operational:OPA172xD",
+    "manufacturer": "Texas Instruments",
+    "model": "OPA172",
+    "mpn": "OPA172IDR",
+    "nodes": [
+     "FB",
+     "SENSE",
+     "0",
+     "ADC_IN",
+     "+3V3"
+    ],
+    "pin_names": [
+     "-",
+     "+",
+     "V-",
+     "~",
+     "V+"
+    ],
+    "pins": 5,
+    "ref": "XU3",
+    "skus": [],
+    "value": "OPA172"
+   },
+   {
+    "description": "16 Mbit QSPI flash",
+    "footprint": "Package_SO:SOIC-8_5.23x5.23mm_P1.27mm",
+    "kind": "X",
+    "lib_part": "Memory_Flash:W25Q16JVSS",
+    "manufacturer": "Winbond",
+    "model": "W25Q16JVSS",
+    "mpn": "W25Q16JVSSIQ",
+    "nodes": [
+     "QSPI_SS",
+     "QSPI_SD1",
+     "QSPI_SD2",
+     "0",
+     "QSPI_SD0",
+     "QSPI_SCLK",
+     "QSPI_SD3",
+     "+3V3"
+    ],
+    "pin_names": [
+     "~{CS}",
+     "DO(IO1)",
+     "IO2",
+     "GND",
+     "DI(IO0)",
+     "CLK",
+     "IO3",
+     "VCC"
+    ],
+    "pins": 8,
+    "ref": "XU4",
+    "skus": [
+     [
+      "LCSC",
+      "C131024"
+     ]
+    ],
+    "value": "W25Q16JVSS"
+   },
+   {
+    "description": "",
+    "footprint": "Resistor_SMD:R_0402_1005Metric",
+    "kind": "R",
+    "lib_part": "Device:R",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "SDA",
+     "+3V3"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "R1",
+    "skus": [],
+    "value": "4k7"
+   },
+   {
+    "description": "",
+    "footprint": "Resistor_SMD:R_0402_1005Metric",
+    "kind": "R",
+    "lib_part": "Device:R",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "SCL",
+     "+3V3"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "R2",
+    "skus": [],
+    "value": "4k7"
+   },
+   {
+    "description": "",
+    "footprint": "Resistor_SMD:R_0402_1005Metric",
+    "kind": "R",
+    "lib_part": "Device:R",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "ADC_IN",
+     "FB"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "R3",
+    "skus": [],
+    "value": "10k"
+   },
+   {
+    "description": "",
+    "footprint": "Resistor_SMD:R_0402_1005Metric",
+    "kind": "R",
+    "lib_part": "Device:R",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "FB",
+     "0"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "R4",
+    "skus": [],
+    "value": "10k"
+   },
+   {
+    "description": "",
+    "footprint": "Resistor_SMD:R_0402_1005Metric",
+    "kind": "R",
+    "lib_part": "Device:R",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "SENSE",
+     "0"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "R5",
+    "skus": [],
+    "value": "100k"
+   },
+   {
+    "description": "",
+    "footprint": "Capacitor_SMD:C_0402_1005Metric",
+    "kind": "C",
+    "lib_part": "Device:C",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "+3V3",
+     "0"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "C1",
+    "skus": [],
+    "value": "100n"
+   },
+   {
+    "description": "",
+    "footprint": "Capacitor_SMD:C_0402_1005Metric",
+    "kind": "C",
+    "lib_part": "Device:C",
+    "manufacturer": "",
+    "model": null,
+    "mpn": "",
+    "nodes": [
+     "DVDD",
+     "0"
+    ],
+    "pin_names": [
+     "1",
+     "2"
+    ],
+    "pins": 2,
+    "ref": "C2",
+    "skus": [],
+    "value": "1u"
+   }
+  ]
+ },
+ "overrides": {},
+ "partition": null,
+ "placement": null,
+ "project_tiles": {
+  "enabled": true,
+  "groups": [
+   {
+    "amps": [
+     "XU3"
+    ],
+    "base_tile": "OPA172_OPAMP",
+    "base_tile_name": "TI OPA172 36V 10MHz Op-Amp",
+    "board": "preset_cell",
+    "check": {
+     "gains": [],
+     "group": "XU3",
+     "ok": false,
+     "problems": [
+      "XU3: the project tile is not registered. Assemble it from the build sheet, latch it and register it."
+     ],
+     "tile": "PRJ_PLAN_XU3"
+    },
+    "expected": [
+     {
+      "from": "IN+",
+      "gain": 1.999996000034976,
+      "to": "OUT",
+      "tol": 0.04,
+      "via_test_r": false
+     }
+    ],
+    "feasible": true,
+    "footprint_u": 1,
+    "group": "XU3",
+    "header_class": "OPAMP1",
+    "height_mm": 10.0,
+    "internal_nets": [
+     "fb"
+    ],
+    "note": "",
+    "parts": [
+     {
+      "between": [
+       "adc_in",
+       "fb"
+      ],
+      "kind": "R",
+      "label": "10k",
+      "layer": 0,
+      "ref": "R3",
+      "tolerance": 0.01,
+      "value": 10000.0
+     },
+     {
+      "between": [
+       "fb",
+       "0"
+      ],
+      "kind": "R",
+      "label": "10k",
+      "layer": 0,
+      "ref": "R4",
+      "tolerance": 0.01,
+      "value": 10000.0
+     }
+    ],
+    "pins": {
+     "3": {
+      "name": "IN+",
+      "net": "sense",
+      "role": "in"
+     },
+     "6": {
+      "name": "OUT",
+      "net": "adc_in",
+      "role": "out"
+     }
+    },
+    "planned_id": "PRJ_PLAN_XU3",
+    "reason": "",
+    "record": null,
+    "status": "planned",
+    "topology": "non_inverting",
+    "topology_name": "non-inverting amplifier"
+   }
+  ],
+  "records": []
+ },
+ "rail_voltages": {},
+ "recombination": null,
+ "report": [
+  {
+   "message": "KiCad netlists carry no simulation models; parts map to tiles by value and symbol pin names. Upload a SPICE deck to simulate the design as-is.",
+   "severity": "info",
+   "where": ""
+  },
+  {
+   "message": "XU1 (RP2040): no catalog tile for this part: bare RP2040 (QFN 56 pins); the Seeed XIAO RP2040 Carrier module can stand in for it, but its supply, crystal, flash and USB pins are handled on the module. Set the part to TILE to use it.",
+   "severity": "warning",
+   "where": "XU1"
+  },
+  {
+   "message": "XU2 (BME280_I2C): pins GND, VDD have no tile pin; they stay in simulation (data over a bus, or a physical stimulus).",
+   "severity": "info",
+   "where": "XU2"
+  },
+  {
+   "message": "XU4 (W25Q16JVSS): no catalog tile; skipped: no tile in the library, stays in simulation only (set it to Blank tile to reserve a bay).",
+   "severity": "warning",
+   "where": "XU4"
+  }
+ ],
+ "stage": "tiled",
+ "summary": {
+  "analyses": [],
+  "element_kinds": {
+   "C": 2,
+   "R": 5,
+   "X": 4
+  },
+  "errors": 0,
+  "files": [
+   "sensor_node.net"
+  ],
+  "meas": 0,
+  "models": 0,
+  "nets": 13,
+  "params": 0,
+  "source_kind": "kicad",
+  "subckts": 0,
+  "title": "* KiCad netlist sensor_node.net",
+  "top_level_parts": 11,
+  "warnings": 0
+ }
+}

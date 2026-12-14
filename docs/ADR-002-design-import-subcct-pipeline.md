@@ -49,10 +49,17 @@ package / SKUs, `core_chip`), the KiCad importer keeps footprint, description, f
 types, and `pin_maps.rank_tile` ranks a match as `EXACT` (SKU or manufacturer + MPN), `EQUIVALENT`
 (an MPN the tile serves, compared as whole identifiers), `CORE` (a SPICE model named after a module
 tile's core chip) or `CORE_SUBSTITUTE` (a bare chip, or another module, whose chip a module tile
-carries). A `CORE_SUBSTITUTE` stays a blank tile until the user sets it to Tile. Pin assignment
+carries). A `CORE_SUBSTITUTE` stays off the board until the user sets it to Tile. Pin assignment
 drops the `NAME_<number>` suffix of converted libraries, falls back to package pin tables
 (`pad_maps`), and never gives a supply or not-connected pin a general-purpose pin. Background and
 the survey of other EDA tools: [`research/part-identity-in-eda.md`](research/part-identity-in-eda.md).
+
+**Update (2026-12-14): the import is staged.** Stage 1 of this ADR is split in three: the import
+only reads the netlist (workspace `stage = "read"`, Simulate as-is works), the user confirms it
+(`POST /api/design/confirm`), then `POST /api/design/tiles` runs the part mapping (`stage =
+"tiled"`). Stages 2-6 refuse with `DESIGN_NOT_TILED` until then. A part with no tile is now class
+`SKIPPED` (warned about, no bay, still simulated); `BLANK` (a reserved bay) is a per-part override.
+Workspaces saved before this load as `tiled`. See section 6 of the research note.
 
 ### 4. Board size is a parameter (board profile)
 Rev-1's 8 bays (`3D + 3A + 2P`) prove the concept; the target board is 24 bays. No stage of the pipeline may hard-code 8 bays, the zone mix, bay names, pins per bay, bus counts or tap counts. They come from one **board profile**:

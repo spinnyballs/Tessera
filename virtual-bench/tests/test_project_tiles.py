@@ -9,6 +9,7 @@ import pytest
 
 from virtual_bench.design_ir import parse_spice_design
 from virtual_bench.design_map import map_design
+from dual_fan_ref import overrides_for
 from virtual_bench.loop_local import find_loop_groups, matrix_sensitive
 from virtual_bench.placer import place_parts
 from virtual_bench.project_tiles import (
@@ -30,7 +31,7 @@ DUAL_FAN = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-
 
 
 def _map(path: Path):
-    return map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
+    return map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}), overrides=overrides_for(path))
 
 
 @pytest.fixture(scope="module")

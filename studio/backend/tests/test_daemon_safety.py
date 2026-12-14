@@ -63,7 +63,7 @@ def _assert_still_latched(client: TestClient) -> None:
 
 
 def _import_two_stage(client: TestClient) -> None:
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     assert r.status_code == 200, r.text
 
@@ -267,8 +267,10 @@ def test_design_edits_refused_while_evaluate_runs():
         refused = {
             "partition": client.post("/api/design/partition", json={}),
             "settings": client.post("/api/design/settings", json={"rail_voltages": {"vin": 12.0}}),
-            "import": client.post("/api/design/import", json={"main": "b.cir", "files": {"b.cir": deck}}),
+            "import": client.post("/api/design/import", json={"make_tiles": True, "main": "b.cir", "files": {"b.cir": deck}}),
             "place": client.post("/api/design/place", json={}),
+            "confirm": client.post("/api/design/confirm", json={"confirmed": False}),
+            "tiles": client.post("/api/design/tiles"),
             "close": client.delete("/api/design"),
             "load": client.post("/api/design/subcct/1/load"),
         }

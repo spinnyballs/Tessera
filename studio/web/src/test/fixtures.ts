@@ -11,6 +11,8 @@ import stateErcFault from './fixtures/state-erc-fault.json'
 import stateReady from './fixtures/state-ready.json'
 import stateEnergized from './fixtures/state-energized.json'
 import stateEstop from './fixtures/state-estop.json'
+import designRead from './fixtures/design-read.json'
+import designTiles from './fixtures/design-tiles.json'
 import designImported from './fixtures/design-imported.json'
 import designPartitioned from './fixtures/design-partitioned.json'
 import designMismatch from './fixtures/design-mismatch.json'
@@ -33,7 +35,11 @@ export const fx = {
   energized: () => copy<BoardStateSnapshot>(stateEnergized),
   /** Same bench after an E-STOP. */
   estop: () => copy<BoardStateSnapshot>(stateEstop),
-  /** dual_fan_demo.cir just imported: no split yet, project tiles XINA/XTIA planned. */
+  /** sensor_node.net (KiCad) just read: stage 'read', netlist only, no tiles. */
+  designRead: () => copy<DesignView>(designRead),
+  /** Same board after Netlist is correct + Make tiles: XU1 (bare RP2040, XIAO substitute) and XU4 (flash) SKIPPED. */
+  designTiles: () => copy<DesignView>(designTiles),
+  /** dual_fan_demo.cir imported with tiles made: no split yet, project tiles XINA/XTIA planned. */
   designImported: () => copy<DesignView>(designImported),
   /** Same design split into S1/S2. */
   designPartitioned: () => copy<DesignView>(designPartitioned),

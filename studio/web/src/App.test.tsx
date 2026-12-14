@@ -243,6 +243,56 @@ describe('Studio app', () => {
       expect(screen.getByTestId('project-tiles')).toBeInTheDocument()
     })
 
+    it('reads a KiCad netlist, waits for the user to confirm it, then makes tiles and warns about skipped parts', async () => {
+      const be = await start(fx.empty())
+      const read = fx.designRead()
+      be.on('POST /api/design/import', () => ({ design: read }))
+      be.on('POST /api/design/confirm', (body: { confirmed: boolean }) => ({
+        design: { ...read, stage: body.confirmed ? 'confirmed' : 'read' },
+      }))
+      be.on('POST /api/design/tiles', () => ({ design: fx.designTiles() }))
+      be.on('POST /api/design/settings', () => ({ design: fx.designTiles() }))
+
+      await userEvent.click(screen.getByTestId('import-btn'))
+      const wizard = await screen.findByTestId('import-wizard')
+      await userEvent.upload(within(wizard).getByTestId('import-file'), new File(['(export)'], 'sensor_node.net'))
+
+      // step 1: the netlist only, no tiles and no way to place yet
+      const pane = await within(wizard).findByTestId('import-design')
+      expect(pane).toHaveAttribute('data-stage', 'read')
+      expect(within(wizard).getByTestId('import-netlist')).toHaveTextContent('W25Q16JVSSIQ')
+      expect(within(wizard).queryByTestId('import-mapping')).toBeNull()
+      expect(within(wizard).queryByTestId('import-place')).toBeNull()
+      expect(be.called('POST /api/design/tiles')).toHaveLength(0)
+
+      // step 2: confirmed, then Make tiles
+      await userEvent.click(within(wizard).getByTestId('import-confirm'))
+      expect(be.called('POST /api/design/confirm')[0].body).toEqual({ confirmed: true })
+      await waitFor(() => expect(within(wizard).getByTestId('import-design')).toHaveAttribute('data-stage', 'confirmed'))
+      await userEvent.click(within(wizard).getByTestId('import-make-tiles'))
+
+      // step 3: tiles made; the flash chip and the bare RP2040 are skipped with a warning
+      await waitFor(() => expect(within(wizard).getByTestId('import-design')).toHaveAttribute('data-stage', 'tiled'))
+      const skipped = within(wizard).getByTestId('import-skipped')
+      expect(skipped).toHaveTextContent('2 parts have no tile in the library')
+      expect(skipped).toHaveTextContent('XU4')
+      expect(within(wizard).getByTestId('import-mapping')).toBeInTheDocument()
+      expect(within(wizard).getByTestId('import-place')).toBeEnabled()
+
+      // the RP2040's module substitute is only used when the user says so
+      await userEvent.click(within(wizard).getByTestId('import-accept-XU1'))
+      expect(be.called('POST /api/design/settings')[0].body).toEqual({ overrides: { XU1: 'TILE' } })
+    })
+
+    it('the Design tab sends an unfinished import back to the wizard', async () => {
+      await start(fx.empty(), fx.designRead())
+      await userEvent.click(screen.getByRole('tab', { name: /design/i }))
+      expect(await screen.findByTestId('design-not-tiled')).toHaveTextContent('waiting for your check')
+      await userEvent.click(screen.getByTestId('design-continue-import'))
+      const wizard = await screen.findByTestId('import-wizard')
+      expect(within(wizard).getByTestId('import-design')).toHaveAttribute('data-stage', 'read')
+    })
+
     it('shows the import error from the daemon in the wizard', async () => {
       const be = await start(fx.empty())
       be.on('POST /api/design/import', () => {
