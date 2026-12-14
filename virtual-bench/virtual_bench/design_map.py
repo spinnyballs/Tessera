@@ -40,7 +40,8 @@ from .design_ir import (
     flatten,
     split_tokens,
 )
-from .pin_maps import TILE_PIN_MAPS, PinAssignment, map_pins, match_tile
+from .part_identity import PartFacts
+from .pin_maps import TILE_PIN_MAPS, PinAssignment, TileMatch, map_pins, match_tile, rank_tile
 from .spec import TILE_LIBRARY
 from .spice_expr import parse_number
 
@@ -80,6 +81,15 @@ class MappedPart:
     override: bool = False
     #: Pin index -> "in" | "out" | "bidir" | "supply" | "virtual" (signal flow, for the partitioner)
     directions: List[str] = field(default_factory=list)
+    #: How the part matched its tile (level + evidence), or the module that could stand in for it.
+    match: Optional[TileMatch] = None
+    #: CORE_SUBSTITUTE: the module tile and its pin assignment, used if the user sets the part to TILE.
+    substitute: Optional[str] = None
+    substitute_assignment: Optional[PinAssignment] = None
+    #: KiCad pin numbers / types / footprint, for pad-map pin matching (empty for SPICE parts).
+    pin_numbers: List[str] = field(default_factory=list)
+    pin_types: List[str] = field(default_factory=list)
+    footprint: str = ""
 
     @property
     def bays(self) -> int:
@@ -94,6 +104,7 @@ class MappedPart:
             "assignment": self.assignment.to_dict() if self.assignment else None, "zone": self.zone,
             "value": self.value, "absorbed_by": self.absorbed_by, "instrument": self.instrument,
             "reason": self.reason, "override": self.override, "directions": list(self.directions),
+            "match": self.match.to_dict() if self.match else None, "substitute": self.substitute,
         }
 
 
@@ -295,6 +306,11 @@ ELEMENT_NAMES = {"D": "diode", "Q": "BJT", "J": "JFET", "M": "MOSFET", "Z": "MES
 # ---------------------------------------------------------------------------
 
 
+def _pin_info(p: "MappedPart") -> dict:
+    """KiCad pin numbers, types and footprint for ``map_pins`` (empty for SPICE parts)."""
+    return {"pin_numbers": p.pin_numbers, "pin_types": p.pin_types, "footprint": p.footprint}
+
+
 def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
                rail_voltages: Optional[Dict[str, float]] = None,
                known_tiles: Optional[Sequence[str]] = None) -> DesignMap:
@@ -381,17 +397,33 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
                         top_ref=lf.top_ref, value=lf.value)
         name_hint = " ".join(filter(None, [lf.subckt, lf.model, lf.ref.split(".")[-1]]))
         if k == "X":
-            match_name = " ".join(filter(None, [lf.subckt or lf.model or "", design.element(lf.top_ref).value
-                                                 if is_kicad and design.element(lf.top_ref) else ""]))
-            pid = match_tile(kind="X", name=match_name, known=known)
-            if pid:
+            el = design.element(lf.top_ref) if is_kicad else None
+            if el is not None and not lf.path:
+                facts = PartFacts(ref=el.where.rpartition(":")[2] or el.ref, value=el.value, lib_part=el.lib_part,
+                                  model=lf.subckt or lf.model or "", footprint=el.footprint,
+                                  description=el.description, fields=dict(el.fields), pin_count=len(lf.nodes))
+                if len(el.pin_numbers) == len(lf.nodes):
+                    mp.pin_numbers = list(el.pin_numbers)
+                if len(el.pin_types) == len(lf.nodes):
+                    mp.pin_types = list(el.pin_types)
+                mp.footprint = el.footprint
+            else:
+                facts = PartFacts(model=lf.subckt or lf.model or "", pin_count=len(lf.nodes))
+            m = rank_tile(facts, known=known)
+            mp.match = m
+            if m and not m.needs_confirm:
+                pid = m.part_id
                 mp.cls, mp.tile = "TILE", pid
-                mp.assignment = map_pins(pid, pins, pool=False)
+                mp.assignment = map_pins(pid, pins, pool=False, **_pin_info(mp))
                 mp.zone = TILE_LIBRARY[pid].preferred_zone
-            elif _BLANK_FIRST.search(name_hint) or not _OFFBOARD_HINT.search(name_hint):
+            elif _BLANK_FIRST.search(name_hint) or not _OFFBOARD_HINT.search(name_hint) or m is not None:
                 mp.cls = "BLANK"
                 why = expand_reason.get(lf.ref, "")
                 mp.reason = "no catalog tile" + (f" ({why})" if why else "")
+                if m is not None:
+                    mp.substitute = m.part_id
+                    mp.substitute_assignment = map_pins(m.part_id, pins, pool=False, **_pin_info(mp))
+                    mp.reason = f"no catalog tile for this part: {m.evidence}"
             else:
                 mp.cls = "OFFBOARD"
                 mp.reason = "sensor or load model; an instrument stands in on the bench"
@@ -443,7 +475,7 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
             )
             if others and sim_only:
                 no_pool.append(i)
-        p.assignment = map_pins(p.tile, p.pins, no_pool=no_pool)
+        p.assignment = map_pins(p.tile, p.pins, no_pool=no_pool, **_pin_info(p))
     for p in parts:
         if p.cls == "TILE" and p.assignment and p.assignment.virtual:
             p.reason = "simulation-only pins: " + ", ".join(p.assignment.virtual)
@@ -452,6 +484,16 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
     for p in parts:
         ov = overrides.get(p.ref.lower()) or overrides.get(p.top_ref.lower())
         if ov and ov in PART_CLASSES and ov != p.cls:
+            if ov == "TILE" and not p.tile and p.substitute:
+                # The user accepted the module tile as a stand-in for the bare chip (CORE_SUBSTITUTE).
+                p.tile, p.assignment = p.substitute, p.substitute_assignment
+                p.zone = TILE_LIBRARY[p.substitute].preferred_zone
+                p.cls, p.override = "TILE", True
+                handled = p.assignment.absorbed if p.assignment else []
+                p.reason = (f"set by you (TILE): {TILE_LIBRARY[p.substitute].part_name} stands in for this part"
+                            + (f"; handled on the module: {', '.join(handled[:6])}" + (" ..." if len(handled) > 6 else "")
+                               if handled else ""))
+                continue
             if ov == "TILE" and not p.tile:
                 issues.append(ImportIssue("warning", f"{p.ref}: cannot force TILE, no tile matches it.", p.ref))
                 continue

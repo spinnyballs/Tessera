@@ -1448,12 +1448,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 101,
+   "category": "mcu",
+   "core_chip": "RP2040",
    "description": "Dual-core MCU 2U carrier (primary 8 signal pins + dedicated VDD_DIG/GND pads): I2C on P1-P2, SPI on P3-P5, bridge/GPIO/ADC/PWM on P6-P8",
    "est_supply_ma": 45.0,
    "footprint_u": 2,
+   "form": "module",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Seeed Studio",
+    "mpn": "102010428",
+    "package": "MODULE-14",
+    "pin_count": 14,
+    "skus": []
+   },
    "part_id": "RP2040_XIAO",
    "part_name": "Seeed XIAO RP2040 Carrier",
    "pins": {
@@ -1602,12 +1612,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 102,
+   "category": "mcu",
+   "core_chip": "ESP32-C3",
    "description": "RISC-V Wi-Fi/BLE MCU 2U carrier with dedicated VDD_DIG/GND pads and pure signal P1-P8",
    "est_supply_ma": 80.0,
    "footprint_u": 2,
+   "form": "module",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Espressif",
+    "mpn": "ESP32-C3-MINI-1",
+    "package": "MODULE",
+    "pin_count": 0,
+    "skus": []
+   },
    "part_id": "ESP32C3_MINI",
    "part_name": "ESP32-C3 Mini Carrier",
    "pins": {
@@ -1749,12 +1769,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 103,
+   "category": "sensor",
+   "core_chip": "BME280",
    "description": "3.3V max I2C/SPI environmental sensor on 1U-Small-IC carrier (dedicated VDD_DIG/GND pads)",
    "est_supply_ma": 2.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Bosch Sensortec",
+    "mpn": "BME280",
+    "package": "LGA-8",
+    "pin_count": 8,
+    "skus": []
+   },
    "part_id": "BME280_I2C",
    "part_name": "Bosch BME280 Env Sensor",
    "pins": {
@@ -1879,12 +1909,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 104,
+   "category": "sensor",
+   "core_chip": "SHT40",
    "description": "I2C precision temp/humidity sensor with dedicated VDD_DIG/GND pads",
    "est_supply_ma": 1.5,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Sensirion",
+    "mpn": "SHT40",
+    "package": "DFN-4",
+    "pin_count": 4,
+    "skus": []
+   },
    "part_id": "SHT40_I2C",
    "part_name": "Sensirion SHT40 Temp/Humidity",
    "pins": {
@@ -1999,12 +2039,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 105,
+   "category": "adc",
+   "core_chip": "MCP3202",
    "description": "Mixed-signal SPI ADC with digital bus on P1-P4 and analog VREF/CH0/CH1 on bridge pins P6-P8",
    "est_supply_ma": 2.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Microchip",
+    "mpn": "MCP3202",
+    "package": "",
+    "pin_count": 8,
+    "skus": []
+   },
    "part_id": "MCP3202_SPI_ADC",
    "part_name": "MCP3202 12-bit SPI ADC",
    "pins": {
@@ -2119,12 +2169,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 106,
+   "category": "adc",
+   "core_chip": "ADS1115",
    "description": "16-bit I2C ADC with analog inputs AIN2/AIN0/AIN1 on Digital bridge pins P6-P8",
    "est_supply_ma": 1.0,
    "footprint_u": 2,
+   "form": "chip",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "ADS1115",
+    "package": "",
+    "pin_count": 10,
+    "skus": []
+   },
    "part_id": "ADS1115_ADC",
    "part_name": "TI ADS1115 16-bit I2C ADC",
    "pins": {
@@ -2242,12 +2302,22 @@
   {
    "amp_channels": 1,
    "apriltag_id": 201,
+   "category": "opamp",
+   "core_chip": "OPA172",
    "description": "Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads; universal IC tile with an OPAMP1 top header for a loop cell or blade (ADR-003 \u00a74b)",
    "est_supply_ma": 5.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "OPAMP1",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "OPA172",
+    "package": "",
+    "pin_count": 0,
+    "skus": []
+   },
    "part_id": "OPA172_OPAMP",
    "part_name": "TI OPA172 36V 10MHz Op-Amp",
    "pins": {
@@ -2363,12 +2433,22 @@
   {
    "amp_channels": 2,
    "apriltag_id": 202,
+   "category": "opamp",
+   "core_chip": "LM358",
    "description": "Single-supply dual general-purpose op-amp with dedicated VPOS/GND pads; OPAMP2 top header",
    "est_supply_ma": 15.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "OPAMP2",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "",
+    "mpn": "LM358",
+    "package": "",
+    "pin_count": 8,
+    "skus": []
+   },
    "part_id": "LM358_DUAL_OPAMP",
    "part_name": "LM358 Dual Op-Amp",
    "pins": {
@@ -2483,12 +2563,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 203,
+   "category": "csa",
+   "core_chip": "INA180",
    "description": "Analog high-side current sense amplifier (INA180 topology; key INA219_CSA retained for backwards compatibility \u2014 distinct from baseboard I2C INA219 bay telemetry monitors)",
    "est_supply_ma": 2.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "INA180",
+    "package": "SOT-23-5",
+    "pin_count": 5,
+    "skus": []
+   },
    "part_id": "INA219_CSA",
    "part_name": "TI INA180 Analog Current Sense Amp (Tile Key: INA219_CSA)",
    "pins": {
@@ -2603,12 +2693,16 @@
   {
    "amp_channels": 0,
    "apriltag_id": 204,
+   "category": "passive",
+   "core_chip": "",
    "description": "2 independent resistors + 2 capacitors on 1U-Passive breakout (+/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PASSIVE_RC_PAIR",
    "part_name": "Dual Discrete R/C Network Tile",
    "pins": {
@@ -2720,12 +2814,22 @@
   {
    "amp_channels": 2,
    "apriltag_id": 205,
+   "category": "opamp",
+   "core_chip": "OPA2172",
    "description": "Dual OPA172-class op-amp. Without a top board, channels A and B reach bay pins like the LM358 tile; with a loop cell or blade on its OPAMP2 header, the top board picks what the bay pins carry",
    "est_supply_ma": 8.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "OPAMP2",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "OPA2172",
+    "package": "",
+    "pin_count": 8,
+    "skus": []
+   },
    "part_id": "OPA2172_DUAL",
    "part_name": "TI OPA2172 Dual 36V 10MHz Op-Amp (universal, OPAMP2 header)",
    "pins": {
@@ -2841,12 +2945,22 @@
   {
    "amp_channels": 4,
    "apriltag_id": 206,
+   "category": "opamp",
+   "core_chip": "OPA4172",
    "description": "Quad OPA172-class op-amp (SOIC-14 fits 18 x 18 mm). All 14 IC pins go up to the OPAMP4 header; the 8 bay pins carry channels A and B without a top board, or whatever the loop cell or blade routes down (a 3-op-amp INA needs only IN+, IN-, REF, OUT)",
    "est_supply_ma": 12.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "OPAMP4",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "OPA4172",
+    "package": "SOIC-14",
+    "pin_count": 14,
+    "skus": []
+   },
    "part_id": "OPA4172_QUAD",
    "part_name": "TI OPA4172 Quad 36V 10MHz Op-Amp (universal, OPAMP4 header)",
    "pins": {
@@ -2962,12 +3076,16 @@
   {
    "amp_channels": 0,
    "apriltag_id": 207,
+   "category": "passive",
+   "core_chip": "",
    "description": "Four independent two-terminal THT positions in machined-pin sockets; any mix of R, C, L. Supersedes PASSIVE_RC_PAIR (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PT_Q4",
    "part_name": "Passive tile PT-Q4 Quad (4 independent socketed positions)",
    "pins": {
@@ -3096,12 +3214,16 @@
   {
    "amp_channels": 0,
    "apriltag_id": 208,
+   "category": "passive",
+   "core_chip": "",
    "description": "Four THT positions whose A ends are strapped to the common node M on P6; each B end is jumpered to its own pin, the bay GND pad or the bay VPOS/VNEG rail pad. Dividers with their filter caps, RC low-pass to ground, star networks: the common node stays on the tile and needs no route of its own unless something else uses it (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PT_S4",
    "part_name": "Passive tile PT-S4 Strap (4 positions around a common node M)",
    "pins": {
@@ -3234,12 +3356,16 @@
   {
    "amp_channels": 0,
    "apriltag_id": 209,
+   "category": "passive",
+   "core_chip": "",
    "description": "Four THT positions, each from a pin to the bay GND pad: filter caps, pull-downs, divider bottoms (ADR-003 \u00a72; +/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PT_G4",
    "part_name": "Passive tile PT-G4 Ground (4 positions to the GND pad)",
    "pins": {
@@ -3370,12 +3496,22 @@
   {
    "amp_channels": 0,
    "apriltag_id": 301,
+   "category": "buck",
+   "core_chip": "TPS5430",
    "description": "High-current buck converter IC + diode + bootstrap on 1U-Power carrier (5A/40V contacts on P1-P4); 50 uF bulk + 10 uF ceramic input capacitance",
    "est_supply_ma": 3000.0,
    "footprint_u": 1,
+   "form": "stage",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 60.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "TPS5430",
+    "package": "",
+    "pin_count": 8,
+    "skus": []
+   },
    "part_id": "TPS5430_BUCK",
    "part_name": "TI TPS5430 3A Buck Converter Stage",
    "pins": {
@@ -3466,12 +3602,16 @@
   {
    "amp_channels": 0,
    "apriltag_id": 302,
+   "category": "inductor",
+   "core_chip": "",
    "description": "Power inductor + output cap carrier for Power Zone (5A/40V contacts on P1-P4)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "discrete",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "INDUCTOR_10UH",
    "part_name": "10uH 4A Shielded Power Inductor",
    "pins": {
@@ -3559,12 +3699,16 @@
   {
    "amp_channels": 0,
    "apriltag_id": 303,
+   "category": "shunt",
+   "core_chip": "",
    "description": "Power shunt & load switch carrier with Kelvin sense taps on CTRL_FB P5-P6",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "discrete",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "SHUNT_100MOHM",
    "part_name": "0.1 Ohm 2W Current Shunt + High-Side FET",
    "pins": {

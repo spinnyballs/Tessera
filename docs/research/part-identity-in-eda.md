@@ -1,7 +1,9 @@
 # How EDA tools keep track of parts, and what Tessera's tile catalog should copy
 
-Status: research note, 2026-12-14. No code changes. This note comes before the tile matcher fix for the
-bare-RP2040 bug (KEY_N_DOCK trial, gap 4). It ends with a proposed `TileDef` / `TilePinMap` schema, a
+Status: research note, 2026-12-14. Sections 5.1-5.6 are implemented in the same PR (130), and
+section 5.5 says where the code differs from the first proposal. Section 6 (the staged import) is the
+next PR. This note started as the research before the tile matcher fix for the bare-RP2040 bug
+(KEY_N_DOCK trial, gap 4). It ends with a proposed `TileDef` / `TilePinMap` schema, a
 matching order (section 5) and a staged import flow (section 6).
 
 ## 0. Summary
@@ -275,7 +277,7 @@ class TilePinMap:                 # existing fields kept; `match` deprecated
 
 - `mpns` replaces `match` and is compared by **token equality after normalisation** (upper case,
   orderable suffix stripped against the list, e.g. `OPA2172IDR` → `OPA2172`), never by substring.
-  Keep `match` for one release as a fallback that is reported in the import log.
+  `match` is removed outright, because every deck in the repo still matches through `mpns` or `core_chip`.
 - The `core_pin` + `module_pin` columns replace the mixed `gp4` / `d4` aliases. Aliases are then
   generated: `GPIO6`, `GP6`, `IO6` from `core_pin`, and `D4` from `module_pin`.
 
@@ -313,16 +315,36 @@ class TileMatch:
 
 ### 5.4 Pin mapping order (`map_pins`)
 
-1. **By number** when the design footprint family + pin count matches a `pad_maps` entry. This is the
-   most reliable pass, and it is what every EDA tool does.
-2. **By name** after stripping a trailing `_<n>` when `<n>` is that pin's own number (`IOVDD_1` →
-   `IOVDD`, `GPIO15_18` → `GPIO15`), and after splitting slash-joined alternates (`GPIO4/UART2_TX`).
+1. **By name** after stripping a trailing `_<n>` when `<n>` is that pin's own number (`IOVDD_1` →
+   `IOVDD`, `GPIO15_18` → `GPIO15`). Splitting slash-joined alternates (`GPIO4/UART2_TX`) is not
+   done yet.
+2. **By number** for pins the names did not explain, when the design footprint family + pin count
+   matches a `pad_maps` entry. EDA tools trust numbers first, but Tessera's tables are generic
+   pinouts, so here they fill gaps and flag disagreements (5.5).
 3. **Positional** (SPICE decks), as today.
 4. **Pool**: only pins that are not supply/ground by type (`power_in`, `power_out`), by name
    (`VDD*`, `VCC*`, `*VDD`, `VREG*`, `VBUS`, `VSYS`, `GND*`, `VSS*`, `AGND`, `DGND`, `EP`) or by being
    `no_connect`, and never on a CORE_SUBSTITUTE unless the user accepted it.
 
-### 5.5 First-pass catalog values (to confirm per tile before coding)
+### 5.5 What the code does differently from the proposal above
+
+- **A fourth level, `CORE`.** SPICE decks model the MCU tile as `.subckt rp2040` with a few ports, and
+  they carry no footprint or description. A part named after a module tile's core chip, with an
+  unknown form and no more pins than the module has pads, is placed automatically as `CORE`. A
+  KiCad part with 57 pins named `RP2040` is still `CORE_SUBSTITUTE`, even without its footprint.
+- **The pad map fills gaps; it doesn't overrule names.** The package tables in the catalog are
+  hand-written generic pinouts, so pins first match by name (with the `_<n>` suffix stripped). Only
+  pins the names leave unmatched take their function from the package's pin number. A named pin
+  that disagrees with the table keeps its name, and the disagreement goes into the assignment notes.
+- **Until the staged import (PR 2), a `CORE_SUBSTITUTE` part is `BLANK`, not `SKIPPED`.** Its
+  reason names the module, and `MappedPart.substitute` holds the tile. Setting the part's class to
+  TILE (Design tab, `POST /api/design/settings`) puts the module in its place. Pins then map by
+  `core_pin`, and the module's `absorbed` pins are listed as handled on the module.
+- Package and pin count are filled in only where the carrier fixes them (XIAO 14 pads, OPA4172
+  SOIC-14, INA180 SOT-23-5, BME280 LGA-8, SHT40 DFN-4). The rest stay empty until the tile
+  boards are drawn.
+
+### 5.6 Catalog values (as coded; confirm each tile when its board is drawn)
 
 | Tile | form | manufacturer / MPN (fitted) | core_chip | notes |
 |---|---|---|---|---|
@@ -373,7 +395,7 @@ the placer give each one a bay, which is how KEY_N_DOCK ended up with 65 blank t
 - SPICE decks follow the same stages. Their stage 1 is the deck view and Simulate as-is, exactly as
   today.
 
-### Build order (when Roshan says go)
+### Build order (approved 2026-12-14: steps 1-3 are PR 130, step 4 is the next PR)
 
 1. `design_ir` keeps fields, description, `libsource` and pin types (stage 1 needs them to show).
 2. Schema and catalog data (5.1, 5.2), plus the XIAO SDA/SCL alias fix.

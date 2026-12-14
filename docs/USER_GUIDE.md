@@ -525,7 +525,7 @@ The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Ever
 | **Zone** | A group of bays with the same wiring: digital (D), analog (A) or power (P). |
 | **Board profile** | How many bays of each zone the board has. `rev1` = 8 bays (3D + 3A + 2P); `tessera-24` = 24 bays (9D + 9A + 6P) on one flat matrix (placeholder); `tessera-24-modular` = the chosen three-module build; `tessera-24-a4` = parked. |
 | **Tile** | A chip on a small snap-in carrier with a pinout file. `1U` = 18 × 18 mm, `2U` = 36 × 18 mm. |
-| **Blank tile** | A part that has no tile yet. It goes to the blank-tile queue for Phase 1. |
+| **Blank tile** | A part that has no tile yet. It goes to the blank-tile queue for Phase 1. A bare chip whose chip a module tile carries (a bare RP2040 and the XIAO RP2040 tile) also stays a blank tile, with a note naming the module; set its class to **Tile** to put the module in its place. |
 | **Net** | A set of pins that should be connected (one wire on a schematic). |
 | **Routing / route class** | Choosing which switches connect a net, and through which kind of fabric (ABUS, HV_ABUS, BRIDGE, OD_BUS, FPGA_XBAR, POWER_RELAY). |
 | **Matrix** | All of the board's switches together. Not a perfect wire: each path adds resistance and capacitance. |
