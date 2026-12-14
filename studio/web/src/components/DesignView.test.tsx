@@ -43,7 +43,7 @@ describe('Design tab (imported design, ADR-002)', () => {
     expect(screen.getByText(new RegExp(`SPICE · ${d.summary.top_level_parts} top-level parts`))).toBeInTheDocument()
     expect(partRow('XB12.XU')).toHaveTextContent('TPS5430_BUCK')
     // "On the bench" hides parasitics; "All" shows every part
-    const parasitic = d.map.parts.find((p) => p.cls === 'PARASITIC')!.ref
+    const parasitic = d.map!.parts.find((p) => p.cls === 'PARASITIC')!.ref
     expect(within(screen.getByTestId('design-parts')).queryByText(parasitic)).toBeNull()
   })
 
@@ -51,16 +51,18 @@ describe('Design tab (imported design, ADR-002)', () => {
     const d = fx.designImported()
     setup(d)
     await userEvent.click(screen.getByRole('tab', { name: /^All/ }))
-    expect(within(screen.getByTestId('design-parts')).getAllByRole('row')).toHaveLength(d.map.parts.length + 1)
+    expect(within(screen.getByTestId('design-parts')).getAllByRole('row')).toHaveLength(d.map!.parts.length + 1)
     const blankTab = screen.getAllByRole('tab').find((t) => /BLANK|Blank/i.test(t.textContent ?? ''))!
     await userEvent.click(blankTab)
-    expect(within(screen.getByTestId('design-parts')).getAllByRole('row')).toHaveLength(d.map.summary.classes.BLANK + 1)
+    expect(within(screen.getByTestId('design-parts')).getAllByRole('row')).toHaveLength(d.map!.summary.classes.BLANK + 1)
   })
 
   it('overriding a part class sends the new override set', async () => {
-    const cb = setup(fx.designImported())
+    const d = fx.designImported()
+    const cb = setup(d)
     await userEvent.selectOptions(screen.getByLabelText('Class of XB12.L1'), 'PASSIVE')
-    expect(cb.onSettings).toHaveBeenCalledWith({ overrides: { 'XB12.L1': 'PASSIVE' } })
+    // the reference's blank-tile reservations stay; the new override is added
+    expect(cb.onSettings).toHaveBeenCalledWith({ overrides: { ...d.overrides, 'XB12.L1': 'PASSIVE' } })
   })
 
   it('moving a part to another Sub-CCT re-checks the whole manual split', async () => {
@@ -91,7 +93,7 @@ describe('Design tab (imported design, ADR-002)', () => {
   it('setting an unknown rail level sends only that rail', async () => {
     const d = fx.designImported()
     const cb = setup(d)
-    const rail = d.map.nets.find((n) => n.kind === 'rail' || n.kind === 'power')!
+    const rail = d.map!.nets.find((n) => n.kind === 'rail' || n.kind === 'power')!
     const input = screen.getByLabelText(`Voltage of ${rail.name}`)
     await userEvent.clear(input)
     await userEvent.type(input, '4.2')

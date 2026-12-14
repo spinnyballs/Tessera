@@ -10,6 +10,7 @@ from virtual_bench.bench_api import VirtualBench
 from virtual_bench.deck_runner import run_deck
 from virtual_bench.design_ir import parse_spice_design
 from virtual_bench.design_map import map_design
+from dual_fan_ref import overrides_for
 from virtual_bench.partitioner import partition_design
 from virtual_bench.placer import apply_placement
 from virtual_bench.spec import build_board_spec
@@ -37,7 +38,7 @@ needs_ngspice = pytest.mark.skipif(not _has_ngspice(), reason="ngspice not found
 
 def _setup(name: str, profile: str):
     path = FIXTURES / name if not name.startswith("/") else Path(name)
-    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
+    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}), overrides=overrides_for(path))
     spec = build_board_spec(profile)
     return dmap, spec, partition_design(dmap, spec, loop_local=_MATRIX_LOOPS.get(path.name, True))
 
@@ -110,7 +111,7 @@ def test_dual_fan_subcct_decks_start_up():
 
 
 def _dual_fan():
-    dmap = map_design(parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")}))
+    dmap = map_design(parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")}), overrides=overrides_for(DUAL_FAN))
     spec = build_board_spec("tessera-24")
     return dmap, spec, partition_design(dmap, spec)
 

@@ -31,6 +31,7 @@ from studio.backend.simulated import SimulatedBackend  # noqa: E402
 
 OUT = REPO / "studio" / "web" / "src" / "test" / "fixtures"
 DUAL_FAN = REPO / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
+SENSOR_NODE = REPO / "virtual-bench" / "tests" / "fixtures" / "sensor_node.net"
 
 
 def _client() -> TestClient:
@@ -83,9 +84,20 @@ def capture() -> Dict[str, Any]:
     out["state-force-sense"] = _state(c)
     _ok(c.post("/api/reset"))
 
+    # Staged import of a small KiCad board: netlist read only, then tiles made (a bare RP2040 with
+    # a module substitute and a flash chip with no tile come out SKIPPED).
+    net = {"sensor_node.net": SENSOR_NODE.read_text(encoding="utf-8")}
+    out["design-read"] = _ok(c.post("/api/design/import", json={"main": "sensor_node.net", "files": net}))["design"]
+    _ok(c.post("/api/design/confirm", json={}))
+    out["design-tiles"] = _ok(c.post("/api/design/tiles"))["design"]
+    _ok(c.delete("/api/design"))
+
     # Import pipeline on the dual-fan reference design (ADR-002) with ADR-003 project tiles.
     files = {"dual_fan_demo.cir": DUAL_FAN.read_text(encoding="utf-8")}
-    out["design-imported"] = _ok(c.post("/api/design/import", json={"main": "dual_fan_demo.cir", "files": files}))["design"]
+    _ok(c.post("/api/design/import", json={"main": "dual_fan_demo.cir", "files": files, "make_tiles": True}))
+    # its LDOs, fan drivers and level shifter have no tile: the reference reserves blank-tile bays for them
+    blanks = {r: "BLANK" for r in ("XLDO1", "XLDO3", "XDRV1", "XDRV2", "XLS")}
+    out["design-imported"] = _ok(c.post("/api/design/settings", json={"overrides": blanks}))["design"]
     out["design-partitioned"] = _ok(c.post("/api/design/partition", json={}))["design"]
     # XINA built with the wrong gain resistor: registered, but its loop check fails.
     out["design-mismatch"] = _ok(

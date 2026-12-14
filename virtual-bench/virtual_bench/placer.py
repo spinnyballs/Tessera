@@ -384,11 +384,11 @@ def place_parts(
                 return True  # a boundary port lands on an instrument tap outside the digital zone
             for r, j in net.pins:
                 q = by_ref[r]
-                if q is p or (r not in sel_refs and q.cls in ("TILE", "PASSIVE", "BLANK", "ABSORBED")):
+                if q is p or (r not in sel_refs and q.cls in ("TILE", "PASSIVE", "BLANK", "SKIPPED", "ABSORBED")):
                     continue
                 if q.cls == "TILE" and q.zone == "DIGITAL":
                     continue
-                if q.cls in ("SIM_ONLY", "PARASITIC", "BLANK", "ABSORBED", "SUPPLY"):
+                if q.cls in ("SIM_ONLY", "PARASITIC", "BLANK", "SKIPPED", "ABSORBED", "SUPPLY"):
                     continue
                 return True
             return False
@@ -424,6 +424,12 @@ def place_parts(
         for i in idx:
             funcs[i] = chosen.get(i)
         site["functions"] = funcs
+
+    # ------------------------------------------------------------------ skipped parts (no tile, no bay)
+    for p in selected:
+        if p.cls == "SKIPPED":
+            pl.sim_links.append({"ref": p.ref, "reason": f"{p.label}: skipped (no tile in the library); "
+                                                         "simulated with its model, not wired on the bench"})
 
     # ------------------------------------------------------------------ blank parts (reserve a bay)
     for p in selected:
@@ -750,7 +756,7 @@ def _wire(dmap: DesignMap, spec: BoardSpec, pl: Placement, selected: List[Mapped
         for p, i in pins_here:
             ep, kind = _pin_endpoint(dmap, pl, p, i)
             if ep is None:
-                if kind == "virtual" or p.cls in ("BLANK",):
+                if kind == "virtual" or p.cls in ("BLANK", "SKIPPED"):
                     pass
                 continue
             if p.cls == "TILE" and p.tile:
@@ -930,7 +936,7 @@ def _vmax(dmap: DesignMap, net: ENet, pl: Placement) -> float:
         if site is None:
             # a part outside this placement (the far side of a boundary port): its own supply sets the level
             q = next((p for p in dmap.parts if p.ref == r), None)
-            if q is not None and q.cls in ("TILE", "BLANK") and q.zone != "POWER":
+            if q is not None and q.cls in ("TILE", "BLANK", "SKIPPED") and q.zone != "POWER":
                 sup = [abs(dmap.nets[dmap.node_net[q.nodes[j]]].voltage or 0.0) for j, d in enumerate(q.directions)
                        if d == "supply" and dmap.nets[dmap.node_net[q.nodes[j]]].kind in ("rail", "power")]
                 if sup:

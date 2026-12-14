@@ -10,7 +10,9 @@ and classifies every part:
 ``PARASITIC``  a capacitor ESR, inductor DCR or 0 V ammeter: kept in simulation, no hardware
 ``SOURCE``     an independent source the bench instruments stand in for (AWG, SMU, supply)
 ``OFFBOARD``   a sensor or load model (thermocouple, photodiode, fan): an instrument stands in
-``BLANK``      a real part with no tile yet: needs a blank tile (P1.2), queued
+``SKIPPED``    a real part with no tile in the library: warned about and left off the board;
+               it stays in every simulation (the default for parts without a tile)
+``BLANK``      a part you chose to give a blank tile (P1.2): it reserves a bay, queued
 ``SIM_ONLY``   behavioural sources, code models, test fixtures: simulation only
 ``SUPPLY``     rail conditioning (filter R/C into a supply-only net): bay rails replace it
 =============  ===========================================================================
@@ -45,9 +47,14 @@ from .pin_maps import TILE_PIN_MAPS, PinAssignment, TileMatch, map_pins, match_t
 from .spec import TILE_LIBRARY
 from .spice_expr import parse_number
 
-__all__ = ["PART_CLASSES", "MappedPart", "ENet", "DesignMap", "map_design", "guess_rail_voltage"]
+__all__ = ["PART_CLASSES", "NO_TILE", "MappedPart", "ENet", "DesignMap", "map_design", "guess_rail_voltage"]
 
-PART_CLASSES = ("TILE", "PASSIVE", "ABSORBED", "PARASITIC", "SOURCE", "OFFBOARD", "BLANK", "SIM_ONLY", "SUPPLY")
+PART_CLASSES = ("TILE", "PASSIVE", "ABSORBED", "PARASITIC", "SOURCE", "OFFBOARD", "SKIPPED", "BLANK", "SIM_ONLY",
+                "SUPPLY")
+#: Real parts with no tile: SKIPPED (default, no bay) or BLANK (the user reserves a blank-tile bay).
+#: Both stay in simulation as their model and are not wired on the bench.
+NO_TILE = ("SKIPPED", "BLANK")
+_SKIP_NOTE = "skipped: no tile in the library, stays in simulation only (set it to Blank tile to reserve a bay)"
 
 _SIM_KINDS = set("BEGFHSWAN") | set("TOUYPK")
 _SEMI_KINDS = set("DQJMZ")
@@ -417,9 +424,9 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
                 mp.assignment = map_pins(pid, pins, pool=False, **_pin_info(mp))
                 mp.zone = TILE_LIBRARY[pid].preferred_zone
             elif _BLANK_FIRST.search(name_hint) or not _OFFBOARD_HINT.search(name_hint) or m is not None:
-                mp.cls = "BLANK"
+                mp.cls = "SKIPPED"
                 why = expand_reason.get(lf.ref, "")
-                mp.reason = "no catalog tile" + (f" ({why})" if why else "")
+                mp.reason = "no catalog tile" + (f" ({why})" if why else "") + f"; {_SKIP_NOTE}"
                 if m is not None:
                     mp.substitute = m.part_id
                     mp.substitute_assignment = map_pins(m.part_id, pins, pool=False, **_pin_info(mp))
@@ -438,11 +445,11 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
             elif k == "R":
                 mp.cls, mp.zone = "PASSIVE", "ANALOG"
             else:
-                mp.cls, mp.zone, mp.reason = "BLANK", "POWER", "inductor value has no tile (10 uH only)"
+                mp.cls, mp.zone, mp.reason = "SKIPPED", "POWER", f"inductor value has no tile (10 uH only); {_SKIP_NOTE}"
         elif k == "C":
             mp.cls, mp.zone = "PASSIVE", "ANALOG"
         elif k in _SEMI_KINDS:
-            mp.cls, mp.reason = "BLANK", f"discrete {ELEMENT_NAMES.get(k, k)} with no tile"
+            mp.cls, mp.reason = "SKIPPED", f"discrete {ELEMENT_NAMES.get(k, k)} with no tile; {_SKIP_NOTE}"
         elif k in ("V", "I"):
             mp.cls = "SOURCE"
         elif k in _SIM_KINDS:
@@ -523,7 +530,7 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
             if a is None or (b is None and c.between[1] != "ANY"):
                 continue
             for p in parts:
-                if p.cls not in ("PASSIVE", "BLANK") or p.kind != c.kind or p.override or len(p.nodes) != 2:
+                if p.cls not in ("PASSIVE",) + NO_TILE or p.kind != c.kind or p.override or len(p.nodes) != 2:
                     continue
                 pn = [node_net[n] for n in p.nodes]
                 if c.between[1] == "ANY":
@@ -555,8 +562,8 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
                         power = True
                     else:
                         signal = True
-            elif p.cls in ("PASSIVE", "BLANK", "SOURCE"):
-                signal = signal or p.cls in ("PASSIVE", "BLANK")
+            elif p.cls in ("PASSIVE", "SOURCE") + NO_TILE:
+                signal = signal or p.cls in ("PASSIVE",) + NO_TILE
         if pad:
             net.kind = "rail"
         elif power:
@@ -639,7 +646,7 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
     def _live(q: MappedPart, j: int) -> bool:
         if q.cls == "TILE":
             return bool(q.assignment and q.assignment.functions[j])
-        return q.cls in ("BLANK", "OFFBOARD") or (q.cls == "SOURCE")
+        return q.cls in NO_TILE + ("OFFBOARD",) or (q.cls == "SOURCE")
 
     changed = True
     while changed:
@@ -690,7 +697,7 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
 
     # ---- zones for blank parts ----
     for p in parts:
-        if p.cls != "BLANK" or p.zone:
+        if p.cls not in NO_TILE or p.zone:
             continue
         hint = p.label + " " + p.ref
         if _ZONE_POWER.search(hint):
@@ -713,6 +720,8 @@ def map_design(design: Design, *, overrides: Optional[Dict[str, str]] = None,
                 "they stay in simulation (data over a bus, or a physical stimulus).", p.ref))
         if p.cls == "BLANK":
             issues.append(ImportIssue("warning", f"{p.ref} ({p.label}): {p.reason}. Queued for a blank tile ({p.zone}).", p.ref))
+        elif p.cls == "SKIPPED":
+            issues.append(ImportIssue("warning", f"{p.ref} ({p.label}): {p.reason.rstrip('.')}.", p.ref))
     for net in nets.values():
         if net.kind == "rail" and net.voltage is None:
             issues.append(ImportIssue(
@@ -756,7 +765,7 @@ def _directions(p: MappedPart) -> List[str]:
             else:
                 out.append("bidir")
             continue
-        if p.cls in ("BLANK", "OFFBOARD", "SIM_ONLY") and p.kind == "X":
+        if p.cls in NO_TILE + ("OFFBOARD", "SIM_ONLY") and p.kind == "X":
             low = pin.lower()
             if re.search(r"^(out|o|vout|y|q)|out$|^code|^tach", low):
                 out.append("out")

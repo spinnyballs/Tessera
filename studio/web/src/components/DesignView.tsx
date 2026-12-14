@@ -43,6 +43,7 @@ const TONE: Record<PartClass, string> = {
   PARASITIC: 'text-panel-500',
   SOURCE: 'text-panel-200',
   OFFBOARD: 'text-panel-300',
+  SKIPPED: 'text-safety-warn',
   BLANK: 'text-safety-warn',
   SIM_ONLY: 'text-panel-400',
   SUPPLY: 'text-panel-400',
@@ -105,7 +106,7 @@ export function DesignView({
   const locked = state.power_enabled || state.estop_latched
 
   const parts = useMemo(() => {
-    const all = design?.map.parts ?? []
+    const all = design?.map?.parts ?? []
     if (filter === 'ALL') return all
     if (filter === 'BENCH') return all.filter((p) => !['PARASITIC', 'ABSORBED', 'SIM_ONLY', 'SUPPLY'].includes(p.cls))
     return all.filter((p) => p.cls === filter)
@@ -132,8 +133,35 @@ export function DesignView({
     )
   }
 
-  const classes = design.map.summary.classes
-  const rails = design.map.nets.filter((n) => n.kind === 'rail' || n.kind === 'power')
+  if (!design.map) {
+    // import not finished: the netlist is read (maybe confirmed) but no tiles are made yet
+    return (
+      <div className="flex-1 flex items-center justify-center" data-testid="design-view">
+        <div className="max-w-lg text-center space-y-3" data-testid="design-not-tiled">
+          <p className="text-[15px] text-panel-100">
+            <span className="font-semibold">{design.name}</span>:{' '}
+            {design.stage === 'read' ? 'the netlist is waiting for your check.' : 'the netlist is confirmed; tiles are not made yet.'}
+          </p>
+          <p className="text-[13px] text-panel-400">
+            {design.summary.top_level_parts} top-level parts, {design.summary.nets} nets. Finish the import to place it, split it into
+            Sub-CCTs and evaluate it: check the netlist, confirm it, then make tiles.
+          </p>
+          <button
+            type="button"
+            data-testid="design-continue-import"
+            onClick={onImport}
+            className="softkey h-8 px-3 rounded-md border border-panel-975 text-[13px] font-semibold text-panel-50 cursor-pointer"
+          >
+            Continue the import…
+          </button>
+        </div>
+      </div>
+    )
+  }
+
+  const map = design.map
+  const classes = map.summary.classes
+  const rails = map.nets.filter((n) => n.kind === 'rail' || n.kind === 'power')
   const issues = design.report.filter((r) => r.severity !== 'info')
   const pl = design.placement
   const part = design.partition
@@ -158,7 +186,7 @@ export function DesignView({
             {design.name}
           </h2>
           <span className="text-[12px] text-panel-400 font-mono">
-            {design.summary.source_kind.toUpperCase()} · {design.summary.top_level_parts} top-level parts · {design.map.summary.parts} after
+            {design.summary.source_kind.toUpperCase()} · {design.summary.top_level_parts} top-level parts · {map.summary.parts} after
             expansion · {design.summary.nets} nets
           </span>
           <div className="ml-auto flex gap-1.5">
@@ -194,7 +222,7 @@ export function DesignView({
 
         <div className="shrink-0 px-3 py-2 flex flex-wrap gap-1.5 border-b border-panel-850" role="tablist" aria-label="Part classes">
           {(['BENCH', 'ALL', ...PART_CLASSES] as const).map((c) => {
-            const n = c === 'ALL' ? design.map.summary.parts : c === 'BENCH' ? undefined : classes[c]
+            const n = c === 'ALL' ? map.summary.parts : c === 'BENCH' ? undefined : classes[c]
             if (c !== 'ALL' && c !== 'BENCH' && !n) return null
             return (
               <button
@@ -291,7 +319,7 @@ export function DesignView({
                     </td>
                     {part && (
                       <td className="py-1">
-                        {part.assign[p.ref] !== undefined && ['TILE', 'PASSIVE', 'BLANK'].includes(p.cls) ? (
+                        {part.assign[p.ref] !== undefined && ['TILE', 'PASSIVE', 'BLANK', 'SKIPPED'].includes(p.cls) ? (
                           <select
                             aria-label={`Sub-CCT of ${p.ref}`}
                             value={part.assign[p.ref]}

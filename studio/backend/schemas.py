@@ -239,6 +239,17 @@ class DesignImportRequest(BaseModel):
     main: str = Field(..., min_length=1, max_length=128, description="Main file name, a key of `files`")
     files: Dict[str, str] = Field(..., min_length=1, max_length=16, description="Deck / netlist plus .include/.lib files")
     kind: Optional[str] = Field(default=None, description="spice or kicad (default: from the file extension)")
+    make_tiles: bool = Field(
+        default=False,
+        description="Confirm the netlist and make tiles in the same call (scripts and tests). Off: the design "
+        "stops at stage 'read' so the user checks the netlist first (POST /api/design/confirm, then /api/design/tiles).",
+    )
+
+
+class DesignConfirmRequest(BaseModel):
+    """Import stage 2: the user checked the netlist. ``confirmed=false`` goes back to checking it."""
+
+    confirmed: bool = Field(default=True, description="true: the netlist is correct; false: re-check it (drops tiles)")
 
 
 class DesignSettingsRequest(BaseModel):

@@ -365,9 +365,8 @@ def _ideal_on_board(dmap: DesignMap, sc: SubCct) -> Tuple[Dict[str, List[str]], 
     parts: Set[str] = set()
     if pl is None:
         return nets, parts
-    for ref, site in pl.sites.items():
-        if site.get("type") != "blank":
-            continue
+    skipped = [r for r in sc.refs if (dmap.part(r) is not None and dmap.part(r).cls == "SKIPPED")]  # type: ignore[union-attr]
+    for ref in [r for r, site in pl.sites.items() if site.get("type") == "blank"] + skipped:
         p = dmap.part(ref)
         if p is None:
             continue

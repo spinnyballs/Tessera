@@ -395,7 +395,7 @@ the placer give each one a bay, which is how KEY_N_DOCK ended up with 65 blank t
 - SPICE decks follow the same stages. Their stage 1 is the deck view and Simulate as-is, exactly as
   today.
 
-### Build order (approved 2026-12-14: steps 1-3 are PR 130, step 4 is the next PR)
+### Build order (approved 2026-12-14: steps 1-3 are PR 130, step 4 is the follow-up PR)
 
 1. `design_ir` keeps fields, description, `libsource` and pin types (stage 1 needs them to show).
 2. Schema and catalog data (5.1, 5.2), plus the XIAO SDA/SCL alias fix.
@@ -405,6 +405,13 @@ the placer give each one a bay, which is how KEY_N_DOCK ended up with 65 blank t
 
 Steps 1-3 are backend only and can be one PR. Step 4 touches the daemon, the web UI and the docs,
 and is a second PR based on `main` after the first merges.
+
+**Built as specified, with these differences (step 4):** `POST /api/design/confirm` takes
+`confirmed: false` to go back to the netlist check (tiles, placement and Sub-CCTs are dropped,
+undo restores them), and `/api/design/import` takes `make_tiles: true` so scripts and tests can do
+all three steps in one call. Changing part classes in the netlist-check stage is allowed; it takes
+effect when tiles are made. The dual-fan reference reserves blank tiles for its five parts with no
+tile, so its published two-Sub-CCT results still hold; left as SKIPPED it fits one 24-bay board.
 
 ### Not in scope
 

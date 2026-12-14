@@ -67,6 +67,7 @@ from .design_workspace import DesignWorkspace
 from .history import ALL_DOMAINS, History, HistoryEntry
 from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
+    DesignConfirmRequest,
     DesignImportRequest,
     DesignPlaceRequest,
     DesignEvaluateRequest,
@@ -544,6 +545,7 @@ class SimulatedBackend(BenchBackend):
                 # the parsed design and its map are never edited in place; the rest is copied
                 "map": ws._map,
                 "fields": copy.deepcopy({
+                    "stage": ws.stage,
                     "overrides": ws.overrides,
                     "rail_voltages": ws.rail_voltages,
                     "placement": ws.placement,
@@ -1684,34 +1686,88 @@ class SimulatedBackend(BenchBackend):
     # Design import pipeline (ADR-002, issues #44-#48)
     # ------------------------------------------------------------------
 
-    def _require_design(self) -> DesignWorkspace:
+    def _require_design(self, tiled: bool = False) -> DesignWorkspace:
+        """The imported design; ``tiled``: Studio-ise steps also need its tiles made (import stage 3)."""
         if self._design is None:
             raise ValueError("No design imported. Import a SPICE deck or KiCad netlist first.")
+        if tiled:
+            self._design.require_tiled()
         return self._design
 
     async def import_design(self, req: DesignImportRequest) -> Dict[str, Any]:
+        """Import stage 1: parse the netlist only. Tiles are made after the user confirms it
+        (:meth:`confirm_design`, :meth:`make_design_tiles`); ``req.make_tiles`` does all three at once."""
         total = sum(len(t.encode("utf-8")) for t in req.files.values())
         if total > 8 * 1024 * 1024:
             raise ValueError(f"Upload is {total / 1e6:.1f} MB; the limit is 8 MB.")
         self._refuse_if_design_job("import a design")
         ws = await asyncio.to_thread(DesignWorkspace.from_files, req.main, dict(req.files), req.kind)
-        await asyncio.to_thread(ws.sync_project_tiles)
+        if req.make_tiles:
+            ws.confirm()
+            await asyncio.to_thread(ws.make_tiles)
         view = await asyncio.to_thread(ws.view)
         async with self._state_lock:
             self._refuse_if_design_job("import a design")
             before = self._capture({"design"})
             self._design = ws
             self._record(f"Import design {ws.name}", {"design"}, before, live_ok=True)
-            s = view["map"]["summary"]["classes"]
-            await self._log_and_broadcast_event(
-                "INFO",
-                "design",
-                f"Imported design '{ws.name}': {view['summary']['top_level_parts']} top-level parts, "
-                f"{s['TILE']} tile parts, {s['PASSIVE']} passives, {s['BLANK']} waiting for blank tiles.",
-                {"design": ws.name, "summary": view["map"]["summary"]},
-            )
+            summ = view["summary"]
+            msg = (f"Read design '{ws.name}': {summ['top_level_parts']} top-level parts, {summ['nets']} nets"
+                   + (f", {summ['errors']} error(s)" if summ["errors"] else "")
+                   + (f", {summ['warnings']} warning(s)" if summ["warnings"] else "") + ".")
+            if ws.tiled:
+                msg += " " + self._tiles_message(view)
+            else:
+                msg += " Check the netlist, then confirm it to make tiles."
+            await self._log_and_broadcast_event("INFO", "design", msg, {"design": ws.name, "stage": ws.stage,
+                                                                         "summary": summ})
             await self._broadcast_snapshot()
         return view
+
+    @staticmethod
+    def _tiles_message(view: Dict[str, Any]) -> str:
+        s = view["map"]["summary"]["classes"]
+        return (f"Tiles: {s['TILE']} tile parts, {s['PASSIVE']} passives, "
+                f"{s['SKIPPED']} skipped (no tile in the library), {s['BLANK']} reserved for blank tiles.")
+
+    async def confirm_design(self, req: DesignConfirmRequest) -> Dict[str, Any]:
+        """Import stage 2: the user says the netlist is correct (``confirmed``), or goes back to checking it
+        (``confirmed=False``: tiles, placement and Sub-CCTs are dropped; Undo brings them back)."""
+        ws = self._require_design()
+        async with self._state_lock:
+            self._refuse_if_design_job("change the import stage")
+            before = self._capture({"design"})
+            if req.confirmed:
+                if ws.stage != "read":
+                    return {"design": await asyncio.to_thread(ws.view)}
+                ws.confirm()
+                label, msg = f"Confirm the netlist of {ws.name}", f"Netlist of '{ws.name}' confirmed; next: make tiles."
+            else:
+                if ws.stage == "read":
+                    return {"design": await asyncio.to_thread(ws.view)}
+                ws.reopen()
+                label, msg = f"Re-check the netlist of {ws.name}", f"'{ws.name}' is back at netlist check; tiles were dropped."
+            self._record(label, {"design"}, before, live_ok=True)
+            await self._log_and_broadcast_event("INFO", "design", msg, {"design": ws.name, "stage": ws.stage})
+            await self._broadcast_snapshot()
+        return {"design": await asyncio.to_thread(ws.view)}
+
+    async def make_design_tiles(self) -> Dict[str, Any]:
+        """Import stage 3: match every part to a tile. Parts with no tile are skipped with a warning."""
+        ws = self._require_design()
+        self._refuse_if_design_job("make tiles")
+        async with self._state_lock:
+            before = self._capture({"design"})
+            await asyncio.to_thread(ws.make_tiles)
+            view = await asyncio.to_thread(ws.view)
+            self._record(f"Make tiles for {ws.name}", {"design"}, before, live_ok=True)
+            skipped = view["map"]["summary"]["classes"].get("SKIPPED", 0)
+            await self._log_and_broadcast_event(
+                "WARN" if skipped else "INFO", "design", f"Made tiles for '{ws.name}'. " + self._tiles_message(view),
+                {"design": ws.name, "stage": ws.stage, "summary": view["map"]["summary"]},
+            )
+            await self._broadcast_snapshot()
+        return {"design": view}
 
     async def get_design(self) -> Dict[str, Any]:
         ws = self._design
@@ -1730,7 +1786,7 @@ class SimulatedBackend(BenchBackend):
         return {"design": await asyncio.to_thread(ws.view)}
 
     async def place_design(self, req: DesignPlaceRequest) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         self._refuse_if_design_job("place the design")
         async with self._state_lock:
             if req.apply and self._bench.power_enabled:
@@ -1765,7 +1821,7 @@ class SimulatedBackend(BenchBackend):
         return result
 
     async def partition_design(self, req: DesignPartitionRequest) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         self._refuse_if_design_job("split the design")
         spec = self._bench.spec
         before = self._capture({"design"})
@@ -1794,7 +1850,7 @@ class SimulatedBackend(BenchBackend):
     async def evaluate_design(self, req: DesignEvaluateRequest) -> Dict[str, Any]:
         """Replay each Sub-CCT's boundary from the whole design, isolated and on the routed board, and
         score it (ADR-002 stage 5). Holds the sim lock like an imported-deck run; refused while busy."""
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         spec = self._bench.spec
         if self._sim_lock.locked():
             raise SimBusyError(
@@ -1836,7 +1892,7 @@ class SimulatedBackend(BenchBackend):
 
     async def recombine_design(self, req: DesignRecombineRequest) -> Dict[str, Any]:
         """Run the whole design rebuilt from its Sub-CCTs, each on its own routed board (ADR-002 stage 6)."""
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         spec = self._bench.spec
         if self._sim_lock.locked():
             raise SimBusyError(
@@ -1876,13 +1932,13 @@ class SimulatedBackend(BenchBackend):
         return {"recombination": rc, "design": await asyncio.to_thread(ws.view)}
 
     async def design_report(self) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         text = await asyncio.to_thread(ws.report, self._bench.spec)
         return {"name": f"{ws.name}_report.md", "markdown": text}
 
     async def load_subcct(self, index: int) -> Dict[str, Any]:
         """Load one Sub-CCT onto the board like a preset: seat, rails, nets, route, ERC (ADR-002 stage 4)."""
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before loading a Sub-CCT.")
@@ -1914,7 +1970,7 @@ class SimulatedBackend(BenchBackend):
         return result
 
     async def subcct_deck(self, index: int, mode: str = "matrix") -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         deck = await asyncio.to_thread(ws.subcct_deck, self._bench.spec, index, mode)
         d = deck.to_dict()
         d["name"] = f"{ws.name}_S{index}_{mode}.cir"
@@ -1941,15 +1997,15 @@ class SimulatedBackend(BenchBackend):
         return {"design": await asyncio.to_thread(ws.view)}
 
     async def project_tiles(self) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         return {"project_tiles": await asyncio.to_thread(ws.project_tile_view)}
 
     async def build_sheet(self) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         return {"name": f"{ws.name}_build_sheet.md", "markdown": await asyncio.to_thread(ws.build_sheet_markdown)}
 
     async def register_project_tile(self, req: ProjectTileRegisterRequest) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before registering a project tile.")
@@ -1976,7 +2032,7 @@ class SimulatedBackend(BenchBackend):
     async def set_project_tile_pin_labels(self, tile_id: str, req: PinLabelsRequest) -> Dict[str, Any]:
         """Write pin labels to a registered project tile's record (its ID chip). The ID stays: labels
         are not electrical. Allowed while energized; seated copies of the tile pick the labels up."""
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         async with self._state_lock:
             self._refuse_if_design_job("rename project tile pins")
             before = self._capture({"design"})
@@ -1992,7 +2048,7 @@ class SimulatedBackend(BenchBackend):
         return {"record": rec.to_dict(), "design": await asyncio.to_thread(ws.view)}
 
     async def remove_project_tile(self, tile_id: str) -> Dict[str, Any]:
-        ws = self._require_design()
+        ws = self._require_design(tiled=True)
         async with self._state_lock:
             if self._bench.power_enabled:
                 raise InterlockError("Hardware interlock active: de-energize before removing a project tile.")

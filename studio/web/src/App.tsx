@@ -778,6 +778,7 @@ export default function App() {
             <ImportWizard
               catalog={catalog}
               state={state}
+              current={design}
               onClose={() => setImportOpen(false)}
               onReference={setReference}
               onSimulate={(deck, files) => void simulateDeck(deck, files)}

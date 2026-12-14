@@ -120,7 +120,7 @@ def main() -> int:
 
         view = d.call(
             "POST", "/api/design/import",
-            {"main": DECK.name, "files": {DECK.name: DECK.read_text(encoding="utf-8")}},
+            {"main": DECK.name, "files": {DECK.name: DECK.read_text(encoding="utf-8")}, "make_tiles": True},
         )["design"]
         step(f"imported {DECK.name}: {view['summary']['top_level_parts']} top-level parts")
 

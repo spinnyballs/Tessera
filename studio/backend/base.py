@@ -10,6 +10,7 @@ from .schemas import (
     BoardStateSnapshot,
     CatalogResponse,
     ConnectNetRequest,
+    DesignConfirmRequest,
     DesignImportRequest,
     DesignPlaceRequest,
     DesignEvaluateRequest,
@@ -179,6 +180,12 @@ class BenchBackend(ABC):
     # ------------------------------------------------------------------
 
     async def import_design(self, req: DesignImportRequest) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def confirm_design(self, req: DesignConfirmRequest) -> Dict[str, Any]:  # pragma: no cover - default
+        raise NotImplementedError("This backend does not support the design import pipeline.")
+
+    async def make_design_tiles(self) -> Dict[str, Any]:  # pragma: no cover - default
         raise NotImplementedError("This backend does not support the design import pipeline.")
 
     async def get_design(self) -> Dict[str, Any]:  # pragma: no cover - default
