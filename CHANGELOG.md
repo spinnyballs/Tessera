@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Concept note `docs/concepts/rack-design-library.md`: a long-term idea for a server-rack "electronic
+  design library" (sleds of seated circuits, buffered and digital links between sleds, leases and MCP),
+  linked from a new "Future Ideas" section at the end of the roadmap. Not scheduled; the desk bench stays first.
 - Staged design import (`docs/research/part-identity-in-eda.md` section 6). Importing a SPICE deck or
   KiCad netlist now only reads it (stage `read`): the Import window lists the parts (value,
   footprint, MPN, pins) and nets, and Simulate as-is works. **Netlist is correct**
