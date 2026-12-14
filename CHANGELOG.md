@@ -15,9 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
-- Research note on giving a design's MCU all its IO: two paths, a generic 2U/3U MCU tile with a
-  pin-assignment step, or an MCU slot per module with dev-board adapter cards and per-pin labels,
-  and how the importer picks between them (`docs/research/mcu-sub-board.md`).
+- Research note on giving a design's MCU all its IO: an MCU slot as a plug-in on the side of each
+  module (dev-board adapter cards, per-pin labels, ECP5 FPGA), a generic 2U/3U MCU tile with a
+  pin-assignment step as the fallback, and how the importer picks (`docs/research/mcu-sub-board.md`).
 - Ripple reproducers, seven more golden circuits (PWM filter ripple, chopped load, ESR-dominated buck,
   boost, op-amp slew, Schmitt trigger) and a stress-test layer for the twin: solver-option and
   ngspice-version sweeps, generated large designs, chains of Sub-CCTs, 38 malformed decks, cancel and
