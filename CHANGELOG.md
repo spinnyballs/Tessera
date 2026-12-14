@@ -15,6 +15,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Research note on giving a design's MCU all its IO: 2U tile with pin planning, why not 3U/4U,
+  and an MCU slot per module with dev-board adapter cards (`docs/research/mcu-sub-board.md`).
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
