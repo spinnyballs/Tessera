@@ -15,6 +15,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Research note `docs/research/published-literature.md`: a ranked survey of papers, standards and technical
+  reports Tessera can learn from (fabric routing and lane sizing, partitioning, waveform relaxation, measuring
+  through switches, verdict uncertainty, sim-to-real, LLM agents on benches, tile ID records, contacts, safety
+  analysis, shared testbeds), each with a takeaway tied to a component or open issue.
 - Hardware checklist `docs/hardware/parts-to-lock.md`: every part or group that sets the module or
   backplane size, with its status (decided, direction, open), source and the dimension it drives,
   and an ordered list of what to lock next. The board outline is sized last, from these parts.
