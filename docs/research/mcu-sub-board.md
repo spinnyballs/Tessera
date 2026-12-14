@@ -96,7 +96,7 @@ A connector on each module, outside the bay grid, that takes an **MCU card**. Pr
 
 | Group | Lines | Goes to |
 |---|---|---|
-| Digital IO | 20 or 32 (see FPGA below) | The module FPGA, as extra crossbar ports, through the same `100 Ω` series protection as bay pins |
+| Digital IO | 32 (see FPGA below) | The module FPGA, as extra crossbar ports, through the same `100 Ω` series protection as bay pins |
 | Analog IO | 8 | The module's CH446Q fabric as 8 more ports (+1 CH446Q per module, `8 × 16 = 128` crosspoints). The card puts the MCU's ADC pins here. These lines can also carry slow digital signals (I2C, UART, a few MHz), as the global lanes already do. |
 | Programming | 6: USB D+/D-, SWDIO, SWCLK, RESET, BOOT | The supervisor RP2040 and the bench USB hub, never the matrix. Flashing and debugging become bench actions (UF2, SWD, DFU). |
 | Power | 3.3 V, 5 V, GND | Through an eFuse and INA219 like a bay, so the same pre-power checks apply |
@@ -129,6 +129,29 @@ Effect on the board:
   ECP5 has an open toolchain (Yosys + nextpnr-ecp5 + Project Trellis), so the CI flow stays open.
   The `iCE40HX8K` (7,680 LUTs, 206 IO in CT256 BGA) is too small for a full 44-port crossbar.
   Because #31 has to pick a bigger FPGA anyway, **decide #31 with the slot in mind.**
+
+  **Direction (Roshan, 2026-12-14): 32 lines on `LFE5U-25F` in caBGA-256.** Boards are machine
+  assembled (PCBA), so hand-soldering difficulty is not a criterion, and BGA vs QFP makes no
+  difference to the assembly line. The 20-line TQFP-144 row stays only as a comparison.
+
+  Knock-on effects of the BGA ECP5 (to check in P1.3, #13 and #31):
+  - **Layers.** caBGA-256 is a 16 × 16 grid at 0.8 mm pitch. We use about 120 of its 197 IO, so
+    the signals can sit on the outer 3-4 rings. That should escape on the Rev-1 4-layer stack with
+    dog-bone vias between balls (0.8 mm pitch normally escapes without via-in-pad), but
+    it leaves one inner layer for both the FPGA escape and the analog/lane routing under the module.
+    **Plan for 6 layers** on the module board and treat 4 as a stretch; 6 also gives the analog
+    fabric a second clean ground plane.
+  - **Power.** ECP5 needs a `1.1 V` core, `2.5 V` VCCAUX and `3.3 V` VCCIO for the bay banks: one more
+    regulator than the iCE40 (`1.2 V` core + `3.3 V`), plus BGA-side decoupling on the bottom layer.
+  - **PCBA.** JLC stocks `LFE5U-25F-6BG256C` (part C1521614), so it can be placed by the line. BGA
+    parts usually add X-ray inspection and an extended-part fee; the FPGA itself costs several times
+    an HX4K. Both are per-module costs (three on the 24-bay build). Check current prices when quoting
+    #13.
+  - **Toolchain and CI.** The FPGA gate moves from nextpnr-ice40/icetime to nextpnr-ecp5 + Trellis;
+    `rtl/pnr_timing_check.py` and the PCF become an LPF. The crossbar RTL needs its 5-bit source
+    select widened (56 ports + constants > 32).
+  - **Bring-up.** BGA joints can't be probed; add JTAG and a boundary-scan or loopback self-test to
+    the #14 firmware plan so a bad joint shows up as a failed slot line, not a mystery.
 
 ### D. Off-the-shelf dev boards on adapter cards (Roshan's idea)
 
@@ -208,16 +231,16 @@ merged yet):
 3. **For Rev-1 hardware, add an optional MCU slot per module** (32 digital + 8 analog + programming +
    power + ID). It frees 2 digital bays per MCU, gives full IO on the common dev boards and bare
    chips, and lets the bench flash and debug the design's firmware.
-4. **Decide #31 with the slot in mind:** an ECP5 `LFE5U-25F` fits the slot at 20 lines in TQFP-144 or
-   32 lines in caBGA-256, and fixes today's HX4K overflow either way.
+4. **Decide #31 with the slot in mind:** ECP5 `LFE5U-25F` in caBGA-256 with a 32-line slot (Roshan's
+   direction). It also fixes today's HX4K overflow. Plan for a 6-layer module board.
 5. **Adapter cards first for Pico, Nano (5 V shifted), ESP32 DevKitC, ESP32-S3, Black Pill and XIAO**,
    plus a bare-chip card. 5 V never crosses the slot connector.
 6. **Schema:** fold the card fields into the PR 130 proposal (`form`, `core_chip`, `module_pin`,
    `core_pin`, `absorbed`, alternate functions).
 
-Open questions for Roshan: slot width (20 lines in QFP or 32 in BGA), whether every module gets a
-slot or only module 0, and the connector (2×25 or 2×30 0.1" headers are cheap and hand-solderable;
-a fine-pitch mezzanine is smaller but needs a fixture).
+Open questions for Roshan: whether every module gets a slot or only module 0, and the connector
+(about 50 signal + power pins: 2×30 0.1" headers take common jumper cables and adapter cards; a
+fine-pitch mezzanine is smaller but needs a tighter mechanical fit for tile swaps in Phase 3).
 
 ## Sources
 
@@ -228,6 +251,9 @@ a fine-pitch mezzanine is smaller but needs a fixture).
 - Lattice ECP5 family ([latticesemi.com/ECP5](https://www.latticesemi.com/ECP5));
   `LFE5U-25F-6TG144C`, 98 IO in 144-LQFP ([DigiKey](https://www.digikey.in/en/products/detail/lattice-semiconductor-corporation/LFE5U-25F-6TG144C/18135072));
   `LFE5U-25F-6BG256I`, 197 IO ([DigiKey](https://www.digikey.com/en/products/detail/lattice-semiconductor-corporation/LFE5U-25F-6BG256I/9553919)).
+- JLCPCB: `LFE5U-25F-6BG256C` part page ([C1521614](https://jlcpcb.com/partdetail/Lattice-LFE5U_25F6BG256C/C1521614)),
+  [BGA design guidelines](https://jlcpcb.com/help/article/bga-design-guidelines---pcb-layout-recommendations-for-bga-packages),
+  [PCBA capabilities](https://jlcpcb.com/capabilities/pcb-assembly-capabilities).
 - iCE40 LP/HX family datasheet ([PDF](https://cdn.sparkfun.com/assets/9/d/a/0/7/iCE40LPHXFamilyDataSheet.pdf));
   `iCE40HX8K-CT256`, 206 IO, 7,680 LUTs ([DigiKey](https://www.digikey.ca/en/products/detail/lattice-semiconductor-corporation/ICE40HX8K-CT256/3083585)).
 - ESP32-S3-WROOM-1 datasheet ([Espressif](https://www.espressif.com/sites/default/files/documentation/esp32-s3-wroom-1_wroom-1u_datasheet_en.pdf)).
