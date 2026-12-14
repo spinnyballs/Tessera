@@ -1,6 +1,6 @@
 # Tessera Studio user guide
 
-This guide explains what Tessera Studio does and how to use it, in plain words. It is written for someone who knows circuits and breadboards, not the code. Every screenshot in it comes from a real run of Studio on `main` (after PR 115, 2026-12-13) with ngspice 47, the version the desktop app bundles, on the 24-bay board, using the dual-fan reference design. The exception is section 7 and its three screenshots (Δ audit by Sub-CCT, recombined, macro sheet): they are still from the 2026-12-12 run on ngspice 42, because on current `main` the Δ audit of Sub-CCT S2 does not run (see [section 10](#10-what-is-not-in-studio-yet)). They will be refreshed once that is fixed.
+This guide explains what Tessera Studio does and how to use it, in plain words. It is written for someone who knows circuits and breadboards, not the code. Every screenshot in it comes from a real run of Studio on `main` (2026-12-13, after PR 117) with ngspice 47, the version the desktop app bundles, on the 24-bay board, using the dual-fan reference design.
 
 There is also a short captioned demo video of the same flows: [`user-guide/tessera-studio-demo.mp4`](user-guide/tessera-studio-demo.mp4). The long simulation waits are cut out of it.
 
@@ -421,9 +421,23 @@ What it does:
 
 A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
 
-**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's two failures are the first kind and S2's three are the second (section 7).
+**The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning is the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
 
 Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
+
+**Ripple band.** A peak-to-peak (`PP`) or `RMS` `.meas` in ngspice reads every point of the waveform, so a nanosecond switching spike or a slow start-up drift can decide a ripple verdict. The **Ripple band** menu above the table sets the frequency band those rows are scored in, like the bandwidth limit and AC coupling on a scope:
+
+- **Full band (off)**: ngspice's own value.
+- **Scope 20 MHz** (the default for a new design): a 20 MHz low-pass, what a scope with its bandwidth limit on would show.
+- **Ripple only, 2 kHz to 20 MHz**: also removes drift and settling slower than 2 kHz.
+- **Custom band**: your own high-pass and low-pass corners (either can be off).
+
+**per-row band…** gives one row its own band (or full band) instead. The band applies to every run (whole, isolated and board) and to **Recombine**, and is saved with the design. Rows scored in a band show **∿**; hover one to see the full-band values next to the band it was scored in. Each side of the band is a second-order filter with its −3 dB point at the corner you set, so keep the high-pass corner well below the ripple you want to see (at 5 times the corner the filter takes 1.6 % off, at 10 times 0.4 %). The band needs a `.meas tran … PP|RMS v(node) FROM=… TO=…` (or `i(…)`) row, so expressions and `v(a,b)` stay full band.
+
+Two checks run on those rows whatever band you pick:
+
+- **⚡ Fast spike.** When a PP row's full-band value is more than 1.2 times its value below 20 MHz, the row gets a ⚡ and its tooltip says which run, when and how wide (for example *1.5 ns spike at 12.0 ms in the board run*). Board decks have no trace inductance, so an event that fast is beyond the board model: the simulation shows it, and only the real board can say whether it is there. The ⚡ does not change the verdict; with the default 20 MHz band the spike is already out of the score.
+- **Zero-length rows.** At tight time steps ngspice (47 especially) writes several rows at one instant that hold rejected trial values, and its own `.meas` counts them. Studio leaves them out of the row's value and says so in the tooltip.
 
 ### Step 7: recombine and get the report
 
@@ -445,11 +459,9 @@ The **System Macro Sheet** tab shows the same story on one page: each Sub-CCT as
 
 ## 7. What the dual-fan results mean
 
-*The numbers and screenshots in this section come from the 2026-12-12 run (ngspice 42, before the audit fixes in PRs 100 to 103). On current `main` the Δ audit of S2 does not run (section 10), so it has not been re-run yet. A partial re-run on ngspice 47 agrees with the picture below: S1's rows are all PASS or WARN, and the recombined temperatures, codes and duties are within 0.7 % (fan-2 duty in segments 2 and 3 within 3 %, WARN). The recombined ripple rows still FAIL, now including `v12_pp` (+37 %); the audit found that the buck model skips pulses, so rail ripple numbers are partly the model's.*
-
 The dual-fan design first **failed badly** on the board. That was a useful result: it found a real weakness in how designs are placed, before any hardware was built, and led to project tiles (step 4b).
 
-Today's scorecard, in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rails pass. The overall verdict is still FAIL because of small ripple (millivolts on the INA output, microvolts after its filter) and two numbers that are already off before the matrix is involved. One static offset is also open (Finding 2). Here is what each finding means.
+Today's scorecard (2026-12-13, ngspice 47), in short: every temperature reading and ADC code passes on the board, the fans run at the right duty (within 3 %), and the rail averages and start-up times pass. S1 is WARN and S2 is FAIL. S2 fails on four ripple rows: three are small readings on the thermocouple amplifier (millivolts on the INA output, microvolts after its filter) that move no temperature, explained in [the S2 ripple note](audit/2026-12/s2-temp-ripple.md), and one is the 12 V ripple, which reads 30 % high on the board with ngspice 47 (Finding 3). One static offset is also open (Finding 2). Here is what each finding means.
 
 ### Finding 1 (fixed by project tiles): the thermocouple amplifier (INA) read low and oscillated
 
@@ -473,22 +485,25 @@ Before project tiles, the INA's gain resistor `RG = 150 Ω` sat on the matrix:
 
 The `+0.14 %` above is the first reading, taken 6 to 8 ms after power-up. The INA's 2.5 V common-mode reference takes longer than that to charge (its time constant is 7.6 ms). A later study ([ADR-004 §4](ADR-004-24-bay-board-build.md#4-the-dual-fan-ina-reading-on-the-module-builds)) waited for it to settle: the lowest reading is then **3.2 % high (+7 to 8 mV), on every board**. The INA's reference pin is one switch hop (about 65 Ω) away from the lane its buffer regulates, and the amplifier's difference stage pulls a small current through that hop. In the first reading a settling error of the opposite sign happens to cancel it. **Not fixed yet.** The fixes are to sense the reference right at the pin (a Kelvin tap), or to put the reference buffer on the project tile so that pin never crosses the matrix.
 
-### Finding 3 (fixed): the 12 V and analog-rail ripple were simulation artifacts
+### Finding 3 (partly fixed): rail ripple
 
-Earlier runs showed the 12 V ripple doubling on the board and the analog rail `avdd` going from 1 to 14 mV. Both were bugs in how Studio built the board decks (the 12 V output capacitors ended up behind the switches; glitches at the PWM edges), not the board. Now `v12_pp` is 46 mV against 50 mV (−7 %, WARN), and S2's `avdd_pp` passes.
+Earlier runs showed the 12 V ripple doubling on the board and the analog rail `avdd` going from 1 to 14 mV. Both were bugs in how Studio built the board decks (the 12 V output capacitors ended up behind the switches; glitches at the PWM edges), not the board. They are fixed: S2's `avdd_pp` now passes (+1.1 %).
+
+**The 12 V ripple on the board reads 30 % high, and almost all of it is one nanosecond spike.** For a while this row read −7 % on ngspice 42 and +30 % on ngspice 47. The cause was in the design file, not the board: its PWM sawtooth was written as a pulse with a width of 0, and ngspice 46 changed what that means. Older versions stepped right over the instant fan 2 switches on; newer ones resolve it and see a 0.5 A, 1.5 ns current spike as the MOSFET charges the flyback diode. On the board that spike crosses 42 mΩ on its way to the buck's output capacitors. The design file now writes its sawtooth so that every ngspice version resolves the edge, and both versions read **+30 % (FAIL)**. Through a 20 MHz scope bandwidth the same waveform is about 6 % *below* the reference, so the FAIL says more about measuring raw peak-to-peak than about the board ([write-up](investigations/2026-12-ngspice-pulse-zero-width.md)). Studio now warns when an imported design has a zero-width pulse. Keep in mind that the audit found the buck converter's model skips pulses instead of switching at a fixed frequency (about 7 times the real part's ripple), so every rail ripple number in this design describes the model more than the real converter ([audit](audit/2026-12/README.md), G-7).
 
 ### Still failing, and why
 
 | Row | Reference | Isolated | Board | What it is |
 | :-- | :-- | :-- | :-- | :-- |
-| S1 `avdd_pp` (analog rail ripple) | 1.0 mV | 0.89 mV | 0.83 mV (−17 %) | Already off isolated: the split, not the matrix. S1 only sees the rail through its boundary |
-| S1 `ifan2_peak` (fan 2 inrush) | 635 mA | 707 mA | 708 mA (+12 %) | Already off isolated: how the boundary is replayed |
-| S2 `temp_amp_pp_s1` (INA output ripple) | 1.6 mV | 1.6 mV | 2.3 mV (+45 %) | The matrix: a few millivolts of ripple; the readings themselves pass |
-| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 169 µV, 8 µV | about 1 µV | 84 µV, 0.5 mV | Microvolt ripple. The filter caps on the RC banks return to ground through about 130 Ω of switches; not fixed yet |
+| S2 `v12_pp` (12 V ripple) | 49.2 mV | 50.4 mV | 64.1 mV (+30 %) | A 1.5 ns fan turn-on spike across the board's 12 V path; −5 % (WARN) in a 20 MHz bandwidth, which is how Studio now scores it by default, with a ⚡ flag on the row (Finding 3) |
+| S2 `temp_amp_pp_s1` (INA output, segment 1) | 1.6 mV | 1.6 mV | 4.0 mV | Not ripple: the reference still settling after power-up. On the board the INA also leaks some of its rising 2.5 V common-mode voltage through the switch in front of its reference pin (Finding 2). With the **Ripple only** band (2 kHz to 20 MHz) the drift drops out and the row reads +5.5 % (WARN) |
+| S2 `temp_amp_pp_s4`, `temp_out_pp_s4` (ripple in segment 4) | 162 µV, 8.6 µV | 176 µV, 19 µV | 1.7 mV, 0.29 mV | Fan-2 PWM coupling through the design's 0.5 pF `CPAR`. The isolated run now matches; on the board the thermocouple is an AWG with 50 Ω behind it, so the same coupling makes about 10 times the spike. Far below one ADC code's worth of temperature |
+
+The warnings: S1 `v5_pp` (+4.7 %) and `avdd_pp` (+7.6 %; its isolated run is already 22 % off, so that one is the split, not the matrix), fan-2 duty in segments 2 and 3 (+3 %), and the `pwm2` waveform handed from S2 to S1 (6.6 % RMS error). One switch check also warns: the tach line that AWG2 drives into S2 peaks at 15.9 mA through a `CH446Q`, just over its 15 mA rating (the design limit is 10 mA). Studio's advice is to move that load onto a Power Zone path or a project tile.
 
 ### What passes
 
-The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all PASS. Every temperature reading and ADC code is within 0.7 %, the light sensor passes, and both fans run at the right duty. The recombined design agrees: every temperature, code and duty within 0.7 % (fan-2 duty in segments 2 and 3 within 3 %, WARN), with ripple rows failing as above. In other words: with project tiles, the power, digital and precision analog sides all survive the matrix; what is left is ripple and one static offset.
+The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Every temperature reading and ADC code is within 0.7 %, the light sensor and the I²C levels pass, both fans run at the right duty, and fan 2's inrush now passes in S1 (+0.4 %). The recombined design agrees: every temperature, code and duty within 0.7 %, except fan-2 duty in segments 2 and 3 (within 3.1 %, WARN) and fan 2's current in segment 2 (+8.7 %, WARN). The recombined ripple rows fail like the Δ audit's, and more: `v12_pp` +37 %, `avdd_pp` +15 %, and the INA ripple rows. In other words: with project tiles, the power, digital and precision analog sides all survive the matrix; what is left is ripple and one static offset.
 
 ---
 
@@ -563,8 +578,7 @@ The rails are fine: 12 V, 5 V, 3.3 V and 1.8 V averages and start-up times all P
 ## 10. What is not in Studio yet
 
 - **Project tiles are checked at DC only.** The check before power measures loop gain, so a wrong capacitor in a loop (a TIA's `Cf`) is not caught yet. Passive tiles have no load sheet or DMM check yet ([ADR-003](ADR-003-passive-tiles.md) §5).
-- **Open finding:** the dual-fan INA reads 3.2 % high once its reference has settled (section 7, Finding 2), and the RC banks' filter caps return to ground through the switches (microvolt ripple). Neither is fixed yet.
-- **Known problem on `main` (2026-12-13):** the Δ audit by Sub-CCT cannot evaluate the dual-fan's S2. Its board run hits ngspice's limit of 99 `par()` calls per file (the new switch-current checks add one pair per switch), and its isolated deck is over the 2 MB deck limit with ngspice 47. S1 and Recombine work. A fix is in progress.
+- **Open findings:** the dual-fan INA reads 3.2 % high once its reference has settled (section 7, Finding 2), the RC banks' filter caps return to ground through the switches (microvolt ripple), and the 12 V ripple on the board reads 30 % high because of a nanosecond spike that a real scope bandwidth would not show (Finding 3; the ngspice 42 against 47 difference behind it is fixed). None of the three is fixed yet.
 - **Usability gaps:** Simulate-as-is results are not saved with the project.
 - **Board numbers are one corner:** the switch resistance is the datasheet's 25 °C maximum (65 Ω for `CH446Q`); typical and hot corners, Monte Carlo and temperature are not modelled yet. Project tiles make feedback loops exact, but low-impedance parts **outside** a loop (an inverting amplifier's input resistor, bypass caps, a 1 k RC) still lose 4 to 85 % through the switches; extending the loop-local rule to them is next ([audit](audit/2026-12/README.md), X-09).
 - **Not ready for hardware yet:** the [December 2026 audit](audit/2026-12/README.md) rated Studio about 2.4 / 5 against industry tools. Its software safety fixes are in, but a hardware fail-safe (watchdog, safe state on USB loss, hardware E-stop) belongs in the Phase 1 firmware before Studio drives a relay. There is no tagged release yet and the installer is unsigned.

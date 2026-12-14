@@ -132,12 +132,15 @@ export interface BoundaryPortInfo {
   net: string
   /** drive: replayed into this Sub-CCT; observe: measured out of it; bidir: a bus that cannot be replayed */
   direction: 'drive' | 'observe' | 'bidir'
-  kind: 'signal' | 'power' | 'virtual' | 'bus' | 'rail'
+  /** coupling: the far end of a stray coupling capacitor, replayed in simulation only (never an instrument) */
+  kind: 'signal' | 'power' | 'virtual' | 'bus' | 'rail' | 'coupling'
   weight: number
   from: number[]
   to: number[]
   tap: string | null
   sim_only: boolean
+  /** the model (off-board part or coupling capacitor) whose net this port replays */
+  model?: string
 }
 
 export interface SubCctInfo {
@@ -201,6 +204,22 @@ export interface DesignView {
   recombination?: RecombinationInfo | null
   /** ADR-003 §4b: loop ICs that need a project tile, their build sheet and registration. */
   project_tiles?: ProjectTilesView
+  /** The Δ audit's ripple band filter, kept with the design. */
+  band?: BandSettings
+  /** PP/RMS .meas rows the band filter can apply to. */
+  band_rows?: string[]
+}
+
+/** A ripple band in Hz: high-pass corner f_lo (null = DC), low-pass corner f_hi (null = no limit). */
+export interface BandSpec {
+  f_lo: number | null
+  f_hi: number | null
+}
+
+/** One band for every PP/RMS row, plus per-row overrides (both corners null = full band for that row). */
+export interface BandSettings {
+  default: BandSpec
+  rows: Record<string, BandSpec>
 }
 
 export interface ProjectTilePart {
@@ -278,6 +297,8 @@ export interface RecombinationInfo {
   profile: string
   subccts: number[]
   boundary_nets: string[]
+  /** nets wired only so a stray coupling capacitor sees both ends (simulation only, no cable) */
+  coupling_nets?: string[]
   ports: Record<string, Record<string, string>>
   rows: Array<{
     id: string
@@ -286,8 +307,13 @@ export interface RecombinationInfo {
     recombined: number | null
     delta_pct: number | null
     verdict: EvalVerdict
+    note?: string
+    band?: BandSpec | null
+    raw?: { whole: number | null; recombined: number | null }
+    spike?: SpikeFlag
   }>
   dropped: string[]
+  band?: BandSettings | null
   verdict: EvalVerdict
   analyses: string[]
   elapsed_s: number
@@ -313,6 +339,23 @@ export interface EvalRow {
   delta_pct: number | null
   verdict: EvalVerdict
   note?: string
+  /** Scored through this band (null: full band); ngspice's own values are under ``raw``. */
+  band?: BandSpec | null
+  raw?: { whole: number | null; isolated: number | null; matrix: number | null }
+  /** A fast spike the board model cannot be trusted with: check it on the real board. */
+  spike?: SpikeFlag
+}
+
+/** A PP row whose full-band value is well above its value below ``limit_hz`` (a nanosecond event). */
+export interface SpikeFlag {
+  run: string
+  /** when (s) and how wide (s) */
+  t: number
+  width_s: number
+  full_band: number
+  at_limit: number
+  limit_hz: number
+  unit?: string
 }
 
 export interface EvalPort {
@@ -351,6 +394,8 @@ export interface EvaluationInfo {
   profile: string
   bands: { pass_pct: number; warn_pct: number }
   whole: { elapsed_s: number; measurements: Record<string, number | null>; ngspice?: string }
+  /** The band filter the PP/RMS rows were scored through (null: full band, ngspice's own values). */
+  band?: BandSettings | null
   analyses: string[]
   subccts: SubCctEvaluation[]
   verdict: EvalVerdict

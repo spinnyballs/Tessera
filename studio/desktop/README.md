@@ -9,13 +9,13 @@ Studio as an installable app (issue #69): no Python, Node.js or ngspice setup on
 | `scripts/fetch_ngspice.py` | Windows only: downloads the official ngspice 47 build (pinned by SHA-256) and bundles `ngspice_con.exe` with its libraries. |
 | `scripts/build_backend.py` | Builds the web UI, fetches ngspice, runs PyInstaller. Tauri runs it before packaging. |
 | `scripts/smoke_test.py` | Drives a built or installed daemon through the dual-fan preset, an ngspice scope lab, import, split and evaluate. |
-| `.github/workflows/desktop.yml` | Builds the Windows installer (NSIS) and Linux `.deb` / `.AppImage`, smoke-tests each before and after installing, and uploads them as run artifacts. |
+| `.github/workflows/desktop.yml` | Builds the Windows installer (NSIS) and Linux `.deb` / `.AppImage`, smoke-tests each before and after installing, and uploads them as run artifacts. Runs on PRs that change the desktop build, by hand, and inside Full CI ([`docs/testing/ci.md`](../../docs/testing/ci.md)). |
 
 The web UI is the same `studio/web` build the launcher serves, and it needs no Tauri APIs, so the browser workflow (`tessera-studio.bat`, `npm run dev`) is unchanged.
 
 ## Installing
 
-Download the `tessera-studio-windows` (or `-linux`) artifact from the latest green **Studio desktop app** run on GitHub Actions, unzip it, and run:
+Download the `tessera-studio-windows` (or `-linux`) artifact from the latest green **Full CI** run on GitHub Actions (weekly), or start **Studio desktop app** by hand on `main` (Actions > Studio desktop app > Run workflow) and take it from that run. Unzip it, and run:
 
 - **Windows:** `Tessera Studio_<version>_x64-setup.exe`. It installs for the current user (no admin), into `%LOCALAPPDATA%\Tessera Studio`, and adds a Start menu entry. The installer is not code-signed yet, so SmartScreen says "Windows protected your PC": choose **More info → Run anyway**. WebView2 ships with Windows 10/11; the installer fetches it if it is missing.
 - **Linux:** `sudo apt install ./Tessera\ Studio_<version>_amd64.deb` (pulls in ngspice, recommends iverilog), or run the `.AppImage` with ngspice on `PATH`.

@@ -1,0 +1,6 @@
+# Config for actionlint (https://github.com/rhysd/actionlint), which lints .github/workflows.
+# Run it with: actionlint   (from the repo root)
+self-hosted-runner:
+  # GitHub-hosted images newer than the actionlint release knows about.
+  labels:
+    - ubuntu-26.04

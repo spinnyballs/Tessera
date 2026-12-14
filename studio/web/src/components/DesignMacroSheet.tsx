@@ -159,8 +159,12 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
                   </div>
                   <ul className="font-mono text-[11px] text-panel-300 space-y-0.5">
                     {sc.ports.map((p) => (
-                      <li key={`${p.net}-${p.direction}`} className={p.sim_only && p.kind !== 'virtual' ? 'text-safety-warn' : ''}>
-                        {p.direction === 'drive' ? '←' : p.direction === 'observe' ? '→' : '↔'} {p.net} · {p.tap ?? 'SIM-ONLY'}
+                      <li
+                        key={`${p.net}-${p.direction}`}
+                        className={p.sim_only && p.kind !== 'virtual' && p.kind !== 'coupling' ? 'text-safety-warn' : ''}
+                      >
+                        {p.direction === 'drive' ? '←' : p.direction === 'observe' ? '→' : '↔'} {p.net} ·{' '}
+                        {p.kind === 'coupling' ? 'coupling, sim-only replay' : (p.tap ?? 'SIM-ONLY')}
                       </li>
                     ))}
                   </ul>

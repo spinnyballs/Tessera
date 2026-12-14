@@ -17,6 +17,32 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ### Added
 - Research note on giving a design's MCU all its IO: 2U tile with pin planning, why not 3U/4U,
   and an MCU slot per module with dev-board adapter cards (`docs/research/mcu-sub-board.md`).
+- Ripple reproducers, seven more golden circuits (PWM filter ripple, chopped load, ESR-dominated buck,
+  boost, op-amp slew, Schmitt trigger) and a stress-test layer for the twin: solver-option and
+  ngspice-version sweeps, generated large designs, chains of Sub-CCTs, 38 malformed decks, cancel and
+  limits. Findings RS-1 to RS-14 in `docs/audit/2026-12/ripple-stress.md`; fragile behaviour is
+  recorded as strict xfails. Slow cases need `--run-slow`; the version matrix needs
+  `TESSERA_NGSPICE_ALT`.
+- Δ audit and recombine: a ripple band for PP and RMS rows. Pick full band (ngspice's own value),
+  a scope's 20 MHz limit, ripple only (2 kHz to 20 MHz) or your own high-pass and low-pass
+  corners, for all rows or per row. The band is applied to the full-resolution waveform of every
+  run (whole, isolated, board); filtered rows show a ∿ mark and keep the full-band values in
+  their tooltip. The band is saved with the design and sent as `band` on
+  `/design/evaluate` and `/design/recombine`. New designs start at Scope 20 MHz.
+- PP rows with a fast spike (full band more than 1.2 times the value below 20 MHz) carry a ⚡ flag
+  with when and how wide the spike is: board decks have no trace inductance, so the simulation
+  shows it and the real board decides. The flag does not change the verdict.
+- PP and RMS rows leave out the zero-length rows ngspice (47 especially) writes at one instant at
+  tight time steps; its own `.meas` counted their rejected trial values (54-67 mV on a 50 mV
+  waveform). The row's tooltip keeps ngspice's value.
+- Ground-truth note on the dual-fan 12 V ripple: hand calculation, convergence on ngspice 42 and
+  47, what the board model adds, and recommendations for ripple rows
+  (`docs/investigations/2026-12-12v-ripple-ground-truth.md`, with a script that reproduces it).
+- Investigation note: the dual-fan S2 12 V ripple re-run in Xyce 7.10 as an independent SPICE engine, with
+  the ngspice-to-Xyce deck translator and band-limited ripple script used
+  (`docs/investigations/2026-12-s2-ripple-xyce/`).
+- Simulate-as-is warns when a deck has a PULSE source with a pulse width of 0, names the sources
+  and the ngspice version that ran, and says how to write the pulse so every version agrees.
 - Research note on IO Dock (an RP2040 USB IO board) with lessons for the #14 board protocol,
   host SDK tests and agent tooling (`docs/research/io-dock-lessons.md`).
 - One product version for every package (`VERSION`, `scripts/bump_version.py`, checked in CI).
@@ -30,12 +56,21 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   enforced yet.
 - Dependabot for pip, npm, Cargo and GitHub Actions; `CONTRIBUTING.md`, `AGENTS.md` and this
   changelog.
+- `LICENSE` (MIT for software and RTL, with CC BY 4.0 for docs and CERN-OHL-P-2.0 planned for
+  Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
-- User guide: 21 of 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
+- CI is tiered to fit the Actions budget (`docs/testing/ci.md`). Every non-draft PR runs one
+  quick Linux job (Python 3.12, only the Python or web parts the change touches, nothing for
+  docs-only changes). The full matrix (Python 3.10 and 3.12, FPGA PnR, Windows, desktop
+  installers) runs weekly when `main` changed, on `v*` tags, by hand, or on a PR labelled
+  `full-ci`; merges to `main` no longer start runs. Every job has a tight timeout, workflows are
+  linted with actionlint, and Dependabot version updates are monthly. About 95 % fewer minutes.
+- User guide: all 24 screenshots retaken on `main` with ngspice 47; text updated for the audit
   fixes (E-STOP latch, switch ratings, FAIL instead of N/A, partly simulated rows), keyboard tile
-  placement, plot units, the launcher's Ctrl+C and the chosen 24-bay build. Section 7 keeps its
-  2026-12-12 numbers until the dual-fan S2 Δ audit runs again. README and roadmap status synced.
+  placement, plot units, the launcher's Ctrl+C and the chosen 24-bay build. Section 7 re-run after
+  the S2 Δ audit fix: S2 fails on three INA ripple rows and `v12_pp` (+30 % on ngspice 47, −7 % on
+  ngspice 42). README and roadmap status synced.
 - ADR-004 is accepted: the 24-bay board is three Rev-1 modules on a backplane
   (`tessera-24-modular`). The one-A4-board option (`tessera-24-a4`) is parked as the fallback;
   its design note, script and profile stay. Studio's profile list now marks the flat
@@ -46,6 +81,15 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Simulate as-is no longer comes back empty on decks built from KiCad netlists: nets named
+  `unconnected-(D2-Pad4)` are left out of the default plotted signals (ngspice could not parse them
+  in the output block).
+- The dual-fan Δ audit no longer depends on the ngspice version. S2's 12 V ripple read -7 % on
+  ngspice 42 and +30 % on ngspice 47 because ngspice 46 changed what a PULSE source with a pulse
+  width of 0 means (before: hold to the end of the run, no breakpoints; now: zero width). The demo
+  deck's sawtooth ramps and the fixtures with the same idiom now give an explicit width, so every
+  version from 42 to 47 resolves the fan turn-on edge. Root cause, proof and recommendations:
+  `docs/investigations/2026-12-ngspice-pulse-zero-width.md`.
 - Plot axes show units on every tick (`400 ns`, `1.2 µs`, `10 kHz`) with one SI prefix per linear
   axis, so a nanosecond axis no longer reads `1.2k` and a frequency axis no longer reads `1k`.
   Each SI axis has a unit picker (Auto, or up to two bigger prefixes: kHz → MHz, GHz; never smaller).
@@ -63,6 +107,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   per-chip check; ERC refuses low-ohm power loads on signal switches, and board runs report and
   fail on simulated switch overcurrent.
 - The "routing incomplete" banner names a missing HV tap instead of blaming lane exhaustion.
+- Filter caps, pull-downs and divider bottoms that the placer put on the RC banks now go on a PT-G4
+  in a spare analog bay and return on its GND pad. On the RC banks they shared one `GND_RETURN`
+  lane, so the dual-fan S2 imon filter cap stepped `temp_out` by 0.5 mV. With no spare bay they stay
+  on the RC banks, so what fits does not change.
 - Δ audit by Sub-CCT runs large Sub-CCTs again (the dual-fan S2 did not). Board decks measure
   switch currents through B-source probe nodes instead of `par()`, which ngspice stops at after
   100 calls per deck; Sub-CCT, whole-design and recombined decks that Tessera writes are no longer
@@ -70,6 +118,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   a hint instead of crashing ngspice. A Sub-CCT run that does not finish is now a FAIL row
   ("Board run" / "Isolated run"), and the card no longer says "Every metric within 2 %" unless the
   Sub-CCT passed.
+- Δ audit keeps a design's stray coupling capacitors coupling. A parasitic such as the dual-fan
+  `CPAR` (fan 2's switch node onto the thermocouple lead) went to both Sub-CCTs with its far end
+  floating, so S2 had no PWM coupling (isolated `temp_amp_pp_s4` 1.3 µV against 169 µV in the whole
+  design). The far end is now replayed from the whole run through a sim-only `coupling` port (no
+  instrument tap, no SIM-ONLY warning, no partition cost; isolated 175 µV); recombine keeps one copy
+  of the capacitor and counts no cable for it. Studio lists these ports as "coupling, sim-only replay".
 
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 

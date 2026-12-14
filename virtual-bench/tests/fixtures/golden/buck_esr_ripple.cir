@@ -1,0 +1,21 @@
+* Golden: open-loop synchronous buck 12 V -> 5 V with an ESR-dominated output capacitor
+* D = 5/12 at 200 kHz, L = 22 uH, C = 47 uF with 50 mOhm ESR, 5 ohm load (1 A)
+* dI = (Vin - Vout) D / (L f) = 0.663 A pp
+* ESR C = 2.35 us is more than half of either switch interval, so the ripple extremes sit on
+* the current corners and the capacitive part cancels: dV = dI (ESR || Rload) = 32.82 mV pp
+.model SWID SW(VT=0.5 VH=0.01 RON=1m ROFF=100Meg)
+VIN  vin 0 12
+VG   g 0 PULSE(0 1 0 1n 1n 2.0823u 5u)
+VGB  gb 0 PULSE(1 0 0 1n 1n 2.0823u 5u)
+SHI  vin sw g 0 SWID
+SLO  sw 0 gb 0 SWID
+* start in steady state: the on interval begins at the inductor-current minimum, 1 A - dI/2
+L1   sw out 22u IC=0.6686
+C1   out esr 47u IC=5.0166
+RESR esr 0 50m
+RL   out 0 5
+.tran 20n 3m 0 5n UIC
+.meas tran vout AVG v(out) FROM=2m TO=3m
+.meas tran ripple_pp PP v(out) FROM=2m TO=3m
+.meas tran il_pp PP i(L1) FROM=2m TO=3m
+.end

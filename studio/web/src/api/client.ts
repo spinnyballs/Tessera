@@ -19,6 +19,7 @@ import type {
   SupplySettings,
 } from '../types/bench'
 import type {
+  BandSettings,
   DesignPlaceResponse,
   DesignView,
   EvaluationInfo,
@@ -362,11 +363,11 @@ export const benchApi = {
     }),
   removeProjectTile: (id: string) =>
     apiFetch<{ design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  evaluateDesign: (opts: { subccts?: number[]; analyses?: string[] } = {}) =>
+  evaluateDesign: (opts: { subccts?: number[]; analyses?: string[]; band?: BandSettings } = {}) =>
     apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', {
       lane: 'long',
       method: 'POST',
-      body: JSON.stringify({ subccts: opts.subccts ?? null, analyses: opts.analyses ?? null }),
+      body: JSON.stringify({ subccts: opts.subccts ?? null, analyses: opts.analyses ?? null, band: opts.band ?? null }),
     }),
   recombineDesign: (analyses?: string[]) =>
     apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', {

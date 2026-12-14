@@ -847,6 +847,27 @@ def test_design_evaluate_scores_each_subcct(board_profile):
     assert client.post("/api/design/partition", json={}).json()["design"]["evaluation"] is None
 
 
+def test_design_evaluate_keeps_the_ripple_band(board_profile):
+    """The Δ audit's band filter: validated, used for the run, kept with the design and its project."""
+    client = _make_client()
+    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+                                                "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
+    design = r.json()["design"]
+    assert design["band"] == {"default": {"f_lo": None, "f_hi": 20e6}, "rows": {}}  # new designs: a scope's 20 MHz limit
+    assert set(design["band_rows"]) == {"out_pp", "s1_pp"}  # PP rows only; AVG rows are not filtered
+    client.post("/api/design/partition", json={})
+    bad = {"default": {"f_lo": 1e6, "f_hi": 1e3}, "rows": {}}
+    assert client.post("/api/design/evaluate", json={"band": bad}).status_code == 422
+    band = {"default": {"f_lo": None, "f_hi": 20e6}, "rows": {"s1_pp": {"f_lo": None, "f_hi": None}}}
+    r = client.post("/api/design/evaluate", json={"analyses": [".tran 1u 3m"], "band": band})
+    assert r.status_code == 200, r.text
+    assert r.json()["evaluation"]["band"] == band
+    assert r.json()["design"]["band"] == band
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    other = _make_client()
+    assert other.put("/api/design/workspace", json={"workspace": ws}).json()["design"]["band"] == band
+
+
 def test_design_recombine_and_report(board_profile):
     """Stage 6 (#48): recombined run on the boards, kept in the project, and the Markdown report."""
     client = _make_client()

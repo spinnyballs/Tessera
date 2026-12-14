@@ -1,4 +1,19 @@
 {
+ "band": {
+  "default": {
+   "f_hi": 20000000.0,
+   "f_lo": null
+  },
+  "rows": {}
+ },
+ "band_rows": [
+  "v12_pp",
+  "v5_pp",
+  "avdd_pp",
+  "temp_amp_pp_s1",
+  "temp_amp_pp_s4",
+  "temp_out_pp_s4"
+ ],
  "evaluation": null,
  "map": {
   "issues": [
@@ -4858,6 +4873,19 @@
        2
       ],
       "weight": 2.0
+     },
+     {
+      "direction": "drive",
+      "from": [
+       2
+      ],
+      "kind": "coupling",
+      "model": "CPAR",
+      "net": "tc_p",
+      "sim_only": true,
+      "tap": null,
+      "to": [],
+      "weight": 0.0
      }
     ],
     "refs": [
@@ -4915,46 +4943,14 @@
      "XTC"
     ],
     "bays": {
-     "ANALOG": 7,
+     "ANALOG": 8,
      "DIGITAL": 6,
      "POWER": 4
     },
     "erc": {
      "errors": [],
      "passed": true,
-     "warnings": [
-      {
-       "bay_id": null,
-       "code": "FORCE_SENSE_SHARED",
-       "fix": {
-        "current_ma": 1.0,
-        "error_mv": 43.333,
-        "error_pct": null,
-        "force": "rail GND",
-        "kind": "force_sense",
-        "options": [
-         {
-          "detail": "Move the grounded parts onto a passive tile whose positions return on an analog bay's GND pad (PT-G4, or a PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never crosses the matrix.",
-          "error_mv_after": 0.0,
-          "id": "gnd_pad",
-          "label": "Return the legs on a bay GND pad"
-         }
-        ],
-        "pad": "GND",
-        "paths": 3,
-        "shared_r_ohm": 43.333,
-        "taps": [
-         "RC bank RC0.T2",
-         "RC bank RC1.T2",
-         "RC bank RC2.T2"
-        ]
-       },
-       "hint": "Move the grounded parts onto a passive tile whose positions return on an analog bay's GND pad (PT-G4, or a PT-S4 GND jumper) instead of the RC bank or a matrix ground, so the return current never crosses the matrix.",
-       "message": "Net 'GND_RETURN': force and sense share switch hops. rail GND drives an estimated 1 mA through 43 ohm of crosspoints (3 parallel paths) that the reference leg RC bank RC0.T2, RC bank RC1.T2, RC bank RC2.T2 also sits behind, so it sees about 43.3 mV of drop.",
-       "net_name": "GND_RETURN",
-       "severity": "WARNING"
-      }
-     ]
+     "warnings": []
     },
     "fits": true,
     "index": 2,
@@ -5007,6 +5003,19 @@
       "net": "tach2",
       "sim_only": false,
       "tap": "AWG3",
+      "to": [],
+      "weight": 0.0
+     },
+     {
+      "direction": "drive",
+      "from": [
+       1
+      ],
+      "kind": "coupling",
+      "model": "CPAR",
+      "net": "fan2_n",
+      "sim_only": true,
+      "tap": null,
       "to": [],
       "weight": 0.0
      }
@@ -5064,7 +5073,7 @@
     ],
     "routing": {
      "failed": [],
-     "routed": 24,
+     "routed": 23,
      "success": true
     },
     "unplaced": [],
@@ -5079,7 +5088,7 @@
    "feasible": true,
    "loops": 6,
    "method": "auto",
-   "ports": 7,
+   "ports": 9,
    "profile": "tessera-24",
    "project_tiles": true,
    "sim_only_ports": 2,
@@ -5135,11 +5144,11 @@
      "group": "XINA",
      "ok": false,
      "problems": [
-      "XINA (PRJ-20C331): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-20C331): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
-      "XINA (PRJ-20C331): XINA.RG was built as 330, the design has 150."
+      "XINA (PRJ-57A251): gain IN+ -> OUT measures 303.3, the design needs 665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-57A251): gain IN- -> OUT measures -303.3, the design needs -665.9 (-54.4 %, limit \u00b14 %).",
+      "XINA (PRJ-57A251): XINA.RG was built as 330, the design has 150."
      ],
-     "tile": "PRJ-20C331"
+     "tile": "PRJ-57A251"
     },
     "expected": [
      {
@@ -5319,7 +5328,7 @@
      "group": "XINA",
      "header_class": "OPAMP4",
      "height_mm": 12.0,
-     "id": "PRJ-20C331",
+     "id": "PRJ-57A251",
      "note": "",
      "parts": [
       {
@@ -5394,7 +5403,7 @@
        "role": "out"
       }
      },
-     "registered_at": "2026-12-12T02:00:45Z",
+     "registered_at": "2026-12-13T09:42:17Z",
      "supersedes": null,
      "topology": "ina_3oa"
     },
@@ -5512,7 +5521,7 @@
     "group": "XINA",
     "header_class": "OPAMP4",
     "height_mm": 12.0,
-    "id": "PRJ-20C331",
+    "id": "PRJ-57A251",
     "note": "",
     "parts": [
      {
@@ -5587,7 +5596,7 @@
       "role": "out"
      }
     },
-    "registered_at": "2026-12-12T02:00:45Z",
+    "registered_at": "2026-12-13T09:42:17Z",
     "supersedes": null,
     "topology": "ina_3oa"
    }

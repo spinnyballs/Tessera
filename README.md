@@ -100,3 +100,12 @@ Prefer an installer? The **Studio desktop app** (Windows `.exe`, Linux `.deb` / 
 New to Studio? Start with the plain-language **[Studio user guide](docs/USER_GUIDE.md)** (concepts, step-by-step walkthroughs, glossary) and its [demo video](docs/user-guide/tessera-studio-demo.mp4).
 
 Open **http://127.0.0.1:8000** for the live interactive **Tessera Studio** workbench (24-bay profile by default; set `TESSERA_BOARD_PROFILE=rev1` or switch on the floorplan for the 8-bay Rev-1 board; see [studio/README.md](studio/README.md) for dev mode and API details). To inspect static precomputed Track A results without installing simulators, open `virtual_bench_explorer.html` directly in a browser.
+
+---
+
+## License & Security
+
+- **Software & FPGA RTL** (`virtual-bench/`, `studio/`, `scripts/`): [MIT License](LICENSE)
+- **Documentation & media** (`docs/`, screenshots, guides): [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/)
+- **Hardware designs** (`hardware/`, arriving in Phase 1): [CERN-OHL-P-2.0](https://ohwr.org/cern_ohl_p_v2.txt) (CERN Open Hardware Licence Version 2 — Permissive)
+- **Security & hardware-safety reporting:** see [SECURITY.md](SECURITY.md)

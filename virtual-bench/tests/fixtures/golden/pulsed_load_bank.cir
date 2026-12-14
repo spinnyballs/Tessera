@@ -1,0 +1,15 @@
+* Golden: a bulk capacitor feeding a chopped load (what a PWM fan does to its supply rail)
+* 20 V through 100 ohm charges 220 uF / 120 mOhm ESR; the load draws 0.2 A at 25 kHz, D = 0.4
+* Average: 20 V - 100 ohm x 0.08 A = 12.00 V
+* Each load edge steps the rail by I ESR = 24.0 mV; in between the capacitor ramps by
+* I D (1 - D) T / C = 8.73 mV. Ripple = 32.7 mV pp (the 100 ohm feed carries 0.2 % of it).
+* On a board, every milliohm between the capacitor and the load adds I R to this number.
+VS   vs 0 20
+RS   vs rail 100
+C1   rail esr 220u IC=12
+RESR esr 0 120m
+ILOAD rail 0 PULSE(0 0.2 0 100n 100n 15.9u 40u)
+.tran 50n 3m 0 50n UIC
+.meas tran vavg AVG v(rail) FROM=2m TO=3m
+.meas tran ripple_pp PP v(rail) FROM=2m TO=3m
+.end

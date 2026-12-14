@@ -2,7 +2,8 @@
 
 ``place_parts(dmap, spec, refs)`` assigns tiles to bays (2U tiles take a bay and its span
 partner, the two LM358 op-amps share one tile), plain R/C to the RC banks when the value is
-one of the bank's decades and to passive pair tiles otherwise, reserves a bay for each part that
+one of the bank's decades and to passive tiles otherwise (grounded ones to a PT-G4 in a spare bay,
+so they return on its GND pad, not through the matrix), reserves a bay for each part that
 still needs a blank tile, sets the bay rails from the design's supply nets, and turns every
 electrical net into a ``LogicalNet`` through the tile pin maps. Parts the bench does not hold
 (sources, off-board sensors and loads, and nets that leave the selection) land on instrument
@@ -493,7 +494,7 @@ def place_parts(
                                "value": p.value, "jumper": jumper}
             taken.add(p.ref)
 
-    # 2. decade values that tolerate the matrix stay on the RC banks
+    # 2. decade values that tolerate the matrix stay on the RC banks (grounded ones may leave in step 4)
     free_rc = list(spec.rc_blocks) if use_rc_banks else []
     pending: List[MappedPart] = []
     for p in passives:
@@ -553,6 +554,42 @@ def place_parts(
             pl.issues.append(ImportIssue(
                 "warning", f"PASSIVE_VALUE_RANGE: {p.ref} = {p.value:g} is outside the socketed THT range "
                 f"({lo_hi[0]:g}-{lo_hi[1]:g}); use an SMT passive tile.", p.ref))
+
+    # 4. grounded parts on the RC banks (filter caps, pull-downs, divider bottoms) return through the
+    #    matrix and share one GND_RETURN lane, so one part's return current moves the others' ground
+    #    (dual-fan S2: the imon filter cap steps temp_out by 0.5 mV). Bays left over after step 3
+    #    take them on PT-G4 tiles, which return on the bay GND pad. Last, so a part that needs a
+    #    tile never loses its bay to one the banks already hold: what fits (the partitioner's
+    #    oracle) does not change. Hierarchical boards keep the part in its bank's module.
+    n_g4 = len(TILE_LIBRARY["PT_G4"].positions)
+    for p in passives:
+        site = pl.sites.get(p.ref)
+        if site is None or site.get("type") != "rc_bank" or len(p.nodes) != 2:
+            continue
+        e = ends(p)
+        grounded = [i for i, n in enumerate(e) if n in ground_nets]
+        if len(grounded) != 1:
+            continue
+        mod = spec.node_module(site["rc"]) if spec.hierarchical else None
+        slot = None
+        for bay_id, free in open_tiles["PT_G4"]:
+            if free and (mod is None or spec.bays[bay_id].module == mod):
+                slot = (bay_id, free.pop(0))
+                break
+        if slot is None:
+            if not any(b not in bays.used and (mod is None or spec.bays[b].module == mod)
+                       for b in spec.zone_bays("ANALOG")):
+                continue
+            b = bays.take_single_prefer_unpaired("ANALOG", {mod: 1.0} if mod is not None else None)
+            assert b is not None
+            pl.tiles[b] = "PT_G4"
+            pl.rails.setdefault(b, {})["GND"] = 0.0
+            free = list(range(n_g4))
+            open_tiles["PT_G4"].append((b, free))
+            slot = (b, free.pop(0))
+        a_pin, _b_pin = TILE_LIBRARY["PT_G4"].positions[slot[1]]
+        pl.sites[p.ref] = {"type": "ptile", "bay": slot[0], "part_id": "PT_G4", "position": slot[1] + 1,
+                           "pins": [0 if i in grounded else a_pin for i in range(2)], "value": p.value}
 
     # ------------------------------------------------------------------ module refinement (ADR-004)
     if spec.hierarchical:
