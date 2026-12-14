@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Hardware checklist `docs/hardware/parts-to-lock.md`: every part or group that sets the module or
+  backplane size, with its status (decided, direction, open), source and the dimension it drives,
+  and an ordered list of what to lock next. The board outline is sized last, from these parts.
 - Concept note `docs/concepts/rack-design-library.md`: a long-term idea for a server-rack "electronic
   design library" (sleds of seated circuits, buffered and digital links between sleds, leases and MCP),
   linked from a new "Future Ideas" section at the end of the roadmap. Not scheduled; the desk bench stays first.

@@ -133,6 +133,8 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 ## Phase 1 — Manual-Swap 8-Bay Baseboard & Blank Tile Ecosystem (Hardware Rev-1)
 *Rev-1 is the 8-bay proof board and module 1 of the 24-bay `9D + 9A + 6P` board. Phase 1 starts once the Studio software is finished (Roshan, 2026-12-10). The 24-bay build (three modules on a backplane, [ADR-004](ADR-004-24-bay-board-build.md)) follows once Rev-1 is proven.*
 
+*Board outline comes last: the parts that set the module and backplane size are tracked in [parts to lock](hardware/parts-to-lock.md).*
+
 **Milestone Goal:** Fabricate, assemble, and bring up the physical manual-swap 8-bay proof station (zero robotics), proving low-resistance magnetic contacts, clean zoned signal integrity, hardware safety interlocks, and live telemetry inside Tessera OS.
 
 ### Sub-Phases
