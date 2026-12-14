@@ -5,11 +5,13 @@ needs a 4U tile. Would an MCU sub-board off the bay matrix free up space and giv
 IO capacity? Follow-ups: could the same slot give full IO on common chips (STM32, ESP32, Arduino-class
 AVR), and could it take off-the-shelf dev boards with their headers wired into the fabric?
 
-**Short answer:** yes, an MCU slot is the right long-term answer, and 3U/4U MCU tiles are not.
-But the slot's first win is freeing bays and giving the bench a programming port, not raw IO: the
-real designs we have use 7 to 16 GPIO, which a 2U tile can already carry once it uses both of its
-bays. The slot needs a bigger FPGA, which issue #31 already forces. Recommendation in
-[section 7](#7-recommendation).
+**Short answer:** offer **two paths** (Roshan's direction, 2026-12-14): a **generic 2U/3U MCU tile**
+where the user assigns which MCU pins reach the tile's pads, and an **MCU slot** off the bay grid
+where every MCU pin is present and the user labels them. The real designs we have use 7 to 16 GPIO,
+which a 2U tile carries once it uses both of its bays; the slot frees bays, gives full IO on common
+dev boards and gives the bench a programming port. 4U tiles can't fit a module. The slot needs a
+bigger FPGA, which issue #31 already forces. The design is in
+[section 7](#7-recommended-design-two-mcu-paths).
 
 This is a docs-only study. Nothing in the twin, Studio or the board spec changes here.
 
@@ -87,8 +89,9 @@ Cost: no hardware, no FPGA change. Covers every design in section 2. Still costs
 
 ### B. 3U or 4U MCU tile
 
-Not recommended. 4U doesn't fit a module (section 3). 3U gives 24 pins but uses the module's whole
-digital zone, and peripherals must then cross modules on the analog/OD global lanes.
+4U doesn't fit a module (section 3), so it is out. 3U gives 24 pins but uses the module's whole
+digital zone, and peripherals must then cross modules on the analog/OD global lanes. It is kept as
+the large size of path A in section 7, with its cost spelled out there.
 
 ### C. MCU slot (sub-board) per module, wired to the FPGA
 
@@ -222,21 +225,112 @@ merged yet):
   through the FPGA/CH446Q, and export a pin table (`pins.h`, a MicroPython dict, a Zephyr devicetree
   overlay) for the firmware.
 
-## 7. Recommendation
+## 7. Recommended design: two MCU paths
 
-1. **Now, software only:** let 2U MCU tiles expose 16 signals (8 per bay) in the twin, and add a
-   Studio pin-planning step for RP2040, ESP32 and STM32 (from ST's pin data). That covers every
-   design we have, including KEY_N_DOCK's dock (12) and key (16).
-2. **Don't build 3U/4U MCU tiles.** 4U can't fit a module, and 3U eats the module's whole digital zone.
-3. **For Rev-1 hardware, add an optional MCU slot per module** (32 digital + 8 analog + programming +
-   power + ID). It frees 2 digital bays per MCU, gives full IO on the common dev boards and bare
-   chips, and lets the bench flash and debug the design's firmware.
-4. **Decide #31 with the slot in mind:** ECP5 `LFE5U-25F` in caBGA-256 with a 32-line slot (Roshan's
-   direction). It also fixes today's HX4K overflow. Plan for a 6-layer module board.
-5. **Adapter cards first for Pico, Nano (5 V shifted), ESP32 DevKitC, ESP32-S3, Black Pill and XIAO**,
-   plus a bare-chip card. 5 V never crosses the slot connector.
-6. **Schema:** fold the card fields into the PR 130 proposal (`form`, `core_chip`, `module_pin`,
-   `core_pin`, `absorbed`, alternate functions).
+Roshan's direction (2026-12-14): give the user two ways to seat a design's MCU, and let Studio pick
+the default.
+
+| | Path A: generic MCU tile (2U or 3U) | Path B: MCU slot |
+|---|---|---|
+| Where it sits | In a digital 2U pair (`D0+D1`) or across a module's 3 digital bays | Off the bay grid, one slot per module (profile parameter) |
+| Pins on the fabric | 16 (2U) or 24 (3U), the ones the user chose | All of the card's pins: 32 digital + 8 analog |
+| Who decides which MCU pin is where | The user, in a pin-assignment step | Fixed by the card; the user only names them |
+| Studio step | Pin-assignment table + planner | Pin labels (PR 77) |
+| Hardware needed | None new: a tile like today's, with a pin-select stage | The slot, ECP5 FPGA, adapter cards (sections 4C, 4D) |
+| Best for | Rev-1 now, small designs, a single 8-bay module | Larger MCUs, dev boards, flashing and debugging from the bench |
+
+### Path A: generic MCU tile, user assigns the pinout
+
+**Hardware.** A carrier tile with the MCU (a bare-chip card or a small dev board such as a XIAO or
+Pico) and a pin-select stage between the MCU and the tile's 16 or 24 pads: a jumper field, or a small
+"pin-map board" stacked on the carrier the way ADR-003's loop boards are. Power comes in on the bay
+pads as today. Each build is registered as a **project tile** (`project_tiles.py`, ADR-003 §4b): the
+assignment is stored in its record and on its ID chip, and the pre-power check refuses to energize a
+tile whose stored map differs from the design's.
+
+**Studio: pin-assignment UI.** A table with one row per tile pad (1-16 or 1-24), each with a dropdown
+of the MCU's pins taken from the part data (PR 130 `PinFn`; power and `absorbed` pins never appear).
+Each pad row shows its bay pin's abilities, because the bay decides what a pad can do:
+
+- Digital bay `P1`/`P2` have the open-drain switch path (`BaySpec.od_pins`), which is also the way
+  onto the open-drain lanes, so **I2C should land on `P1`/`P2`**: a 2U tile takes 2 I2C buses this
+  way, a 3U tile 3. (The FPGA's half-duplex mode may carry I2C inside a module; the planner treats
+  that as a fallback until bench tests confirm it.)
+- Digital bay `P6`-`P8` are the bridge pins into the analog fabric, so **ADC inputs must land on
+  `P6`-`P8`**: 6 analog pads on 2U, 9 on 3U.
+- Every pad reaches the FPGA, so PWM, SPI, UART and GPIO can go anywhere.
+
+A **Suggest** button runs the pin planner from section 4A on the design's nets (RP2040, ESP32 and
+STM32 remap; AVR pins are fixed, so the planner only checks them). Errors block saving: the same MCU
+pin on two pads, an ADC net on a non-bridge pad, more signals than pads; I2C off `P1`/`P2` is a
+warning. Saving
+registers the project tile, fills the **tile pin labels** from the assignment (PR 77: a project
+tile's `PinDef.label`, e.g. `GP4 / SDA`), and exports the firmware pin table (`pins.h`, MicroPython
+dict, Zephyr overlay).
+
+**What 3U costs.** A 3U MCU tile takes all 3 digital bays of its module, which means:
+
+- **No digital bay is left in that module.** All 24 of the module's FPGA ports belong to the MCU, so
+  every digital peripheral sits in another module and reaches the MCU over the 2 open-drain lanes or
+  the 16 analog global lanes, which the analog nets also need. That is fine for I2C and UART but too
+  slow for fast SPI, and the logic analyser only sees the MCU's side.
+- **On the 24-bay build** one 3U MCU uses a third of the board's 9 digital bays (6 left; a 2U MCU
+  leaves 7). **On a single 8-bay module** a 3U MCU leaves no digital bay at all, so it is only usable
+  on multi-module builds.
+- **Twin work:** today only bay pairs exist (`span_2u_partner`). 3U needs a span group of three bays
+  and tile pins 17-24 mapped to the third bay.
+
+So 2U is the default size for path A, and 3U is offered only when the design needs 17-24 pins and the
+board has more than one module.
+
+### Path B: MCU slot, user labels each pin
+
+**Hardware.** Sections 4C and 4D: a 32 digital + 8 analog slot per module on the ECP5, with
+programming (USB, SWD, reset, boot), eFuse power and an ID chip, plus adapter cards for dev boards
+and bare chips.
+
+**Studio: per-pin labels.** The slot appears on the board canvas as its own bay (for example `M0` in
+module 0; the number of slots per module is a board-profile parameter, never hard-coded). The card's ID
+gives Studio the pinout from its part data (`module_pin` = header name such as `GP15` or `D7`,
+`core_pin` = `GPIO15`). There is nothing to assign: the router connects a design net on `GPIO15` to
+slot pin 15. Card pin names show as **tile labels**, and the user renames any pin with the existing
+pin-label editor (PR 77: `PUT /api/tiles/{bay}/pin-labels`, display only, design aliases win). The
+planner is still useful as a hint: keep fast signals on FPGA lines and move slow ones to the 8 analog
+lines when the 32 run out.
+
+### How the importer picks
+
+In the PR 130 import flow, step 3 ("make tiles"), for each MCU in the design:
+
+1. **Identify** the chip from its MPN (`core_chip`), and count the signal pins the design uses on it,
+   leaving out power, `absorbed` pins (flash, crystal, USB) and debug pins (SWD, reset, boot), which
+   go to the bench, not the matrix.
+2. **Slot first:** if the board profile has a free MCU slot and a card for that chip (`EXACT`, or
+   `CORE_SUBSTITUTE` with the user's confirmation), use path B. It needs no pin assignment and frees
+   the digital bays.
+3. **Otherwise a tile:** up to 16 signal pins (with at most 2 I2C buses and 6 analog inputs) gives a
+   2U generic tile, and up to 24 (3 I2C, 9 analog) a 3U tile on multi-module boards, with a warning
+   that the module's digital zone is used up. Path A then opens the pin-assignment table with the
+   planner's suggestion filled in.
+4. **Neither fits:** the MCU is marked `SKIPPED` with the reason ("needs an MCU slot or more than 24
+   pins"), as PR 130 proposes for parts with no tile.
+
+The user can override the choice in that step, for example to force a 2U tile on a board that has a
+slot, to test the tile itself.
+
+### Build order
+
+1. **Software now (no hardware):** 16-pin 2U MCU tiles in the twin, the pin-assignment table and
+   planner, project-tile registration for MCU tiles, and the importer rule above with path B
+   disabled until a profile defines slots. This covers every design we have, including KEY_N_DOCK's
+   dock (12 pins) and key (16).
+2. **3U span groups** in the twin, once the 24-bay modular build is the Studio default (ADR-004
+   follow-up 6).
+3. **Rev-1 hardware:** the MCU slot on the ECP5 `LFE5U-25F` caBGA-256 (decide #31 with it), a
+   6-layer module board, and the first adapter cards (Pico, Nano with 5 V shifting on the card,
+   ESP32 DevKitC, ESP32-S3, Black Pill, XIAO, bare-chip). 5 V never crosses the slot connector.
+4. **Schema:** fold the card and tile fields into the PR 130 proposal (`form`, `core_chip`,
+   `module_pin`, `core_pin`, `absorbed`, alternate functions, the stored pin map).
 
 Open questions for Roshan: whether every module gets a slot or only module 0, and the connector
 (about 50 signal + power pins: 2×30 0.1" headers take common jumper cables and adapter cards; a
