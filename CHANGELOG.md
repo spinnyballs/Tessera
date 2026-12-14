@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Concept note `docs/concepts/rack-design-library.md`: a long-term idea for a server-rack "electronic
+  design library" (sleds of seated circuits, buffered and digital links between sleds, leases and MCP),
+  linked from a new "Future Ideas" section at the end of the roadmap. Not scheduled; the desk bench stays first.
 - Research note on giving a design's MCU all its IO: an MCU slot as a plug-in on the side of each
   module (dev-board adapter cards, per-pin labels, ECP5 FPGA), a generic 2U/3U MCU tile with a
   pin-assignment step as the fallback, and how the importer picks (`docs/research/mcu-sub-board.md`).

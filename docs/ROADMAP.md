@@ -217,3 +217,9 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 - **3.4 — Unattended Multi-Stage & Physical Monte Carlo Validation**
   - **Deliverables:** Batch job queue in Tessera OS executing multi-stage subcircuit characterization and automated 3–5 sample tile swaps (logging die temperature and part-to-part variance); value sweeps use pre-loaded passive tiles from the tray (ADR-003 §6).
   - **Goal / Exit Criteria:** Complete an unattended multi-hour run characterizing a multi-stage circuit across multiple physical IC samples and generating a verified behavioral twin report.
+
+---
+
+## Future Ideas (not scheduled)
+
+- **Rack-style design library** ([concept note](concepts/rack-design-library.md), 2026-12-14): without the robot, modules become rack sleds holding seated circuits that people or agents lease and run remotely through the P2 MCP bench. A long-term fork only; the desk bench (ADR-004, three modules plus a backplane) stays the first target.
