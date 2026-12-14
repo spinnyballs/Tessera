@@ -39,7 +39,7 @@ from .spec import BoardSpec
 
 __all__ = ["SubCct", "Partition", "partition_design", "check_partition", "PLACEABLE"]
 
-PLACEABLE = ("TILE", "PASSIVE", "BLANK")
+PLACEABLE = ("TILE", "PASSIVE", "BLANK", "SKIPPED")  # SKIPPED parts take no bay but go with their neighbours
 #: Parts that stand in by instrument or exist only in simulation: every Sub-CCT that touches them gets them.
 _SHARED = ("SOURCE", "OFFBOARD", "SIM_ONLY", "SUPPLY")
 _FLOW_KINDS = ("signal", "power")
@@ -199,7 +199,7 @@ class _Flow:
                     touch.add(owner[ref])
                     if d == "out" and p.cls != "ABSORBED":
                         drivers.add(owner[ref])
-                    if d == "bidir" and p.cls in ("TILE", "BLANK") and p.kind == "X" and n.kind == "signal":
+                    if d == "bidir" and p.cls in ("TILE", "BLANK", "SKIPPED") and p.kind == "X" and n.kind == "signal":
                         self.bus.add(n.name)
                 elif p.cls == "SOURCE" and p.kind == "V" and i == 0:
                     self.inst_driven.add(n.name)

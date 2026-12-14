@@ -200,7 +200,7 @@ def test_project_open_is_one_undo_step(client):
 
 def test_design_edits_undo_without_touching_the_board(client):
     client.post("/api/tiles", json={"bay_id": "D0", "part_id": "RP2040_XIAO"})
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     assert r.status_code == 200, r.text
     part = client.post("/api/design/partition", json={}).json()["design"]["partition"]
@@ -227,7 +227,7 @@ def test_design_edits_undo_without_touching_the_board(client):
 
 
 def test_subcct_load_undo_restores_board_and_design(client):
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     assert r.status_code == 200
     client.post("/api/design/partition", json={})
@@ -242,7 +242,7 @@ def test_subcct_load_undo_restores_board_and_design(client):
 def test_close_design_and_project_tiles_are_undoable(client):
     r = client.post(
         "/api/design/import",
-        json={"main": "dual_fan_demo.cir", "files": {"dual_fan_demo.cir": DUAL_FAN_DECK.read_text(encoding="utf-8")}},
+        json={"make_tiles": True, "main": "dual_fan_demo.cir", "files": {"dual_fan_demo.cir": DUAL_FAN_DECK.read_text(encoding="utf-8")}},
     )
     assert r.status_code == 200
     rec = client.post("/api/design/project-tiles", json={"group": "XINA"}).json()["record"]

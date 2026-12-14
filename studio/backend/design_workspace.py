@@ -3,6 +3,15 @@
 One workspace per daemon: the design IR, the user's part-class overrides and rail levels, and the
 latest placement. It is saved inside ``*.tessera.json`` (``project.design``) and restored on open,
 so the whole pipeline is reproducible from the project file.
+
+An import goes through three stages (docs/research/part-identity-in-eda.md section 6):
+
+``read``       the netlist is parsed only; the user checks it (Simulate as-is works here)
+``confirmed``  the user said the netlist is correct
+``tiled``      parts are matched to tiles (parts with no tile are SKIPPED, with a warning)
+
+Studio-ising (place, split, evaluate, recombine, project tiles) needs ``tiled``. Workspaces saved
+before the stages existed load as ``tiled``.
 """
 
 from __future__ import annotations
@@ -12,6 +21,7 @@ from typing import Any, Callable, Dict, List, Optional
 
 from virtual_bench.design_ir import Design, parse_kicad_design, parse_spice_design
 from virtual_bench.design_map import PART_CLASSES, DesignMap, map_design
+from virtual_bench.part_identity import PartFacts
 from virtual_bench.partitioner import Partition, check_partition, partition_design
 from virtual_bench.placer import Placement, place_parts
 from virtual_bench.subcct_deck import SubCctDeck, build_subcct_deck, subcct_placement
@@ -37,11 +47,20 @@ from virtual_bench.spec import BoardSpec
 WORKSPACE_FORMAT = "tessera.design_workspace"
 WORKSPACE_VERSION = 1
 
+#: import stages, in order (see the module docstring)
+STAGES = ("read", "confirmed", "tiled")
+NOT_CONFIRMED = "Check the netlist and confirm it first (Import: Netlist is correct)."
+NOT_TILED = "Make tiles for the design first (Import: confirm the netlist, then Make tiles)."
+
 
 class DesignWorkspace:
-    def __init__(self, name: str, design: Design) -> None:
+    def __init__(self, name: str, design: Design, stage: str = "read") -> None:
+        if stage not in STAGES:
+            raise ValueError(f"Unknown import stage '{stage}' (one of {', '.join(STAGES)}).")
         self.name = name
         self.design = design
+        #: where the import is: read -> confirmed -> tiled
+        self.stage = stage
         self.overrides: Dict[str, str] = {}
         self.rail_voltages: Dict[str, float] = {}
         self.placement: Optional[Placement] = None
@@ -74,10 +93,45 @@ class DesignWorkspace:
         return cls(name, design)
 
     @property
+    def tiled(self) -> bool:
+        return self.stage == "tiled"
+
+    @property
     def dmap(self) -> DesignMap:
+        if not self.tiled:
+            raise ValueError(NOT_TILED)
         if self._map is None:
             self._map = map_design(self.design, overrides=self.overrides, rail_voltages=self.rail_voltages)
         return self._map
+
+    # ------------------------------------------------------------------ stages
+    def confirm(self) -> None:
+        """The user checked the netlist: it may now be turned into tiles. Confirming again is a no-op."""
+        if self.stage == "read":
+            self.stage = "confirmed"
+
+    def make_tiles(self) -> DesignMap:
+        """Match every part to a tile (stage 3). Parts with no tile come out SKIPPED with a warning;
+        the per-part overrides (``update_settings``) still apply. Running it again re-matches."""
+        if self.stage == "read":
+            raise ValueError(NOT_CONFIRMED)
+        self.stage = "tiled"
+        self._clear_downstream()
+        dm = self.dmap
+        self.sync_project_tiles()
+        return dm
+
+    def reopen(self) -> None:
+        """Go back to checking the netlist: tiles, placement and Sub-CCTs are dropped (undo brings them back)."""
+        self.stage = "read"
+        self._clear_downstream()
+
+    def _clear_downstream(self) -> None:
+        self._map = None
+        self.placement = None
+        self.partition = None
+        self.evaluation = None
+        self.recombination = None
 
     def update_settings(self, overrides: Optional[Dict[str, str]] = None,
                         rail_voltages: Optional[Dict[str, float]] = None) -> None:
@@ -88,11 +142,7 @@ class DesignWorkspace:
             self.overrides = {k: v.upper() for k, v in overrides.items() if v}
         if rail_voltages is not None:
             self.rail_voltages = {k: float(v) for k, v in rail_voltages.items()}
-        self._map = None
-        self.placement = None
-        self.partition = None
-        self.evaluation = None
-        self.recombination = None
+        self._clear_downstream()
 
     def split(self, spec: BoardSpec, assign: Optional[Dict[str, int]] = None, *, verify: bool = True,
               loop_local: Optional[bool] = None) -> Partition:
@@ -111,7 +161,12 @@ class DesignWorkspace:
         self.recombination = None
         return self.partition
 
+    def require_tiled(self) -> None:
+        if not self.tiled:
+            raise ValueError(NOT_TILED)
+
     def _subcct(self, index: int):
+        self.require_tiled()
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
         sc = self.partition.subcct(index)
@@ -144,6 +199,7 @@ class DesignWorkspace:
         """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5).
 
         ``band``: the ripple band filter to keep and use (default: the one kept)."""
+        self.require_tiled()
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
         if self.partition.profile != spec.profile_id:
@@ -162,6 +218,7 @@ class DesignWorkspace:
                   timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
                   cancel: Any = None, band: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
         """Stitch every Sub-CCT, on its own routed board, back into the whole design and score it (stage 6)."""
+        self.require_tiled()
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
         if self.partition.profile != spec.profile_id:
@@ -202,6 +259,8 @@ class DesignWorkspace:
         """Put this project's registered tiles in the catalog (the bench reads them like any tile)
         and add a planned catalog entry for every loop that has none yet."""
         set_records(self.project_tiles)
+        if not self.tiled:
+            return
         records = {r.id: r for r in self.project_tiles}
         for r in self.project_tiles:
             g = next((g for g in self.loop_groups() if g.key == r.group), None)
@@ -275,7 +334,8 @@ class DesignWorkspace:
         from virtual_bench.spec import TILE_LIBRARY
 
         records = {r.id: r for r in self.project_tiles}
-        groups = {g.key: g for g in self.loop_groups()}
+        # before tiles are made there are no loops: registered tiles are checked against their records only
+        groups = {g.key: g for g in self.loop_groups()} if self.tiled else {}
         results = []
         for bay, pid in sorted(seated.items()):
             tdef = TILE_LIBRARY.get(pid)
@@ -304,15 +364,56 @@ class DesignWorkspace:
         return results
 
     # ------------------------------------------------------------------ views
+    def netlist(self) -> Dict[str, Any]:
+        """The parsed netlist as the user checks it (stage 1): top-level parts and nets, no tiles."""
+        parts = []
+        nets: Dict[str, List[str]] = {}
+        for e in self.design.elements:
+            facts = PartFacts(ref=e.ref, value=e.value, lib_part=e.lib_part, model=e.model or "",
+                              footprint=e.footprint, description=e.description, fields=dict(e.fields),
+                              pin_count=len(e.nodes))
+            pins = e.pin_names or e.pin_numbers
+            for i, n in enumerate(e.nodes):
+                pin = (e.pin_numbers[i] if i < len(e.pin_numbers) and e.pin_numbers[i] else
+                       (e.pin_names[i] if i < len(e.pin_names) and e.pin_names[i] else str(i + 1)))
+                nets.setdefault(n, []).append(f"{e.ref}.{pin}")
+            parts.append({
+                "ref": e.ref,
+                "kind": e.kind,
+                "value": e.value or (e.model or e.rest).strip(),
+                "model": e.model,
+                "footprint": e.footprint,
+                "lib_part": e.lib_part,
+                "description": e.description,
+                "mpn": facts.mpn,
+                "manufacturer": facts.manufacturer,
+                "skus": [list(s) for s in facts.skus],
+                "pins": len(e.nodes),
+                "pin_names": list(pins),
+                "nodes": list(e.nodes),
+            })
+        net_rows = [{"name": n, "ground": self.design.is_ground(n), "pins": members}
+                    for n, members in sorted(nets.items(), key=lambda kv: (not self.design.is_ground(kv[0]), kv[0].lower()))]
+        return {"parts": parts, "nets": net_rows}
+
     def view(self) -> Dict[str, Any]:
-        dm = self.dmap
-        return {
+        base = {
             "name": self.name,
+            "stage": self.stage,
             "summary": self.design.summary(),
-            "report": [r.to_dict() for r in self.design.report] + [i.to_dict() for i in dm.issues],
-            "map": dm.to_dict(),
+            "netlist": self.netlist(),
             "overrides": dict(self.overrides),
             "rail_voltages": dict(self.rail_voltages),
+        }
+        if not self.tiled:
+            return {**base, "report": [r.to_dict() for r in self.design.report], "map": None, "placement": None,
+                    "partition": None, "evaluation": None, "recombination": None,
+                    "band": dict(self.band), "band_rows": []}
+        dm = self.dmap
+        return {
+            **base,
+            "report": [r.to_dict() for r in self.design.report] + [i.to_dict() for i in dm.issues],
+            "map": dm.to_dict(),
             "placement": self.placement.to_dict() if self.placement else None,
             "partition": self.partition.to_dict() if self.partition else None,
             "evaluation": self.evaluation,
@@ -332,6 +433,7 @@ class DesignWorkspace:
             "format": WORKSPACE_FORMAT,
             "version": WORKSPACE_VERSION,
             "name": self.name,
+            "stage": self.stage,
             "design": self.design.to_dict(),
             "overrides": dict(self.overrides),
             "rail_voltages": dict(self.rail_voltages),
@@ -350,7 +452,9 @@ class DesignWorkspace:
             raise ValueError("Not a Tessera design workspace (missing format 'tessera.design_workspace').")
         if int(d.get("version", 0)) > WORKSPACE_VERSION:
             raise ValueError(f"Design workspace version {d.get('version')} is newer than this Studio reads.")
-        ws = cls(str(d.get("name", "design")), Design.from_dict(d["design"]))
+        # saved before the import stages existed: those designs were already turned into tiles
+        stage = str(d.get("stage") or "tiled")
+        ws = cls(str(d.get("name", "design")), Design.from_dict(d["design"]), stage=stage)
         ws.overrides = {k: str(v) for k, v in (d.get("overrides") or {}).items()}
         ws.rail_voltages = {k: float(v) for k, v in (d.get("rail_voltages") or {}).items()}
         ws.loop_local = bool(d.get("loop_local", True))
@@ -360,6 +464,8 @@ class DesignWorkspace:
             pass  # a hand-edited band that does not validate: keep the full band
         ws.project_tiles = [ProjectTileRecord.from_dict(r) for r in d.get("project_tiles") or []]
         ws.sync_project_tiles()
+        if not ws.tiled:
+            return ws
         if d.get("placement"):
             ws.placement = Placement.from_dict(d["placement"])
         if d.get("partition"):

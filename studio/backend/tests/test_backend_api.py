@@ -551,13 +551,18 @@ def test_spice_run_reports_ngspice_failures(board_profile):
 # ---------------------------------------------------------------------------
 
 DUAL_FAN_DECK = REPO_ROOT / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
+DUAL_FAN_BLANK_TILES = {r: "BLANK" for r in ("XLDO1", "XLDO3", "XDRV1", "XDRV2", "XLS")}
 
 
 def _import_dual_fan(client: TestClient) -> dict:
     r = client.post(
         "/api/design/import",
-        json={"main": "dual_fan_demo.cir", "files": {"dual_fan_demo.cir": DUAL_FAN_DECK.read_text(encoding="utf-8")}},
+        json={"make_tiles": True, "main": "dual_fan_demo.cir", "files": {"dual_fan_demo.cir": DUAL_FAN_DECK.read_text(encoding="utf-8")}},
     )
+    assert r.status_code == 200, r.text
+    # the reference results reserve blank tiles for the five parts with no tile (LDOs, fan drivers,
+    # level shifter); left SKIPPED they take no bay and the split changes
+    r = client.post("/api/design/settings", json={"overrides": dict(DUAL_FAN_BLANK_TILES)})
     assert r.status_code == 200, r.text
     return r.json()["design"]
 
@@ -794,10 +799,60 @@ def test_design_partition_api_and_persistence(board_profile):
 TWO_STAGE = REPO_ROOT / "virtual-bench" / "tests" / "fixtures" / "two_stage_buck.cir"
 
 
+def test_design_import_is_staged():
+    """Import stages (part-identity research, section 6): read -> confirm -> make tiles -> Studio-ise."""
+    client = _make_client()
+    deck = TWO_STAGE.read_text(encoding="utf-8")
+    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir", "files": {"two_stage_buck.cir": deck}})
+    assert r.status_code == 200, r.text
+    d = r.json()["design"]
+    assert d["stage"] == "read" and d["map"] is None and d["partition"] is None
+    refs = {p["ref"] for p in d["netlist"]["parts"]}
+    assert len(refs) == d["summary"]["top_level_parts"]
+    assert all(n["pins"] for n in d["netlist"]["nets"])
+    assert any(n["ground"] for n in d["netlist"]["nets"])
+
+    # Studio-ise steps wait for tiles; tiles wait for the user to confirm the netlist
+    for call in (lambda: client.post("/api/design/place", json={}), lambda: client.post("/api/design/partition", json={}),
+                 lambda: client.post("/api/design/evaluate", json={}), lambda: client.get("/api/design/report"),
+                 lambda: client.get("/api/design/project-tiles")):
+        r = call()
+        assert r.status_code == 400, r.text
+        assert r.json()["error"]["code"] == "DESIGN_NOT_TILED"
+        assert r.json()["error"]["actions"][0]["id"] == "open_import"
+    r = client.post("/api/design/tiles")
+    assert r.status_code == 400 and r.json()["error"]["code"] == "DESIGN_NOT_CONFIRMED"
+    # settings and Simulate as-is's IR deck work before tiles
+    assert client.post("/api/design/settings", json={"rail_voltages": {"vin": 12.0}}).status_code == 200
+    assert client.get("/api/design/deck").status_code == 200
+
+    d = client.post("/api/design/confirm", json={}).json()["design"]
+    assert d["stage"] == "confirmed" and d["map"] is None
+    d = client.post("/api/design/tiles").json()["design"]
+    assert d["stage"] == "tiled" and d["map"]["summary"]["parts"] > 0
+    assert d["rail_voltages"] == {"vin": 12.0}
+    assert client.post("/api/design/partition", json={}).json()["design"]["partition"]["feasible"]
+
+    # each stage is one undo step
+    assert client.post("/api/history/undo").json()["design"]["partition"] is None
+    assert client.post("/api/history/undo").json()["design"]["stage"] == "confirmed"
+    assert client.post("/api/history/redo").json()["design"]["stage"] == "tiled"
+
+    # going back to the netlist check drops tiles; the saved workspace keeps the stage
+    d = client.post("/api/design/confirm", json={"confirmed": False}).json()["design"]
+    assert d["stage"] == "read" and d["map"] is None
+    ws = client.get("/api/design/workspace").json()["workspace"]
+    assert ws["stage"] == "read"
+    # a workspace saved before the stages existed opens as tiled
+    del ws["stage"]
+    d = client.put("/api/design/workspace", json={"workspace": ws}).json()["design"]
+    assert d["stage"] == "tiled" and d["map"] is not None
+
+
 def test_subcct_load_and_deck(board_profile):
     client = _make_client()
     assert client.post("/api/design/subcct/1/load").status_code == 400  # nothing imported
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     assert r.status_code == 200, r.text
     assert client.post("/api/design/subcct/1/load").status_code == 400  # not split yet
@@ -824,7 +879,7 @@ def test_design_evaluate_scores_each_subcct(board_profile):
     """Stage 5 (#47): boundary replay against the whole design, kept in the project."""
     client = _make_client()
     assert client.post("/api/design/evaluate", json={}).status_code == 400  # nothing imported
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     assert r.status_code == 200, r.text
     assert client.post("/api/design/evaluate", json={}).status_code == 400  # not split yet
@@ -850,7 +905,7 @@ def test_design_evaluate_scores_each_subcct(board_profile):
 def test_design_evaluate_keeps_the_ripple_band(board_profile):
     """The Δ audit's band filter: validated, used for the run, kept with the design and its project."""
     client = _make_client()
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     design = r.json()["design"]
     assert design["band"] == {"default": {"f_lo": None, "f_hi": 20e6}, "rows": {}}  # new designs: a scope's 20 MHz limit
@@ -872,7 +927,7 @@ def test_design_recombine_and_report(board_profile):
     """Stage 6 (#48): recombined run on the boards, kept in the project, and the Markdown report."""
     client = _make_client()
     assert client.post("/api/design/recombine", json={}).status_code == 400  # nothing imported
-    r = client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    r = client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                                 "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     assert r.status_code == 200, r.text
     assert client.post("/api/design/recombine", json={}).status_code == 400  # not split yet
@@ -940,7 +995,7 @@ def test_cancelled_evaluation_keeps_the_previous_result(board_profile):
     import time
 
     client = _make_client()
-    client.post("/api/design/import", json={"main": "two_stage_buck.cir",
+    client.post("/api/design/import", json={"make_tiles": True, "main": "two_stage_buck.cir",
                                             "files": {"two_stage_buck.cir": TWO_STAGE.read_text(encoding="utf-8")}})
     client.post("/api/design/partition", json={})
     first = client.post("/api/design/evaluate", json={"analyses": [".tran 1u 1m"]})

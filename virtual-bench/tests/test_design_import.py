@@ -220,7 +220,13 @@ def test_dual_fan_classification():
     m = map_design(_dual_fan())
     c = m.counts()
     assert c["TILE"] == 16
-    assert c["BLANK"] == 5
+    # no catalog tile: the two LDOs, two fan drivers and the level shifter are skipped with a warning
+    assert c["SKIPPED"] == 5 and c["BLANK"] == 0
+    assert {p.ref for p in m.parts if p.cls == "SKIPPED"} == {"XLDO1", "XLDO3", "XDRV1", "XDRV2", "XLS"}
+    assert any(i.severity == "warning" and "skipped" in i.message.lower() for i in m.issues)
+    # the per-part Blank tile option reserves a bay instead
+    b = map_design(_dual_fan(), overrides={"XLS": "BLANK"})
+    assert b.part("XLS").cls == "BLANK" and b.part("XLS").bays == 1 and m.part("XLS").bays == 0  # type: ignore[union-attr]
     assert c["PARASITIC"] > 0 and c["ABSORBED"] > 0
     assert not [i for i in m.issues if i.severity == "error"]
     kinds = {n.kind for n in m.nets.values()}

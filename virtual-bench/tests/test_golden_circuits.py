@@ -47,8 +47,8 @@ KNOWN_BOARD_GAPS = {
     ("sallen_key_lp", "gain"): ("G-4", _ALL, "R/C network outside the buffer loop: -3.8 %"),
     ("filter_chain", "gain_f0"): ("G-4", _ALL, "two Sallen-Key stages through the matrix: -8 to -9 %"),
     ("filter_chain", "s2_pp"): ("G-4", _ALL, "same, at the 4th-order output"),
-    ("bjt_ce_bias", "vc"): ("G-9", {"rev1"}, "a one-transistor stage does not fit Rev-1"),
-    ("bjt_ce_bias", "ic"): ("G-9", {"rev1"}, "a one-transistor stage does not fit Rev-1"),
+    # G-9 (a one-transistor stage did not fit Rev-1) closed by the staged import: a transistor with no
+    # tile is SKIPPED, which takes no bay, so the stage fits.
     ("bjt_ce_bias", "gain"): ("G-4", _ALL, "emitter bypass cap behind 130 ohm of switches: gain -10, not -35"),
     ("buck_ripple", "il_pp"): ("G-7", _ALL, "TPS5430 macro pulse-skips: IL ripple ~1.9 A pp, 2.3x the PWM value"),
     ("buck_ripple", "ripple_pp"): ("G-7", _ALL, "TPS5430 macro pulse-skips: ~170 mV, not ~24 mV"),

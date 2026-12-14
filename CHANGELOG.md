@@ -18,6 +18,20 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Concept note `docs/concepts/rack-design-library.md`: a long-term idea for a server-rack "electronic
   design library" (sleds of seated circuits, buffered and digital links between sleds, leases and MCP),
   linked from a new "Future Ideas" section at the end of the roadmap. Not scheduled; the desk bench stays first.
+- Staged design import (`docs/research/part-identity-in-eda.md` section 6). Importing a SPICE deck or
+  KiCad netlist now only reads it (stage `read`): the Import window lists the parts (value,
+  footprint, MPN, pins) and nets, and Simulate as-is works. **Netlist is correct**
+  (`POST /api/design/confirm`) and **Make tiles** (`POST /api/design/tiles`) follow; placing,
+  splitting, evaluating, recombining and project tiles refuse with `DESIGN_NOT_TILED` until tiles
+  are made. Each step is one undo step; **Back to netlist** (`confirmed: false`) drops the tiles.
+  `make_tiles: true` on `/api/design/import` does all three at once for scripts. Designs carry
+  `stage` and a `netlist` view; projects saved before this open as tiled.
+- Part class **Skipped**: a part with no tile in the library is warned about and left off the board
+  (no bay), and stays in simulation as its model. **Blank tile** (a reserved bay) is now a per-part
+  choice: the Import window offers **Reserve blank tile**, and **Use \<tile\>** for a module
+  substitute such as the XIAO RP2040 for a bare RP2040.
+- KiCad fixture `virtual-bench/tests/fixtures/sensor_node.net` (bare RP2040, BME280, OPA172, QSPI
+  flash) for the staged import.
 - Research note on giving a design's MCU all its IO: an MCU slot as a plug-in on the side of each
   module (dev-board adapter cards, per-pin labels, ECP5 FPGA), a generic 2U/3U MCU tile with a
   pin-assignment step as the fallback, and how the importer picks (`docs/research/mcu-sub-board.md`).
@@ -73,6 +87,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
+- Parts with no tile (bare ICs, discrete semiconductors, odd inductors) default to Skipped instead
+  of Blank tile, so they no longer take a bay. The dual-fan reference keeps its two-Sub-CCT split by
+  reserving blank tiles for its LDOs, fan drivers and level shifter; without them it fits one
+  24-bay board. Golden finding G-9 (a one-transistor stage did not fit Rev-1) is closed by this.
 - CI is tiered to fit the Actions budget (`docs/testing/ci.md`). Every non-draft PR runs one
   quick Linux job (Python 3.12, only the Python or web parts the change touches, nothing for
   docs-only changes). The full matrix (Python 3.10 and 3.12, FPGA PnR, Windows, desktop

@@ -103,11 +103,12 @@ def test_reference_designs_fit_the_modular_board_and_keep_most_nets_local():
     from virtual_bench.bench_api import VirtualBench
     from virtual_bench.design_ir import parse_spice_design
     from virtual_bench.design_map import map_design
+    from dual_fan_ref import overrides_for
     from virtual_bench.partitioner import partition_design
     from virtual_bench.placer import apply_placement
 
     path = Path(__file__).resolve().parents[2] / "docs" / "designs" / "dual-fan-demo" / "dual_fan_demo.cir"
-    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}))
+    dmap = map_design(parse_spice_design(path.name, {path.name: path.read_text(encoding="utf-8")}), overrides=overrides_for(path))
     spec = build_board_spec(PROFILE_TESSERA24_MODULAR)
     p = partition_design(dmap, spec)
     assert p.feasible, [i.message for i in p.issues if i.severity == "error"]
