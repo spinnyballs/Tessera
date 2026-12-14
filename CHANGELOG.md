@@ -29,6 +29,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   substitute such as the XIAO RP2040 for a bare RP2040.
 - KiCad fixture `virtual-bench/tests/fixtures/sensor_node.net` (bare RP2040, BME280, OPA172, QSPI
   flash) for the staged import.
+- Research note on giving a design's MCU all its IO: an MCU slot as a plug-in on the side of each
+  module (dev-board adapter cards, per-pin labels, ECP5 FPGA), a generic 2U/3U MCU tile with a
+  pin-assignment step as the fallback, and how the importer picks (`docs/research/mcu-sub-board.md`).
 - Research note `docs/research/part-identity-in-eda.md`: how KiCad, Altium, Eagle/Fusion, OrCAD CIS,
   Horizon, Octopart/Nexar, SnapEDA/Ultra Librarian, LCSC/JLCPCB and InvenTree store part identity,
   packages and pin maps, with a proposed `TileDef`/`TilePinMap` schema, tile matching order
