@@ -42,6 +42,18 @@ SPICE and KiCad imports parse into one hierarchical design model (#44): instance
 
 **Implemented in the stage-2 PR (#44):** `design_ir.py` (parser, flattening with ngspice-compatible hierarchical names, `tessera.design` JSON v1), `spice_expr.py` (safe parameter evaluator), `pin_maps.py` (per-tile pin maps with aliases, SPICE pin order, MCU GPIO pool and parts a tile already carries), `design_map.py` (part classes and electrical nets) and `placer.py` (bays, RC banks, taps, rails; then `AutoRouter` + ERC). Two rules came out of the dual-fan design: a part is only treated as "on the board" if a tile or the fabric can build it (ESR/DCR, stray capacitance and behavioural stimuli become `PARASITIC`/`SIM_ONLY`, never silently dropped), and every class can be overridden per part in the Design tab. The `TPS5430_BUCK` `VOUT_SENSE` pin's estimated current was corrected from 3000 mA to 1 mA (it is a sense pin), which removes a false 6.5 A KCL error.
 
+**Update (2026-12-14, PR 130): tiles are matched by part identity.** Matching a part to a tile by a
+substring of its name put a bare RP2040 (KEY_N_DOCK) on the XIAO RP2040 module tile and wired its
+IOVDD to SCK. Tiles now record what they carry (`TileDef.form`, `part` = manufacturer / MPN /
+package / SKUs, `core_chip`), the KiCad importer keeps footprint, description, fields and pin
+types, and `pin_maps.rank_tile` ranks a match as `EXACT` (SKU or manufacturer + MPN), `EQUIVALENT`
+(an MPN the tile serves, compared as whole identifiers), `CORE` (a SPICE model named after a module
+tile's core chip) or `CORE_SUBSTITUTE` (a bare chip, or another module, whose chip a module tile
+carries). A `CORE_SUBSTITUTE` stays a blank tile until the user sets it to Tile. Pin assignment
+drops the `NAME_<number>` suffix of converted libraries, falls back to package pin tables
+(`pad_maps`), and never gives a supply or not-connected pin a general-purpose pin. Background and
+the survey of other EDA tools: [`research/part-identity-in-eda.md`](research/part-identity-in-eda.md).
+
 ### 4. Board size is a parameter (board profile)
 Rev-1's 8 bays (`3D + 3A + 2P`) prove the concept; the target board is 24 bays. No stage of the pipeline may hard-code 8 bays, the zone mix, bay names, pins per bay, bus counts or tap counts. They come from one **board profile**:
 - Bays per zone and their names, signal pins per bay, power pads.

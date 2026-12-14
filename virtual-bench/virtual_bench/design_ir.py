@@ -115,6 +115,14 @@ class Element:
     #: KiCad: value / footprint / library part of the symbol.
     value: str = ""
     footprint: str = ""
+    #: KiCad: the symbol's description, ``lib:part`` and its fields (MPN, Manufacturer, LCSC...),
+    #: symbol fields over library fields. Read by part_identity to match tiles.
+    description: str = ""
+    lib_part: str = ""
+    fields: Dict[str, str] = field(default_factory=dict)
+    #: KiCad: pin number and electrical type per node position (same length as ``nodes``).
+    pin_numbers: List[str] = field(default_factory=list)
+    pin_types: List[str] = field(default_factory=list)
 
     @property
     def kind(self) -> str:
@@ -132,13 +140,25 @@ class Element:
             d["value"] = self.value
         if self.footprint:
             d["footprint"] = self.footprint
+        for k in ("description", "lib_part"):
+            if getattr(self, k):
+                d[k] = getattr(self, k)
+        if self.fields:
+            d["fields"] = dict(self.fields)
+        if self.pin_numbers:
+            d["pin_numbers"] = list(self.pin_numbers)
+        if self.pin_types:
+            d["pin_types"] = list(self.pin_types)
         return d
 
     @classmethod
     def from_dict(cls, d: dict) -> "Element":
         return cls(ref=d["ref"], nodes=list(d.get("nodes", [])), rest=d.get("rest", ""), model=d.get("model"),
                    params=dict(d.get("params", {})), where=d.get("where", ""),
-                   pin_names=list(d.get("pin_names", [])), value=d.get("value", ""), footprint=d.get("footprint", ""))
+                   pin_names=list(d.get("pin_names", [])), value=d.get("value", ""), footprint=d.get("footprint", ""),
+                   description=d.get("description", ""), lib_part=d.get("lib_part", ""),
+                   fields=dict(d.get("fields", {})), pin_numbers=list(d.get("pin_numbers", [])),
+                   pin_types=list(d.get("pin_types", [])))
 
 
 @dataclass
@@ -840,6 +860,21 @@ def _val(e: Optional[list]) -> str:
 _KICAD_PREFIX = {"R": "R", "C": "C", "L": "L", "D": "D", "Q": "Q", "J": "X", "U": "X", "IC": "X"}
 
 
+def _kicad_fields(e: list) -> Dict[str, str]:
+    """``(fields (field (name "MPN") "RP2040") ...)`` and KiCad 8+ ``(property (name ..) (value ..))``."""
+    out: Dict[str, str] = {}
+    for f in _children(_child(e, "fields") or [], "field"):
+        nm = _val(_child(f, "name"))
+        val = next((x for x in f[1:] if isinstance(x, str)), "")
+        if nm:
+            out[nm] = val
+    for pr in _children(e, "property"):
+        nm, val = _val(_child(pr, "name")), _val(_child(pr, "value"))
+        if nm and not nm.startswith("ki_") and nm not in ("Sheetname", "Sheetfile"):
+            out.setdefault(nm, val)
+    return out
+
+
 def parse_kicad_design(name: str, text: str) -> Design:
     """KiCad ``.net`` into the IR. Every symbol becomes an instance whose nodes are its nets,
     with the symbol pin names kept in ``pin_names`` so tile pin maps can match them."""
@@ -851,6 +886,7 @@ def parse_kicad_design(name: str, text: str) -> Design:
     design = Design(title=f"* KiCad netlist {name}", source_kind="kicad", source_files=[name])
     comps = _child(root, "components") or []
     pins_of: Dict[str, List[Tuple[str, str, str]]] = {}  # ref -> [(pin number, pin name, net)]
+    pin_type_of: Dict[Tuple[str, str], str] = {}  # (ref, pin number) -> KiCad electrical type
     for n in _children(_child(root, "nets") or [], "net"):
         net_name = _val(_child(n, "name")) or f"net{_val(_child(n, 'code'))}"
         net_name = net_name.lstrip("/").replace("/", "_") or "unnamed"
@@ -859,10 +895,21 @@ def parse_kicad_design(name: str, text: str) -> Design:
         for nd in _children(n, "node"):
             ref = _val(_child(nd, "ref"))
             pins_of.setdefault(ref, []).append((_val(_child(nd, "pin")), _val(_child(nd, "pinfunction")), net_name))
+    for n in _children(_child(root, "nets") or [], "net"):
+        for nd in _children(n, "node"):
+            if _val(_child(nd, "pintype")):
+                pin_type_of[(_val(_child(nd, "ref")), _val(_child(nd, "pin")))] = _val(_child(nd, "pintype"))
     libparts: Dict[str, List[Tuple[str, str]]] = {}
+    lib_types: Dict[str, Dict[str, str]] = {}
+    lib_fields: Dict[str, Dict[str, str]] = {}
+    lib_desc: Dict[str, str] = {}
     for lp in _children(_child(root, "libparts") or [], "libpart"):
         key = f"{_val(_child(lp, 'lib'))}:{_val(_child(lp, 'part'))}"
-        libparts[key] = [(_val(_child(p, "num")), _val(_child(p, "name"))) for p in _children(_child(lp, "pins") or [], "pin")]
+        lpins = _children(_child(lp, "pins") or [], "pin")
+        libparts[key] = [(_val(_child(p, "num")), _val(_child(p, "name"))) for p in lpins]
+        lib_types[key] = {_val(_child(p, "num")): _val(_child(p, "type")) for p in lpins}
+        lib_fields[key] = _kicad_fields(lp)
+        lib_desc[key] = _val(_child(lp, "description"))
     for c in _children(comps, "comp"):
         ref = _val(_child(c, "ref"))
         value = _val(_child(c, "value"))
@@ -877,6 +924,17 @@ def parse_kicad_design(name: str, text: str) -> Design:
             if not fn:
                 fn = next((nm for pn, nm in libparts.get(lib_key, []) if pn == num), "")
             names.append(fn or num)
+        numbers = [num for num, _, _ in pins]
+        types = [pin_type_of.get((ref, num)) or lib_types.get(lib_key, {}).get(num, "") for num in numbers]
+        fields = {**lib_fields.get(lib_key, {}), **{k: v for k, v in _kicad_fields(c).items() if v}}
+        fields.pop("Footprint", None)
+        fields.pop("Value", None)
+        fields.pop("Reference", None)
+        desc = (_val(_child(c, "description")) or fields.pop("Description", "") or lib_desc.get(lib_key, "")
+                or (_val(_child(ls, "description")) if ls else ""))
+        fields.pop("Description", None)
+        ident = dict(description=desc, lib_part=lib_key, fields=fields, pin_numbers=numbers,
+                     pin_types=types if any(types) else [])
         prefix = re.match(r"[A-Za-z]+", ref)
         letter = _KICAD_PREFIX.get(prefix.group(0).upper() if prefix else "", "X")
         nodes = [net for _, _, net in pins]
@@ -884,15 +942,15 @@ def parse_kicad_design(name: str, text: str) -> Design:
             # KiCad's own simulator reads 4k7 as 4.7k; write it so ngspice agrees (SIM-01).
             rest = next((b for _a, b in normalize_rkm_values(f"{letter}x a b {value}")[1]), value)
             el = Element(ref=ref if ref[0].upper() == letter else f"{letter}{ref}", nodes=nodes, rest=rest,
-                         pin_names=names, value=value, footprint=footprint, where=f"{name}:{ref}")
+                         pin_names=names, value=value, footprint=footprint, where=f"{name}:{ref}", **ident)
         elif letter == "D" and len(nodes) == 2:
             el = Element(ref=ref, nodes=nodes, rest=value or "D", model=value or "D", pin_names=names,
-                         value=value, footprint=footprint, where=f"{name}:{ref}")
+                         value=value, footprint=footprint, where=f"{name}:{ref}", **ident)
         else:
             sub = re.sub(r"[^A-Za-z0-9_]+", "_", value or lib_key or "PART").strip("_") or "PART"
             xref = ref if ref.upper().startswith("X") else f"X{ref}"
             el = Element(ref=xref, nodes=nodes, rest=sub, model=sub, pin_names=names, value=value,
-                         footprint=footprint, where=f"{name}:{ref}")
+                         footprint=footprint, where=f"{name}:{ref}", **ident)
             if not nodes:
                 issues.append(ImportIssue("warning", f"{ref} ({value}) has no connected pins.", f"{name}:{ref}"))
         design.elements.append(el)

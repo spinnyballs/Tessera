@@ -44,7 +44,7 @@
   "redo_count": 0,
   "undo": [
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:35+00:00",
     "domains": [
      "board"
     ],
@@ -52,7 +52,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-13T09:42:16+00:00",
+    "at": "2026-12-14T00:01:35+00:00",
     "domains": [
      "board"
     ],
@@ -139,7 +139,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-13T09:42:16.540+00:00"
+   "timestamp": "2026-12-14T00:01:35.896+00:00"
   },
   {
    "data": {
@@ -150,7 +150,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-13T09:42:16.620+00:00"
+   "timestamp": "2026-12-14T00:01:35.963+00:00"
   },
   {
    "data": {
@@ -161,7 +161,7 @@
    "message": "Loaded preset 'Op-Amp 10\u00d7 Feedback Lab (Analog Zone)'.",
    "severity": "INFO",
    "source": "preset",
-   "timestamp": "2026-12-13T09:42:16.664+00:00"
+   "timestamp": "2026-12-14T00:01:35.976+00:00"
   },
   {
    "data": {
@@ -174,7 +174,7 @@
    "message": "Bench ENERGIZED safely (3 routed net(s), 0 warning(s)).",
    "severity": "INFO",
    "source": "safety",
-   "timestamp": "2026-12-13T09:42:16.698+00:00"
+   "timestamp": "2026-12-14T00:01:35.987+00:00"
   }
  ],
  "routing": {
@@ -436,12 +436,22 @@
   "A0": {
    "amp_channels": 1,
    "apriltag_id": 201,
+   "category": "opamp",
+   "core_chip": "OPA172",
    "description": "Precision dual-supply op-amp with VPOS/VNEG/GND on dedicated Analog bay power pads; universal IC tile with an OPAMP1 top header for a loop cell or blade (ADR-003 \u00a74b)",
    "est_supply_ma": 5.0,
    "footprint_u": 1,
+   "form": "chip",
    "header_class": "OPAMP1",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": {
+    "manufacturer": "Texas Instruments",
+    "mpn": "OPA172",
+    "package": "",
+    "pin_count": 0,
+    "skus": []
+   },
    "part_id": "OPA172_OPAMP",
    "part_name": "TI OPA172 36V 10MHz Op-Amp",
    "pins": {
@@ -557,12 +567,16 @@
   "A1": {
    "amp_channels": 0,
    "apriltag_id": 204,
+   "category": "passive",
+   "core_chip": "",
    "description": "2 independent resistors + 2 capacitors on 1U-Passive breakout (+/-15 V rated for HV_ABUS lanes)",
    "est_supply_ma": 0.0,
    "footprint_u": 1,
+   "form": "socket",
    "header_class": "",
    "height_mm": 0.0,
    "input_cap_uf": 0.0,
+   "part": null,
    "part_id": "PASSIVE_RC_PAIR",
    "part_name": "Dual Discrete R/C Network Tile",
    "pins": {
