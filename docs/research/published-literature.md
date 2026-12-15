@@ -64,6 +64,8 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
    so a late net can fail although a legal routing exists (one cause behind RT-04's "lane exhaustion"). Add a
    PathFinder-style negotiation pass when the greedy pass fails, and add a twin check of the worst-case
    cross-module nets per module against the 16 global lanes. ([§1](#1-routing-a-crosspoint-fabric))
+   *Done: [rip-up and reroute](../designs/rip-up-reroute/README.md). With one lane per net the negotiation is exact
+   (bipartite matching); none of the repo's failing circuits was a lane-ordering failure, so RT-04 still needs B3.*
 5. **Expect hardware-in-the-loop search to exploit the fabric.** Thompson's evolved FPGA circuit worked only on the
    chip and temperature range it was evolved on and depended on cells with no logical connection; JPL's
    transistor-array work found that circuits evolved in SPICE failed on silicon and the reverse; the robotics

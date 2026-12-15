@@ -994,6 +994,8 @@ class SimulatedBackend(BenchBackend):
                 + (" from scratch" if fresh else "")
                 + (f", {len(stacked)} on parallel paths" if stacked else "")
                 + (f", {len(routing.moved_nets)} moved lane ({', '.join(routing.moved_nets)})" if routing.moved_nets else "")
+                + (f"; rip-up and reroute fitted {', '.join(routing.rerouted_nets)} by moving "
+                   f"{', '.join(routing.ripped_up_nets)}" if routing.rerouted_nets else "")
                 + "."
                 if routing.success
                 else f"AutoRouter failed on {len(failed_strs)} net(s): {', '.join(failed_strs)}."
@@ -1003,7 +1005,9 @@ class SimulatedBackend(BenchBackend):
                 "router",
                 msg,
                 {"success": routing.success, "failed_nets": failed_strs, "fresh": fresh,
-                 "moved_nets": list(routing.moved_nets), "stacked_nets": {a.net_name: a.paths for a in stacked}},
+                 "moved_nets": list(routing.moved_nets), "stacked_nets": {a.net_name: a.paths for a in stacked},
+                 **({"rerouted_nets": list(routing.rerouted_nets), "ripped_up_nets": list(routing.ripped_up_nets)}
+                    if routing.rerouted_nets else {})},
             )
             snap = await self._broadcast_snapshot()
         return {"routing": snap.routing.model_dump() if snap.routing else None, "state": snap.model_dump()}

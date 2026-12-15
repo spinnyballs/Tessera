@@ -353,6 +353,10 @@ class RoutingResult:
     moved_nets: List[str] = field(default_factory=list)
     #: Spare lanes left after routing and stacking, by tier: local / bridge / global / hv.
     spare_lanes: Dict[str, int] = field(default_factory=dict)
+    #: Nets the first pass left without a lane that the rip-up and reroute pass routed ...
+    rerouted_nets: List[str] = field(default_factory=list)
+    #: ... and the routed nets it moved to another lane to make room for them.
+    ripped_up_nets: List[str] = field(default_factory=list)
 
     @property
     def total_r_ohm(self) -> float:
@@ -373,7 +377,25 @@ class RoutingResult:
             "moved_nets": list(self.moved_nets),
             "stacked_nets": {a.net_name: a.paths for a in self.allocations if a.stack_buses},
             "spare_lanes": dict(self.spare_lanes),
+            "rerouted_nets": list(self.rerouted_nets),
+            "ripped_up_nets": list(self.ripped_up_nets),
         }
+
+
+@dataclass
+class _LaneClaim:
+    """A net's hold on one exclusive lane, as the rip-up and reroute pass sees it."""
+
+    net_name: str
+    resolved_class: str
+    ep_nodes: List[str]
+    excl_nodes: List[str]
+    #: Every lane of the net's class that reaches all its endpoints, preferred first.
+    cands: List[str]
+    lane: Optional[str] = None
+    alloc_idx: Optional[int] = None
+    #: First-pass failure message (nets still waiting for a lane).
+    reason: str = ""
 
 
 #: Branch label for a module's connector onto global lanes (ADR-004). Not a switch model, so the
@@ -519,8 +541,12 @@ class AutoRouter:
         spec: BoardSpec,
         calibration: Optional[BoardCalibration] = None,
         stack_policy: Optional[StackPolicy] = None,
+        reroute: bool = True,
     ) -> None:
         self.spec = spec
+        #: Run the rip-up and reroute pass when the first pass leaves nets without a lane
+        #: (``False`` = the first pass alone, for benchmarks that compare the two).
+        self.reroute = reroute
         self.base_graph = self._build_hardware_graph(spec)
         #: Per-board measured switch resistance (calibration.py); datasheet values when None/empty.
         self.calibration: BoardCalibration = calibration or BoardCalibration.datasheet(spec.profile_id)
@@ -1138,6 +1164,12 @@ class AutoRouter:
     ) -> RoutingResult:
         """Route ``nets`` onto the fabric.
 
+        Lanes are assigned net by net, most constrained class first. When that leaves a net with no
+        lane although lanes of its class reach all its endpoints, a rip-up and reroute pass
+        (``_reroute``, PathFinder's negotiation for one-lane-per-net routes) moves routed nets to
+        other lanes to make room, and names the nets that compete for too few lanes when no lane
+        assignment exists. Nets no lane can reach at all are a placement problem and say so.
+
         ``previous``: the last routing of this board. Re-routes are then sticky (Jumperless lesson,
         docs/research/jumperless-lessons.md §3): a net keeps the lane it had while that lane still
         reaches all its endpoints, and lanes held by other existing nets are only taken when nothing
@@ -1172,23 +1204,52 @@ class AutoRouter:
         moved: List[str] = []
         lane_pref = self.calibration.has_lane_data
         tier_rank = {"local": 0, "hv": 0, "od": 0, "power": 0, "bridge": 1, "global": 2}
+        #: nets holding one exclusive lane (what the rip-up pass may move) ...
+        claims: Dict[str, _LaneClaim] = {}
+        #: ... and nets left without one although lanes of their class reach all their endpoints
+        contested: List[_LaneClaim] = []
 
-        def pick(net_name: str, candidates: Sequence[str], ep_nodes: Sequence[str], reorder: bool = True) -> Optional[str]:
-            cands = [b for b in candidates if b not in used_buses and all(en in adj[b] for en in ep_nodes)]
+        def pick(net_name: str, candidates: Sequence[str], ep_nodes: Sequence[str],
+                 reorder: bool = True) -> Tuple[Optional[str], List[str]]:
+            """(lane, every lane of ``candidates`` that reaches all ``ep_nodes``, preferred first)."""
+            reachable = [b for b in candidates if all(en in adj[b] for en in ep_nodes)]
+            if reorder and lane_pref:
+                # measured boards: within a tier, the lowest-R lane first (calibration consumed by the router)
+                reachable.sort(key=lambda b: (tier_rank.get(self._tier(b), 0), self.lane_r_ohm(b, ep_nodes)))
+            cands = [b for b in reachable if b not in used_buses]
             if not cands:
-                return None
+                return None, reachable
             own = prev_bus.get(net_name)
             if own is not None and own in cands:
                 kept.append(net_name)
-                return own
-            if reorder and lane_pref:
-                # measured boards: within a tier, the lowest-R lane first (calibration consumed by the router)
-                cands.sort(key=lambda b: (tier_rank.get(self._tier(b), 0), self.lane_r_ohm(b, ep_nodes)))
+                return own, reachable
             free = [b for b in cands if reserved.get(b, net_name) == net_name]
             chosen_ = (free or cands)[0]
             if own is not None:
                 moved.append(net_name)
-            return chosen_
+            return chosen_, reachable
+
+        def take(net_name: str, resolved: str, lane: str, ep_nodes: Sequence[str], excl_nodes: Sequence[str],
+                 reachable: Sequence[str]) -> None:
+            used_buses.add(lane)
+            used_exclusive_nodes.update(excl_nodes)
+            claim = _LaneClaim(net_name, resolved, list(ep_nodes), list(excl_nodes), list(reachable), lane)
+            if collect_allocations:
+                claim.alloc_idx = len(allocations)
+                allocations.append(self._build_allocation(
+                    net_name=net_name, resolved_class=resolved, resource=lane, buses_allocated=[lane],
+                    hub=lane, ep_nodes=ep_nodes))
+            claims[net_name] = claim
+
+        def no_lane(net_name: str, resolved: str, reachable: Sequence[str], ep_nodes: Sequence[str],
+                    excl_nodes: Sequence[str], pool: Sequence[str], taken_msg: str, unreachable_msg: str) -> None:
+            """Every reaching lane is taken (contested: the rip-up pass may still fit it) or none reaches."""
+            if reachable:
+                failed.append((net_name, taken_msg))
+                contested.append(_LaneClaim(net_name, resolved, list(ep_nodes), list(excl_nodes), list(reachable),
+                                            reason=taken_msg))
+            else:
+                failed.append((net_name, f"{unreachable_msg}{self._unreached_detail(pool, ep_nodes)}"))
 
         for _, nclass, net, parsed, ep_nodes in valid_work:
             # Enforce exclusivity on BAY_PIN, RC_BANK, and INST nodes (prevents silent shorts)
@@ -1245,42 +1306,24 @@ class AutoRouter:
                 # Path B: Power-Zone rail routed over dedicated POWER_RELAY bus
                 if target_rail in POWER_RAIL_TO_BUS:
                     pbus = POWER_RAIL_TO_BUS[target_rail]
-                    pbus_adj = adj[pbus]
-                    if pbus not in used_buses and all(en in pbus_adj for en in ep_nodes):
-                        used_buses.add(pbus)
-                        used_exclusive_nodes.update(excl_nodes)
-                        if collect_allocations:
-                            allocations.append(
-                                self._build_allocation(
-                                    net_name=net.name,
-                                    resolved_class="POWER_HIGH_I",
-                                    resource=pbus,
-                                    buses_allocated=[pbus],
-                                    hub=pbus,
-                                    ep_nodes=ep_nodes,
-                                )
-                            )
+                    reach_b = [pbus] if all(en in adj[pbus] for en in ep_nodes) else []
+                    if reach_b and pbus not in used_buses:
+                        take(net.name, "POWER_HIGH_I", pbus, ep_nodes, excl_nodes, reach_b)
                         continue
-                    failed.append((net.name, f"No available Power Zone relay bus reaches all endpoints for {target_rail}"))
+                    no_lane(net.name, "POWER_HIGH_I", reach_b, ep_nodes, excl_nodes, [pbus],
+                            f"No available Power Zone relay bus reaches all endpoints for {target_rail}",
+                            f"{pbus} does not reach all endpoints for {target_rail}")
                     continue
 
                 # Path C: Signal-level AGND reference via analog crosspoint (ABUS / BRIDGE)
                 if target_rail == "GND":
-                    chosen = pick(net.name, self._analog_search, ep_nodes)
+                    chosen, reachable = pick(net.name, self._analog_search, ep_nodes)
                     if chosen is not None:
-                        used_buses.add(chosen)
-                        used_exclusive_nodes.update(excl_nodes)
-                        if collect_allocations:
-                            allocations.append(
-                                self._build_allocation(
-                                    net_name=net.name,
-                                    resolved_class=nclass,
-                                    resource=chosen,
-                                    buses_allocated=[chosen],
-                                    hub=chosen,
-                                    ep_nodes=ep_nodes,
-                                )
-                            )
+                        take(net.name, nclass, chosen, ep_nodes, excl_nodes, reachable)
+                        continue
+                    if reachable:
+                        no_lane(net.name, nclass, reachable, ep_nodes, excl_nodes, self._analog_search,
+                                "GND reference: analog bus exhaustion (all ABUS/BRIDGE lines occupied)", "")
                         continue
 
                 failed.append(
@@ -1295,7 +1338,7 @@ class AutoRouter:
             if nclass == "POWER_HIGH_I":
                 # Prefer ELOAD buses for ELOAD nets; prefer AUX buses first for generic power nets
                 if "ELOAD" in ep_nodes:
-                    search_order = ("PWR_LOAD_BUS", "PWR_VOUT_BUS")
+                    search_order: Tuple[str, ...] = ("PWR_LOAD_BUS", "PWR_VOUT_BUS")
                 elif any(n in POWER_RAIL_TO_BUS for n in ep_nodes):
                     search_order = ("PWR_VIN_BUS", "PWR_VOUT_BUS", "PWR_PGND_BUS", "PWR_LOAD_BUS")
                 else:
@@ -1308,43 +1351,23 @@ class AutoRouter:
                         "PWR_LOAD_BUS",
                     )
 
-                chosen = pick(net.name, search_order, ep_nodes, reorder=False)
+                chosen, reachable = pick(net.name, search_order, ep_nodes, reorder=False)
                 if chosen is None:
-                    failed.append((net.name, "No available Power Zone relay bus reaches all endpoints"))
+                    no_lane(net.name, nclass, reachable, ep_nodes, excl_nodes, search_order,
+                            "No available Power Zone relay bus reaches all endpoints",
+                            "No Power Zone relay bus reaches all endpoints")
                     continue
-                used_buses.add(chosen)
-                used_exclusive_nodes.update(excl_nodes)
-                if collect_allocations:
-                    allocations.append(
-                        self._build_allocation(
-                            net_name=net.name,
-                            resolved_class=nclass,
-                            resource=chosen,
-                            buses_allocated=[chosen],
-                            hub=chosen,
-                            ep_nodes=ep_nodes,
-                        )
-                    )
+                take(net.name, nclass, chosen, ep_nodes, excl_nodes, reachable)
                 continue
 
             if nclass == "OPEN_DRAIN":
-                chosen = pick(net.name, self.spec.od_buses, ep_nodes)
+                chosen, reachable = pick(net.name, self.spec.od_buses, ep_nodes)
                 if chosen is None:
-                    failed.append((net.name, "No free OD_BUS (CB3Q FET switch) reaching all endpoints"))
+                    no_lane(net.name, nclass, reachable, ep_nodes, excl_nodes, self.spec.od_buses,
+                            "No free OD_BUS (CB3Q FET switch) reaching all endpoints",
+                            "No OD_BUS (CB3Q FET switch) reaches all endpoints")
                     continue
-                used_buses.add(chosen)
-                used_exclusive_nodes.update(excl_nodes)
-                if collect_allocations:
-                    allocations.append(
-                        self._build_allocation(
-                            net_name=net.name,
-                            resolved_class=nclass,
-                            resource=chosen,
-                            buses_allocated=[chosen],
-                            hub=chosen,
-                            ep_nodes=ep_nodes,
-                        )
-                    )
+                take(net.name, nclass, chosen, ep_nodes, excl_nodes, reachable)
                 continue
 
             if nclass == "DIGITAL_PUSH_PULL":
@@ -1352,17 +1375,16 @@ class AutoRouter:
                 if fpga_hub is None and len(self._fpga_hubs) > 1:
                     # Hierarchical board: one FPGA per module and no FPGA-to-FPGA links (ADR-004).
                     # A digital net across modules rides a global analog lane from bridge pins.
-                    lane = pick(net.name, self.spec.global_analog_lanes, ep_nodes)
+                    lane, reachable = pick(net.name, self.spec.global_analog_lanes, ep_nodes)
                     if lane is None:
-                        failed.append((net.name, "Digital net spans modules: no FPGA link between modules and "
-                                       "no free global lane reaching all endpoints (use bridge pins P6-P8)"))
+                        no_lane(net.name, "MIXED_BRIDGE", reachable, ep_nodes, excl_nodes,
+                                self.spec.global_analog_lanes,
+                                "Digital net spans modules: no FPGA link between modules and "
+                                "no free global lane reaching all endpoints (use bridge pins P6-P8)",
+                                "Digital net spans modules: no FPGA link between modules and "
+                                "no global lane reaches all endpoints (use bridge pins P6-P8)")
                         continue
-                    used_buses.add(lane)
-                    used_exclusive_nodes.update(excl_nodes)
-                    if collect_allocations:
-                        allocations.append(self._build_allocation(
-                            net_name=net.name, resolved_class="MIXED_BRIDGE", resource=lane,
-                            buses_allocated=[lane], hub=lane, ep_nodes=ep_nodes))
+                    take(net.name, "MIXED_BRIDGE", lane, ep_nodes, excl_nodes, reachable)
                     continue
                 if fpga_hub is None:
                     failed.append((net.name, "Not all endpoints connect to FPGA_CROSSBAR"))
@@ -1384,23 +1406,13 @@ class AutoRouter:
                 continue
 
             if nclass == "MIXED_BRIDGE":
-                chosen = pick(net.name, self._bridge_search, ep_nodes)
+                chosen, reachable = pick(net.name, self._bridge_search, ep_nodes)
                 if chosen is None:
-                    failed.append((net.name, "No free BRIDGE line reaching all endpoints (check digital bridge pins)"))
+                    no_lane(net.name, nclass, reachable, ep_nodes, excl_nodes, self._bridge_search,
+                            "No free BRIDGE line reaching all endpoints (check digital bridge pins)",
+                            "No BRIDGE line reaches all endpoints (check digital bridge pins)")
                     continue
-                used_buses.add(chosen)
-                used_exclusive_nodes.update(excl_nodes)
-                if collect_allocations:
-                    allocations.append(
-                        self._build_allocation(
-                            net_name=net.name,
-                            resolved_class=nclass,
-                            resource=chosen,
-                            buses_allocated=[chosen],
-                            hub=chosen,
-                            ep_nodes=ep_nodes,
-                        )
-                    )
+                take(net.name, nclass, chosen, ep_nodes, excl_nodes, reachable)
                 continue
 
             if nclass == "HV_ANALOG":
@@ -1417,43 +1429,50 @@ class AutoRouter:
                         )
                     )
                     continue
-                chosen = pick(net.name, self._hv_abus_lanes, ep_nodes)
+                chosen, reachable = pick(net.name, self._hv_abus_lanes, ep_nodes)
                 if chosen is None:
-                    failed.append((net.name, "HV_ABUS exhaustion (every ADG1414 HV_ABUS lane reaching these endpoints is occupied)"))
+                    no_lane(net.name, nclass, reachable, ep_nodes, excl_nodes, self._hv_abus_lanes,
+                            "HV_ABUS exhaustion (every ADG1414 HV_ABUS lane reaching these endpoints is occupied)",
+                            "No single ADG1414 HV_ABUS lane reaches all endpoints")
                     continue
-                used_buses.add(chosen)
-                used_exclusive_nodes.update(excl_nodes)
-                if collect_allocations:
-                    allocations.append(
-                        self._build_allocation(
-                            net_name=net.name,
-                            resolved_class=nclass,
-                            resource=chosen,
-                            buses_allocated=[chosen],
-                            hub=chosen,
-                            ep_nodes=ep_nodes,
-                        )
-                    )
+                take(net.name, nclass, chosen, ep_nodes, excl_nodes, reachable)
                 continue
 
             # ANALOG_SIGNAL: prefer ABUS first, fallback to BRIDGE, then (hierarchical) global lanes
-            chosen = pick(net.name, self._analog_search, ep_nodes)
+            chosen, reachable = pick(net.name, self._analog_search, ep_nodes)
             if chosen is None:
-                failed.append((net.name, "Analog bus exhaustion (all ABUS/BRIDGE lines occupied)"))
+                no_lane(net.name, nclass, reachable, ep_nodes, excl_nodes, self._analog_search,
+                        "Analog bus exhaustion (all ABUS/BRIDGE lines occupied)",
+                        "No ABUS/BRIDGE lane reaches all endpoints")
                 continue
-            used_buses.add(chosen)
-            used_exclusive_nodes.update(excl_nodes)
-            if collect_allocations:
-                allocations.append(
-                    self._build_allocation(
-                        net_name=net.name,
-                        resolved_class=nclass,
-                        resource=chosen,
-                        buses_allocated=[chosen],
-                        hub=chosen,
-                        ep_nodes=ep_nodes,
-                    )
-                )
+            take(net.name, nclass, chosen, ep_nodes, excl_nodes, reachable)
+
+        rerouted: List[str] = []
+        ripped_up: List[str] = []
+        if contested and self.reroute:
+            rescued, shifted, unresolved = self._reroute(claims, contested, used_buses, used_exclusive_nodes)
+            rerouted = [c.net_name for c in rescued]
+            ripped_up = [n for n in shifted if n not in rerouted]
+            if rescued or unresolved:
+                fixed = set(rerouted)
+                failed = [(n, unresolved.get(n, r)) for n, r in failed if n not in fixed]
+            for name in list(shifted) + rerouted:
+                c = claims[name]
+                if collect_allocations:
+                    new_alloc = self._build_allocation(
+                        net_name=c.net_name, resolved_class=c.resolved_class, resource=c.lane,
+                        buses_allocated=[c.lane], hub=c.lane, ep_nodes=c.ep_nodes)
+                    if c.alloc_idx is None:
+                        c.alloc_idx = len(allocations)
+                        allocations.append(new_alloc)
+                    else:
+                        allocations[c.alloc_idx] = new_alloc
+                # sticky bookkeeping follows the lane the net ends on
+                own = prev_bus.get(name)
+                if own is not None:
+                    kept[:] = [k for k in kept if k != name]
+                    moved[:] = [m for m in moved if m != name]
+                    (kept if c.lane == own else moved).append(name)
 
         if collect_allocations and self.stack_policy is not None:
             net_by_name = {w[2].name: w[2] for w in valid_work}
@@ -1471,7 +1490,107 @@ class AutoRouter:
             kept_nets=list(dict.fromkeys(kept)),
             moved_nets=list(dict.fromkeys(moved)),
             spare_lanes=spare,
+            rerouted_nets=rerouted,
+            ripped_up_nets=ripped_up,
         )
+
+    def _unreached_detail(self, pool: Sequence[str], ep_nodes: Sequence[str]) -> str:
+        """Why no lane of ``pool`` reaches every endpoint: pins with no switch onto the pool, or modules."""
+        adj = self.base_graph._adj
+        lanes = [b for b in pool if b in adj]
+        stranded = [en for en in ep_nodes if not any(en in adj[b] for b in lanes)]
+        if stranded:
+            return (f": {', '.join(stranded)} {'has' if len(stranded) == 1 else 'have'} no switch onto any of "
+                    "these lanes. This is a placement problem, not a full fabric: move the part so the net "
+                    "joins pins that share a lane")
+        return (f": each of {', '.join(ep_nodes)} reaches some lane but no single lane reaches all of them "
+                "(only global lanes cross modules). This is a placement problem, not a full fabric")
+
+    def _reroute(
+        self,
+        claims: Dict[str, "_LaneClaim"],
+        contested: List["_LaneClaim"],
+        used_buses: Set[str],
+        used_exclusive_nodes: Set[str],
+    ) -> Tuple[List["_LaneClaim"], List[str], Dict[str, str]]:
+        """Rip-up and reroute: fit contested nets by moving routed nets to other lanes.
+
+        PathFinder (McMurchie and Ebeling, FPGA '95) lets nets share resources, then raises the cost
+        of over-used ones until the nets negotiate apart. Here every net occupies exactly one lane
+        (a star onto one bus), so "which net gets which lane" is bipartite matching and the
+        negotiation has an exact form: for a net with no lane, search breadth-first for the shortest
+        chain "take lane A from net X, X moves to lane B, ..." that ends on a free lane (an augmenting
+        path), then shift every net on the chain one step. The shortest chain moves the fewest routed
+        nets, and when no chain exists for any net no lane assignment routes them all (Berge), so
+        the nets the search reached are reported as the set that competes for too few lanes.
+
+        Mutates ``claims`` and ``used_buses``. Returns (rescued claims, routed nets that moved,
+        {unroutable net: reason}).
+        """
+        from collections import deque
+
+        owner: Dict[str, str] = {c.lane: n for n, c in claims.items() if c.lane is not None}
+        start_lane = {n: c.lane for n, c in claims.items()}
+        rescued: List[_LaneClaim] = []
+        unresolved: List[_LaneClaim] = []
+
+        def search(start: _LaneClaim) -> Tuple[Optional[List[Tuple[_LaneClaim, str]]], List[str], List[str]]:
+            """Shortest augmenting path from ``start``; else (None, nets reached, lanes reached)."""
+            via: Dict[str, str] = {}  # lane -> net that would take it
+            order_nets = [start.net_name]
+            order_lanes: List[str] = []
+            queue = deque([start])
+            while queue:
+                c = queue.popleft()
+                for lane in c.cands:
+                    if lane in via or lane == c.lane:
+                        continue
+                    via[lane] = c.net_name
+                    order_lanes.append(lane)
+                    holder = owner.get(lane)
+                    if holder is None and lane not in used_buses:
+                        path: List[Tuple[_LaneClaim, str]] = []
+                        cur = lane
+                        while True:
+                            net = via[cur]
+                            cl = start if net == start.net_name else claims[net]
+                            path.append((cl, cur))
+                            if cl is start:
+                                return path, order_nets, order_lanes
+                            cur = cl.lane  # type: ignore[assignment]
+                    if holder is not None and holder in claims and holder not in order_nets:
+                        order_nets.append(holder)
+                        queue.append(claims[holder])
+            return None, order_nets, order_lanes
+
+        reasons: Dict[str, str] = {}
+        for c in contested:
+            taken = [n for n in c.excl_nodes if n in used_exclusive_nodes]
+            if taken:  # another net routed onto one of its pins meanwhile
+                reasons[c.net_name] = f"Endpoint conflict on {taken}"
+                continue
+            path, _, _ = search(c)
+            if path is None:
+                unresolved.append(c)
+                continue
+            for cl, lane in path:  # free end first: every lane is vacated before it is taken
+                cl.lane = lane
+                owner[lane] = cl.net_name
+            used_buses.add(path[0][1])
+            used_exclusive_nodes.update(c.excl_nodes)
+            claims[c.net_name] = c
+            rescued.append(c)
+
+        for c in unresolved:
+            _, nets_reached, lanes_reached = search(c)
+            names = ", ".join(nets_reached[:6]) + (", …" if len(nets_reached) > 6 else "")
+            lanes_s = ", ".join(lanes_reached[:6]) + (", …" if len(lanes_reached) > 6 else "")
+            reasons[c.net_name] = (
+                f"{c.reason}; rip-up and reroute found no lane assignment: {len(nets_reached)} net(s) "
+                f"({names}) compete for {len(lanes_reached)} lane(s) ({lanes_s}), all occupied"
+            )
+        shifted = [n for n, lane0 in start_lane.items() if claims[n].lane != lane0]
+        return rescued, shifted, reasons
 
     def _is_dc_feed(self, alloc: RouteAllocation, seated_tiles: Optional[Dict[str, TileDef]]) -> bool:
         """A net driven by a supply-like source: a rail, the DMM/SMU, or a tile supply pin.

@@ -447,6 +447,16 @@ After the pick (B, 2026-12-13):
 7. #20 (gantry): size X travel for one row of three modules (about `400 mm`), per the Phase 3 row of the table in
    [Impact on Phase 1 and Phase 3](#impact-on-phase-1-and-phase-3).
 
+## Global-lane budget check (2026-12-15)
+
+The 16 global analog lanes are shared buses that every global-capable module endpoint (41 per module) and every
+instrument reaches, so they are strictly non-blocking up to 16 nets that need one, board-wide, and no routing can
+fit a 17th. The worst case is 65 such nets (Clos's per-module conditions would ask for 81 or 41 lanes); the
+dual-fan needs 8. With the router's new rip-up pass a sticky net no longer holds a global lane it does not need, so
+the 16 are reachable in practice. The lanes do not grow with the module count while cross-module demand does: at
+the dual-fan's density 16 lanes cover about 5 to 8 modules, which keeps the existing "segment the lanes beyond 48
+bays" follow-up. Details and the check (`virtual_bench/lane_budget.py`): [rip-up and reroute](designs/rip-up-reroute/README.md).
+
 ## Alternatives considered
 
 - **A. One board, flat fabric:** rejected above.
