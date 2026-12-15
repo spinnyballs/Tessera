@@ -108,6 +108,11 @@ Supply nets that are not boundary ports but feed several Sub-CCTs (a shared 24 V
 
 First results (dual-fan on `tessera-24`, full 32 ms run, about 15 min): isolated, every Sub-CCT matches the whole design within a few percent (buck ripple included, once ESR was kept; see §8); on the board, S1's INA output (`temp_amp`) oscillates (≈0.9 V pp against 1.6 mV) through the routed feedback path, and S2's 12 V ripple doubles. These are the board effects this audit is for.
 
+**Amended 2026-12-15 by [ADR-005](ADR-005-verdict-uncertainty.md):** the 2 % / 10 % bands stay, but a row's
+verdict now counts the uncertainty of its Δ (cut, switch R range, solver, fast spikes): PASS needs `|Δ| + U ≤ 2 %`,
+FAIL needs `|Δ| − U > 10 %`, and a row whose `Δ ± U` crosses an edge is INCONCLUSIVE. The same rule scores the
+recombined design (§8).
+
 ### 8. Recombination through behavioral models
 Each evaluated Sub-CCT yields a behavioral model (port transfer, output impedance, ripple, limits). The whole design is re-simulated with those models swapped in and compared with the original deck (#48). This makes the System Macro Sheet live. The same project format drives real hardware in P2.4.
 

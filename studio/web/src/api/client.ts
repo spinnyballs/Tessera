@@ -369,11 +369,16 @@ export const benchApi = {
     }),
   removeProjectTile: (id: string) =>
     apiFetch<{ design: DesignView }>(`/api/design/project-tiles/${encodeURIComponent(id)}`, { method: 'DELETE' }),
-  evaluateDesign: (opts: { subccts?: number[]; analyses?: string[]; band?: BandSettings } = {}) =>
+  evaluateDesign: (opts: { subccts?: number[]; analyses?: string[]; band?: BandSettings; corners?: boolean } = {}) =>
     apiFetch<{ evaluation: EvaluationInfo; design: DesignView }>('/api/design/evaluate', {
       lane: 'long',
       method: 'POST',
-      body: JSON.stringify({ subccts: opts.subccts ?? null, analyses: opts.analyses ?? null, band: opts.band ?? null }),
+      body: JSON.stringify({
+        subccts: opts.subccts ?? null,
+        analyses: opts.analyses ?? null,
+        band: opts.band ?? null,
+        corners: opts.corners ?? false,
+      }),
     }),
   recombineDesign: (analyses?: string[]) =>
     apiFetch<{ recombination: RecombinationInfo; design: DesignView }>('/api/design/recombine', {

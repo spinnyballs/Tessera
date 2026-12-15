@@ -1,7 +1,9 @@
 import { useState } from 'react'
 import { FileText, Merge } from 'lucide-react'
-import type { EvalVerdict, PartitionInfo, RecombinationInfo } from '../types/design'
+import type { PartitionInfo, RecombinationInfo } from '../types/design'
 import { SpikeMark, bandLabel, isActive } from './BandFilter'
+import { VERDICT_TONE as TONE, needsLook, uncertaintyTitle, verdictText } from '../lib/verdict'
+import { DeltaU, VerdictFull, VerdictShort } from './VerdictCells'
 
 interface RecombinePanelProps {
   partition: PartitionInfo | null
@@ -10,13 +12,6 @@ interface RecombinePanelProps {
   simBusy: boolean
   onRecombine: () => void
   onReport: () => void
-}
-
-const TONE: Record<EvalVerdict, string> = {
-  PASS: 'text-safety-live',
-  WARN: 'text-safety-warn',
-  FAIL: 'text-safety-estop-hi',
-  'N/A': 'text-panel-500',
 }
 
 function num(v: number | null): string {
@@ -33,19 +28,23 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
   const [all, setAll] = useState(false)
   const rc = recombination
   const canRun = !!partition && partition.feasible
-  const rows = rc ? (all ? rc.rows : rc.rows.filter((r) => r.verdict === 'FAIL' || r.verdict === 'WARN')) : []
+  const rows = rc ? (all ? rc.rows : rc.rows.filter((r) => needsLook(r.verdict))) : []
   return (
     <section className="rounded-md border border-panel-800 p-3 space-y-2" data-testid="design-recombine">
       <div className="flex items-center gap-2">
-        <h3 className="text-[13px] font-semibold text-panel-100">Recombined</h3>
-        {rc && <span className={`text-[12px] font-mono font-semibold ${TONE[rc.verdict]}`}>{rc.verdict}</span>}
+        <h3 className="text-[13px] font-semibold text-panel-100 whitespace-nowrap">Recombined</h3>
+        {rc && (
+          <span className={`min-w-0 text-[12px] font-mono font-semibold ${TONE[rc.verdict]}`} data-testid="recombine-verdict">
+            <VerdictFull r={rc} />
+          </span>
+        )}
         <button
           type="button"
           data-testid="design-recombine-run"
           disabled={busy || simBusy || !canRun}
           onClick={onRecombine}
           title={canRun ? 'Run the whole design with every Sub-CCT on its own routed board' : 'Needs a partition that fits the board'}
-          className="ml-auto softkey h-7 px-2.5 rounded-md border border-panel-975 text-[12px] font-semibold text-panel-50 cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
+          className="ml-auto shrink-0 whitespace-nowrap softkey h-7 px-2.5 rounded-md border border-panel-975 text-[12px] font-semibold text-panel-50 cursor-pointer disabled:opacity-40 inline-flex items-center gap-1.5"
         >
           <Merge className="h-3.5 w-3.5" /> {rc ? 'Run again' : 'Recombine'}
         </button>
@@ -71,7 +70,9 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
                   <th className="text-left font-normal">metric</th>
                   <th className="text-right font-normal pr-2">whole</th>
                   <th className="text-right font-normal pr-2">recombined</th>
-                  <th className="text-right font-normal pr-2">Δ</th>
+                  <th className="text-right font-normal pr-2" title="Δ vs the whole design, ± its expanded uncertainty U (k = 2)">
+                    Δ ± U
+                  </th>
                   <th />
                 </tr>
               </thead>
@@ -97,21 +98,30 @@ export function RecombinePanel({ partition, recombination, busy, simBusy, onReco
                       {isActive(r.band) && <span className="ml-1 text-signal-300">∿</span>}
                       {r.spike && <SpikeMark spike={r.spike} />}
                     </td>
-                    <td className="py-0.5 pr-2 text-right text-panel-300">{num(r.whole)}</td>
-                    <td className="py-0.5 pr-2 text-right text-panel-300">{num(r.recombined)}</td>
-                    <td className="py-0.5 pr-2 text-right text-panel-200">
-                      {r.delta_pct === null ? '—' : `${r.delta_pct >= 0 ? '+' : ''}${r.delta_pct.toFixed(2)} %`}
+                    <td className="py-0.5 pr-2 text-right text-panel-300 whitespace-nowrap">{num(r.whole)}</td>
+                    <td className="py-0.5 pr-2 text-right text-panel-300 whitespace-nowrap">{num(r.recombined)}</td>
+                    <td className="py-0.5 pr-2 text-right text-panel-200" title={uncertaintyTitle(r.uncertainty, r.nominal_verdict)}>
+                      <DeltaU
+                        delta={r.delta_pct === null ? '—' : `${r.delta_pct >= 0 ? '+' : ''}${r.delta_pct.toFixed(2)} %`}
+                        u={r.uncertainty}
+                      />
                     </td>
-                    <td className={`py-0.5 text-right font-semibold ${TONE[r.verdict]}`}>{r.verdict}</td>
+                    <td className={`py-0.5 text-right font-semibold ${TONE[r.verdict]}`} aria-label={verdictText(r)}>
+                      <VerdictShort r={r} />
+                    </td>
                   </tr>
                 ))}
               </tbody>
             </table>
           ) : (
-            <p className="text-[11.5px] text-panel-300">Every .meas within 2 % of the whole design.</p>
+            <p className="text-[11.5px] text-panel-300">
+              {rc.verdict === 'PASS'
+                ? 'Every .meas within 2 % of the whole design, uncertainty included.'
+                : 'Nothing to compare with the whole design.'}
+            </p>
           )}
           <button type="button" className="text-[11.5px] text-signal-300 cursor-pointer" onClick={() => setAll((a) => !a)}>
-            {all ? 'Only WARN / FAIL' : `All ${rc.rows.length} rows`}
+            {all ? 'Only WARN / FAIL / inconclusive' : `All ${rc.rows.length} rows`}
           </button>
         </>
       )}

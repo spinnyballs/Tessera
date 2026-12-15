@@ -364,6 +364,9 @@ export interface RecombinationInfo {
     recombined: number | null
     delta_pct: number | null
     verdict: EvalVerdict
+    verdict_range?: [EvalVerdict, EvalVerdict]
+    nominal_verdict?: EvalVerdict
+    uncertainty?: Uncertainty
     note?: string
     band?: BandSpec | null
     raw?: { whole: number | null; recombined: number | null }
@@ -371,14 +374,56 @@ export interface RecombinationInfo {
   }>
   dropped: string[]
   band?: BandSettings | null
+  decision_rule?: DecisionRule
+  uncertainty?: UncertaintySources
   verdict: EvalVerdict
+  verdict_range?: [EvalVerdict, EvalVerdict]
   analyses: string[]
   elapsed_s: number
   recombined_s: number
   whole_s: number | null
 }
 
-export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'N/A'
+export type EvalVerdict = 'PASS' | 'WARN' | 'FAIL' | 'INCONCLUSIVE' | 'N/A'
+
+/** One source in a row's uncertainty budget (percentage points of Δ). */
+export interface UncertaintyComponent {
+  /** cut, switch_r, solver or spike */
+  source: string
+  half_width_pct: number
+  /** standard uncertainty */
+  u_pct: number
+  distribution: string
+  basis: string
+  /** switch_r from corner runs: what the linear estimate alone would have said */
+  estimate_half_width_pct?: number
+}
+
+/** A row's uncertainty (ADR-005): U = k · u_c, the guard band of the decision rule. */
+export interface Uncertainty {
+  U_pct: number
+  u_c_pct: number
+  k: number
+  components: UncertaintyComponent[]
+  /** sources that apply but could not be estimated (e.g. "cut" with no isolated run) */
+  missing?: string[]
+}
+
+/** The rule the daemon used for every verdict, stated with the report. */
+export interface DecisionRule {
+  name: string
+  k: number
+  pass_pct: number
+  warn_pct: number
+  text: string
+}
+
+/** Where a Sub-CCT's or recombination's uncertainty comes from. */
+export interface UncertaintySources {
+  switch: { frac: number; switch: string; basis: string } | null
+  reltol: number
+  corners?: string[]
+}
 
 /**
  * One scorecard row: a kept .meas, the waveform a Sub-CCT hands on (Δ = RMS error, % of swing), a
@@ -395,6 +440,13 @@ export interface EvalRow {
   iso_delta_pct: number | null
   delta_pct: number | null
   verdict: EvalVerdict
+  /** INCONCLUSIVE rows: the verdicts the true Δ may lie between */
+  verdict_range?: [EvalVerdict, EvalVerdict]
+  /** what the bare 2 % / 10 % band says, ignoring the uncertainty */
+  nominal_verdict?: EvalVerdict
+  uncertainty?: Uncertainty
+  /** opt-in switch corners: the board run again at typical and hot R_on */
+  corners?: Record<string, { value: number | null; delta_pct: number | null }>
   note?: string
   /** Scored through this band (null: full band); ngspice's own values are under ``raw``. */
   band?: BandSpec | null
@@ -439,6 +491,8 @@ export interface SubCctEvaluation {
   index: number
   name: string
   verdict: EvalVerdict
+  verdict_range?: [EvalVerdict, EvalVerdict]
+  uncertainty?: UncertaintySources
   rows: EvalRow[]
   ports: EvalPort[]
   notes: string[]
@@ -450,12 +504,16 @@ export interface EvaluationInfo {
   format: 'tessera.evaluation'
   profile: string
   bands: { pass_pct: number; warn_pct: number }
+  decision_rule?: DecisionRule
+  /** the board decks were also run at the switch corners */
+  corners?: boolean
   whole: { elapsed_s: number; measurements: Record<string, number | null>; ngspice?: string }
   /** The band filter the PP/RMS rows were scored through (null: full band, ngspice's own values). */
   band?: BandSettings | null
   analyses: string[]
   subccts: SubCctEvaluation[]
   verdict: EvalVerdict
+  verdict_range?: [EvalVerdict, EvalVerdict]
   elapsed_s: number
 }
 

@@ -32,7 +32,8 @@ from .design_map import DesignMap
 from .partitioner import Partition
 from .spec import BoardSpec
 from .subcct_deck import build_subcct_deck
-from .subcct_eval import _pct, _worst, coupled_rails, verdict
+from .subcct_eval import PASS_PCT, WARN_PCT, _overall, _pct, coupled_rails, verdict
+from .uncertainty import decide, deck_reltol, decision_rule, row_budget, switch_spread
 
 __all__ = ["RecombinedDeck", "build_recombined_deck", "recombine"]
 
@@ -51,6 +52,9 @@ class RecombinedDeck:
     deduped: Dict[int, List[str]] = field(default_factory=dict)  # shared sources left to another board
     #: nets wired only so a stray coupling capacitor sees both its ends (simulation only, no cable)
     coupling: List[str] = field(default_factory=list)
+    #: matrix mode: switch models on every Sub-CCT's routed paths, and whether any board is calibrated
+    switch_models: List[str] = field(default_factory=list)
+    calibrated: bool = False
 
 
 def _tokens(lines: Sequence[str]) -> Set[str]:
@@ -149,6 +153,8 @@ def build_recombined_deck(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
     for sc in part.subccts:
         deck = build_subcct_deck(dmap, spec, sc, mode=mode, keep_meas=False, analyses=[],
                                  exclude=exclude.get(sc.index, ()), no_bench_rails=no_bench.get(sc.index, ()))
+        rec.switch_models = sorted(set(rec.switch_models) | set(deck.switch_models))
+        rec.calibrated = rec.calibrated or deck.calibrated
         if not defs:
             defs = list(deck.defs)
         at: Dict[str, str] = {}
@@ -343,6 +349,9 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
     rerr: Dict[str, str] = dict(res.get("meas_errors", {}))  # type: ignore[arg-type]
     rband: Dict[str, dict] = dict(res.get("band_measurements", {}))  # type: ignore[arg-type]
     rows = []
+    board = mode == "matrix"
+    spread = switch_spread(rec.switch_models, calibrated=rec.calibrated) if board else None
+    reltol = deck_reltol(rec.text, dmap.design.to_spice())
     for name in rec.meas:
         w, r = whole.get(name), got.get(name)
         raw = None
@@ -374,6 +383,19 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
             notes.append(spike_note(checks["spike"], row.get("band")))
         if notes:
             row["note"] = "; ".join(notes)
+        # Uncertainty and the decision rule (ADR-005). Nothing is cut here, so no cut term: the whole
+        # Δ is what the boards add, scaled over the switch range.
+        sp = checks["spike"]
+        f_hi = (row.get("band") or {}).get("f_hi")
+        budget = row_budget(d, board=board, cut=False, spread=spread, reltol=reltol, spike=sp,
+                            spike_removed=sp is not None and f_hi is not None and float(f_hi) <= float(sp["limit_hz"]),
+                            whole=w)
+        if budget is not None:
+            row["uncertainty"] = budget
+            row["nominal_verdict"] = row["verdict"]
+            row["verdict"], rng = decide(d, budget["U_pct"], PASS_PCT, WARN_PCT)
+            if rng:
+                row["verdict_range"] = rng
         # A measurement nobody got a number for is not a pass (audit SIM-04, RT-07).
         if w is None:
             row["verdict"] = "FAIL"
@@ -384,15 +406,19 @@ def recombine(dmap: DesignMap, spec: BoardSpec, part: Partition, *,
             row["note"] = "ran in the whole design, no value in the recombined design" + \
                 (f" ({rerr[name]})" if name in rerr else "")
         rows.append(row)
-    return {
+    out = {
         "format": "tessera.recombination", "version": 1, "profile": part.profile, "mode": mode,
         "subccts": [sc.index for sc in part.subccts], "boundary_nets": rec.nets,
         "coupling_nets": rec.coupling, "ports": {str(k): v for k, v in rec.ports.items()},
-        "rows": rows, "dropped": rec.dropped, "band": bs.to_dict() if bs else None, "verdict": _worst([r["verdict"] for r in rows]),
+        "rows": rows, "dropped": rec.dropped, "band": bs.to_dict() if bs else None,
+        "decision_rule": decision_rule(PASS_PCT, WARN_PCT),
+        "uncertainty": {"switch": spread, "reltol": reltol},
         "analyses": list(analyses) if analyses is not None else [d.text for d in dmap.design.directives if d.keyword in _ANALYSES],
         "elapsed_s": round(time.perf_counter() - t0, 2), "recombined_s": res["elapsed_s"], "whole_s": whole_s,
         "deck_lines": rec.text.count("\n"), "solver_note": solver_note,
     }
+    _overall(out, rows)
+    return out
 
 
 def _with_analyses(dmap: DesignMap, analyses: Sequence[str]) -> str:

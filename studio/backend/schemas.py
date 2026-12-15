@@ -335,6 +335,11 @@ class DesignEvaluateRequest(BaseModel):
         default=None, description="Replace the design's analysis lines, e.g. ['.tran 1u 5m'] for a quicker run"
     )
     timeout_s: Optional[float] = Field(default=None, gt=0, le=1800, description="Per ngspice run")
+    corners: bool = Field(
+        default=False,
+        description="Also run each board deck with the fabric switches at their typical and hot on-resistance "
+        "(two more runs per Sub-CCT); the verdict uncertainty then uses that simulated range (ADR-005)",
+    )
 
     @field_validator("analyses")
     @classmethod
