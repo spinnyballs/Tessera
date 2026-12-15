@@ -2,6 +2,7 @@ import type { CatalogResponse } from '../types/bench'
 import { LockShield } from '../lib/lock'
 import type { DesignView, EvalVerdict } from '../types/design'
 import { profileLabel } from '../lib/board'
+import { needsLook, uText, verdictShort, verdictText } from '../lib/verdict'
 
 interface DesignMacroSheetProps {
   catalog: CatalogResponse
@@ -17,6 +18,7 @@ const TONE: Record<EvalVerdict, string> = {
   PASS: 'text-safety-live border-safety-live',
   WARN: 'text-safety-warn border-safety-warn',
   FAIL: 'text-safety-estop-hi border-safety-estop-hi',
+  INCONCLUSIVE: 'text-signal-300 border-signal-400',
   'N/A': 'text-panel-400 border-panel-600',
 }
 
@@ -46,7 +48,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
   const part = design.partition!
   const ev = design.evaluation ?? null
   const rc = design.recombination ?? null
-  const verdictOf = (k: number): EvalVerdict | null => ev?.subccts.find((s) => s.index === k)?.verdict ?? null
+  const subOf = (k: number) => ev?.subccts.find((s) => s.index === k) ?? null
 
   const blocks = part.subccts.map((sc, i) => ({ sc, x: 40 + i * (BLOCK_W + BLOCK_GAP) }))
   const edges = part.cut_nets.flatMap((c) => {
@@ -83,7 +85,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
           {part.subccts.length} Sub-CCT{part.subccts.length === 1 ? '' : 's'} on the {profileLabel(catalog)}.
           {rc ? (
             <span>
-              Recombined on their boards: <b className={TONE[rc.verdict].split(' ')[0]}>{rc.verdict}</b> against the whole design.
+              Recombined on their boards: <b className={TONE[rc.verdict].split(' ')[0]}>{verdictText(rc)}</b> against the whole design.
             </span>
           ) : (
             <span className="text-panel-400">Recombine in the Design tab to close the loops across cuts.</span>
@@ -133,7 +135,8 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
               )
             })}
             {blocks.map(({ sc, x }) => {
-              const v = verdictOf(sc.index)
+              const sv = subOf(sc.index)
+              const v: EvalVerdict | null = sv?.verdict ?? null
               const active = activeIndex === sc.index
               return (
                 <div
@@ -144,7 +147,11 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
                 >
                   <div className="flex items-center justify-between gap-2">
                     <span className="text-[15px] font-semibold text-panel-50">{sc.name}</span>
-                    {v && <span className={`font-mono text-[11px] rounded px-1.5 py-0.5 border ${TONE[v]}`}>Δ {v}</span>}
+                    {sv && v && (
+                      <span className={`font-mono text-[11px] rounded px-1.5 py-0.5 border ${TONE[v]}`} title={verdictText(sv)}>
+                        Δ {verdictShort(sv)}
+                      </span>
+                    )}
                   </div>
                   <div className="font-mono text-[11px] text-panel-300">
                     {(['DIGITAL', 'ANALOG', 'POWER'] as const).map((z) => (
@@ -214,7 +221,7 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
             {ev.subccts.map((s) => (
               <div key={s.index} className="flex justify-between font-mono">
                 <span>{s.name}</span>
-                <span className={TONE[s.verdict].split(' ')[0]}>{s.verdict}</span>
+                <span className={TONE[s.verdict].split(' ')[0]}>{verdictText(s)}</span>
               </div>
             ))}
           </div>
@@ -223,15 +230,18 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
           <div className="space-y-1 text-[12px]">
             <h3 className="font-semibold text-panel-100">Recombined</h3>
             {rc.rows
-              .filter((r) => r.verdict === 'FAIL' || r.verdict === 'WARN')
+              .filter((r) => needsLook(r.verdict))
               .slice(0, 12)
               .map((r) => (
                 <div key={r.id} className="flex justify-between font-mono">
                   <span>{r.label}</span>
-                  <span className={TONE[r.verdict].split(' ')[0]}>{r.delta_pct === null ? '—' : `${r.delta_pct.toFixed(1)} %`}</span>
+                  <span className={TONE[r.verdict].split(' ')[0]} title={verdictText(r)}>
+                    {r.delta_pct === null ? '—' : `${r.delta_pct.toFixed(1)} %`}
+                    {r.uncertainty ? ` ${uText(r.uncertainty)}` : ''}
+                  </span>
                 </div>
               ))}
-            <div className={`font-mono ${TONE[rc.verdict].split(' ')[0]}`}>Overall {rc.verdict}</div>
+            <div className={`font-mono ${TONE[rc.verdict].split(' ')[0]}`}>Overall {verdictText(rc)}</div>
           </div>
         )}
       </aside>

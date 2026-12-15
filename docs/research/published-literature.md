@@ -48,6 +48,8 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
    **Action:** keep the 2 % / 10 % bands (Roshan's decision) but compute an uncertainty for each row (switch-R
    corners, ngspice tolerance, instrument spec) and add an "inconclusive" outcome when the band edge lies inside
    it. This also gives X-07 and X-09 a principled shape. ([§5](#5-verdicts-uncertainty-and-model-credibility))
+   **Done (2026-12-15):** [ADR-005](../ADR-005-verdict-uncertainty.md), except the instrument term, which waits
+   for hardware.
 3. **Close the open loops in stage 5 with waveform relaxation.** Waveform relaxation (Lelarasmee, Ruehli and
    Sangiovanni-Vincentelli, 1982) simulates sub-circuits separately over a whole time window, swaps the boundary
    waveforms, and repeats until they stop changing. It converges fastest when cuts are at unidirectional (driven,
@@ -293,6 +295,8 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
   `|Δ| + U ≤ 2 %`, FAIL means `|Δ| − U > 10 %`, and anything that straddles a band edge is shown as
   "inconclusive, U = …" instead of a confident PASS. This is the formal version of the "verify on the board" spike
   flag.
+- **Status:** implemented in [ADR-005](../ADR-005-verdict-uncertainty.md) (guard band `w = U` on both edges,
+  switch-R, solver, cut and spike terms, optional switch-corner runs); the instrument term follows with hardware.
 
 ### 5.2 Validation and credibility of simulation results
 
@@ -311,6 +315,9 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
   simulator and version (ngspice 42 vs 47, X-25), switch model and corner, which parts were idealised or "partly
   simulated" (X-08), whether the result has been checked on hardware, and the uncertainty from §5.1. NASA's
   "explicit warning when outside limits" is the right home for X-08's silent idealisation.
+- **Status:** partly done in ADR-005: each Sub-CCT in the design report has an "Uncertainty from" line (switch model
+  and basis, RELTOL, corners run, ngspice version) and rows that read an idealised part name it under `missing`.
+  Hardware-checked status waits for Phase 1.
 
 ### 5.3 Comparing waveforms
 

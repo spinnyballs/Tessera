@@ -1,5 +1,5 @@
 import { describe, expect, it, vi } from 'vitest'
-import { fireEvent, render, screen } from '@testing-library/react'
+import { fireEvent, render, screen, within } from '@testing-library/react'
 import { EvaluationPanel, rowTitle, summary } from './EvaluationPanel'
 import type { EvalRow, EvaluationInfo, PartitionInfo, SubCctEvaluation } from '../types/design'
 
@@ -38,7 +38,7 @@ function evaluation(subccts: SubCctEvaluation[]): EvaluationInfo {
 
 describe('EvaluationPanel summary line', () => {
   it('only says "Every metric within" for a passing Sub-CCT', () => {
-    expect(summary({ verdict: 'PASS', rows: [row({})] }, 2)).toBe('Every metric within 2 %.')
+    expect(summary({ verdict: 'PASS', rows: [row({})] }, 2)).toBe('Every metric within 2 %, uncertainty included.')
     expect(summary({ verdict: 'FAIL', rows: [row({ verdict: 'N/A' })] }, 2)).not.toMatch(/within/)
     expect(summary({ verdict: 'N/A', rows: [row({ verdict: 'N/A' })] }, 2)).not.toMatch(/within/)
     expect(summary({ verdict: 'FAIL', rows: [] }, 2)).not.toMatch(/within/)
@@ -78,7 +78,7 @@ describe('EvaluationPanel summary line', () => {
     )
     const card1 = screen.getByTestId('evaluation-1')
     const card2 = screen.getByTestId('evaluation-2')
-    expect(card1).toHaveTextContent('Every metric within 2 %.')
+    expect(card1).toHaveTextContent('Every metric within 2 %, uncertainty included.')
     expect(card2).not.toHaveTextContent('Every metric within')
     expect(card2).toHaveTextContent('Board run')
     expect(card2).toHaveTextContent('No Sub-CCT run finished.')
@@ -129,7 +129,7 @@ describe('EvaluationPanel ripple band', () => {
     expect(screen.getByTestId('band-preset')).toHaveValue('scope_20mhz')
     fireEvent.change(screen.getByTestId('band-preset'), { target: { value: 'ripple' } })
     fireEvent.click(screen.getByTestId('design-evaluate'))
-    expect(onEvaluate).toHaveBeenLastCalledWith(undefined, { default: ripple, rows: {} })
+    expect(onEvaluate).toHaveBeenLastCalledWith(undefined, { default: ripple, rows: {} }, { corners: false })
     fireEvent.change(screen.getByTestId('band-preset'), { target: { value: 'custom' } })
     fireEvent.change(screen.getByLabelText('Ripple band: high-pass corner in Hz'), { target: { value: '30e6' } })
     fireEvent.blur(screen.getByLabelText('Ripple band: high-pass corner in Hz'))
@@ -169,5 +169,64 @@ describe('EvaluationPanel spike flag', () => {
     ).toBeInTheDocument()
     // full band with zero-length rows dropped: no band mark
     expect(screen.queryByLabelText(/^scored in/)).toBeNull()
+  })
+})
+
+describe('EvaluationPanel verdict uncertainty (ADR-005)', () => {
+  const u = {
+    U_pct: 0.51,
+    u_c_pct: 0.255,
+    k: 2,
+    components: [
+      {
+        source: 'switch_r',
+        half_width_pct: 0.42,
+        u_pct: 0.243,
+        distribution: 'rectangular',
+        basis: 'the board adds -2.04 %, scaled by ±46 %',
+      },
+      { source: 'solver', half_width_pct: 0.1, u_pct: 0.082, distribution: '2 × rectangular', basis: 'ngspice RELTOL 0.001' },
+    ],
+  }
+  const edge = row({
+    id: 'meas:out_pp',
+    label: 'out_pp',
+    delta_pct: -2.04,
+    verdict: 'INCONCLUSIVE',
+    verdict_range: ['PASS', 'WARN'],
+    nominal_verdict: 'WARN',
+    uncertainty: u,
+  })
+
+  it('shows Δ ± U and an inconclusive verdict with the verdicts either side', () => {
+    const ev = {
+      ...evaluation([
+        sub(1, { verdict: 'INCONCLUSIVE', verdict_range: ['PASS', 'WARN'], rows: [edge, row({ id: 'meas:t', label: 't' })] }),
+      ]),
+      verdict: 'INCONCLUSIVE',
+      verdict_range: ['PASS', 'WARN'],
+      decision_rule: { name: 'guard band w = U', k: 2, pass_pct: 2, warn_pct: 10, text: 'PASS when |Δ| + U ≤ 2 %' },
+    } as EvaluationInfo
+    render(<EvaluationPanel name="d" partition={null} evaluation={ev} busy={false} simBusy={false} onEvaluate={() => {}} />)
+    expect(screen.getByTestId('design-evaluation-verdict')).toHaveTextContent('INCONCLUSIVE (PASS–WARN)')
+    const card = screen.getByTestId('evaluation-1')
+    // collapsed: the inconclusive row is shown (it needs a look), the confident PASS is not
+    expect(card).toHaveTextContent('out_pp')
+    expect(within(card).queryByText('t')).toBeNull()
+    expect(card).toHaveTextContent('-2.04 %')
+    expect(card).toHaveTextContent('±0.51 %')
+    expect(card).toHaveTextContent('1 inconclusive · 1 PASS')
+    expect(screen.getByLabelText('INCONCLUSIVE (PASS–WARN)')).toHaveTextContent('PASS/WARN?')
+    expect(screen.getByTitle(/^U = ±0.51 % \(k = 2/)).toHaveAttribute('title', expect.stringContaining('bare 2 % / 10 % band alone: WARN'))
+    expect(screen.getByTestId('evaluation-inconclusive')).toHaveTextContent('run again with switch corners')
+  })
+
+  it('sends switch corners with Evaluate when ticked', () => {
+    const onEvaluate = vi.fn()
+    const partition = { subccts: [{ fits: true }] } as unknown as PartitionInfo
+    render(<EvaluationPanel name="d" partition={partition} evaluation={null} busy={false} simBusy={false} onEvaluate={onEvaluate} />)
+    fireEvent.click(screen.getByTestId('design-eval-corners'))
+    fireEvent.click(screen.getByTestId('design-evaluate'))
+    expect(onEvaluate).toHaveBeenLastCalledWith(undefined, expect.anything(), { corners: true })
   })
 })
