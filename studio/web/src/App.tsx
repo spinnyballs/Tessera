@@ -672,9 +672,9 @@ export default function App() {
                     simBusy={!!state.sim_busy}
                     band={design.band}
                     bandRows={design.band_rows}
-                    onEvaluate={(analyses, band) =>
+                    onEvaluate={(analyses, band, opts) =>
                       runAction('evaluate sub-ccts', async () => {
-                        setDesign((await benchApi.evaluateDesign({ analyses, band })).design)
+                        setDesign((await benchApi.evaluateDesign({ analyses, band, corners: opts?.corners })).design)
                       })
                     }
                   />

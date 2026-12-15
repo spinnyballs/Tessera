@@ -55,6 +55,10 @@ class SubCctDeck:
     #: matrix mode: one peak-current ``.meas`` per rated switch branch (audit SIM-03):
     #: ``{"meas", "net", "endpoint", "switches", "limit_a", "bank"}``
     stress: List[dict] = field(default_factory=list)
+    #: matrix mode: every switch model on the routed paths, and whether the board's R values were
+    #: measured (calibration.py) rather than datasheet values; the verdict uncertainty uses both
+    switch_models: List[str] = field(default_factory=list)
+    calibrated: bool = False
     #: the deck in parts, for stitching Sub-CCTs together (stage 6): shared definitions, then the
     #: Sub-CCT's own lines (board interconnect, parts, sources, loads), then its directives
     defs: List[str] = field(default_factory=list, repr=False)
@@ -400,6 +404,8 @@ def build_subcct_deck(
         b = bench or VirtualBench(spec)
         res = apply_placement(b, pl)
         deck.routing, deck.erc = res.get("routing"), res.get("erc")
+        deck.switch_models = sorted({s for a in (b.last_routing.allocations if b.last_routing else []) for s in a.switches_used})
+        deck.calibrated = not b.calibration.is_datasheet
         if not (deck.routing or {}).get("success", True):
             raise ValueError(f"S{sc.index} does not route: {deck.routing['failed'] if deck.routing else ''}")
         ex = b.export_spice_netlist(allow_partial=False, include_inductance=False, delay_model="lumped")

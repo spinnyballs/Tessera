@@ -24,6 +24,17 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - `virtual_bench/lane_budget.py`: the global-lane budget of a module build (lanes, access, worst-case demand, the
   Clos comparison) and `scripts/reroute_report.py` for the before/after numbers. The 16 global analog lanes are
   strictly non-blocking up to 16 nets that need one; the dual-fan needs 8.
+- **Verdict uncertainty and an INCONCLUSIVE verdict** ([ADR-005](docs/ADR-005-verdict-uncertainty.md)). Every
+  scored row of the Δ audit by Sub-CCT and of Recombine now carries `Δ ± U`, the expanded uncertainty (k = 2) of
+  its Δ, built from the cut (isolated-run error), the switch on-resistance range (CH446Q 45-80 Ω, ADG1414
+  9.5-14 Ω), ngspice's RELTOL and any fast spike above 20 MHz. The bands stay 2 % / 10 %; the verdict uses them
+  with a guard band of U: PASS only when `|Δ| + U ≤ 2 %`, FAIL only when `|Δ| − U > 10 %`, otherwise
+  **INCONCLUSIVE** with the verdicts either side (shown as `PASS/WARN?`). The bare-band verdict is kept as
+  `nominal_verdict`. Hover Δ for the budget; the design report states the rule and where U came from.
+  Optional **Switch corners** (`corners: true` on `POST /api/design/evaluate`) runs every board deck again at
+  the switches' typical and hot resistance and uses that range instead of the estimate.
+  `scripts/uncertainty_report.py` checks the estimate against those corner runs on the golden circuits
+  ([results](docs/testing/verdict-uncertainty-validation.md): of 325 rows, no confident verdict changes at a corner).
 - Research note `docs/research/published-literature.md`: a ranked survey of papers, standards and technical
   reports Tessera can learn from (fabric routing and lane sizing, partitioning, waveform relaxation, measuring
   through switches, verdict uncertainty, sim-to-real, LLM agents on benches, tile ID records, contacts, safety

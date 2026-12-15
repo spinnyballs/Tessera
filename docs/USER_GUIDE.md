@@ -431,18 +431,32 @@ What it does:
 
 ![Δ audit by Sub-CCT](user-guide/img/12-delta-audit-by-subcct.png)
 
-**How to read a row:** `whole` is the reference value, `isolated` is the piece alone with perfect wiring, `board` is the piece through the matrix, and `Δ` is how far `board` is from `whole`:
+**How to read a row:** `whole` is the reference value, `isolated` is the piece alone with perfect wiring, `board` is the piece through the matrix, and `Δ ± U` is how far `board` is from `whole`, with how sure Studio is of that number. `U` is the expanded uncertainty (about 95 % coverage). The bands are the same 2 % and 10 % as always; `U` decides how confidently a row lands in one ([ADR-005](ADR-005-verdict-uncertainty.md)):
 
-- **PASS**: within 2 %
-- **WARN**: within 10 %
-- **FAIL**: more than 10 % off
+- **PASS**: within 2 % even at the far end of its uncertainty (`|Δ| + U ≤ 2 %`)
+- **WARN**: between 2 % and 10 % at both ends
+- **FAIL**: more than 10 % off even at the near end (`|Δ| − U > 10 %`)
+- **INCONCLUSIVE**, shown as for example **PASS/WARN?**: `Δ ± U` crosses a band edge, so the board could land on either side. A row like `−2.04 % ±1.1 %` is in this zone (the 10 k RC low-pass golden circuit on tessera-24): the bare 2 % band would have called it WARN, but at the switches' typical resistance the board reads −1.65 %, a PASS. Treat it as "check this one": run again with **Switch corners**, or measure it on the real board.
 - **N/A**: this Sub-CCT cannot judge this measurement (it only reads an input that was replayed into it, or a quantity shared with other Sub-CCTs, like the total input current). A measurement that got no value on the board, or failed in the whole design, is a **FAIL** with ngspice's reason, never N/A.
+
+![Δ ± U on a 1 kHz RC low-pass: left with the estimate, right with Switch corners](screenshots/verdict-uncertainty/estimate-vs-corners.png)
+
+*A 1 kHz RC low-pass on tessera-24. With the estimate alone, every row is inconclusive: the 1 k resistor is close enough to the switch resistance that 45 Ω or 80 Ω moves each result across a band edge. With **Switch corners** (below), `out_pp` turns out to be a FAIL at either corner and `in_pp` a WARN.*
+
+**Where U comes from.** Hover the `Δ` of a row to see its budget. Four sources, each written as a range and combined the standard way (GUM):
+
+- **Cut and replay**: how far the *isolated* run is from the whole design. That error is inside the board run too.
+- **Switch R**: the board model uses one resistance per switch (65 Ω for a CH446Q, its 25 °C maximum). A real one is anywhere from 45 Ω (typical) to 80 Ω (hot). Studio scales what the board adds to `Δ` over that range, with a 1.5× allowance for board effects that do not scale with resistance.
+- **Solver**: ngspice's `RELTOL` on both runs.
+- **Fast spike**: a ⚡ spike above 20 MHz in a full-band row (see below).
+
+The design's own part tolerances are not in `U`: the whole design and the board use the same part values, so a resistor that is 1 % high moves both. **Switch corners** (the tick box above **Evaluate**) runs every board deck twice more, with every CH446Q at 45 Ω and at 80 Ω (ADG1414: 9.5 Ω and 14 Ω), and puts that real range in place of the estimate. Each row's tooltip then lists its Δ at both corners. It adds two board runs per Sub-CCT, so it is off by default. The design report states the rule and where `U` came from for every Sub-CCT.
 
 A row marked **partly simulated** reads a net that a part the bench cannot wire touches (a skipped part, a blank tile, or a source with no free AWG): that part is in the run as its model only. Board runs also measure the current through each analog switch; a switch above its rating fails the Sub-CCT.
 
 **The useful trick is to compare the two columns.** If `isolated` is already off, the problem is the split (the replay or the load model). If `isolated` matches and only `board` is off, the problem is the matrix. For the dual-fan design, S1's `avdd_pp` warning is the first kind, and S2's `v12_pp` and `temp_amp_pp_s1` are the second (section 7).
 
-Only the rows that are not PASS are shown; **All N rows** expands the full list and **Scorecard JSON** downloads it.
+Only the rows that are not a confident PASS are shown (FAIL, INCONCLUSIVE and WARN); **All N rows** expands the full list and **Scorecard JSON** downloads it. A Sub-CCT is as bad as its worst row, carried with its uncertainty: a WARN next to a PASS/WARN? is a WARN, a PASS next to one is PASS/WARN?.
 
 **Ripple band.** A peak-to-peak (`PP`) or `RMS` `.meas` in ngspice reads every point of the waveform, so a nanosecond switching spike or a slow start-up drift can decide a ripple verdict. The **Ripple band** menu above the table sets the frequency band those rows are scored in, like the bandwidth limit and AC coupling on a scope:
 
@@ -455,7 +469,7 @@ Only the rows that are not PASS are shown; **All N rows** expands the full list 
 
 Two checks run on those rows whatever band you pick:
 
-- **⚡ Fast spike.** When a PP row's full-band value is more than 1.2 times its value below 20 MHz, the row gets a ⚡ and its tooltip says which run, when and how wide (for example *1.5 ns spike at 12.0 ms in the board run*). Board decks have no trace inductance, so an event that fast is beyond the board model: the simulation shows it, and only the real board can say whether it is there. The ⚡ does not change the verdict; with the default 20 MHz band the spike is already out of the score.
+- **⚡ Fast spike.** When a PP row's full-band value is more than 1.2 times its value below 20 MHz, the row gets a ⚡ and its tooltip says which run, when and how wide (for example *1.5 ns spike at 12.0 ms in the board run*). Board decks have no trace inductance, so an event that fast is beyond the board model: the simulation shows it, and only the real board can say whether it is there. In a full-band row the part of the value above 20 MHz goes into `U`, so a large spike makes the row INCONCLUSIVE rather than a confident FAIL; with the default 20 MHz band the spike is out of the score and adds nothing.
 - **Zero-length rows.** At tight time steps ngspice (47 especially) writes several rows at one instant that hold rejected trial values, and its own `.meas` counts them. Studio leaves them out of the row's value and says so in the tooltip.
 
 ### Step 7: recombine and get the report
@@ -465,6 +479,8 @@ In the **Recombined** section below, press **Recombine** (about **2.5 minutes**)
 ![Recombined result](user-guide/img/13-recombined.png)
 
 This is the system-level answer: does the whole product still work when built on Tessera boards? The Δ audit says which piece is to blame; recombine says what the user of the product would notice.
+
+Recombined rows use the same rule and show `Δ ± U` too. Nothing is cut here, so `U` is the switch-resistance range of what the boards add, the solver and any fast spike.
 
 **Design report (.md)** downloads a Markdown report of everything: import, split, Δ audit and recombine.
 

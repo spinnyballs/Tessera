@@ -48,6 +48,7 @@ from virtual_bench.fuzzer import (  # noqa: E402
 )
 from virtual_bench.router import LogicalNet, StackPolicy, VALID_NET_CLASSES  # noqa: E402
 from virtual_bench.supply import SupplySettings  # noqa: E402
+from virtual_bench.uncertainty import verdict_text  # noqa: E402
 from virtual_bench.deck_runner import DeckCancelled, DeckRejected, DeckRunError, run_deck  # noqa: E402,F401
 from virtual_bench.spec import (  # noqa: E402
     TILE_LIBRARY,
@@ -1870,7 +1871,8 @@ class SimulatedBackend(BenchBackend):
                     "evaluate", f"Δ audit of {ws.name}", "ngspice:evaluate",
                     lambda progress, cancel: ws.evaluate(spec, analyses=req.analyses, subccts=req.subccts,
                                                          timeout_s=req.timeout_s, progress=progress, cancel=cancel,
-                                                         band=req.band.model_dump() if req.band else None),
+                                                         band=req.band.model_dump() if req.band else None,
+                                                         corners=req.corners),
                 )
             except SimCancelledError:
                 raise
@@ -1885,12 +1887,13 @@ class SimulatedBackend(BenchBackend):
             self._mark_design_changed()
             self._design_dirty = False
             await self._emit_design_changed()
-            verdicts = ", ".join(f"{s['name']} {s['verdict']}" for s in report["subccts"])
+            verdicts = ", ".join(f"{s['name']} {verdict_text(s['verdict'], s.get('verdict_range'))}" for s in report["subccts"])
+            overall = verdict_text(report["verdict"], report.get("verdict_range"))
             await self._log_and_broadcast_event(
                 {"FAIL": "WARN"}.get(report["verdict"], "INFO"),
                 "design",
-                f"Evaluated '{ws.name}' in {report['elapsed_s']:.0f} s: {verdicts or 'no Sub-CCTs'} (overall {report['verdict']}).",
-                {"design": ws.name, "verdict": report["verdict"]},
+                f"Evaluated '{ws.name}' in {report['elapsed_s']:.0f} s: {verdicts or 'no Sub-CCTs'} (overall {overall}).",
+                {"design": ws.name, "verdict": report["verdict"], "verdict_range": report.get("verdict_range")},
             )
         return {"evaluation": report, "design": await asyncio.to_thread(ws.view)}
 
@@ -1929,9 +1932,9 @@ class SimulatedBackend(BenchBackend):
             await self._log_and_broadcast_event(
                 {"FAIL": "WARN"}.get(rc["verdict"], "INFO"),
                 "design",
-                f"Recombined '{ws.name}' from {len(rc['subccts'])} Sub-CCT(s) in {rc['elapsed_s']:.0f} s: {rc['verdict']} "
-                f"against the whole design ({len(rc['rows'])} .meas).",
-                {"design": ws.name, "verdict": rc["verdict"]},
+                f"Recombined '{ws.name}' from {len(rc['subccts'])} Sub-CCT(s) in {rc['elapsed_s']:.0f} s: "
+                f"{verdict_text(rc['verdict'], rc.get('verdict_range'))} against the whole design ({len(rc['rows'])} .meas).",
+                {"design": ws.name, "verdict": rc["verdict"], "verdict_range": rc.get("verdict_range")},
             )
         return {"recombination": rc, "design": await asyncio.to_thread(ws.view)}
 

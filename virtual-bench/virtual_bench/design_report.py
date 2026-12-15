@@ -13,6 +13,7 @@ from .design_ir import Design
 from .design_map import DesignMap
 from .partitioner import Partition
 from .spec import BoardSpec
+from .uncertainty import verdict_text
 
 __all__ = ["design_report"]
 
@@ -28,6 +29,25 @@ def _num(v: Optional[float]) -> str:
 
 def _pct(v: Optional[float]) -> str:
     return "—" if v is None else f"{v:+.2f} %"
+
+
+def _u(r: Dict[str, Any]) -> str:
+    u = r.get("uncertainty")
+    return "—" if not u else f"±{u['U_pct']:.2f} %"
+
+
+def _v(r: Dict[str, Any]) -> str:
+    return verdict_text(r["verdict"], r.get("verdict_range"))
+
+
+def _credibility(sources: Dict[str, Any], *, corners: bool, ngspice: Optional[str]) -> str:
+    """One line on where U comes from (NASA-STD-7009B: say how the uncertainty was obtained)."""
+    sw = sources.get("switch")
+    parts = [f"ngspice {ngspice}" if ngspice else "ngspice",
+             f"RELTOL {sources.get('reltol', 1e-3):g}",
+             ("switch R run at its typical and hot corners" if corners else
+              (f"switch R: {sw['basis']}" if sw else "no switch with corner data on the routed paths"))]
+    return "Uncertainty from: " + "; ".join(parts) + "."
 
 
 def _table(head: List[str], rows: List[List[str]]) -> List[str]:
@@ -81,19 +101,25 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
         md += ["Not evaluated yet.", ""]
     else:
         ev = evaluation
-        md.append(f"Overall **{ev['verdict']}** ({' · '.join(ev.get('analyses') or [])}; whole design "
+        md.append(f"Overall **{_v(ev)}** ({' · '.join(ev.get('analyses') or [])}; whole design "
                   f"{ev['whole']['elapsed_s']:.0f} s, total {ev['elapsed_s']:.0f} s). Isolated = the Sub-CCT as drawn with its "
                   f"boundary replayed; Board = through the routed matrix. Bands: PASS ≤ {ev['bands']['pass_pct']} %, "
                   f"WARN ≤ {ev['bands']['warn_pct']} %.")
+        if ev.get("decision_rule"):
+            md += ["", f"Decision rule ({ev['decision_rule']['name']}): {ev['decision_rule']['text']}"]
         md.append("")
         for sc in ev["subccts"]:
-            md += [f"### {sc['name']}: {sc['verdict']}", ""]
+            md += [f"### {sc['name']}: {_v(sc)}", ""]
+            if sc.get("uncertainty"):
+                md += [_credibility(sc["uncertainty"], corners=bool(sc["uncertainty"].get("corners")),
+                                    ngspice=ev.get("whole", {}).get("ngspice")), ""]
             rows = [[r["label"], _num(r.get("whole")), _num(r.get("isolated")), _num(r.get("matrix")),
-                     _pct(r.get("iso_delta_pct")), _pct(r.get("delta_pct")), r["verdict"] + (f" ({r['note']})" if r.get("note") and (r["verdict"] in ("N/A", "FAIL")
+                     _pct(r.get("iso_delta_pct")), _pct(r.get("delta_pct")), _u(r),
+                     _v(r) + (f" ({r['note']})" if r.get("note") and (r["verdict"] in ("N/A", "FAIL")
                                                                      or r.get("kind") in ("meas", "stress")) else "")]
                     for r in sc["rows"]]
             if rows:
-                md += _table(["Metric", "Whole", "Isolated", "Board", "Δ isolated", "Δ board", "Verdict"], rows)
+                md += _table(["Metric", "Whole", "Isolated", "Board", "Δ isolated", "Δ board", "U (k=2)", "Verdict"], rows)
             if sc.get("notes"):
                 md += [""] + [f"- {n}" for n in sc["notes"]]
             md.append("")
@@ -104,11 +130,13 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
     else:
         rc = recombination
         md.append(f"Every Sub-CCT on its own routed board, wired at {len(rc.get('boundary_nets', []))} boundary net(s): "
-                  f"**{rc['verdict']}** against the whole design ({rc.get('recombined_s', 0):.0f} s run).")
+                  f"**{_v(rc)}** against the whole design ({rc.get('recombined_s', 0):.0f} s run).")
+        if rc.get("uncertainty"):
+            md += ["", _credibility(rc["uncertainty"], corners=False, ngspice=None)]
         md.append("")
-        md += _table(["Metric", "Whole", "Recombined", "Δ", "Verdict"],
-                     [[r["label"], _num(r.get("whole")), _num(r.get("recombined")), _pct(r.get("delta_pct")),
-                       r["verdict"] + (f" ({r['note']})" if r.get("note") else "")]
+        md += _table(["Metric", "Whole", "Recombined", "Δ", "U (k=2)", "Verdict"],
+                     [[r["label"], _num(r.get("whole")), _num(r.get("recombined")), _pct(r.get("delta_pct")), _u(r),
+                       _v(r) + (f" ({r['note']})" if r.get("note") else "")]
                       for r in rc["rows"]])
         if rc.get("dropped"):
             md += ["", f"Not measured ({len(rc['dropped'])}): " + "; ".join(d.split(':')[0].replace('.meas ', '') for d in rc["dropped"]) + "."]

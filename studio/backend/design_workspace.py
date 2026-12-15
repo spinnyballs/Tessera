@@ -195,10 +195,11 @@ class DesignWorkspace:
 
     def evaluate(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None, subccts: Optional[List[int]] = None,
                  timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
-                 cancel: Any = None, band: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+                 cancel: Any = None, band: Optional[Dict[str, Any]] = None, corners: bool = False) -> Dict[str, Any]:
         """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5).
 
-        ``band``: the ripple band filter to keep and use (default: the one kept)."""
+        ``band``: the ripple band filter to keep and use (default: the one kept). ``corners``: also run
+        every board deck at the switch corners (ADR-005)."""
         self.require_tiled()
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
@@ -210,7 +211,8 @@ class DesignWorkspace:
             self._subcct(i)
         self.set_band(band)
         report = evaluate_partition(self.dmap, spec, self.partition, analyses=analyses, subccts=subccts,
-                                    timeout_s=timeout_s, progress=progress, cancel=cancel, band=self.band)
+                                    timeout_s=timeout_s, progress=progress, cancel=cancel, band=self.band,
+                                    corners=corners)
         self.evaluation = report
         return report
 
