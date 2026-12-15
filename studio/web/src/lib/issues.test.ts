@@ -89,4 +89,27 @@ describe('unroutedIssue (audit RT-04)', () => {
     const i = unroutedIssue('x', [['N1', 'Analog bus exhaustion (all ABUS/BRIDGE lines occupied)']])
     expect(i.hint).toMatch(/ran out of lanes/)
   })
+
+  it('says a net no lane reaches is a placement problem, not a full fabric', () => {
+    const i = unroutedIssue('x', [
+      [
+        'LX',
+        'No BRIDGE line reaches all endpoints (check digital bridge pins): P0.P2 has no switch onto any of these lanes. ' +
+          'This is a placement problem, not a full fabric: move the part so the net joins pins that share a lane',
+      ],
+    ])
+    expect(i.hint).toMatch(/freeing lanes will not help/)
+    expect(i.hint).not.toMatch(/ran out of lanes/)
+  })
+
+  it('reads the rip-up pass naming the competing nets as a full fabric', () => {
+    const i = unroutedIssue('x', [
+      [
+        'V5',
+        'No available Power Zone relay bus reaches all endpoints; rip-up and reroute found no lane assignment: ' +
+          '2 net(s) (V5, V12) compete for 1 lane(s) (PWR_VOUT_BUS), all occupied',
+      ],
+    ])
+    expect(i.hint).toMatch(/ran out of lanes/)
+  })
 })

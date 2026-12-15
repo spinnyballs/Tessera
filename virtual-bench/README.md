@@ -18,7 +18,8 @@ virtual-bench/
 │   ├── __init__.py
 │   ├── spec.py                  # Board profiles (rev1, tessera-24, hierarchical tessera-24-modular / -a4 with GlobalLaneModel), datasheet switch parasitics (CH446Q ±6 V, ADG1414 ±15 V HV_ABUS), 1U/2U tile schema
 │   ├── erc.py                   # Deterministic Electrical Rule Checker (OVP, rail shorts, CH446Q ±6 V / ADG1414 ±15 V limits, contention)
-│   ├── router.py                # NetworkX graph auto-router + 25-circuit Monte Carlo bus-sizing benchmark
+│   ├── router.py                # NetworkX graph auto-router (first pass + exact rip-up and reroute) + 25-circuit Monte Carlo bus-sizing benchmark
+│   ├── lane_budget.py           # Global-lane budget of a module build: access, worst-case demand, Clos check
 │   ├── spice_backannotate.py    # Route-to-SPICE parasitic back-annotation exporter (RouteAllocation -> .subckt)
 │   ├── spice_sim.py             # Batch ngspice simulations (Op-Amp Rf parasitics, I2C CH446Q vs CB3Q, Stage1->Stage2 PSRR replay)
 │   ├── supply.py                # CV/CC bench supply power-up model, soft start, expected-transient rules
@@ -41,7 +42,8 @@ virtual-bench/
 ├── scripts/
 │   ├── run_all_experiments.py   # Runs all benchmarks/simulations and exports results/benchmark_results.json
 │   ├── adr004_board_build.py    # Reproduces every ADR-004 figure (--fpga, --ina)
-│   └── one_board_a4.py          # A4 one-board layout numbers (docs/designs/one-board-24)
+│   ├── one_board_a4.py          # A4 one-board layout numbers (docs/designs/one-board-24)
+│   └── reroute_report.py        # Rip-up and reroute before/after, global-lane budget (docs/designs/rip-up-reroute)
 ├── results/
 │   └── benchmark_results.json   # Consolidated numerical results & waveforms
 └── tests/
@@ -54,6 +56,7 @@ virtual-bench/
     ├── test_project_tiles.py    # Loop finder, project tiles, passive tiles (ADR-003)
     ├── test_research_lessons.py # Force/sense ERC, path stacking, sticky routes, calibration (PR 88)
     ├── test_hierarchical_fabric.py, test_one_board_*.py  # ADR-004 profiles
+    ├── test_reroute.py          # Rip-up and reroute, global-lane budget (Clos check)
     └── test_supply.py, test_deck_runner.py, test_dual_fan_reference_deck.py
 ```
 

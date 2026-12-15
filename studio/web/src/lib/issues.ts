@@ -396,18 +396,25 @@ export function energizeRefusal(result: Record<string, unknown>): Issue | null {
 /**
  * Banner for nets the router could not place. The hint comes from the router's own reasons: "the
  * fabric ran out of lanes" is only right when it says so (an HV net on a pin with no HV tap is a
- * placement problem, not a full fabric; audit RT-04).
+ * placement problem, not a full fabric; audit RT-04). The router reports a full fabric only after
+ * its rip-up and reroute pass found no lane assignment, and says "placement problem" when no lane
+ * reaches all of a net's pins at all.
  */
 export function unroutedIssue(what: string, failed: Array<[string, string]>): Issue {
   const nets = failed.map(([net]) => net)
   const reasons = failed.map(([, why]) => why ?? '')
   const noHvTap = reasons.some((r) => /no HV tap|HV_ANALOG net needs/i.test(r))
-  const exhausted = reasons.some((r) => /exhaustion|occupied|no free/i.test(r))
+  const unreachable = reasons.some((r) => /placement problem/i.test(r))
+  const exhausted = reasons.some((r) => /exhaustion|occupied|no free|compete for/i.test(r))
   let hint: string
   if (noHvTap)
     hint =
       'These nets swing past the ±6 V signal fabric, so they need an ADG1414 HV lane, and the pins they landed on have no HV tap. ' +
       'Move the part to a bay pin with an HV tap, or run the circuit from ±6 V supplies or lower.'
+  else if (unreachable)
+    hint =
+      'No single lane reaches all the pins of these nets, so freeing lanes will not help. ' +
+      'Move a part so the net joins pins that share a lane (for example a digital bridge pin P6-P8 instead of a power pin).'
   else if (exhausted)
     hint = 'The fabric ran out of lanes for these nets. Free a lane (remove or move a tile), or split the design into smaller Sub-CCTs.'
   else hint = reasons.find((r) => r) ?? 'Run Route all again; the router gave no reason.'

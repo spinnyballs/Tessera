@@ -100,6 +100,8 @@ The **Fabric** panel at the top of the **Nets** tab has three more controls:
 - **Switch resistance.** Until the board is measured, Studio uses the datasheet resistance. *Load calibration…* takes the board's measured table (JSON); routes and simulations then use the board's own numbers. The table belongs to the board, not to a project: opening a project or clearing the board keeps it.
 - **Re-route from scratch.** Routing is sticky: when you add or change a net, the other nets keep their lanes, so before/after comparisons stay fair. This button routes every net again from nothing.
 
+When a net finds every lane it could use already taken, the router moves other nets to free one (rip-up and reroute) before it gives up, and the event log names the nets it moved. If a net still does not route, the banner says which of two problems it is: **no lane reaches all its pins** (a placement problem: move a part, freeing lanes will not help), or **more nets than lanes** (the reason lists the nets that compete and the lanes they compete for).
+
 ![Fabric panel](user-guide/img/23-fabric-panel.png)
 
 ERC also warns when a current and a measurement share switches (**Current and measurement share switches**). Example: a 3.3 V feed into a reference divider over the matrix reads low, because the feed current drops voltage across the switches. The warning lists fixes in order (feed from the bay pad, stack the path, or a Kelvin pair on the hardware) and has a button to stack the net.

@@ -15,6 +15,15 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Router rip-up and reroute ([design note](docs/designs/rip-up-reroute/README.md)): when the first pass leaves a net
+  without a lane although lanes of its class reach its pins, routed nets move to other lanes to make room. The pass
+  is exact (it routes whenever any lane assignment exists, moving as few nets as it can) and otherwise names the nets
+  that compete for too few lanes. It mainly fixes sticky re-routes on the module builds, where a net could keep a
+  global lane it no longer needed. `RoutingResult.rerouted_nets` / `ripped_up_nets`; `AutoRouter(reroute=False)`
+  for the first pass alone. No existing routing changes.
+- `virtual_bench/lane_budget.py`: the global-lane budget of a module build (lanes, access, worst-case demand, the
+  Clos comparison) and `scripts/reroute_report.py` for the before/after numbers. The 16 global analog lanes are
+  strictly non-blocking up to 16 nets that need one; the dual-fan needs 8.
 - Research note `docs/research/published-literature.md`: a ranked survey of papers, standards and technical
   reports Tessera can learn from (fabric routing and lane sizing, partitioning, waveform relaxation, measuring
   through switches, verdict uncertainty, sim-to-real, LLM agents on benches, tile ID records, contacts, safety
@@ -94,6 +103,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
+- Routing failures say why: a net no lane can reach is reported as a placement problem (the Studio banner no
+  longer says the fabric ran out of lanes for it), and lane exhaustion is reported only after the rip-up pass.
 - Parts with no tile (bare ICs, discrete semiconductors, odd inductors) default to Skipped instead
   of Blank tile, so they no longer take a bay. The dual-fan reference keeps its two-Sub-CCT split by
   reserving blank tiles for its LDOs, fan drivers and level shifter; without them it fits one
