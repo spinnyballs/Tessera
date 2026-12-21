@@ -7,8 +7,12 @@ writes each analysis to a raw file.
 
 Sandbox (ADR-002 decision 2):
 - batch mode only; ``.control``/``.endc``, ``shell``/``system`` lines and ``*ng_script`` decks are
-  rejected,
-- ``.include``/``.lib`` and ``file=`` parameters may only name files uploaded with the deck,
+  rejected, and ``*#`` comments (which ngspice runs as commands) are made plain comments,
+- models that start a program or load a library (``d_process``, ``d_cosim``) are rejected,
+- ``.include``/``.lib`` and the file parameters of models may only name files uploaded with the
+  deck, and ``.options`` may not name files at all,
+- the rules follow how ngspice reads a deck, not only how its manual writes one: any card that
+  starts with ``.inc`` is an include, ``name "value"`` means ``name="value"``, and so on,
 - wall-clock timeout, output-size cap (waveform file + log) and memory cap,
 - callers serialize runs (the Studio backend holds its simulation lock).
 """
@@ -136,12 +140,6 @@ def _strip_inline_comment(s: str) -> str:
     return s
 
 
-def _include_target(tokens: List[str]) -> Optional[str]:
-    if len(tokens) < 2:
-        return None
-    return tokens[1].strip("\"'")
-
-
 def _check_bundle_path(target: str, bundle: Set[str], where: str) -> None:
     clean = target.replace("\\", "/")
     if clean.startswith("/") or re.match(r"^[A-Za-z]:", clean) or clean.startswith("~"):
@@ -157,7 +155,127 @@ def _check_bundle_path(target: str, bundle: Set[str], where: str) -> None:
 
 _FORBIDDEN_DOT = (".control", ".endc")
 _FORBIDDEN_CMDS = ("shell", "system", "exec", "!")
-_FILE_PARAM = re.compile(r"\b(?:input_)?file\s*=\s*[\"']?([^\"'\s)]+)", re.I)
+_FILE_PARAM = re.compile(r"\b(?:input_|state_|process_)?file\s*=\s*[\"']?([^\"'\s)]+)", re.I)
+
+#: ngspice skips these before it looks at the first character of a line
+_LEAD = r"(?:[^\S\n]|\ufeff)*"
+#: ``*#`` starts a command, and ngspice turns some other first characters (``=``, ``:``, a form feed) into ``*``
+_COMMAND_COMMENT = re.compile(rf"^({_LEAD}[^\w\s]?)#", re.M)
+#: XSPICE code models that start a program or load a library
+_PROGRAM_MODELS = {"d_process", "d_cosim"}
+#: Model types that ngspice builds in. They take numbers only; every other type is a code model.
+_NATIVE_MODELS = {
+    "r", "res", "c", "cap", "l", "ind", "d", "npn", "pnp", "nmos", "pmos", "vdmos", "vdmosn", "vdmosp", "njf", "pjf",
+    "nmf", "pmf", "nhfet", "phfet", "sw", "csw", "vswitch", "iswitch", "ltra", "txl", "cpl", "urc",
+}
+#: Cards that end or drop something: a ``+`` after one of them continues an earlier line, or nothing.
+_NOT_CONTINUED = (".end", ".inc", ".lib", ".title", ".else", ".if")
+_TOKEN_SEPARATORS = re.compile(r"[\s=,\"'()\[\]{}<>]+")
+
+
+@dataclass
+class _Card:
+    line_no: int
+    raw: str  # as uploaded, continuation lines joined
+    text: str  # the same without ``;`` and ``//`` comments, the two ngspice always drops
+
+
+def _cards(text: str, name: str, main: bool) -> List[_Card]:
+    """The deck's lines as ngspice reads them. Unlike ``logical_lines`` this only takes a newline as a
+    line end and only drops comments that ngspice drops, so nothing can hide behind the difference."""
+    out: List[Tuple[int, List[str], List[str]]] = []  # line number, raw pieces, pieces without comments
+    for no, line in enumerate(text.split("\n"), start=1):
+        raw = re.sub(rf"^{_LEAD}", "", line).rstrip()
+        if not raw or raw.startswith("*") or (main and no == 1 and not raw.startswith(".")):
+            continue  # nothing, a comment, or the title
+        if raw.endswith("\\\\"):
+            raise DeckRejected(f"{name} line {no}: continue a line with '+' on the next one, not with '\\\\'.")
+        bare = re.split(r";|//", raw, maxsplit=1)[0].strip()
+        if not raw.startswith("+"):
+            out.append((no, [raw], [bare]))
+            continue
+        start = out[-1][1][0] if out else ""
+        if not re.match(r"[.\w]", start) or start.lower().startswith(_NOT_CONTINUED):
+            raise DeckRejected(f"{name} line {no}: this '+' line does not continue a part or a model.")
+        out[-1][1].append(raw[1:].strip())
+        out[-1][2].append(bare[1:].strip())
+    return [_Card(no, " ".join(raws), " ".join(bares).strip()) for no, raws, bares in out]
+
+
+def _check_card(card: _Card, bundle: Set[str], where: str, main: bool, text_params: bool) -> None:
+    head = card.text.split()[0].lower() if card.text else ""
+    names = [t for t in _TOKEN_SEPARATORS.split(card.raw) if t]
+    for t in names:
+        if t.lower() in _PROGRAM_MODELS:
+            raise DeckRejected(f"{where}: '{t}' models start other programs and are not allowed.")
+        if t.lower() == "measoutfile":
+            raise DeckRejected(f"{where}: '{t}' writes a file and is not allowed.")
+    if re.search(r"^'|\{|^\..*'", head):
+        raise DeckRejected(f"{where}: a line cannot start with an expression.")
+
+    if head.startswith((".inc", ".lib")):
+        rest = card.text[len(head):].strip()
+        quoted = re.match(r"([\"'])(.*?)\1", rest)
+        words = rest.split()
+        # in a library file, `.lib name` starts a section; anywhere else it includes a file
+        if head.startswith(".lib") and not main and len(words) == 1:
+            return
+        if not words:
+            raise DeckRejected(f"{where}: {head} needs a file name.")
+        _check_bundle_path(quoted.group(2) if quoted else words[0].strip("\"'"), bundle, where)
+        _check_no_parent(rest, where)
+    elif head.startswith(".model"):
+        _check_model(card, bundle, where, text_params)
+    else:
+        if head.startswith(".opt"):
+            words = [t for t in _TOKEN_SEPARATORS.split(card.text) if t]
+            bad = next((t for t in words if re.search(r"(file|path)$", t, re.I)), None)
+            if bad:
+                raise DeckRejected(f"{where}: the option '{bad}' names a file and is not allowed.")
+            if text_params and re.search(r"[{']", card.text):
+                raise DeckRejected(f"{where}: options cannot use expressions in a deck with text parameters.")
+        _check_file_names(card, bundle, where, ("state_file", "input_file", "process_file"))
+        for m in _FILE_PARAM.finditer(card.text):
+            _check_bundle_path(m.group(1), bundle, where)
+
+
+def _check_model(card: _Card, bundle: Set[str], where: str, text_params: bool) -> None:
+    """A code model may read a file, so its type and file names must be plain to see."""
+    words = [w for w in re.split(r"[\s=,()\"]+", card.text) if w]
+    kind = words[2].lower() if len(words) > 2 else ""
+    if kind and (re.search(r"[{']", words[1]) or not re.fullmatch(r"(?:ako:)?[a-z_]\w*", kind)):
+        raise DeckRejected(f"{where}: write the name and type of the model out ('{words[1]} {words[2]}').")
+    _check_file_names(card, bundle, where, ("state_file", "input_file", "process_file"))
+    if kind in _NATIVE_MODELS:
+        return
+    _check_file_names(card, bundle, where)
+    if text_params and re.search(r"[{']", card.raw):
+        raise DeckRejected(f"{where}: a '{kind}' model cannot use expressions in a deck with text parameters.")
+    # `name={value}` is a number; an expression anywhere else could stand for the name of a parameter
+    if re.search(r"[{']", re.sub(r"=\s*(?:\{[^{}]*\}|'[^']*'|\[[^\[\]]*\])", "", card.text)):
+        raise DeckRejected(f"{where}: write the parameters of a '{kind}' model as name=value.")
+
+
+def _check_file_names(card: _Card, bundle: Set[str], where: str, names: Optional[Tuple[str, ...]] = None) -> None:
+    """Every ``<name> <value>`` or ``<name>=<value>`` whose name ends in ``file`` (or is one of ``names``)."""
+    words = [t for t in _TOKEN_SEPARATORS.split(card.raw if names else card.text) if t]
+    for i, t in enumerate(words):
+        if t.lower() in names if names else t.lower().endswith("file"):
+            if i + 1 == len(words):
+                raise DeckRejected(f"{where}: '{t}' needs a file name.")
+            _check_bundle_path(words[i + 1], bundle, where)
+            _check_no_parent(card.raw, where)
+
+
+def _check_no_parent(text: str, where: str) -> None:
+    if re.search(r"(?:^|[\\/\s\"'])\.\.(?:[\\/\s\"']|$)", text):
+        raise DeckRejected(f"{where}: '..' points outside the uploaded files.")
+
+
+def _plain_text(text: str) -> str:
+    """The deck as it is checked and handed to ngspice: without carriage returns (ngspice drops them,
+    also inside a word) and with ``*#`` comments that it cannot take for commands."""
+    return _COMMAND_COMMENT.sub(r"\1 #", text.replace("\r", ""))
 
 
 def validate_bundle(main_name: str, files: Dict[str, str], *, internal: bool = False) -> None:
@@ -194,13 +312,18 @@ def validate_bundle(main_name: str, files: Dict[str, str], *, internal: bool = F
     if total > MAX_BUNDLE_BYTES and not internal:
         raise DeckRejected(f"Upload is {total / 1e6:.1f} MB; the limit is {MAX_BUNDLE_BYTES / 1e6:.0f} MB.")
 
+    files = {name: _plain_text(text) for name, text in files.items()}
     bundle = set(files)
+    cards = {name: _cards(text, name, name == main_name) for name, text in files.items()}
+    #: a quoted parameter is text that ngspice pastes in wherever {name} stands
+    text_params = any('"' in c.raw and not c.raw.lower().startswith((".model", ".inc", ".lib"))
+                      for cs in cards.values() for c in cs)
     for name, text in files.items():
         first = text.lstrip().splitlines()[0].strip().lower() if text.strip() else ""
         if first.startswith("*ng_script"):
             raise DeckRejected(f"{name}: '*ng_script' control scripts are not allowed; upload a circuit deck.")
         for raw_no, raw in enumerate(text.splitlines(), start=1):
-            low = raw.strip().lower()
+            low = raw.strip("\ufeff \t\r\n\x0b\x0c").lower()
             if not low:
                 continue
             # A commented-out .control is harmless, but `.control` must never appear as a command.
@@ -212,22 +335,8 @@ def validate_bundle(main_name: str, files: Dict[str, str], *, internal: bool = F
                 )
             if word in _FORBIDDEN_CMDS or low.startswith("!"):
                 raise DeckRejected(f"{name} line {raw_no}: '{word}' commands are not allowed.")
-        for ln in logical_lines(text, name):
-            tok = ln.text.split()
-            head = tok[0].lower()
-            where = f"{name} line {ln.line_no}"
-            if head in (".include", ".inc"):
-                target = _include_target(tok)
-                if not target:
-                    raise DeckRejected(f"{where}: .include needs a file name.")
-                _check_bundle_path(target, bundle, where)
-            elif head == ".lib" and len(tok) >= 3:
-                _check_bundle_path(tok[1].strip("\"'"), bundle, where)
-            elif head == ".lib" and len(tok) == 2 and name == main_name:
-                # `.lib file` without a section is an include in ngspice; in a library file it starts a section.
-                _check_bundle_path(tok[1].strip("\"'"), bundle, where)
-            for m in _FILE_PARAM.finditer(ln.text):
-                _check_bundle_path(m.group(1), bundle, where)
+        for card in cards[name]:
+            _check_card(card, bundle, f"{name} line {card.line_no}", name == main_name, text_params)
 
 
 _NODE_COUNT = {"r": 2, "c": 2, "l": 2, "v": 2, "i": 2, "d": 2, "e": 4, "g": 4, "f": 2, "h": 2,
@@ -1098,12 +1207,12 @@ def _run_one_pass(
             dest = os.path.join(tmp, *name.split("/"))
             os.makedirs(os.path.dirname(dest), exist_ok=True)
             with open(dest, "w", encoding="utf-8", newline="\n") as fh:
-                fh.write(text)
+                fh.write(_plain_text(text))
         deck_path = os.path.join(tmp, "tessera_run.cir")
         raw_paths = [os.path.join(tmp, f"tessera_{k}.raw") for k in dict.fromkeys(info.analyses) if k in _PLOT_KINDS]
         log_path = os.path.join(tmp, "tessera_run.log")
         with open(deck_path, "w", encoding="utf-8", newline="\n") as fh:
-            fh.write(deck_text)
+            fh.write(_plain_text(deck_text))
 
         env = {k: v for k, v in os.environ.items() if not k.upper().startswith("SPICE_")}
         env["HOME"] = tmp  # no user ~/.spiceinit
