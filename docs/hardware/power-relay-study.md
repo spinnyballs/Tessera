@@ -1,7 +1,8 @@
 # Power-bay switch matrix: how small, and which switch
 
 - **Date:** 2026-12-22
-- **Status:** proposal, waiting for Roshan's decision. No profile, preset or routing rule changes with this note.
+- **Status:** **decided** (Roshan, 2026-12-22): trim to matrix F and build it from MOSFET switches, 3 A continuous and 5 A
+  in short peaks. This note changes no profile, preset or routing rule; the twin follows in its own PR.
 - **Scope:** item 1 of [parts to lock](parts-to-lock.md): the 48 power-relay crosspoints per module, for the
   three-module build (`tessera-24-modular`).
 - **Numbers:** `python scripts/power_relay_matrix.py` (matrix, about 25 s) and `python scripts/power_switch_node.py`
@@ -192,13 +193,13 @@ driver in one package at the same price, but only 200 were in stock and its capa
 **Fallback:** if the coupon shows that open MOSFETs disturb a switch node, use TE Axicom IM relays in the same matrix.
 That costs about 600 mm² and US$40 more per module, and the parts stand 5.65 mm tall.
 
-## 6. To decide
+## 6. Decision (2026-12-22)
 
-1. **Matrix:** adopt F (20 + 2)? *Recommended.*
-2. **Switch:** MOSFET pairs with photovoltaic drivers, relay as fallback? *Recommended.*
-3. **Rating:** accept 3 A continuous and 5 A peak per path? *Recommended;* 5 A continuous means relays or doubled pairs.
+1. **Matrix:** F, 20 power and 2 sense switches per module.
+2. **Switch:** MOSFET pairs with photovoltaic drivers. Relays stay the fallback if the coupon fails.
+3. **Rating:** 3 A continuous and 5 A in short peaks per path. More than that needs doubled pairs or relays.
 
-## 7. If approved
+## 7. Next steps
 
 1. **Twin (one PR, because the parts depend on each other):** keep other nets off the VIN and PGND buses and make it an
    ERC error; add the partner link and sense switch to the module profile; make partner-bay seating a placer rule;
@@ -206,7 +207,7 @@ That costs about 600 mm² and US$40 more per module, and the parts stand 5.65 mm
 2. **P1.1 coupon (#11):** one matrix row with `CSD88537ND`, `CSD88539ND`, `APV252G3EH` and one IM relay. Measure gate
    hold-off on a real switch node, heating at 3 A and 5 A, and off leakage when hot.
 3. **Firmware (#14):** switch only with the power off, and self-test for a shorted pair before energizing.
-4. **Parts to lock:** mark the item decided and give the outline 2,000 mm² per module for it.
+4. **Outline:** allow 2,000 mm² per module for the switches when the board outline is drawn.
 
 ## Not checked
 

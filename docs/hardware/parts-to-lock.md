@@ -61,8 +61,8 @@ issue that owns it), or **Open**.
 
 | Part / group | Status | Current choice or options | Source | Drives |
 | :-- | :-- | :-- | :-- | :-- |
-| **Power relays** | **Open** ([study](power-relay-study.md): 20 + 2 per module, MOSFET pairs, awaiting a decision) | Rating decided (5 A / ±40 V, 15 mΩ). Part and technology not chosen: electromechanical relay or back-to-back MOSFET switch. The router wires **every power-bay relay pin to every one of the 6 power buses**: 2 bays × 4 pins × 6 buses = **48 relay crosspoints per module**, plus the scope and e-load relays on the backplane | ADR-001 table, `router.py` (`POWER_BUSES`) | W/D (likely the single largest area item), Z (relay height) |
-| Relay drivers | Open | Follows the relay choice | ROADMAP 1.3 | Area |
+| **Power relays** | **Decided** (Roshan, 2026-12-22, [study](power-relay-study.md)) | **20 MOSFET switches + 2 sense switches per module**: back-to-back `CSD88537ND` with a `VOM1271` driver, ±40 V, 3 A continuous / 5 A short peaks, about 2,000 mm², about 2.3 mm tall. Fallback: TE Axicom IM relay. The twin still models 48 crosspoints (2 bays × 4 pins × 6 buses) until its own PR lands | ADR-001 table, `router.py` (`POWER_BUSES`) | W/D (likely the single largest area item), Z (relay height) |
+| Relay drivers | Decided (part) | `VOM1271` photovoltaic driver per switch, LED drive not chosen; gate hold-off to be measured on the P1.1 coupon | ROADMAP 1.3 | Area |
 | **Per-bay eFuse** | **Open (part family needs a check)** | Docs say `TPS229xx`. *Check:* the TPS229xx parts are low-voltage load switches (about 5.5 V max), which fit `VDD_DIG` only. Analog bays need +15 V and **−15 V** switching, power bays up to 40 V. A negative-rail switch and a 40 V eFuse family are still to pick | ADR-001 §1, ROADMAP 1.3, #13 | Area per bay (up to 2 per analog bay) |
 | **Per-bay current monitor** | **Open (part check)** | Docs say `INA219`. *Check:* INA219's bus input is 0-26 V, so it cannot sit on the −15 V rail or a 40 V power bay; analog bays need two channels or a different sense scheme, power bays a higher-voltage part (INA226/INA228 class). Jumperless users also report a low-current offset (calibrate in #15) | ADR-001 §1, jumperless-lessons | Area, I2C addresses per module |
 | Power entry | Decided (architecture) | 24 V into the backplane, distributed to each module through the backplane connector; each module makes its own rails | ADR-004 | BP (input connector, input eFuse) |
@@ -106,10 +106,10 @@ A rough stack-up of what is fixed, so the open items have something to move:
    needs all 6 buses (run the dual-fan, KEY_N_DOCK power sheet and the golden circuits with each pin limited to, say,
    VIN/VOUT/PGND/LOAD and see what stops routing). Then choose back-to-back MOSFET switches with isolated gate drive
    over electromechanical relays: flatter, smaller, no coil power, and they fit the gantry. Keep relays only if the
-   ±40 V bidirectional blocking or the 15 mΩ target cannot be met. *Update 2026-12-22:* checked in the
-   [power switch study](power-relay-study.md). That four-bus limit breaks the dual-fan demo; a direct link between
-   partner bays cuts 48 switches to 20 + 2 and still routes everything. It proposes `CSD88537ND` pairs at 3 A
-   continuous, about 2,000 mm² per module.
+   ±40 V bidirectional blocking or the 15 mΩ target cannot be met. **Decided 2026-12-22** after the
+   [power switch study](power-relay-study.md): the four-bus limit breaks the dual-fan demo, but a direct link between
+   partner bays cuts 48 switches to 20 + 2 and still routes everything. `CSD88537ND` pairs at 3 A continuous, about
+   2,000 mm² per module.
 2. **Bay contact, contacts per bay and the 2U width (#11).** They set the pocket, so the grid. *Recommendation:*
    keep the 25 / 35 mm grid (every preset and the twin use it), set **2U = 43 × 18 mm** and design partner pairs as one
    long pocket that also registers a 1U tile at each end; add one contact per signal bay for the `AT21CS01` ID line
