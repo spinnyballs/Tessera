@@ -194,3 +194,10 @@ def test_any_title_is_fine(title):
 
 def test_text_parameters_are_fine_without_a_code_model():
     validate_bundle("d.cir", {"d.cir": 'title\n.param who="lab"\nV1 a 0 1\nR1 a 0 {1k}\n.model dd D(is={1e-14})\n.op\n.end\n'})
+
+
+@needs_ngspice
+def test_a_library_section_may_have_a_comment():
+    lib = "* lib\n.lib tt $ typical\n.model dd D(is=1e-14)\n.endl tt\n.lib ss ; slow\n.model dd D(is=1e-15)\n.endl ss\n"
+    res = run_deck("d.cir", {"d.cir": HEAD + ".lib m.lib tt\nD1 a 0 dd" + TAIL, "m.lib": lib}, timeout_s=30)
+    assert res["results"]

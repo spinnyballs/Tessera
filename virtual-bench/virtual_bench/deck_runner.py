@@ -218,7 +218,7 @@ def _check_card(card: _Card, bundle: Set[str], where: str, main: bool, text_para
         quoted = re.match(r"([\"'])(.*?)\1", rest)
         words = rest.split()
         # in a library file, `.lib name` starts a section; anywhere else it includes a file
-        if head.startswith(".lib") and not main and len(words) == 1:
+        if head.startswith(".lib") and not main and words and (len(words) == 1 or words[1].startswith("$")):
             return
         if not words:
             raise DeckRejected(f"{where}: {head} needs a file name.")
