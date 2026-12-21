@@ -43,7 +43,9 @@ virtual-bench/
 │   ├── run_all_experiments.py   # Runs all benchmarks/simulations and exports results/benchmark_results.json
 │   ├── adr004_board_build.py    # Reproduces every ADR-004 figure (--fpga, --ina)
 │   ├── one_board_a4.py          # A4 one-board layout numbers (docs/designs/one-board-24)
-│   └── reroute_report.py        # Rip-up and reroute before/after, global-lane budget (docs/designs/rip-up-reroute)
+│   ├── reroute_report.py        # Rip-up and reroute before/after, global-lane budget (docs/designs/rip-up-reroute)
+│   ├── power_relay_matrix.py    # How far the power-bay switch matrix can shrink (docs/hardware/power-relay-study.md)
+│   └── power_switch_node.py     # Open power switches on a buck switch node, ngspice (same study)
 ├── results/
 │   └── benchmark_results.json   # Consolidated numerical results & waveforms
 └── tests/
