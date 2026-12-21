@@ -148,6 +148,11 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   set it to Tile. Pin assignment strips `NAME_<number>` pin-name suffixes, uses package pin tables,
   and never gives a supply, ground or not-connected pin a GPIO. The XIAO RP2040 SDA/SCL aliases
   pointed at GPIO4/GPIO5 (D4/D5 are GPIO6/GPIO7) and are fixed.
+- **Security:** an imported SPICE deck could run a program, read a file that was not uploaded, or write one, in ways
+  the deck sandbox did not look for: `*#` comment lines (ngspice runs them as commands), models that start programs,
+  other spellings of `.include` and of a model's file parameters, and `.options measoutfile`. All are refused now;
+  `*#` lines stay as plain comments. Decks that continue a line with a trailing `\\` need `+` instead. Update before
+  opening decks from someone else.
 - Simulate as-is no longer comes back empty on decks built from KiCad netlists: nets named
   `unconnected-(D2-Pad4)` are left out of the default plotted signals (ngspice could not parse them
   in the output block).
