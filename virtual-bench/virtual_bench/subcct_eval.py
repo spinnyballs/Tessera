@@ -48,7 +48,8 @@ from .spec import CH446Q_CHIP_I_MAX, CH446Q_DESIGN_LIMIT_A, BoardSpec
 from .subcct_deck import build_subcct_deck
 from .uncertainty import SWITCH_CORNERS, combine, decide, deck_reltol, decision_rule, row_budget, switch_spread
 
-__all__ = ["WholeDeck", "build_whole_deck", "fit_load", "evaluate_partition", "corner_calibrations", "PASS_PCT", "WARN_PCT"]
+__all__ = ["WholeDeck", "build_whole_deck", "fit_load", "evaluate_partition", "corner_calibrations",
+           "replay_options", "PASS_PCT", "WARN_PCT"]
 
 PASS_PCT = 2.0
 WARN_PCT = 10.0
@@ -56,6 +57,8 @@ WARN_PCT = 10.0
 LOAD_FIT_LIMIT = 0.10
 #: Replay accuracy: PWL points within this fraction of each captured signal's swing (ripple matters).
 CAPTURE_TOL = 1e-4
+#: ``MINBREAK`` of a deck with replayed waveforms, as a fraction of the replayed time (:func:`replay_options`).
+REPLAY_MINBREAK = 2e-12
 _ANALYSES = (".tran", ".ac", ".dc", ".op", ".noise", ".tf", ".sens", ".pz", ".disto")
 
 
@@ -224,6 +227,28 @@ def _pwl(t: np.ndarray, y: np.ndarray) -> str:
     if len(t) == 1:
         return f"DC {y[0]:.6g}"
     return "PWL(" + " ".join(f"{a:.9g} {b:.6g}" for a, b in zip(t, y)) + ")"
+
+
+def replay_options(directives: Sequence[Directive], t_end: float) -> List[str]:
+    """The ``.options`` line a deck needs when it replays waveforms that run until ``t_end``.
+
+    ngspice stops on every PWL corner, and each source asks for its next one as ``now + corner - now0``.
+    Two sources that reach the same corner from different previous corners therefore ask for it a rounding
+    error apart, and ngspice merges the two only when they are closer than MINBREAK. Its default is
+    1e-10 x TMAX, 1e-17 s for a 100 ns TMAX, which past 31.25 ms (2^-5 s) is less than that rounding
+    error (1.39e-17 s). The corner then stays queued twice and the step between the two is too short to
+    advance the time at all; a capacitor on a replayed source sees dv/dt out of rounding noise and the run
+    stops with "Timestep too small" (dual-fan S1, through CPAR).
+
+    ``REPLAY_MINBREAK x t_end`` is the default ngspice would use for TMAX = TSTOP / 50: thousands of times
+    the rounding error of the time value, and far below the picoseconds between real corners. A design that
+    sets its own MINBREAK keeps it.
+    """
+    if t_end <= 0:
+        return []
+    if any(d.keyword in (".options", ".option", ".opt") and re.search(r"\bminbreak\b", d.text, re.I) for d in directives):
+        return []
+    return [f".options minbreak={REPLAY_MINBREAK * t_end:.3g}"]
 
 
 def _lstsq(cols: List[np.ndarray], y: np.ndarray) -> np.ndarray:
@@ -588,6 +613,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
 
     stimuli: Dict[str, str] = {}
     loads: Dict[str, List[str]] = {}
+    t_end = 0.0  # how long the replayed waveforms run
     for p in sc.ports:
         net = p["net"]
         info = {"net": net, "direction": p["direction"], "kind": p["kind"], "tap": p.get("tap"),
@@ -599,6 +625,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 out["notes"].append(f"{net}: nothing captured to replay, driven with its default.")
             else:
                 stimuli[net] = _pwl(*w)
+                t_end = max(t_end, float(w[0][-1]))
                 info["replay"] = {"points": int(len(w[0]))}
                 if p.get("model"):
                     info["replay"]["model"] = p["model"]
@@ -609,6 +636,8 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
                 lines, desc = _load_lines(net, v, cur, p["kind"])
                 if lines:
                     loads[net] = lines
+                    if desc["model"] == "current":
+                        t_end = max(t_end, float(v[0][-1]))
                 info["load"] = desc
         if info["sim_only"] and p["kind"] != "coupling":  # a coupling port is a simulation-only replay by design
             out["notes"].append(f"{net}: SIM-ONLY port (no free instrument), so the bench cannot replay it.")
@@ -625,6 +654,7 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         if w is None:
             continue
         rail_src[net] = _pwl(*w)
+        t_end = max(t_end, float(w[0][-1]))
         out["ports"].append({"net": net, "direction": "drive", "kind": "rail", "tap": "rail", "sim_only": False,
                              "replay": {"points": int(len(w[0]))}})
     results: Dict[str, dict] = {}
@@ -633,7 +663,8 @@ def _evaluate_one(dmap: DesignMap, spec: BoardSpec, sc: SubCct, whole: WholeDeck
         say(f"{sc.name} {key}")
         try:
             deck = build_subcct_deck(dmap, spec, sc, mode=mode, stimuli=stimuli, loads=loads, analyses=analyses,
-                                     rails=rail_src, bench=bench)
+                                     rails=rail_src, bench=bench,
+                                     extra_lines=replay_options(dmap.design.directives, t_end))
         except ValueError as e:
             out["notes"].append(f"{key}: {e}")
             out["runs"][key] = {"ok": False, "error": str(e)[:2000]}
