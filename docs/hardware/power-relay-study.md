@@ -2,7 +2,8 @@
 
 - **Date:** 2026-12-22
 - **Status:** **decided** (Roshan, 2026-12-22): trim to matrix F and build it from MOSFET switches, 3 A continuous and 5 A
-  in short peaks. This note changes no profile, preset or routing rule; the twin follows in its own PR.
+  in short peaks. The twin models it on every board profile. "Today" below means the 48-switch matrix the study
+  started from; the script still builds it (`FULL_POWER_MATRIX`).
 - **Scope:** item 1 of [parts to lock](parts-to-lock.md): the 48 power-relay crosspoints per module, for the
   three-module build (`tessera-24-modular`).
 - **Numbers:** `python scripts/power_relay_matrix.py` (matrix, about 25 s) and `python scripts/power_switch_node.py`
@@ -103,8 +104,9 @@ It isn't worth it: without P1 to VIN only 46 % of the random six-bay designs rou
 - A low-side shunt, or any other power return through a bus, no longer fits. A current-sense tile has to sit in the
   positive line, or carry its own return.
 - P4 can only sense the partner bay.
-- The link only helps when a converter and its inductor sit in partner bays. The placer already does this; it would
-  become a rule. With bays filled at random, only 0.8 % of the six-bay designs route (none do today).
+- The link only helps when a converter and its inductor sit in partner bays. The placer already did this for the
+  repo's circuits, except the dual-fan with blank tiles reserved for its regulators, so it is now a placer rule. With
+  bays filled at random, only 0.8 % of the six-bay designs route (none do today).
 
 The `PWR_PGND_BUS` conductor becomes plain ground pins on the backplane connector.
 
@@ -201,9 +203,10 @@ That costs about 600 mm² and US$40 more per module, and the parts stand 5.65 mm
 
 ## 7. Next steps
 
-1. **Twin (one PR, because the parts depend on each other):** keep other nets off the VIN and PGND buses and make it an
-   ERC error; add the partner link and sense switch to the module profile; make partner-bay seating a placer rule;
-   give `POWER_RELAY` the chosen part's real resistance and capacitance.
+1. **Twin: done** (one PR, because the parts depend on each other). Other nets stay off the VIN and PGND buses and ERC
+   refuses one that gets there; every profile has the partner link and sense switch; partner-bay seating is a placer
+   rule; `POWER_RELAY` has the chosen part's resistance and capacitance, and `POWER_SENSE` is the small switch. Board
+   runs check the simulated current of every power switch against 3 A continuous and 5 A peak.
 2. **P1.1 coupon (#11):** one matrix row with `CSD88537ND`, `CSD88539ND`, `APV252G3EH` and one IM relay. Measure gate
    hold-off on a real switch node, heating at 3 A and 5 A, and off leakage when hot.
 3. **Firmware (#14):** switch only with the power off, and self-test for a shorted pair before energizing.
@@ -211,6 +214,6 @@ That costs about 600 mm² and US$40 more per module, and the parts stand 5.65 mm
 
 ## Not checked
 
-- How the verdicts in the twin move with 25-46 mΩ and 70-173 pF instead of 15 mΩ and 5 pF.
+- The hot end of the switch resistance (46 mΩ) in the twin's verdicts. The twin uses 25 mΩ and 133 pF.
 - MOSFET safe operating area when E-stop opens a path under load. The input eFuse should cut first.
 - Photorelay behaviour on a switch node, and stock beyond the listings above.

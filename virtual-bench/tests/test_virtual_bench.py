@@ -189,8 +189,8 @@ def test_p01_router_exclusivity_power_rails_eload_and_parasitics():
         LogicalNet("VIN_FEED", [("P0", 1), ("VIN_PWR", "RAIL")], est_current_ma=2500.0, max_voltage_v=12.0),
         LogicalNet("PGND_RET", [("P0", 3), ("P1", 3), ("PGND", "RAIL")], est_current_ma=2500.0, max_voltage_v=0.0),
         LogicalNet("SW_LINK", [("P0", 2), ("P1", 1)], est_current_ma=2500.0, max_voltage_v=12.0),
-        LogicalNet("TO_LOAD", [("P1", 2), ("ELOAD", "IN")], est_current_ma=2500.0, max_voltage_v=5.0),
-        LogicalNet("VOUT_SCOPE", [("P0", 4), ("SCOPE_CH2", "IN")], est_current_ma=50.0, max_voltage_v=24.0),
+        LogicalNet("TO_LOAD", [("P1", 2), ("P0", 4), ("ELOAD", "IN"), ("SCOPE_CH2", "IN")], est_current_ma=2500.0,
+                   max_voltage_v=5.0),
     ]
     pwr_res = router.route(pwr_nets, pwr_tiles)
     assert pwr_res.success, f"Power-bay rail + ELOAD routing failed: {pwr_res.failed_nets}"
@@ -201,8 +201,8 @@ def test_p01_router_exclusivity_power_rails_eload_and_parasitics():
     assert "POWER_RELAY" in by_name["VIN_FEED"].switches_used
     assert by_name["PGND_RET"].resource == "PWR_PGND_BUS"
     assert by_name["TO_LOAD"].resource in {"PWR_LOAD_BUS", "PWR_VOUT_BUS"}
-    assert by_name["SW_LINK"].resource.startswith("PWR_AUX_BUS")
-    assert by_name["VOUT_SCOPE"].switches_used == ["POWER_CONTACT", "POWER_RELAY"]
+    assert by_name["SW_LINK"].resource == "PWR_LINK_P0_P1"  # partner bays: no shared bus
+    assert by_name["TO_LOAD"].switches_used == ["POWER_CONTACT", "POWER_RELAY", "POWER_SENSE"]
 
     # 3. RouteAllocation R/C/L/branches and JSON to_dict()
     for alloc in pwr_res.allocations:

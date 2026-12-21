@@ -78,7 +78,7 @@ The preset uses **20 of 24 bays** (5 D, 9 A, 6 P; D5-D8 are free). It wires 30 n
 
 | Resource | Used | Note |
 |---|---|---|
-| Power relay buses | **6 / 6** | Full. `POWER_BUSES` is a fixed tuple that the provisional `tessera-24` fabric does not scale, so any further power net fails to route. |
+| Shared power buses | **4 / 4** | Full: V12, V5 and the two fan loads. Both switch nodes run on the direct link between partner bays, which costs no bus. The VIN and ground buses are tied to live rails and closed to other nets. |
 | ABUS lanes | 15 / 36 | |
 | Bridge lines | 6 / 12 | |
 | OD buses | 2 / 6 | |
@@ -244,8 +244,8 @@ All values come from ngspice-42 with nominal parts and zero op-amp offset. Δ-au
    This is the main thing the Δ audit should expose: compare `temp_amp_pp_s1` (fan 2 off) with `temp_amp_pp_s4` on the board. Set `C_PWM_TC` to sweep the sensitivity.
 3. **Op-amp offset dominates the mV path.** OPA172 offset is 0.2 mV typical and 1 mV max. Multiplied by 666 that is 0.13 V (≈ 5 °C) typical and 0.67 V (≈ 24 °C) worst case. The reference deck uses zero offset (`VOS_U1..U4`). The board needs firmware offset calibration (for example, against the SHT40 at ambient), an auto-zero amp, or an INA tile.
 4. **INA gain on the RC bank.** RC0 offers only decade values, so Rg = 100 Ω instead of 150 Ω. That makes G = 999, not 666, and the Δ audit will show a 1.5× gain error until the bank or an INA tile supports 150 Ω.
-5. **ERC over-estimates power-net current.** Putting the TPS5430's `VOUT_SENSE` pin (spec.py rates it 3000 mA) on the output net trips `SWITCH_OVERCURRENT`, because the KCL estimate reaches 6.5 A. The real current is 0.4 A. A separate sense net needs a 7th power bus, which doesn't exist (risk 6). So the preset leaves `VOUT_SENSE` unwired. On hardware, the tile must close its feedback on the carrier, or `VOUT_SENSE` needs a sense-level current rating.
-6. **The power-bus budget is the binding fabric limit on 24 bays.** 6 of 6 power relay buses are used. The 24-bay fabric scales ABUS, bridge and OD by 3, but not the power buses.
+5. **The preset leaves the TPS5430's `VOUT_SENSE` pin unwired.** It used to need a 7th power bus, which didn't exist. Since the power matrix was trimmed (2026-12-22), `P4` has its own small switch that reads the partner bay's `P2`, so adding `P0.P4` to V12 and `P2.P4` to V5 routes and passes ERC. The preset and its reference numbers don't use it yet. On hardware, the tile must either sense that way or close its feedback on the carrier.
+6. **The power-bus budget is the binding fabric limit on 24 bays.** All 4 shared power buses are used. The 24-bay fabric scales ABUS, bridge and OD by 3, but not the power buses. A converter seated beside its inductor costs only its output bus.
 7. **Low-side PWM with 3-wire fans corrupts tach.** The tach is referenced to the fan's ground, which the MOSFET chops. The deck's fan model keeps an ideal tach, so a real 3-wire fan will read wrong during the off-time. Use 4-wire PWM fans or sample tach only during on-time (pulse stretching).
 8. **The level shifter is marginal at 1.8 V.** The gate sits at 1.8 V, so the NMOS needs V<sub>th</sub> well under 1 V. The deck uses a DMG1012T-class part (0.75 V); a BSS138 (up to 1.5 V) may not switch.
 9. **Model limits.** The TPS5430 is behavioural (fixed-frequency PWM with feed-forward duty and pulse skipping). It doesn't include TI's internal compensation, so ripple shape and load-step recovery are approximate. The ADS1115 is an ideal quantizer with no 860 SPS sampling. The fan rotor and the stimuli are time-compressed.

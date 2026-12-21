@@ -1186,7 +1186,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                 tone="bg-zone-power"
                 label="Power"
                 bays={bayRange(powerBays)}
-                detail="±40 V / 5 A heavy contacts and power relays, P5–P6 bridged CTRL_FB"
+                detail="±40 V / 3 A MOSFET switches, P3 wired to ground, P5–P6 bridged CTRL_FB"
               />
               <div className="grid grid-cols-1 md:grid-cols-2 gap-3">{powerBays.map(renderBayCard)}</div>
             </div>

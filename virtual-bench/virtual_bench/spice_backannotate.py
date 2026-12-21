@@ -352,7 +352,11 @@ def export_route_subckt(
         # Passive star bus with symmetric pi-branch segments + central bus shunt capacitance
         sum_c_pin = 0.0
         sum_c_bus_half = 0.0
+        # A sense branch (``taps``) joins its partner pin's copper, between that pin's contact and its
+        # switch, so the sensed voltage does not include the drop across the switch.
+        tap_nodes = {br.taps: f"n_tap_{sanitize_spice_identifier(br.taps)}" for br in allocation.branches if br.taps}
         for idx, br in enumerate(allocation.branches, start=1):
+            end_node = tap_nodes.get(br.taps, hub_node) if br.taps else hub_node
             port_i = port_map[br.endpoint]
             c_sw, c_off, c_load = _resolve_branch_caps(br, include_instrument_loads)
             c_pin_i = 0.5 * c_sw + c_off + c_load
@@ -364,18 +368,26 @@ def export_route_subckt(
             l_i = br.l_nh if include_inductance else 0.0
             sw_label = "+".join(br.switches) if br.switches else "DIRECT_TIE"
             lines.append(
-                f"* Branch {idx}: {br.endpoint} -> {br.target_bus} "
+                f"* Branch {idx}: {br.endpoint} -> {br.taps or br.target_bus} "
                 f"({sw_label}, R={br.r_ohm} Ohm, L={br.l_nh} nH, C_sw={c_sw} pF, C_off={c_off} pF, C_load={c_load} pF)"
             )
             if c_pin_i > 0.0:
                 lines.append(f"C_pin_{idx} {port_i} {ref_ident} {_fmt_val(c_pin_i, 'p')}")
+            start, r_probe = port_i, r_i
+            inner = f"n_mid_{idx}" if l_i > 0.0 else end_node
+            if br.endpoint in tap_nodes:
+                start = tap_nodes[br.endpoint]
+                r_probe = br.r_contact_ohm if br.r_contact_ohm > 0.0 else _MICRO_OHM_TIE
+                r_i = max(r_i - r_probe, _MICRO_OHM_TIE)
+                lines.append(f"R_ct_{idx} {port_i} {start} {_fmt_val(r_probe)}")
             if l_i > 0.0:
-                lines.append(f"R_br_{idx} {port_i} n_mid_{idx} {_fmt_val(r_i)}")
-                lines.append(f"L_br_{idx} n_mid_{idx} {hub_node} {_fmt_val(l_i, 'n')}")
+                lines.append(f"R_br_{idx} {start} n_mid_{idx} {_fmt_val(r_i)}")
+                lines.append(f"L_br_{idx} n_mid_{idx} {end_node} {_fmt_val(l_i, 'n')}")
             else:
-                lines.append(f"R_br_{idx} {port_i} {hub_node} {_fmt_val(r_i)}")
-            probes.append({"endpoint": br.endpoint, "element": f"R_br_{idx}", "port": port_i,
-                           "inner": f"n_mid_{idx}" if l_i > 0.0 else hub_node, "r_ohm": r_i,
+                lines.append(f"R_br_{idx} {start} {end_node} {_fmt_val(r_i)}")
+            tapped = start != port_i
+            probes.append({"endpoint": br.endpoint, "element": f"R_ct_{idx}" if tapped else f"R_br_{idx}", "port": port_i,
+                           "inner": start if tapped else inner, "r_ohm": r_probe,
                            "switches": list(br.switches)})
 
         c_bus_shunt_pf = round(float(allocation.c_bus_shunt_pf), 3)

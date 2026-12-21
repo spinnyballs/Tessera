@@ -24,7 +24,7 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Power-bay switch study and decision ([note](docs/hardware/power-relay-study.md)): the 48 power-relay crosspoints per
   module shrink to 20 plus 2 sense switches while every repo circuit still routes, built from 60 V MOSFET pairs. It also
   records that the router can put a net on a bus tied to a live rail (the dual-fan preset's 5 V lands on the ground
-  bus). No profile or routing changes. Scripts: `power_relay_matrix.py`, `power_switch_node.py`.
+  bus). Scripts: `power_relay_matrix.py`, `power_switch_node.py`.
 - Router rip-up and reroute ([design note](docs/designs/rip-up-reroute/README.md)): when the first pass leaves a net
   without a lane although lanes of its class reach its pins, routed nets move to other lanes to make room. The pass
   is exact (it routes whenever any lane assignment exists, moving as few nets as it can) and otherwise names the nets
@@ -127,6 +127,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - A Δ audit that leaves out a Sub-CCT (not requested, or too big for the board) no longer passes the whole design:
   the overall verdict is INCONCLUSIVE, or worse if a Sub-CCT that did run is worse. `not_evaluated` names what is
   missing, in Studio and in the design report.
+- **The twin models the trimmed power-bay matrix** ([study](docs/hardware/power-relay-study.md)) on every board profile:
+  20 MOSFET power switches and 2 sense switches per module instead of 48 relays. `P1` reaches VIN, AUX0, AUX1, LOAD and
+  VOUT; `P2` reaches the last four plus a direct link to the partner bay's `P1`; `P3` is wired to power ground; `P4`
+  reads the partner bay's `P2`. The placer seats a converter beside its inductor. `POWER_RELAY` is now 25 mΩ, 133 pF and
+  3 A continuous (5 A in short peaks) instead of 15 mΩ, 5 pF and 5 A, so ERC refuses a power net above 3 A.
+  `POWER_SENSE` is new. Board runs also check the simulated current of the power switches.
 - Routing failures say why: a net no lane can reach is reported as a placement problem (the Studio banner no
   longer says the fabric ran out of lanes for it), and lane exhaustion is reported only after the rip-up pass.
 - Parts with no tile (bare ICs, discrete semiconductors, odd inductors) default to Skipped instead
@@ -166,6 +172,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   `PROJECT_TILE_UNCHECKED`.
 - A split that changes while Evaluate or Recombine runs no longer gets the old split's result.
 - A design name with line breaks can no longer add lines of its own to the design report or the log.
+- The router no longer puts an ordinary net on a power bus that is tied to a live rail. In the dual-fan preset the 5 V
+  output sat on the ground bus and a switch node on the 24 V input bus, and ERC said nothing. ERC now has
+  `LIVE_RAIL_SHORT` and `GROUND_TIED_PIN` errors for this.
 - A bare chip is no longer put on a module tile that carries the same chip: the tile matcher used
   a substring of the part's value, so KEY_N_DOCK's bare RP2040 landed on the XIAO RP2040 tile with
   IOVDD (3.3 V) wired to SCK. Matching is now by supplier SKU, manufacturer + MPN and whole MPN

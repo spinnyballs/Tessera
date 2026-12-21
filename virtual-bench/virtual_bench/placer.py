@@ -133,14 +133,22 @@ class _Bays:
             return bid, None
         return None
 
-    def take_single_prefer_unpaired(self, zone: str, score: Optional[Dict[int, float]] = None) -> Optional[str]:
+    def take_single_prefer_unpaired(self, zone: str, score: Optional[Dict[int, float]] = None,
+                                    hold_pairs: int = 0) -> Optional[str]:
         """1U parts go to bays without a free 2U partner first, keeping pairs for 2U tiles.
 
         Hierarchical boards (ADR-004): the module sharing the most nets with the part (``score``)
         comes first, then modules fill in order, so nets stay on the module's local lanes and only
         what does not fit crosses on the global lanes.
+
+        ``hold_pairs``: free partner pairs still owed to converter pairs; a single part leaves that
+        many whole, as long as any other bay is free.
         """
         ids = [b for b in self.spec.zone_bays(zone) if b not in self.used]  # type: ignore[arg-type]
+        if hold_pairs > 0:
+            whole = [b for b in ids if self.spec.bays[b].span_2u_partner in ids]
+            if len(whole) // 2 <= hold_pairs:
+                ids = [b for b in ids if b not in whole] or ids
         ids.sort(key=lambda b: (self._module_key(b, score),
                                 self.spec.bays[b].span_2u_partner is not None
                                 and self.spec.bays[b].span_2u_partner not in self.used, int(b[1:])))
@@ -150,11 +158,64 @@ class _Bays:
         return ids[0]
 
 
-def _refine_modules(spec: BoardSpec, pl: Placement, nets_of: Dict[str, Set[str]], max_rounds: int = 40) -> None:
+def _power_pin_nets(dmap: DesignMap, pid: str, ps: Sequence[MappedPart]) -> Dict[int, str]:
+    """Tile pin -> design net of a catalog power tile, before it has a bay."""
+    out: Dict[int, str] = {}
+    pins = TILE_PIN_MAPS.get(pid)
+    if pins is None:
+        return out
+    for p in ps:
+        for i, fn in enumerate(p.assignment.functions if p.assignment else ()):
+            f = pins.fn(fn) if fn else None
+            if f is not None and f.target[0] == "pin" and i < len(p.nodes):
+                out[int(f.target[1])] = dmap.node_net[p.nodes[i]]
+        own = {dmap.node_net[n] for n in p.nodes}
+        for q in dmap.parts:  # a feedback divider on the tile reaches its far net through a link pin
+            if q.absorbed_by != p.ref or not q.reason.startswith("link:"):
+                continue
+            f = pins.fn(q.reason.split(":", 2)[1])
+            far = [n for n in (dmap.node_net[x] for x in q.nodes) if n not in own and dmap.nets[n].kind != "ground"]
+            if f is not None and f.target[0] == "pin" and far:
+                out.setdefault(int(f.target[1]), far[0])
+    return out
+
+
+def _converter_mates(dmap: DesignMap, spec: BoardSpec, instances: Sequence[Tuple[str, List[MappedPart]]]) -> Dict[int, int]:
+    """Power tiles that belong in partner bays: instance index -> its mate's index.
+
+    The power matrix joins partner bays directly (docs/hardware/power-relay-study.md). A sense pin
+    (P4) reads *only* the partner's P2, so a converter that senses its output has to sit beside the
+    tile that makes it: those pairs come first. A stage whose output feeds only the next stage's input
+    (a buck and its inductor) gains the partner link, which keeps the switch node off the shared buses.
+    """
+    pm = spec.power_matrix
+    idx = [i for i, (pid, _) in enumerate(instances)
+           if TILE_LIBRARY[pid].preferred_zone == "POWER" and TILE_LIBRARY[pid].footprint_u == 1]
+    nets = {i: _power_pin_nets(dmap, *instances[i]) for i in idx}
+
+    def joins(rule: Optional[Tuple[int, int]], a: int, b: int) -> int:
+        return int(rule is not None and nets[a].get(rule[0]) is not None and nets[a].get(rule[0]) == nets[b].get(rule[1]))
+
+    scored = []
+    for x, a in enumerate(idx):
+        for b in idx[x + 1:]:
+            score = 10 * (joins(pm.sense, a, b) + joins(pm.sense, b, a)) + joins(pm.link, a, b) + joins(pm.link, b, a)
+            if score:
+                scored.append((-score, a, b))
+    mates: Dict[int, int] = {}
+    for _, a, b in sorted(scored):
+        if a not in mates and b not in mates:
+            mates[a], mates[b] = b, a
+    return mates
+
+
+def _refine_modules(spec: BoardSpec, pl: Placement, nets_of: Dict[str, Set[str]], max_rounds: int = 40,
+                    keep: Iterable[str] = ()) -> None:
     """Swap the contents of 1U bays between modules while that cuts fewer signal nets (ADR-004).
 
     Greedy placement fills modules in order; this pass moves tiles so connected parts share a
-    module and its local lanes. Bays of a 2U span and blank reservations stay put. Cost: for every
+    module and its local lanes. Bays of a 2U span and blank reservations stay put; ``keep`` (converter pairs in
+    partner bays) only moves as a whole pair, both bays at once. Cost: for every
     signal net, the number of modules it touches minus one (instrument taps are global anyway).
     """
     fixed = set(pl.spans) | set(pl.spans.values())
@@ -184,26 +245,33 @@ def _refine_modules(spec: BoardSpec, pl: Placement, nets_of: Dict[str, Set[str]]
     for r, site in pl.sites.items():
         if site.get("bay") in spec.bays:
             refs_on.setdefault(site["bay"], []).append(r)
-    cands = [b for b in spec.bays if b not in fixed]
+    keep = set(keep)
+    # What moves together: single bays, and partner pairs where a converter pair may sit on either side.
+    units: List[Tuple[str, ...]] = [(b,) for b in spec.bays if b not in fixed and b not in keep]
+    if keep:
+        for b in spec.bays:
+            mate = spec.bays[b].span_2u_partner
+            if spec.bays[b].zone == "POWER" and mate and int(b[1:]) < int(mate[1:]) and not {b, mate} & fixed:
+                units.append((b, mate))
     for _ in range(max_rounds):
-        best: Tuple[int, Optional[Tuple[str, str]]] = (0, None)
-        for i, a in enumerate(cands):
-            for b in cands[i + 1:]:
-                if spec.bays[a].zone != spec.bays[b].zone or spec.bays[a].module == spec.bays[b].module:
+        best: Tuple[int, Optional[Tuple[Tuple[str, ...], Tuple[str, ...]]]] = (0, None)
+        for i, ua in enumerate(units):
+            for ub in units[i + 1:]:
+                a, b = spec.bays[ua[0]], spec.bays[ub[0]]
+                if len(ua) != len(ub) or a.zone != b.zone or a.module == b.module:
                     continue
-                if not refs_on.get(a) and not refs_on.get(b):
-                    continue
-                touched = {n for r in refs_on.get(a, []) + refs_on.get(b, []) for n in nets_of.get(r, ()) if n in net_refs}
+                refs = [r for x in ua + ub for r in refs_on.get(x, [])]
+                touched = {n for r in refs for n in nets_of.get(r, ()) if n in net_refs}
                 if not touched:
                     continue
-                gain = cost({}, touched) - cost({a: b, b: a}, touched)
+                gain = cost({}, touched) - cost({**dict(zip(ua, ub)), **dict(zip(ub, ua))}, touched)
                 if gain > best[0]:
-                    best = (gain, (a, b))
+                    best = (gain, (ua, ub))
         if best[1] is None:
             break
-        a, b = best[1]
-        _swap_bays(pl, a, b)
-        refs_on[a], refs_on[b] = refs_on.get(b, []), refs_on.get(a, [])
+        for x, y in zip(*best[1]):
+            _swap_bays(pl, x, y)
+            refs_on[x], refs_on[y] = refs_on.get(y, []), refs_on.get(x, [])
 
 
 def _swap_bays(pl: Placement, a: str, b: str) -> None:
@@ -328,11 +396,30 @@ def place_parts(
         g = group_of_pid.get(pid)
         return _signal_nets([p.ref for p in ps] + (list(g.passives) if g is not None else []))
 
-    for pid, ps in instances:
+    mates = _converter_mates(dmap, spec, instances)
+    owed = len(mates) // 2  # converter pairs that still need two partner bays
+    held: Dict[int, str] = {}  # instance -> the partner bay its mate reserved for it
+    paired_bays: Set[str] = set()
+    for i, (pid, ps) in enumerate(instances):
         tile = TILE_LIBRARY[pid]
-        sc = module_score(_inst_nets(ps, pid))
-        got = bays.take(tile.preferred_zone, tile.footprint_u, sc) if tile.footprint_u >= 2 else (
-            (lambda b: (b, None) if b else None)(bays.take_single_prefer_unpaired(tile.preferred_zone, sc)))
+        around = _inst_nets(ps, pid)
+        if i in mates:
+            around |= _inst_nets(instances[mates[i]][1], instances[mates[i]][0])
+        sc = module_score(around)
+        pair = bays.take(tile.preferred_zone, 2, sc) if i in mates and i not in held else None
+        if i in mates and i not in held:
+            owed -= 1
+        if i in held:
+            got: Optional[Tuple[str, Optional[str]]] = (held[i], None)
+        elif pair is not None:
+            got = (pair[0], None)
+            held[mates[i]] = pair[1]  # type: ignore[assignment]
+            paired_bays.update(b for b in pair if b)
+        elif tile.footprint_u >= 2:
+            got = bays.take(tile.preferred_zone, tile.footprint_u, sc)
+        else:
+            b1 = bays.take_single_prefer_unpaired(tile.preferred_zone, sc, owed if tile.preferred_zone == "POWER" else 0)
+            got = (b1, None) if b1 else None
         if got is None:
             for p in ps:
                 pl.unplaced.append({"ref": p.ref, "reason": f"no free {tile.preferred_zone.lower()} bay for {pid}"
@@ -599,7 +686,7 @@ def place_parts(
 
     # ------------------------------------------------------------------ module refinement (ADR-004)
     if spec.hierarchical:
-        _refine_modules(spec, pl, {r: _signal_nets([r]) for r in pl.sites})
+        _refine_modules(spec, pl, {r: _signal_nets([r]) for r in pl.sites}, keep=paired_bays)
 
     # ------------------------------------------------------------------ rails
     for p in tiles:

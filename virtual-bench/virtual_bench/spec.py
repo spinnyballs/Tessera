@@ -143,6 +143,7 @@ class SwitchModel:
     t_pd_ns: float = 0.0  # Active propagation delay in nanoseconds (if buffered)
     l_nh: float = 0.0     # Series contact/package inductance in nanohenries
     c_oss: float = 0.0    # Off-state output/port capacitance in Farads
+    i_peak: float = 0.0   # Short-peak current in Amps, when it is above ``i_max`` (0 = same as i_max)
     description: str = ""
 
 
@@ -251,19 +252,111 @@ SWITCH_MODELS: Dict[str, SwitchModel] = {
         c_oss=6e-12,
         description="100 Ohm protection + 3.3V clamped FPGA IOB with 5ns crossbar delay",
     ),
+    # Power-bay crosspoint: two CSD88537ND MOSFETs back to back, VOM1271 photovoltaic gate drive
+    # (decided 2026-12-22, docs/hardware/power-relay-study.md). R is the typical pair at a 10 V gate;
+    # i_max is the continuous limit set by heat (5 A only in short peaks). c_oss is one FET's typical
+    # Coss at 30 V: an open pair on a 24 V switch node draws the charge of 85-290 pF per cycle
+    # (scripts/power_switch_node.py), so 133 pF sits inside the simulated range.
     "POWER_RELAY": SwitchModel(
         name="POWER_RELAY",
-        r_on=0.015,
+        r_on=0.025,
         c_gnd=5e-12,
-        i_max=5.0,
+        i_max=3.0,
         v_min=-40.0,
         v_max=40.0,
         t_pd_ns=0.0,
         l_nh=4.0,
-        c_oss=5e-12,
-        description="Low-resistance Power Zone electromechanical / heavy MOSFET relay (5A/40V)",
+        c_oss=133e-12,
+        i_peak=5.0,
+        description="Power Zone MOSFET switch: back-to-back CSD88537ND pair (3 A continuous, 40 V)",
+    ),
+    # Signal-current switch on the power buses: P4 output sense and the scope taps (TLP172AM, 2 ohm max).
+    "POWER_SENSE": SwitchModel(
+        name="POWER_SENSE",
+        r_on=1.0,
+        c_gnd=5e-12,
+        i_max=0.5,
+        v_min=-40.0,
+        v_max=40.0,
+        t_pd_ns=0.0,
+        l_nh=4.0,
+        c_oss=20e-12,
+        description="Power Zone sense switch: TLP172AM photorelay (0.5 A, 40 V)",
     ),
 }
+
+
+#: Power buses shared by every power bay (they cross the backplane on module builds). ``PWR_VIN_BUS`` and
+#: ``PWR_PGND_BUS`` are copper-tied to a live rail; VOUT and LOAD end at bench terminals.
+POWER_BUSES: Tuple[str, ...] = (
+    "PWR_VIN_BUS",
+    "PWR_VOUT_BUS",
+    "PWR_PGND_BUS",
+    "PWR_LOAD_BUS",
+    "PWR_AUX_BUS0",
+    "PWR_AUX_BUS1",
+)
+
+#: Rail -> the bus its copper is tied to, with no switch in between.
+POWER_RAIL_TO_BUS: Dict[str, str] = {
+    "VIN_PWR": "PWR_VIN_BUS",
+    "VOUT_PWR": "PWR_VOUT_BUS",
+    "PGND": "PWR_PGND_BUS",
+    "LOAD_BUS": "PWR_LOAD_BUS",
+}
+
+#: Buses that are live whenever the bench is on, whatever the design wires: only a net that holds
+#: the same rail may use them. Anything else is a short to the input supply or to ground.
+LIVE_RAIL_BUSES: Dict[str, str] = {"PWR_VIN_BUS": "VIN_PWR", "PWR_PGND_BUS": "PGND"}
+
+
+@dataclass(frozen=True)
+class PowerMatrix:
+    """Which power-bay pin reaches which power bus. Every power bay is wired the same."""
+
+    name: str
+    #: pin -> buses it has a ``POWER_RELAY`` switch onto
+    pin_buses: Dict[int, Tuple[str, ...]] = field(hash=False)
+    #: pins wired to power ground with no switch
+    ground_pins: Tuple[int, ...] = ()
+    #: (pin, partner pin): one switch from ``pin`` straight to the 2U partner bay's pin, on no shared bus
+    link: Optional[Tuple[int, int]] = None
+    #: (pin, partner pin): one ``POWER_SENSE`` switch that reads the 2U partner bay's pin
+    sense: Optional[Tuple[int, int]] = None
+    #: switch model of the scope taps on the power buses
+    scope_switch: str = "POWER_SENSE"
+    #: keep nets that do not hold the rail off the buses tied to a live rail (``LIVE_RAIL_BUSES``)
+    reserve_live_buses: bool = True
+
+    def switches_per_bay(self) -> Tuple[int, int]:
+        """(power switches, sense switches) one power bay needs."""
+        return sum(len(b) for b in self.pin_buses.values()) + (self.link is not None), int(self.sense is not None)
+
+    def power_switches_on_pin(self, pin: int) -> int:
+        """Power switches hanging on a bay pin's copper; the partner link hangs on the pin at each end."""
+        return len(self.pin_buses.get(pin, ())) + (self.link is not None and pin in self.link)
+
+
+#: The matrix every profile uses: 10 power switches and 1 sense switch per power bay, so 20 + 2 per
+#: Rev-1 module (decided 2026-12-22, docs/hardware/power-relay-study.md, matrix F).
+TRIMMED_POWER_MATRIX = PowerMatrix(
+    name="trimmed",
+    pin_buses={
+        1: ("PWR_VIN_BUS", "PWR_AUX_BUS0", "PWR_AUX_BUS1", "PWR_LOAD_BUS", "PWR_VOUT_BUS"),
+        2: ("PWR_AUX_BUS0", "PWR_AUX_BUS1", "PWR_LOAD_BUS", "PWR_VOUT_BUS"),
+    },
+    ground_pins=(3,),
+    link=(2, 1),
+    sense=(4, 2),
+)
+#: The first twin's matrix, 24 switches per bay and any net on any bus. Kept only so the study can
+#: be reproduced (scripts/power_relay_matrix.py): it can short a net to a live rail.
+FULL_POWER_MATRIX = PowerMatrix(
+    name="full",
+    pin_buses={p: POWER_BUSES for p in (1, 2, 3, 4)},
+    scope_switch="POWER_RELAY",
+    reserve_live_buses=False,
+)
 
 
 #: Longest pin label (board alias or tile label) the bench accepts.
@@ -1183,6 +1276,8 @@ class BoardSpec:
     #: ``hierarchical``: per-module local fabric plus ``global_lanes`` (ADR-004).
     fabric: str = "flat"
     global_lanes: Optional[GlobalLaneModel] = None
+    #: Switches between the power-bay pins and the power buses, the same in every power bay.
+    power_matrix: PowerMatrix = TRIMMED_POWER_MATRIX
 
     def __post_init__(self) -> None:
         self.bridge_pins_per_digital_bay = max(0, min(4, int(self.bridge_pins_per_digital_bay)))
@@ -1548,7 +1643,7 @@ class BoardSpec:
         - ``ABUS*`` / ``BRIDGE*``: PCB trace cap + inactive CH446Q IC bus pins * ``CH446Q_PASS.c_oss``
         - ``HV_ABUS*``: PCB trace cap + open ADG1414 taps * ``ADG1414_HV.c_oss``
         - ``OD_BUS*``: PCB trace cap + open SN74CB3Q bus ports * ``CB3Q_FET_BUS.c_oss``
-        - ``PWR_*``: copper pour cap + open POWER_RELAY ports * ``POWER_RELAY.c_oss``
+        - ``PWR_*``: copper pour cap + ``c_oss`` of every open switch on the bus (``power_bus_ports``)
         - ``FPGA_CROSSBAR`` / ``RAIL_*``: 0.0 pF (active buffered or direct rail)
         """
         if self.hierarchical and self.is_global_lane(bus_name):
@@ -1599,15 +1694,41 @@ class BoardSpec:
             c_oss_pf = SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12
             return round(self.od_bus_trace_c_pf + n_inactive * c_oss_pf, 3)
 
+        if bus_name.startswith("PWR_LINK_"):
+            return 0.0  # a wire between two pins of one module; its open switches count on the pins
         if bus_name.startswith("PWR_"):
-            n_total = total_bus_ports if total_bus_ports > 0 else sum(
-                len(b.power_relay_pins) for b in self.bays.values()
-            )
-            n_inactive = max(0, n_total - len(active_endpoints))
-            c_oss_pf = SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
-            return round(self.power_bus_trace_c_pf + n_inactive * c_oss_pf, 3)
+            active = set(active_endpoints)
+            c_open = sum(SWITCH_MODELS[sw].c_oss * 1e12 for ep, sw in self.power_bus_ports(bus_name) if ep not in active)
+            return round(self.power_bus_trace_c_pf + c_open, 3)
 
         return 0.0
+
+    def power_links(self) -> Dict[str, Tuple[str, str]]:
+        """Partner links: lane name -> (switched pin, wired pin), e.g. ``P0.P2`` onto ``P1.P1``."""
+        out: Dict[str, Tuple[str, str]] = {}
+        link = self.power_matrix.link
+        for bid in self.zone_bays("POWER"):
+            mate = self.bays[bid].span_2u_partner
+            if link is not None and mate is not None:
+                out[f"PWR_LINK_{bid}_{mate}"] = (f"{bid}.P{link[0]}", f"{mate}.P{link[1]}")
+        return out
+
+    def power_sense_target(self, bay_id: str, pin_num: int) -> Optional[str]:
+        """The partner-bay pin a sense pin reads (``P0.P4`` reads ``P1.P2``), or None."""
+        sense, bay = self.power_matrix.sense, self.bays.get(bay_id)
+        if bay is None or bay.zone != "POWER" or sense is None or pin_num != sense[0] or not bay.span_2u_partner:
+            return None
+        return f"{bay.span_2u_partner}.P{sense[1]}"
+
+    def power_bus_ports(self, bus_name: str) -> List[Tuple[str, str]]:
+        """Every switch that hangs on a shared power bus: (endpoint, switch model)."""
+        pm = self.power_matrix
+        out = [(f"{bid}.P{p}", "POWER_RELAY") for bid in self.zone_bays("POWER")
+               for p, buses in sorted(pm.pin_buses.items()) if bus_name in buses]
+        out += [(sc, pm.scope_switch) for sc in self.scope_channels]
+        if bus_name in ("PWR_LOAD_BUS", "PWR_VOUT_BUS"):
+            out.append(("ELOAD", "POWER_RELAY"))
+        return out
 
     def pin_off_fabric_capacitance_pf(
         self,
@@ -1627,8 +1748,6 @@ class BoardSpec:
             attached_fabrics.append("CB3Q_FET_BUS")
         if pin_num in bay.analog_pins or pin_num in bay.bridge_pins:
             attached_fabrics.append("CH446Q_PASS")
-        if pin_num in bay.power_relay_pins:
-            attached_fabrics.append("POWER_RELAY")
         if pin_num in bay.rail_clamp_pins:
             attached_fabrics.append("PWR_CLAMP_FET")
 
@@ -1643,6 +1762,14 @@ class BoardSpec:
         if pin_num in bay.hv_abus_pins and self.hv_lanes_per_pin() > 0:
             n_open = self.hv_lanes_per_pin() - (1 if "ADG1414_HV" in active_set else 0)
             c_off_pf += n_open * SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
+        # Power matrix: every other switch on the pin is open and hangs its output capacitance there.
+        if pin_num in bay.power_relay_pins:
+            pm = self.power_matrix
+            # a routed pin has one of them closed: onto its bus, or the partner link
+            n_open = pm.power_switches_on_pin(pin_num) - (1 if "POWER_CONTACT" in active_set else 0)
+            c_off_pf += max(0, n_open) * SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
+            if pm.sense is not None and pin_num in pm.sense and "POWER_SENSE" not in active_set:
+                c_off_pf += SWITCH_MODELS["POWER_SENSE"].c_oss * 1e12
         return round(c_off_pf, 3)
 
 

@@ -98,16 +98,23 @@ def _rewrite(line: str, n_nodes: int, nodes: List[str]) -> str:
     return " ".join([parts[0], *nodes] + ([rest] if rest else []))
 
 
-#: Switches whose rating is low enough that the board run checks their current (SIM-03).
-_RATED_BELOW_A = 1.0
+#: Contacts and sockets: their rating is a tile question ERC answers. The board run checks the current
+#: of every switch (SIM-03), the power-bay MOSFETs included.
+_CONTACT_MODELS = frozenset({"POGO_CONTACT", "POWER_CONTACT", "SOCKET_THT"})
 # Node prefix of the switch-current probes in matrix decks (never the .meas name: ngspice stores each
 # .meas result as a vector of that name, and a node of the same name would clash with it).
 SWITCH_PROBE_NODE = "tessera_iswp"
+#: Time constant of the peak reading of a power switch (converter ripple passes, edge spikes do not).
+PEAK_FILTER_S = 100e-9
+#: The filter's charge must stay far below ngspice's CHGTOL (1e-14 C), or the solver starts to control its
+#: time step on the probe: with 1 kOhm / 100 pF the Rev-1 two-stage buck deck went from 3 s to never
+#: finishing. Higher than this and GMIN (1e-12 S) starts to load the reading.
+PEAK_FILTER_R = 1e9
 
 
 def _stress_probes(ex, outer: Dict[str, str], spec: BoardSpec) -> List[dict]:
-    """Current expressions for every branch of the board interconnect that goes through a switch
-    rated under ``_RATED_BELOW_A``: ``(v(port) - v(inner)) / R`` of its branch resistor."""
+    """Current expressions for every branch of the board interconnect that goes through a switch:
+    ``(v(port) - v(inner)) / R`` of its branch resistor."""
     out: List[dict] = []
     top = "xmatrix"
     for ne in ex.net_exports:
@@ -116,8 +123,7 @@ def _stress_probes(ex, outer: Dict[str, str], spec: BoardSpec) -> List[dict]:
             continue
         local_to_board = {v: k for k, v in ne.port_map.items()}  # subckt port -> endpoint key
         for bp in ne.branch_probes:
-            rated = [SWITCH_MODELS[sw] for sw in bp["switches"] if sw in SWITCH_MODELS]
-            rated = [m for m in rated if m.i_max < _RATED_BELOW_A]
+            rated = [SWITCH_MODELS[sw] for sw in bp["switches"] if sw in SWITCH_MODELS and sw not in _CONTACT_MODELS]
             if not rated:
                 continue
             weakest = min(rated, key=lambda m: m.i_max)
@@ -133,7 +139,8 @@ def _stress_probes(ex, outer: Dict[str, str], spec: BoardSpec) -> List[dict]:
             expr = f"({a}-{b})/{bp['r_ohm']:.6g}" if b != "0" else f"{a}/{bp['r_ohm']:.6g}"
             bank = spec.ch446q_port_bank_id(bp["endpoint"]) if "CH446Q_PASS" in bp["switches"] else None
             out.append({"expr": expr, "net": ne.net_name, "endpoint": bp["endpoint"], "switches": bp["switches"],
-                        "switch": weakest.name, "limit_a": weakest.i_max, "bank": bank})
+                        "switch": weakest.name, "limit_a": weakest.i_max, "bank": bank,
+                        "peak_limit_a": max(weakest.i_max, weakest.i_peak)})
     return out
 
 
@@ -481,8 +488,15 @@ def build_subcct_deck(
                 name = f"tessera_isw{i}"
                 node = f"{SWITCH_PROBE_NODE}{i}"
                 probe_lines.append(f"B{node} {node} 0 V=abs({sp['expr']})")
-                directives.append(f".meas {kind} {name} MAX v({node})")
-                entry = {k: v for k, v in sp.items() if k != "expr"} | {"meas": name, "node": node}
+                peak_node = node
+                if kind == "tran" and sp["peak_limit_a"] > sp["limit_a"]:
+                    # A power switch heats over microseconds. A switch-node edge into the open switches'
+                    # capacitance is tens of amps for a nanosecond, so its peak is read behind a filter.
+                    peak_node = f"{node}_slow"
+                    probe_lines += [f"R{peak_node} {node} {peak_node} {PEAK_FILTER_R:g}",
+                                    f"C{peak_node} {peak_node} 0 {PEAK_FILTER_S / PEAK_FILTER_R:g}"]
+                directives.append(f".meas {kind} {name} MAX v({peak_node})")
+                entry = {k: v for k, v in sp.items() if k != "expr"} | {"meas": name, "node": node, "peak_node": peak_node}
                 if kind == "tran":  # the rating is a continuous current: RMS over the run decides
                     directives.append(f".meas tran {name}_rms RMS v({node})")
                     entry["meas_rms"] = f"{name}_rms"

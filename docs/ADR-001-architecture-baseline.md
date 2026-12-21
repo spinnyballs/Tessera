@@ -32,7 +32,7 @@ Two key architectural questions needed to be resolved before transitioning from 
   - `24`-pin FPGA soft crossbar (`D0`–`D2`) **verified synthesizable in P0.4** (`yosys synth_ice40`: `3,297` `SB_LUT4`, `1,358` DFFs, `6 × SB_RAM40_4K` `1024×24` circular pre-trigger BRAM LA, `24 × SB_IO` tristate pads, `0` combinational loops, `0` latches):
     - **Exact IO Lock = `56` user IOs** (`2` clk/rst + `24` `bay_drive` + `24` dedicated `tile_sense` inputs past the `100 Ω` series protection resistors + `6` RP2040 SPI/safety pins `SCLK`/`MOSI`/`MISO`/`CS_N`/`SAFE_TRISTATE_N`/`FAULT_IRQ`).
     - **Package Lock for P1.3:** Rules out 48-pin `iCE40UP5K-SG48` (`39` user IOs); locks Rev-1 Digital Zone FPGA to **`Lattice iCE40HX4K-TQ144`** (`96` IOs, `3,520` LUTs, `20` BRAMs, 100% open-source toolchain) or **`Gowin GW1N-LV4QN88` / `GW2A`**.
-  - `2` Power bays with `5 A / 40 V` power contacts & relay buses + 2 bridged `CTRL_FB` pins each
+  - `2` Power bays with `5 A / 40 V` power contacts, `3 A` MOSFET switches onto the power buses + 2 bridged `CTRL_FB` pins each
 
 #### Frozen Rev-1 Electrical & Parasitic Specification (`virtual_bench/spec.py`)
 
@@ -40,14 +40,15 @@ Two key architectural questions needed to be resolved before transitioning from 
 | :--- | :--- | :--- |
 | **Digital Zone (`D0`–`D2`)** | `-0.3 V` to `+3.6 V`, `VDD_DIG` + `GND` pads | `8` signal pins (`P1`–`P2` OD+FPGA, `P3`–`P5` FPGA, `P6`–`P8` FPGA+Bridge) |
 | **Analog Zone (`A0`–`A2`)** | `VPOS`/`VNEG` pads `-15.0 V` to `+15.0 V` (Rev-1.1; was `±12 V`), `GND` pad | `8` signal pins (`P1`–`P8` on `12 ABUS` + `4 BRIDGE`); `P1`/`P6`/`P7` also tap `2 HV_ABUS` |
-| **Power Zone (`P0`–`P1`)** | `-40.0 V` to `+40.0 V`, `VIN_PWR` + `PGND` pads | `P1`–`P4` `5 A / 40 V` relay contacts; `P5`–`P6` bridged `CTRL_FB` |
+| **Power Zone (`P0`–`P1`)** | `-40.0 V` to `+40.0 V`, `VIN_PWR` + `PGND` pads | `P1`–`P2` MOSFET switches (`3 A` continuous, `40 V`); `P3` wired to `PGND`; `P4` senses the partner bay's `P2`; `P5`–`P6` bridged `CTRL_FB` (amended 2026-12-22, [study](hardware/power-relay-study.md)) |
 | **`POGO_CONTACT`** | `30 mΩ`, `1.5 pF`, `2.5 nH`, `3 A / ±36 V` | Signal bay spring-leaf / pogo contact |
 | **`POWER_CONTACT`** | `12 mΩ`, `2.5 pF`, `1.5 nH`, `5 A / ±40 V` | Paired heavy Power Zone `P1`–`P4` contact |
 | **`CH446Q_PASS`** | `65 Ω`, `22 pF` (`C_gnd`), `12 pF` (`C_oss`), `3.0 nH`, `15 mA / ±6 V` (Rev-1.1; was `±12 V`). 15 mA per switch is the datasheet absolute maximum (was 25 mA until the 2026-12 audit, SIM-02); ERC warns above a 10 mA design limit and checks the 100 mA per-chip total | `6` `8×16` ICs (`5` full-plane + `1` bridge-only, `596` crosspoints), `VDD/VEE = +6 V/−6 V` |
 | **`ADG1414_HV`** (Rev-1.1) | `9.5 Ω`, `32 pF` (`C_on`), `8 pF` (`C_off`), `2.0 nH`, `67 mA / ±15 V` | `4` SPI daisy-chained octal SPST ICs, `2` lanes (`HV_ABUS0`–`HV_ABUS1`) × `16` taps = `32` switches |
 | **`CB3Q_FET_BUS`** | `5 Ω`, `6 pF` (`C_gnd`), `3.5 pF` (`C_oss`), `1.8 nH`, `0.25 ns`, `64 mA / 0..5 V` | Dedicated `OD_BUS0`–`OD_BUS1` for I²C / 1-Wire |
 | **`FPGA_IO_BUFFER`** | `100 Ω`, `8 pF` (`C_gnd`), `6 pF` (`C_oss`), `3.5 nH`, `5.0 ns`, `24 mA / -0.3..3.6 V` | Active 1:N buffered crossbar + `100 Ω` series protection |
-| **`POWER_RELAY`** | `15 mΩ`, `5 pF` (`C_gnd`), `5 pF` (`C_oss`), `4.0 nH`, `5 A / ±40 V` | `6` Power Zone relay buses (`PWR_VIN`/`VOUT`/`PGND`/`LOAD`/`AUX0..1`) |
+| **`POWER_RELAY`** | `25 mΩ`, `5 pF` (`C_gnd`), `133 pF` (`C_oss`), `4.0 nH`, `3 A` continuous / `5 A` peak, `±40 V` | `CSD88537ND` MOSFET pair, `10` per power bay onto `PWR_VIN`/`VOUT`/`LOAD`/`AUX0..1` and the partner link; `PWR_PGND` is copper (amended 2026-12-22, was `15 mΩ` / `5 pF` / `5 A` and `24` per bay) |
+| **`POWER_SENSE`** | `1 Ω`, `5 pF` (`C_gnd`), `20 pF` (`C_oss`), `0.5 A / ±40 V` | `TLP172AM` photorelay: `P4` output sense and the scope taps on the power buses |
 | **4-Layer PCB Bus Trace `C`** | `ABUS = 8 pF`, `BRIDGE = 10 pF`, `OD_BUS = 5 pF`, `PWR_BUS = 12 pF`, `HV_ABUS = 6 pF` (estimate) | Combined with inactive bus `C_oss` and pin off-fabric `C_oss` in router & SPICE back-annotation |
 | **Route-to-SPICE Contract** | `virtual_bench/spice_backannotate.py` | Passive nets export symmetric π-branch star `.subckt`s (`C_pin`/`R`/`L`/`C_hub`); `FPGA_CROSSBAR` nets export active buffered `5 ns` delay `.subckt`s with `gnd_ref` substrate port |
 

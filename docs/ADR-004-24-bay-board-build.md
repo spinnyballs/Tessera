@@ -194,7 +194,8 @@ If B is chosen, the module and backplane look like this (to be confirmed in the 
 
 - **Global lanes on the backplane:** 8 analog `GBUS` lanes (`ABUS_G*` in the twin) (CH446Q, `±6 V`, tapped directly by module pins so a
   cross-module path is still 2 switches, `130 Ω`), 2 `HV_GBUS` lanes (ADG1414, `±15 V`, instrument and output taps),
-  2 open-drain lanes (CB3Q) for I2C/1-Wire across modules, and the 6 power relay buses at `5 A`.
+  2 open-drain lanes (CB3Q) for I2C/1-Wire across modules, and the power buses (since 2026-12-22 five of them, at `3 A`, with
+  ground as plain connector pins: [power switch study](hardware/power-relay-study.md)).
 - **Instruments sit on the backplane, not per module.** The bench has one scope and one AWG; the provisional
   `tessera-24` count of 12 scope and 6 AWG taps is not physical. Instrument taps reach any module through the
   global lanes. This also matches ADR-002's note that taps limit partitioning before bays do.

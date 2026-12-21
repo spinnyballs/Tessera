@@ -22,7 +22,7 @@ export const FABRIC_STYLES: Record<FabricClass, FabricStyle> = {
   BRIDGE: { id: 'BRIDGE', label: 'BRIDGE', spec: 'A↔D', color: '#e3e5df', width: 1.6, dash: '6 3' },
   OD_BUS: { id: 'OD_BUS', label: 'OD_BUS', spec: 'SN74CB3Q', color: '#4fb3da', width: 2, dash: '2 3' },
   FPGA_CROSSBAR: { id: 'FPGA_CROSSBAR', label: 'FPGA_XBAR', spec: 'iCE40', color: '#4fb3da', width: 2 },
-  POWER_RELAY: { id: 'POWER_RELAY', label: 'POWER_RELAY', spec: '5 A / 40 V', color: '#f0839a', width: 5 },
+  POWER_RELAY: { id: 'POWER_RELAY', label: 'POWER_RELAY', spec: '3 A / 40 V', color: '#f0839a', width: 5 },
   OTHER: { id: 'OTHER', label: 'DIRECT', spec: '', color: '#a7aba0', width: 1.5, dash: '1 3' },
 }
 
