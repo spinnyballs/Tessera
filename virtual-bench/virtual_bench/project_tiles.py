@@ -382,8 +382,10 @@ def check_project_tile(dmap: DesignMap, g: LoopGroup, record: Optional[ProjectTi
     """Pre-energize check of one seated project tile.
 
     ``id_read`` is what the bench read from the ID chip (default: the record's ID); ``measured``
-    the gains it measured (default: the record's as-built gains, which is what the simulated bench
-    measures). Returns ``{"ok", "group", "tile", "problems": [...], "gains": [...]}``."""
+    the gains it measured (default: the gains of the loop with the record's as-built part values,
+    which is what the simulated bench measures). The limits always come from here, never from the
+    record: a record travels in project files, and must not set the terms of its own check.
+    Returns ``{"ok", "group", "tile", "problems": [...], "gains": [...]}``."""
     problems: List[str] = []
     res = {"group": g.key, "tile": record.id if record else planned_tile_id(g.key), "ok": False,
            "problems": problems, "gains": []}
@@ -399,12 +401,14 @@ def check_project_tile(dmap: DesignMap, g: LoopGroup, record: Optional[ProjectTi
                         f"({record.base_tile}, {len(record.parts)} parts); register a new tile.")
         return res
     needed = {(x["from"], x["to"]): x["gain"] for x in loop_gains(dmap, g)}
-    got = measured if measured is not None else record.expected
+    by_part = {p["ref"]: p for p in record.parts}
+    as_built = {r: p["value"] for r, p in by_part.items() if p.get("value") is not None}
+    got = measured if measured is not None else loop_gains(dmap, g, as_built)
+    tol = _gain_tol(g, dmap)
     for x in got:
         want = needed.get((x["from"], x["to"]))
         if want is None:
             continue
-        tol = float(x.get("tol", _gain_tol(g, dmap)))
         err = (x["gain"] - want) / want if want else 0.0
         ok = abs(err) <= tol
         res["gains"].append({"from": x["from"], "to": x["to"], "design": want, "measured": x["gain"],
@@ -412,12 +416,11 @@ def check_project_tile(dmap: DesignMap, g: LoopGroup, record: Optional[ProjectTi
         if not ok:
             problems.append(f"{g.key} ({record.id}): gain {x['from']} -> {x['to']} measures {x['gain']:.4g}, "
                             f"the design needs {want:.4g} ({err * 100:+.1f} %, limit ±{tol * 100:.0f} %).")
-    by_part = {p["ref"]: p for p in record.parts}
     by_ref = {p.ref: p for p in dmap.parts}
     for r in g.passives:
         built = by_part.get(r, {}).get("value")
         want = by_ref[r].value
-        if built is not None and want and abs(built - want) > max(by_part[r].get("tolerance", DEFAULT_TOL), 1e-9) * abs(want) * 1.0001:
+        if built is not None and want and abs(built - want) > _tol(want, by_ref[r].kind, g, r) * abs(want) * 1.0001:
             if not any(r in pr for pr in problems):
                 problems.append(f"{g.key} ({record.id}): {r} was built as {built:g}, the design has {want:g}.")
     res["ok"] = not problems

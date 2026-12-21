@@ -221,6 +221,14 @@ describe('EvaluationPanel verdict uncertainty (ADR-005)', () => {
     expect(screen.getByTestId('evaluation-inconclusive')).toHaveTextContent('run again with switch corners')
   })
 
+  it('names the Sub-CCTs a partial run left out', () => {
+    const ev = { ...evaluation([sub(1, {})]), verdict: 'INCONCLUSIVE', verdict_range: ['PASS', 'FAIL'], not_evaluated: ['S2', 'S3'] }
+    render(
+      <EvaluationPanel name="d" partition={null} evaluation={ev as EvaluationInfo} busy={false} simBusy={false} onEvaluate={() => {}} />,
+    )
+    expect(screen.getByTestId('evaluation-partial')).toHaveTextContent('S2, S3 not evaluated in this run')
+  })
+
   it('sends switch corners with Evaluate when ticked', () => {
     const onEvaluate = vi.fn()
     const partition = { subccts: [{ fits: true }] } as unknown as PartitionInfo

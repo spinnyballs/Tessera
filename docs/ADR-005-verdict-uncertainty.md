@@ -8,7 +8,7 @@
   (takeaway 2), [audit 2026-12](audit/2026-12/README.md) X-07 and X-09 (switch corners, SIM-05), the ripple band
   decision of 2026-12-13 (bands stay 2 % / 10 %).
 - **Code:** `virtual-bench/virtual_bench/uncertainty.py` (budget, rule), `subcct_eval.py` and `recombine.py`
-  (scoring), `design_report.py`; Studio `lib/verdict.ts`, `EvaluationPanel`, `RecombinePanel`, `DesignMacroSheet`.
+  (scoring), `design_report.py`; `studio/backend/result_ledger.py` (who decides); Studio `lib/verdict.ts`, `EvaluationPanel`, `RecombinePanel`, `DesignMacroSheet`.
 - **Check:** `python virtual-bench/scripts/uncertainty_report.py` runs the golden circuits with switch corners and
   checks the estimate against them; results in [Validation](#validation).
 
@@ -143,6 +143,53 @@ corners, `v12_pp` settles as a WARN (−5.27 % / −5.24 %), while `duty2_s2` (+
 +3.10 %) really do land on either side of 2 %. The corners stay inside the estimate on all 34 rows. In the full band,
 `v12_pp` (+29.9 %, FAIL) becomes `INCONCLUSIVE (PASS–FAIL)`, with U = 44 %, mostly the 1 ns ⚡ spike. S1 does not
 converge on ngspice 47 on `main` either (see the validation note), so it has no rows.
+
+## Who decides
+
+*Added 2026-12-22, for [survey takeaway 6](research/published-literature.md): agents game the metric and grade
+themselves badly, so the daemon must own the verdict.*
+
+A PASS, WARN, FAIL or INCONCLUSIVE exists only because the daemon ran the simulation and applied the rule above.
+No endpoint, WebSocket message or project file can state one. The rule, the bands and U are unchanged.
+
+A saved project is the one place where results leave the daemon and come back, and it comes back through a client.
+So opening one splits its content in two:
+
+- **What the user decides is taken as it is:** the design, part classes, rail levels, which part goes in which
+  Sub-CCT, project-tile records (what was built).
+- **What the daemon found is not.**
+  - *The split:* whether each Sub-CCT fits, routes and passes ERC is computed again from the saved assignment.
+  - *The Δ audit and the recombined run:* kept only if this Studio computed exactly that result for exactly this
+    design. The daemon keeps a **results ledger** (`studio/backend/result_ledger.py`), one SHA-256 fingerprint per
+    result over the result, the design, the part classes, the rail levels, the board profile and the split. One
+    changed digit, in the result or in the design under it, and the result is left out. Studio says so and asks for
+    a new run.
+  - *A project tile's check before power:* the gain is computed from the as-built part values and the limits come
+    from the daemon. A record used to be able to bring its own gain and tolerance.
+
+An overall verdict covers the whole design or says that it does not. A Sub-CCT that was not evaluated (left out of
+the request, or it does not fit the board) counts as unknown, `INCONCLUSIVE (PASS–FAIL)`, so a partial run can FAIL
+a design but never PASS it. `not_evaluated` names what is missing. A split that changes while a run is going drops
+that run's result instead of attaching it to the new split.
+
+**Why a ledger and not a signature.** A signed result needs a secret key on the same disk as the agent; whoever reads
+the key can sign anything. The ledger holds no secret: reading it does not help, and no API call adds to it except by
+running the simulation.
+
+**What it costs.** Results saved before this change, or on another computer, are left out when the project is opened
+and need Evaluate and Recombine again. The design and the split are kept.
+
+**What it does not cover:**
+
+- Someone who can write files on the same computer can edit the ledger, or the daemon itself. The boundary is the API.
+- A client still chooses *what* is simulated: the design, part classes, analysis line, ripple band, calibration table.
+  Nothing here compares an agent's changed design with the one it was given. That comparison is the other half of
+  takeaway 6 and belongs to the MCP server (#18) and the fuzzer (#19).
+- The bench Δ audit for lab presets (`studio/web/src/hooks/useDeltaAudit.ts`) still applies the bands in the browser
+  to numbers from the daemon. It is not stored, exported or sent back.
+
+`studio/backend/tests/test_verdict_ownership.py` plays an agent that only has the API and tries each of these paths.
+It also sends forged verdicts to every endpoint that changes something, so a new endpoint is covered when it is added.
 
 ## Consequences
 

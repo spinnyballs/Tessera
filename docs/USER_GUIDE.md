@@ -546,7 +546,7 @@ The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Ever
 
 - **Save** downloads a `*.tessera.json` project file: the board (tiles, rails, nets, pin names), the board profile, the bench supply settings, path-stacking choices, and the imported design with its split, project-tile records and results.
 - The board's **calibration** (measured switch resistance) is not part of a project: it belongs to the board and stays when you open another project or clear the board.
-- **Open** loads one back.
+- **Open** loads one back. The Δ audit and the recombined run come back only on the computer that computed them, and only if the design in the file is still the one they were computed for. Otherwise Studio keeps the design and the split, leaves the results out and tells you: press **Evaluate** and **Recombine** again. This way a PASS on the screen always comes from a simulation Studio ran, never from the file.
 - Results of **Simulate as-is** live only in the browser tab. Re-run it after opening a project if you need the reference plots again; the Δ audit keeps its own copy of the reference.
 - Changing part classes, rails or the board profile clears the split (and with it the Δ audit), because the old pieces no longer match.
 

@@ -71,6 +71,9 @@ time, and keep a PR as a draft while it is still changing; drafts don't run CI.
   (`studio/backend/simulated.py`, `history.py`). Domains are `board`, `labels` and `design`.
   `live_ok` must match the edit's own interlock (board edits are refused while energized).
   Energize, E-STOP, clear, simulations and instrument runs are deliberately not undoable.
+- **The daemon owns every verdict.** Never accept a PASS/FAIL, a measurement, a "fits" or a limit from a client or a
+  project file: compute it, or check it against the results ledger (ADR-005 "Who decides";
+  `tests/test_verdict_ownership.py` sweeps every mutating endpoint).
 - Long simulations run as jobs with progress and Cancel; don't add a blocking ngspice call to a
   request handler.
 

@@ -400,7 +400,7 @@ export const benchApi = {
   getDesignDeck: () => apiFetch<{ name: string; deck: string }>('/api/design/deck'),
   exportDesign: () => apiFetch<{ workspace: Record<string, unknown> | null }>('/api/design/workspace'),
   restoreDesign: (workspace: Record<string, unknown>) =>
-    apiFetch<{ design: DesignView }>('/api/design/workspace', { method: 'PUT', body: JSON.stringify({ workspace }) }),
+    apiFetch<{ design: DesignView; notices?: string[] }>('/api/design/workspace', { method: 'PUT', body: JSON.stringify({ workspace }) }),
 
   captureLogicAnalyzer: (include_yosys_stats = false) =>
     apiFetch<LogicAnalyzerResponse>('/api/instruments/logic-analyzer', {

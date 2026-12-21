@@ -80,6 +80,8 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
    an agent's "fix" is diffed against the design under test so it cannot pass by removing the thing being tested;
    hard safety checks stop execution, as ChemCrow's controlled-substance check does.
    ([§7](#7-llm-agents-on-circuits-and-benches))
+   *Done for the verdicts: [ADR-005, "Who decides"](../ADR-005-verdict-uncertainty.md#who-decides). Comparing an
+   agent's changed design with the one it was given is left for #18/#19.*
 7. **Compare waveforms by features, and score specs by robustness margin.** Feature Selective Validation (IEEE
    1597.1) splits a comparison into amplitude, feature and global measures; signal temporal logic robustness
    (Donzé and Maler) turns a spec like "ripple stays under 50 mV after 2 ms" into a signed margin, which
