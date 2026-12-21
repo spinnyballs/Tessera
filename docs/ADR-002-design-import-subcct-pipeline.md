@@ -35,6 +35,7 @@ The first step after import is to run the deck **as it is** in ngspice (#43). It
 Running user-supplied decks needs a sandbox, because ngspice `.control` blocks can execute `shell` commands:
 - Batch mode only; `.control`/`.endc`, `shell` and `system` are rejected.
 - `.include`/`.lib` resolve only to files uploaded with the deck.
+- The rules follow how ngspice reads a deck, not only how its manual writes one (2026-12-22). `*#` comments, which ngspice runs as commands, are made plain comments. Code models that start a program or load a library (`d_process`, `d_cosim`) are rejected. The file parameters of the other models must name uploaded files, in every spelling ngspice takes, and `.options` cannot name a file.
 - Wall-clock timeout, memory and output-size caps, and one run at a time behind the existing sim lock.
 
 ### 3. One design model ("design IR") for every importer

@@ -452,7 +452,7 @@ What the twin and Studio do now:
 | Partitioner | `partitioner.py` | A loop group moves as one unit; `partition_design(..., loop_local=...)`. |
 | Matrix decks | `subcct_deck.py` | Nodes inside a project tile are plain nodes; only its pins go through the back-annotated matrix. |
 | Project tiles | `virtual_bench/project_tiles.py` | Build sheet (§4b step 2), registration with a new ID per build (step 4, `PRJ-xxxxxx`, `supersedes` the last one), catalog entry so the bench and router see one tile, and the check before power (step 5). |
-| Studio | Design tab, **Project tiles** panel | Lists the loop ICs, prints the build sheet (`GET /api/design/project-tiles/build-sheet`), registers the assembled tile with its as-built values and height (`POST /api/design/project-tiles`), and saves the records in the project. ENERGIZE is blocked (`PROJECT_TILE_UNREGISTERED`, `PROJECT_TILE_UNKNOWN`, `PROJECT_TILE_MISMATCH`) while a seated project tile is not registered or its loop gain is off. A "keep loops on the tile" switch splits again with project tiles off. |
+| Studio | Design tab, **Project tiles** panel | Lists the loop ICs, prints the build sheet (`GET /api/design/project-tiles/build-sheet`), registers the assembled tile with its as-built values and height (`POST /api/design/project-tiles`), and saves the records in the project. ENERGIZE is blocked (`PROJECT_TILE_UNREGISTERED`, `PROJECT_TILE_UNKNOWN`, `PROJECT_TILE_MISMATCH`) while a seated project tile is not registered or its loop gain is off, and with `PROJECT_TILE_UNCHECKED` while the design is back at the netlist check and has no loops to compare with. A "keep loops on the tile" switch splits again with project tiles off. |
 
 Differences from the plan above:
 

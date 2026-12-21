@@ -66,6 +66,7 @@ from .base import BenchBackend, BroadcastCallback
 from .logs import get_logger, log_event
 from .design_workspace import DesignWorkspace
 from .history import ALL_DOMAINS, History, HistoryEntry
+from .result_ledger import ResultLedger
 from .presets_dual_fan import DUAL_FAN_DEMO_PRESET
 from .schemas import (
     DesignConfirmRequest,
@@ -361,12 +362,16 @@ class SimulatedBackend(BenchBackend):
         load_default_preset: bool = False,
         board_profile: Optional[str] = None,
         calibration_dir: Optional[Path] = None,
+        results_ledger: Optional[Path] = None,
     ) -> None:
         profile = board_profile or os.environ.get("TESSERA_BOARD_PROFILE") or DEFAULT_STUDIO_PROFILE
         #: Per-board calibration lives in its own store (calibration.py), never in project files
         #: or board state: a reset or an opened project does not touch it.
         self._cal_store = CalibrationStore(calibration_dir)
         self._cal_load_error: Optional[str] = None
+        #: Which evaluations and recombinations this Studio computed (result_ledger.py): a saved
+        #: project's verdicts are taken back only when they are on it.
+        self._ledger = ResultLedger(results_ledger)
         self._stack_policy = StackPolicy()
         use_stack_policy(self._stack_policy)
         self._bench = self._new_bench(build_board_spec(profile))
@@ -1706,7 +1711,7 @@ class SimulatedBackend(BenchBackend):
         if total > 8 * 1024 * 1024:
             raise ValueError(f"Upload is {total / 1e6:.1f} MB; the limit is 8 MB.")
         self._refuse_if_design_job("import a design")
-        ws = await asyncio.to_thread(DesignWorkspace.from_files, req.main, dict(req.files), req.kind)
+        ws = await asyncio.to_thread(DesignWorkspace.from_files, req.main, dict(req.files), req.kind, self._ledger)
         if req.make_tiles:
             ws.confirm()
             await asyncio.to_thread(ws.make_tiles)
@@ -1994,14 +1999,16 @@ class SimulatedBackend(BenchBackend):
         self._refuse_if_design_job("open another design")
         async with self._state_lock:
             before = self._capture({"design"})
-        ws = await asyncio.to_thread(DesignWorkspace.from_dict, req.workspace)
+        ws = await asyncio.to_thread(DesignWorkspace.from_dict, req.workspace, self._ledger)
         async with self._state_lock:
             self._refuse_if_design_job("open another design")
             self._design = ws
             self._record(f"Open design {ws.name}", {"design"}, before, live_ok=True)
             await self._log_and_broadcast_event("INFO", "design", f"Restored design '{ws.name}' from the project.", {"design": ws.name})
+            for notice in ws.notices:
+                await self._log_and_broadcast_event("WARN", "design", notice, {"design": ws.name})
             await self._broadcast_snapshot()
-        return {"design": await asyncio.to_thread(ws.view)}
+        return {"design": await asyncio.to_thread(ws.view), "notices": list(ws.notices)}
 
     async def project_tiles(self) -> Dict[str, Any]:
         ws = self._require_design(tiled=True)
