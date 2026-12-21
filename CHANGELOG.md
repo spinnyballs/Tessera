@@ -21,6 +21,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   `~/.tessera/results.ledger` (`TESSERA_RESULTS_LEDGER`). `PUT /api/design/workspace` returns `notices`. Results
   saved before this version, or on another computer, need Evaluate and Recombine once more. A fake-agent test
   sends forged verdicts to every endpoint that changes something.
+- Power-bay switch study and decision ([note](docs/hardware/power-relay-study.md)): the 48 power-relay crosspoints per
+  module shrink to 20 plus 2 sense switches while every repo circuit still routes, built from 60 V MOSFET pairs. It also
+  records that the router can put a net on a bus tied to a live rail (the dual-fan preset's 5 V lands on the ground
+  bus). No profile or routing changes. Scripts: `power_relay_matrix.py`, `power_switch_node.py`.
 - Router rip-up and reroute ([design note](docs/designs/rip-up-reroute/README.md)): when the first pass leaves a net
   without a lane although lanes of its class reach its pins, routed nets move to other lanes to make room. The pass
   is exact (it routes whenever any lane assignment exists, moving as few nets as it can) and otherwise names the nets
