@@ -59,6 +59,15 @@ describe('project files (*.tessera.json)', () => {
     expect(be.called('POST /api/tiles')).toHaveLength(Object.keys(p.tiles).length)
   })
 
+  it('passes on what the daemon left out of the saved design (ADR-005: it keeps only results it computed)', async () => {
+    const be = installFakeBackend()
+    be.on('POST /api/supply', () => ({ state: be.state }))
+    be.on('PUT /api/design/workspace', () => ({ design: fx.designPartitioned(), notices: ['Left out the saved Δ audit: ...'] }))
+    const p = buildProject(fx.empty(), 'x', undefined, { format: 'tessera.design_workspace' })
+    expect(await applyProject(p, fx.empty())).toEqual(['Left out the saved Δ audit: ...'])
+    expect(await applyProject(buildProject(fx.empty(), 'no design'), fx.empty())).toEqual([])
+  })
+
   it('saves pin names and restores them after the tiles are seated', async () => {
     const s = fx.ready()
     s.pin_labels = { A0: { '6': 'Vout' } }

@@ -6,6 +6,7 @@ import { describe, expect, it } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
+import { buildProject } from './lib/project'
 import { fx } from './test/fixtures'
 import { HttpError, installFakeBackend, type FakeBackend } from './test/fakeBackend'
 import type { BoardStateSnapshot } from './types/bench'
@@ -51,6 +52,18 @@ describe('audit 2026-12 fixes', () => {
     await userEvent.click(await screen.findByTestId('subcct-1-load'))
     await waitFor(() => expect(be.called('POST /api/design/subcct/1/load')).toHaveLength(1))
     expect(screen.queryByTestId('issue-dialog')).toBeNull()
+  })
+
+  it('says so when the daemon leaves saved results out of an opened project (ADR-005)', async () => {
+    const be = await start(fx.empty())
+    be.on('POST /api/supply', () => ({ state: be.state }))
+    be.on('PUT /api/design/workspace', () => ({ design: fx.designPartitioned(), notices: ['Left out the saved Δ audit: no record.'] }))
+    const project = buildProject(fx.empty(), 'bait', undefined, { format: 'tessera.design_workspace' })
+    const file = new File([JSON.stringify(project)], 'bait.tessera.json', { type: 'application/json' })
+    await userEvent.upload(screen.getByTestId('open-project'), file)
+    const banner = await screen.findByTestId('error-banner')
+    expect(banner).toHaveAttribute('data-code', 'PROJECT_NOTICE')
+    expect(banner).toHaveTextContent('Left out the saved Δ audit: no record.')
   })
 
   it('the Design tab badge says whether a design is imported', async () => {

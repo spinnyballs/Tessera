@@ -72,23 +72,26 @@ export function parseProject(text: string): TesseraProject {
 /**
  * Rebuild the board from a project through the normal API, so every step
  * passes the same backend checks as a manual build. Refused while energized.
+ *
+ * Returns what the daemon did not take over from the saved design, in words for the user: it keeps
+ * a saved verdict only when it computed it itself (ADR-005).
  */
-export async function applyProject(p: TesseraProject, state: BoardStateSnapshot | null): Promise<void> {
+export async function applyProject(p: TesseraProject, state: BoardStateSnapshot | null): Promise<string[]> {
   if (state?.power_enabled || state?.estop_latched) throw new Error('De-energize before opening a project.')
   // The whole open is one undo step, so Ctrl+Z puts back the bench you had before.
   await benchApi.historyGroup('begin', `Open project ${p.name || 'file'}`).catch(() => undefined)
   try {
-    await rebuild(p, state)
+    return await rebuild(p, state)
   } finally {
     await benchApi.historyGroup('end').catch(() => undefined)
   }
 }
 
-async function rebuild(p: TesseraProject, state: BoardStateSnapshot | null): Promise<void> {
+async function rebuild(p: TesseraProject, state: BoardStateSnapshot | null): Promise<string[]> {
   // Older projects carry no profile: they were built on whatever board was active, so keep it.
   if (p.board_profile && p.board_profile !== state?.board_profile) await benchApi.setBoardProfile(p.board_profile)
   await benchApi.resetBoard()
-  if (p.design) await benchApi.restoreDesign(p.design)
+  const notices = p.design ? ((await benchApi.restoreDesign(p.design)).notices ?? []) : []
   for (const [bay, part] of Object.entries(p.tiles)) await benchApi.placeTile(bay, part)
   for (const [bay, labels] of Object.entries(p.pin_labels ?? {})) {
     if (p.tiles[bay] && Object.keys(labels).length) await benchApi.setPinLabels(bay, labels)
@@ -99,6 +102,7 @@ async function rebuild(p: TesseraProject, state: BoardStateSnapshot | null): Pro
   if (p.supply) await benchApi.setSupply(p.supply)
   for (const n of p.nets) await benchApi.connectNet(n)
   if (p.nets.length) await benchApi.routeAll()
+  return notices
 }
 
 export function partitionsKey(projectKey: string) {

@@ -224,6 +224,11 @@ export const ERC_HINTS: Record<string, ErcHint> = {
     hint: 'Register the tile in the Design tab, or seat the planned one.',
     action: 'open_design',
   },
+  PROJECT_TILE_UNCHECKED: {
+    title: 'Project tile not checked',
+    hint: 'Confirm the netlist and make tiles again in the Import window, or take the tile out of its bay.',
+    action: 'open_import',
+  },
   FORCE_SENSE_SHARED: {
     title: 'Current and measurement share switches',
     hint: 'Give the current path and the measurement or reference separate paths that meet only at the pad: feed from the bay pad, stack the path, or use a Kelvin pair.',

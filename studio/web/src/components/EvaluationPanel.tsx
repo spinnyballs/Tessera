@@ -185,6 +185,12 @@ export function EvaluationPanel({
               full-band values.
             </span>
           )}
+          {!!ev.not_evaluated?.length && (
+            <span data-testid="evaluation-partial" className="text-safety-warn">
+              {' '}
+              {ev.not_evaluated.join(', ')} not evaluated in this run, so it cannot pass the whole design.
+            </span>
+          )}
           {ev.subccts.some((sc) => sc.rows.some((r) => r.verdict === 'INCONCLUSIVE')) && (
             <span data-testid="evaluation-inconclusive">
               {' '}

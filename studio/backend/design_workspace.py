@@ -12,6 +12,11 @@ An import goes through three stages (docs/research/part-identity-in-eda.md secti
 
 Studio-ising (place, split, evaluate, recombine, project tiles) needs ``tiled``. Workspaces saved
 before the stages existed load as ``tiled``.
+
+A saved workspace comes back through a client, so it is trusted for what the user decides (the
+design, part classes, rail levels, which part goes in which Sub-CCT) and never for what the daemon
+found: the split is checked again, and an evaluation or recombination is kept only when
+:mod:`result_ledger` knows it (ADR-005 "Who decides").
 """
 
 from __future__ import annotations
@@ -42,10 +47,16 @@ from virtual_bench.project_tiles import (
     set_pin_labels,
     set_records,
 )
-from virtual_bench.spec import BoardSpec
+from virtual_bench.spec import BoardSpec, build_board_spec
+from virtual_bench.uncertainty import combine
+
+from .result_ledger import ResultLedger
 
 WORKSPACE_FORMAT = "tessera.design_workspace"
 WORKSPACE_VERSION = 1
+
+#: The results a workspace carries, and what the user calls them
+RESULTS = {"evaluation": "Δ audit", "recombination": "recombined run"}
 
 #: import stages, in order (see the module docstring)
 STAGES = ("read", "confirmed", "tiled")
@@ -54,10 +65,14 @@ NOT_TILED = "Make tiles for the design first (Import: confirm the netlist, then 
 
 
 class DesignWorkspace:
-    def __init__(self, name: str, design: Design, stage: str = "read") -> None:
+    def __init__(self, name: str, design: Design, stage: str = "read", ledger: Optional[ResultLedger] = None) -> None:
         if stage not in STAGES:
             raise ValueError(f"Unknown import stage '{stage}' (one of {', '.join(STAGES)}).")
-        self.name = name
+        #: one line: the name goes into the report, the log and the event console
+        self.name = " ".join(name.split()) or "design"
+        self.ledger = ledger if ledger is not None else ResultLedger()
+        #: what was left out or checked again when the workspace was opened, for the user
+        self.notices: List[str] = []
         self.design = design
         #: where the import is: read -> confirmed -> tiled
         self.stage = stage
@@ -79,7 +94,8 @@ class DesignWorkspace:
 
     # ------------------------------------------------------------------ build
     @classmethod
-    def from_files(cls, main_name: str, files: Dict[str, str], kind: Optional[str] = None) -> "DesignWorkspace":
+    def from_files(cls, main_name: str, files: Dict[str, str], kind: Optional[str] = None,
+                   ledger: Optional[ResultLedger] = None) -> "DesignWorkspace":
         if main_name not in files:
             raise ValueError(f"Main file '{main_name}' is not in the upload.")
         k = kind or ("kicad" if main_name.lower().endswith(".net") else "spice")
@@ -90,7 +106,7 @@ class DesignWorkspace:
         else:
             raise ValueError(f"Unknown design kind '{kind}' (spice or kicad).")
         name = re.sub(r"\.(cir|sp|spice|subckt|net|ckt)$", "", main_name, flags=re.I) or "design"
-        return cls(name, design)
+        return cls(name, design, ledger=ledger)
 
     @property
     def tiled(self) -> bool:
@@ -199,7 +215,8 @@ class DesignWorkspace:
         """Replay every Sub-CCT's boundary from the whole design and score it (ADR-002 stage 5).
 
         ``band``: the ripple band filter to keep and use (default: the one kept). ``corners``: also run
-        every board deck at the switch corners (ADR-005)."""
+        every board deck at the switch corners (ADR-005). ``subccts``: evaluate only these. A Sub-CCT
+        left out, or too big for the board, counts as unknown: the run can FAIL the design, not PASS it."""
         self.require_tiled()
         if self.partition is None:
             raise ValueError("Split the design into Sub-CCTs first.")
@@ -210,11 +227,29 @@ class DesignWorkspace:
         for i in subccts or []:
             self._subcct(i)
         self.set_band(band)
-        report = evaluate_partition(self.dmap, spec, self.partition, analyses=analyses, subccts=subccts,
+        part = self.partition
+        report = evaluate_partition(self.dmap, spec, part, analyses=analyses, subccts=subccts,
                                     timeout_s=timeout_s, progress=progress, cancel=cancel, band=self.band,
                                     corners=corners)
-        self.evaluation = report
+        left_out = [sc.name for sc in part.subccts if not sc.fits or (subccts and sc.index not in subccts)]
+        if left_out:
+            report["not_evaluated"] = left_out
+        if left_out and report["verdict"] != "N/A":
+            scored = [(s["verdict"], s.get("verdict_range")) for s in report["subccts"]]
+            report["verdict"], rng = combine([*scored, ("INCONCLUSIVE", ["PASS", "FAIL"])])
+            report.pop("verdict_range", None)
+            if rng:
+                report["verdict_range"] = rng
+        self._keep_result("evaluation", report, part)
         return report
+
+    def _keep_result(self, kind: str, result: Dict[str, Any], part: Partition) -> None:
+        """Store a result the daemon just computed for ``part`` and put it on the ledger."""
+        if self.partition is not part:
+            raise ValueError(f"The split changed while the {RESULTS[kind]} was running, so its result was dropped. "
+                             "Run it again.")
+        setattr(self, kind, result)
+        self.ledger.record(kind, result, _basis(self.to_dict()))
 
     def recombine(self, spec: BoardSpec, *, analyses: Optional[List[str]] = None,
                   timeout_s: Optional[float] = None, progress: Optional[Callable[[str, int, int], None]] = None,
@@ -239,10 +274,12 @@ class DesignWorkspace:
             elif bs.active and ev.get("band") == bs.to_dict():
                 whole = (ev.get("whole") or {}).get("measurements")
                 whole_band = (ev.get("whole") or {}).get("band_measurements") or {}
-        self.recombination = recombine(self.dmap, spec, self.partition, whole_measurements=whole,
-                                       band=self.band if bs.active else None, whole_band=whole_band,
-                                       analyses=analyses, timeout_s=timeout_s, progress=progress, cancel=cancel)
-        return self.recombination
+        part = self.partition
+        result = recombine(self.dmap, spec, part, whole_measurements=whole,
+                           band=self.band if bs.active else None, whole_band=whole_band,
+                           analyses=analyses, timeout_s=timeout_s, progress=progress, cancel=cancel)
+        self._keep_result("recombination", result, part)
+        return result
 
     def report(self, spec: BoardSpec) -> str:
         return design_report(self.name, self.design, self.dmap, spec, self.partition, self.evaluation,
@@ -336,7 +373,6 @@ class DesignWorkspace:
         from virtual_bench.spec import TILE_LIBRARY
 
         records = {r.id: r for r in self.project_tiles}
-        # before tiles are made there are no loops: registered tiles are checked against their records only
         groups = {g.key: g for g in self.loop_groups()} if self.tiled else {}
         results = []
         for bay, pid in sorted(seated.items()):
@@ -354,6 +390,13 @@ class DesignWorkspace:
             if rec is None:
                 results.append({"bay": bay, "tile": pid, "group": None, "ok": False, "code": "PROJECT_TILE_UNKNOWN",
                                 "problems": [f"Bay {bay}: the ID chip reads {pid}, which is not registered in this project."],
+                                "gains": []})
+                continue
+            if not self.tiled:
+                # the design has no loops until tiles are made: "nothing to compare with" is not a pass
+                results.append({"bay": bay, "tile": pid, "group": rec.group, "ok": False, "code": "PROJECT_TILE_UNCHECKED",
+                                "problems": [f"Bay {bay}: {pid} cannot be checked while the netlist of {self.name} is being "
+                                             "checked. Confirm the netlist and make tiles again, or take the tile out."],
                                 "gains": []})
                 continue
             g = groups.get(rec.group)
@@ -449,14 +492,15 @@ class DesignWorkspace:
         }
 
     @classmethod
-    def from_dict(cls, d: Dict[str, Any]) -> "DesignWorkspace":
+    def from_dict(cls, d: Dict[str, Any], ledger: Optional[ResultLedger] = None) -> "DesignWorkspace":
+        """Open a saved workspace; :attr:`notices` says what was not taken over from it."""
         if d.get("format") != WORKSPACE_FORMAT:
             raise ValueError("Not a Tessera design workspace (missing format 'tessera.design_workspace').")
         if int(d.get("version", 0)) > WORKSPACE_VERSION:
             raise ValueError(f"Design workspace version {d.get('version')} is newer than this Studio reads.")
         # saved before the import stages existed: those designs were already turned into tiles
         stage = str(d.get("stage") or "tiled")
-        ws = cls(str(d.get("name", "design")), Design.from_dict(d["design"]), stage=stage)
+        ws = cls(str(d.get("name", "design")), Design.from_dict(d["design"]), stage=stage, ledger=ledger)
         ws.overrides = {k: str(v) for k, v in (d.get("overrides") or {}).items()}
         ws.rail_voltages = {k: float(v) for k, v in (d.get("rail_voltages") or {}).items()}
         ws.loop_local = bool(d.get("loop_local", True))
@@ -471,11 +515,46 @@ class DesignWorkspace:
         if d.get("placement"):
             ws.placement = Placement.from_dict(d["placement"])
         if d.get("partition"):
-            ws.partition = Partition.from_dict(d["partition"])
-            ev = d.get("evaluation")
-            if isinstance(ev, dict) and ev.get("format") == "tessera.evaluation" and ev.get("profile") == ws.partition.profile:
-                ws.evaluation = ev
-            rc = d.get("recombination")
-            if isinstance(rc, dict) and rc.get("format") == "tessera.recombination" and rc.get("profile") == ws.partition.profile:
-                ws.recombination = rc
+            ws._restore_split(d["partition"])
+            ws._restore_results(d)
         return ws
+
+    def _restore_split(self, saved: Dict[str, Any]) -> None:
+        """Take the saved assignment and check it again: whether it fits, routes and passes ERC is
+        not the file's to say."""
+        try:
+            old = Partition.from_dict(saved)
+            spec = build_board_spec(old.profile)
+            if old.method == "auto" and self.split(spec, verify=old.verified).assign == old.assign:
+                return  # Studio still proposes the same split
+            self.split(spec, old.assign, verify=old.verified)
+        except (KeyError, TypeError, ValueError) as e:
+            self.partition = None
+            self.notices.append(f"The saved Sub-CCT split could not be used ({e}). Split the design again.")
+
+    def _restore_results(self, d: Dict[str, Any]) -> None:
+        """Keep the saved results this Studio computed for exactly this design and split."""
+        same_split = self.partition is not None and self.partition.assign == d["partition"].get("assign")
+        dropped = []
+        for kind, label in RESULTS.items():
+            result = d.get(kind)
+            if not result:
+                continue
+            if same_split and self.ledger.knows(kind, result, _basis(d)):
+                setattr(self, kind, result)
+                # a newer Studio may write the same workspace differently: know it in that form too
+                self.ledger.record(kind, result, _basis(self.to_dict()))
+            else:
+                dropped.append(label)
+        if dropped:
+            self.notices.append(
+                f"Left out the saved {' and '.join(dropped)}: Studio on this computer has no record of computing "
+                f"{'them' if len(dropped) > 1 else 'it'} for this design as it is now. Run "
+                f"{'them' if len(dropped) > 1 else 'it'} again to get a verdict.")
+
+
+def _basis(d: Dict[str, Any]) -> Dict[str, Any]:
+    """What a result was computed from, read from a workspace dict: the design and the user's choices."""
+    part = d["partition"]
+    return {"design": d["design"], "overrides": d.get("overrides") or {}, "rail_voltages": d.get("rail_voltages") or {},
+            "loop_local": d.get("loop_local", True), "profile": part.get("profile"), "assign": part.get("assign")}

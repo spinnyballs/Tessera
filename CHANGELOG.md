@@ -15,6 +15,12 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- **The daemon owns every verdict** ([ADR-005, "Who decides"](docs/ADR-005-verdict-uncertainty.md#who-decides)). A
+  Δ audit or recombined run inside a project file comes back only when this Studio computed exactly that result for
+  exactly that design; otherwise it is left out and Studio says so. The daemon keeps the fingerprints in
+  `~/.tessera/results.ledger` (`TESSERA_RESULTS_LEDGER`). `PUT /api/design/workspace` returns `notices`. Results
+  saved before this version, or on another computer, need Evaluate and Recombine once more. A fake-agent test
+  sends forged verdicts to every endpoint that changes something.
 - Router rip-up and reroute ([design note](docs/designs/rip-up-reroute/README.md)): when the first pass leaves a net
   without a lane although lanes of its class reach its pins, routed nets move to other lanes to make room. The pass
   is exact (it routes whenever any lane assignment exists, moving as few nets as it can) and otherwise names the nets
@@ -114,6 +120,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   Phase 1 hardware noted in `README.md`) and `SECURITY.md` (`OPS-16`, `OPS-17`).
 
 ### Changed
+- A Δ audit that leaves out a Sub-CCT (not requested, or too big for the board) no longer passes the whole design:
+  the overall verdict is INCONCLUSIVE, or worse if a Sub-CCT that did run is worse. `not_evaluated` names what is
+  missing, in Studio and in the design report.
 - Routing failures say why: a net no lane can reach is reported as a placement problem (the Studio banner no
   longer says the fabric ran out of lanes for it), and lane exhaustion is reported only after the rip-up pass.
 - Parts with no tile (bare ICs, discrete semiconductors, odd inductors) default to Skipped instead
@@ -141,6 +150,13 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Opening a project checks its Sub-CCT split again instead of believing the saved "fits", routing and ERC results.
+- The project-tile check before power computes the gain and its limits itself. A record in a project file could bring
+  its own gain and tolerance, so a tile built with the wrong part could energize.
+- Going back to the netlist check no longer lets a seated project tile through unchecked; energize is refused with
+  `PROJECT_TILE_UNCHECKED`.
+- A split that changes while Evaluate or Recombine runs no longer gets the old split's result.
+- A design name with line breaks can no longer add lines of its own to the design report or the log.
 - A bare chip is no longer put on a module tile that carries the same chip: the tile matcher used
   a substring of the part's value, so KEY_N_DOCK's bare RP2040 landed on the XIAO RP2040 tile with
   IOVDD (3.3 V) wired to SCK. Matching is now by supplier SKU, manufacturer + MPN and whole MPN

@@ -28,6 +28,7 @@ import { shareStructure } from './lib/shareStructure'
 import { boardTitle } from './lib/benchTitle'
 import { IssueDialog, RefChips } from './components/shell/IssueDialog'
 import {
+  emptyRefs,
   energizeRefusal,
   issueFromError,
   withUndo,
@@ -404,7 +405,7 @@ export default function App() {
   const openProject = (file: File) =>
     runAction('open project', async () => {
       const project = parseProject(await file.text())
-      await applyProject(project, state)
+      const notices = await applyProject(project, state)
       if (project.partitions) {
         window.localStorage.setItem(partitionsKey('custom'), JSON.stringify(project.partitions))
         window.dispatchEvent(new Event(PARTITIONS_EVENT))
@@ -412,6 +413,17 @@ export default function App() {
       const snap = await benchApi.getState()
       setState(snap)
       setDesign((await benchApi.getDesign()).design)
+      if (notices.length) {
+        setBanner({
+          code: 'PROJECT_NOTICE',
+          title: 'Project opened',
+          message: notices.join(' '),
+          refs: emptyRefs(),
+          actions: [{ id: 'open_design', label: 'Open Design tab' }],
+          blocking: false,
+          severity: 'warning',
+        })
+      }
     })
 
   const placeDesign = (refs?: string[]) =>
