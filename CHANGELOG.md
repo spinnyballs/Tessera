@@ -141,6 +141,11 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- The Δ audit of the dual-fan demo's S1 runs again. Both its runs stopped with "Timestep too small" at 31.28 ms:
+  past 31.25 ms ngspice could queue one corner of a replayed waveform twice, a rounding error apart, and then try to
+  step between the two. Sub-CCT decks that replay waveforms now set `MINBREAK` from the length of the run (a design's
+  own `MINBREAK` is kept). S2 and the golden circuits keep their results
+  ([write-up](docs/investigations/2026-12-dual-fan-s1-breakpoints.md)).
 - A bare chip is no longer put on a module tile that carries the same chip: the tile matcher used
   a substring of the part's value, so KEY_N_DOCK's bare RP2040 landed on the XIAO RP2040 tile with
   IOVDD (3.3 V) wired to SCK. Matching is now by supplier SKU, manufacturer + MPN and whole MPN

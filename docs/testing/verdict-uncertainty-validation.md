@@ -36,8 +36,9 @@ the first run covered 149 of 163 rows (91 %) with 2 contradictions.
 (`virtual-bench/tests/dual_fan_ref.py`), ngspice 47, the full 32 ms run. Studio's default 20 MHz band with switch
 corners took 2086 s, against about 1300 s without corners (two evaluations shared a 4-core machine).
 
-S1 has no rows: both its runs stop with "timestep too small" at 31.28 ms on `V_BND_tc_p`, the coupling port from
-PR 122 (`CPAR fan2_n tc_p` driven by an ideal source). The same thing happens on `main` without this change.
+S1 has no rows here: both its runs stopped with "timestep too small" at 31.28 ms on `V_BND_tc_p`, the coupling
+port from PR 122 (`CPAR fan2_n tc_p` driven by an ideal source). That is fixed since; the cause and S1's rows are in
+[its write-up](../investigations/2026-12-dual-fan-s1-breakpoints.md). S2's rows below did not change with the fix.
 
 S2, the rows whose verdict changes, or that are not a PASS (20 MHz band):
 
