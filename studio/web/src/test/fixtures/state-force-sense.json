@@ -82,7 +82,7 @@
   "redo_count": 0,
   "undo": [
    {
-    "at": "2026-12-14T00:01:36+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -90,7 +90,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-14T00:01:36+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -98,7 +98,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-14T00:01:36+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -106,7 +106,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-14T00:01:36+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -114,7 +114,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-14T00:01:35+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -122,7 +122,7 @@
     "live_ok": false
    },
    {
-    "at": "2026-12-14T00:01:35+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -168,7 +168,7 @@
    "message": "E-STOP latch cleared by operator (rails remain OFF until ENERGIZE).",
    "severity": "INFO",
    "source": "safety",
-   "timestamp": "2026-12-14T00:01:36.009+00:00"
+   "timestamp": "2026-12-21T22:23:05.731+00:00"
   },
   {
    "data": {},
@@ -176,7 +176,7 @@
    "message": "Board cleared to empty state (all tiles, rails, nets removed).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-14T00:01:36.020+00:00"
+   "timestamp": "2026-12-21T22:23:05.736+00:00"
   },
   {
    "data": {
@@ -195,7 +195,7 @@
    "message": "Placed PT_S4 into bay A1 (ANALOG zone).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-14T00:01:36.025+00:00"
+   "timestamp": "2026-12-21T22:23:05.741+00:00"
   },
   {
    "data": {
@@ -214,7 +214,7 @@
    "message": "Placed PT_S4 into bay A2 (ANALOG zone).",
    "severity": "INFO",
    "source": "board",
-   "timestamp": "2026-12-14T00:01:36.030+00:00"
+   "timestamp": "2026-12-21T22:23:05.744+00:00"
   },
   {
    "data": {
@@ -238,7 +238,7 @@
    "message": "Connected net 'V3V3' (3 endpoints).",
    "severity": "INFO",
    "source": "router",
-   "timestamp": "2026-12-14T00:01:36.036+00:00"
+   "timestamp": "2026-12-21T22:23:05.749+00:00"
   }
  ],
  "routing": {
@@ -253,12 +253,14 @@
       "endpoint": "DMM_SMU",
       "l_nh": 1.5,
       "paths": 2,
+      "r_contact_ohm": 0.0,
       "r_ohm": 32.5,
       "r_single_ohm": 65.0,
       "switches": [
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "ABUS0"
      },
      {
@@ -269,6 +271,7 @@
       "endpoint": "A1.P7",
       "l_nh": 4.0,
       "paths": 2,
+      "r_contact_ohm": 0.03,
       "r_ohm": 32.53,
       "r_single_ohm": 65.03,
       "switches": [
@@ -276,6 +279,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "ABUS0"
      },
      {
@@ -286,6 +290,7 @@
       "endpoint": "A2.P7",
       "l_nh": 4.0,
       "paths": 2,
+      "r_contact_ohm": 0.03,
       "r_ohm": 32.53,
       "r_single_ohm": 65.03,
       "switches": [
@@ -293,6 +298,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "ABUS0"
      }
     ],

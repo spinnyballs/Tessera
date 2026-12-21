@@ -19,6 +19,7 @@ from virtual_bench.router import LogicalNet
 from virtual_bench.spec import CH446Q_CHIP_I_MAX, SWITCH_MODELS, TILE_LIBRARY, build_board_spec
 from virtual_bench.spice_expr import normalize_rkm_values, parse_number, rkm_to_spice
 from virtual_bench.spice_sim import _ensure_ngspice
+from virtual_bench.subcct_deck import build_subcct_deck
 from virtual_bench.subcct_eval import evaluate_partition, switch_stress
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
@@ -241,6 +242,36 @@ def test_switch_stress_rows():
     assert "switch:A2.P3:X" not in verdicts
     assert verdicts["chip:U_CH446Q_FULL_2"] == "FAIL"
     assert worst["endpoint"] == "A2.P1"
+
+
+@pytest.mark.parametrize("rms, peak, verdict", [(2.0, 4.5, None), (2.0, 5.5, "WARN"), (3.2, 4.0, "FAIL")])
+def test_power_switch_is_held_to_its_continuous_and_peak_ratings(rms, peak, verdict):
+    m = SWITCH_MODELS["POWER_RELAY"]
+    stress = [{"meas": "a", "meas_rms": "a_rms", "net": "SW", "endpoint": "P0.P2", "switch": m.name,
+               "limit_a": m.i_max, "peak_limit_a": m.i_peak}]
+    rows, worst = switch_stress(stress, {"a": peak, "a_rms": rms})
+    assert [r["verdict"] for r in rows] == ([verdict] if verdict else [])
+    assert worst["continuous_a"] == rms
+
+
+@needs_ngspice
+def test_power_switch_peak_ignores_edge_spikes_and_keeps_the_run_fast():
+    """A buck's switch node charges the open switches' capacitance in a nanosecond: about 85 A in the raw
+    probe. The filtered peak shows the inductor current, and the filter must not steer the time step."""
+    from virtual_bench.design_map import map_design
+    from virtual_bench.partitioner import partition_design
+
+    deck_file = Path(__file__).parent / "fixtures" / "two_stage_buck.cir"
+    dmap = map_design(parse_spice_design(deck_file.name, {deck_file.name: deck_file.read_text(encoding="utf-8")}))
+    spec = build_board_spec("rev1")
+    part = partition_design(dmap, spec)
+    sc = next(s for s in part.subccts if "TPS5430_BUCK" in s.placement.tiles.values())
+    deck = build_subcct_deck(dmap, spec, sc, mode="matrix")
+    res = run_deck("s.cir", {"s.cir": deck.text}, timeout_s=60)  # about 3 s
+    power = [e for e in deck.stress if e["switch"] == "POWER_RELAY"]
+    assert power and all(e["peak_limit_a"] == 5.0 for e in power)
+    for e in power:
+        assert res["measurements"][e["meas"]] < 3.0, e
 
 
 @needs_ngspice

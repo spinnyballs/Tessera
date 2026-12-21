@@ -11,6 +11,9 @@ import networkx as nx
 
 from .calibration import BoardCalibration
 from .spec import (
+    LIVE_RAIL_BUSES,
+    POWER_BUSES,
+    POWER_RAIL_TO_BUS,
     ALL_CANONICAL_RAILS,
     BoardSpec,
     GROUND_RAILS,
@@ -96,22 +99,6 @@ def estimate_net_swing(
 
 Endpoint = Tuple[str, Union[int, str]]
 EndpointKind = Literal["BAY_PIN", "RC_BANK", "INST", "RAIL", "UNKNOWN"]
-
-POWER_BUSES: Tuple[str, ...] = (
-    "PWR_VIN_BUS",
-    "PWR_VOUT_BUS",
-    "PWR_PGND_BUS",
-    "PWR_LOAD_BUS",
-    "PWR_AUX_BUS0",
-    "PWR_AUX_BUS1",
-)
-
-POWER_RAIL_TO_BUS: Dict[str, str] = {
-    "VIN_PWR": "PWR_VIN_BUS",
-    "VOUT_PWR": "PWR_VOUT_BUS",
-    "PGND": "PWR_PGND_BUS",
-    "LOAD_BUS": "PWR_LOAD_BUS",
-}
 
 EXCLUSIVE_ENDPOINT_KINDS: FrozenSet[str] = frozenset({"BAY_PIN", "RC_BANK", "INST"})
 
@@ -294,6 +281,10 @@ class RouteBranch:
     paths: int = 1
     #: Branch resistance with one path only (what stacking saved), ohm.
     r_single_ohm: float = 0.0
+    #: The pin's own contact, part of ``r_ohm``.
+    r_contact_ohm: float = 0.0
+    #: Sense branch: the partner-bay pin whose copper it reads, ahead of that pin's own switch.
+    taps: Optional[str] = None
 
     def to_dict(self) -> dict:
         return asdict(self)
@@ -560,7 +551,6 @@ class AutoRouter:
         self._ch446q_bridge_banks: FrozenSet[str] = frozenset(full_banks) | frozenset(bridge_banks)
         self._ch446q_c_oss_pf: float = SWITCH_MODELS["CH446Q_PASS"].c_oss * 1e12
         self._cb3q_c_oss_pf: float = SWITCH_MODELS["CB3Q_FET_BUS"].c_oss * 1e12
-        self._pwr_relay_c_oss_pf: float = SWITCH_MODELS["POWER_RELAY"].c_oss * 1e12
         self._adg1414_c_oss_pf: float = SWITCH_MODELS["ADG1414_HV"].c_oss * 1e12
         self._hv_abus_lanes: Tuple[str, ...] = tuple(spec.hv_abus_lanes)
         # Bus search order: module-local lanes first, global lanes (ADR-004) last.
@@ -569,6 +559,7 @@ class AutoRouter:
         )
         self._bridge_search: List[str] = list(spec.bridge_lines) + list(spec.global_analog_lanes)
         self._fpga_hubs: Tuple[str, ...] = tuple(spec.fpga_hubs())
+        self._power_search: Tuple[str, ...] = self._power_lanes(spec)
         self._hub_total_switched_ports: Dict[str, int] = {
             node: sum(1 for nbr in self.base_graph.neighbors(node) if self.base_graph.edges[node, nbr].get("switches"))
             for node in self.base_graph.nodes
@@ -652,8 +643,7 @@ class AutoRouter:
             n_total = self._hub_total_switched_ports.get(hub, 0)
             return round(self.spec.od_bus_trace_c_pf + max(0, n_total - len(switched_eps)) * self._cb3q_c_oss_pf, 3)
         if hub.startswith("PWR_"):
-            n_total = self._hub_total_switched_ports.get(hub, 0)
-            return round(self.spec.power_bus_trace_c_pf + max(0, n_total - len(switched_eps)) * self._pwr_relay_c_oss_pf, 3)
+            return self.spec.bus_shunt_capacitance_pf(hub, switched_eps)
         return 0.0
 
     def _cached_pin_off_fabric_pf(self, bay_id: str, pin_num: int, sws_tuple: Tuple[str, ...]) -> float:
@@ -663,6 +653,36 @@ class AutoRouter:
             val = self.spec.pin_off_fabric_capacitance_pf(bay_id, pin_num, sws_tuple)
             self._pin_off_fabric_cache[key] = val
         return val
+
+    @staticmethod
+    def _power_lanes(spec: BoardSpec) -> Tuple[str, ...]:
+        """Lanes for a power net with no rail and no E-load, preferred first: the partner links (no
+        shared bus, one switch), the AUX buses, then the rest. Buses tied to a live rail are left
+        out: a net there would be shorted to the input supply or to ground."""
+        live = LIVE_RAIL_BUSES if spec.power_matrix.reserve_live_buses else {}
+        shared = ("PWR_AUX_BUS0", "PWR_AUX_BUS1", "PWR_VIN_BUS", "PWR_PGND_BUS", "PWR_VOUT_BUS", "PWR_LOAD_BUS")
+        return tuple(spec.power_links()) + tuple(b for b in shared if b not in live)
+
+    def _power_fault(self, ep_nodes: Sequence[str]) -> Optional[str]:
+        """Why the power matrix cannot wire these pins together whatever lane is free, or None."""
+        nodes = self.base_graph.nodes
+        for en in ep_nodes:
+            n = nodes[en]
+            if n.get("kind") != "BAY_PIN" or n.get("zone") != "POWER":
+                continue
+            target = self.spec.power_sense_target(n["bay_id"], n["pin"])
+            if target is not None and target not in ep_nodes:
+                return (f"{en} is a sense pin: its only switch reads {target}, which is not on this net. "
+                        "This is a placement problem, not a full fabric")
+            if n["pin"] in self.spec.power_matrix.ground_pins:
+                strays = [e for e in ep_nodes if e != "PGND" and not (
+                    nodes[e].get("kind") == "BAY_PIN" and nodes[e].get("zone") == "POWER"
+                    and nodes[e]["pin"] in self.spec.power_matrix.ground_pins)
+                    and nodes[e].get("kind") in ("BAY_PIN", "RAIL")]
+                if strays:
+                    return (f"{en} is wired to power ground, so {', '.join(strays)} cannot share its net. "
+                            "Low-side parts need their return on the tile")
+        return None
 
     @staticmethod
     def _build_hardware_graph(spec: BoardSpec) -> nx.Graph:
@@ -694,8 +714,13 @@ class AutoRouter:
         for hv in spec.hv_abus_lanes:
             g.add_node(hv, kind="HV_ABUS")
 
-        # Power-Zone rail ties into dedicated Power Zone relay buses
-        # Bay pins connect through POWER_CONTACT + POWER_RELAY onto these buses.
+        pm = spec.power_matrix
+        links = spec.power_links()
+        for link in links:
+            g.add_node(link, kind="PWR_BUS")
+
+        # Power-Zone rail ties into the Power Zone buses (copper, no switch).
+        # Bay pins connect through POWER_CONTACT + POWER_RELAY onto the buses ``pm.pin_buses`` gives them.
         for rail_name, pbus in POWER_RAIL_TO_BUS.items():
             if rail_name in spec.power_rails:
                 g.add_edge(rail_name, pbus, **_edge_attrs())
@@ -717,9 +742,9 @@ class AutoRouter:
             for line in spec.bridge_lines:
                 if inst_ok(line):
                     g.add_edge(sc, line, **_edge_attrs("CH446Q_PASS"))
-            # High-voltage Power-Zone scope taps via 40V-rated POWER_RELAY
+            # High-voltage Power-Zone scope taps (40 V, signal current)
             for pbus in POWER_BUSES:
-                g.add_edge(sc, pbus, **_edge_attrs("POWER_RELAY"))
+                g.add_edge(sc, pbus, **_edge_attrs(pm.scope_switch))
 
         for awg in spec.awg_channels:
             g.add_node(awg, kind="INST", c_load_pf=5.0)
@@ -839,12 +864,26 @@ class AutoRouter:
                             )
 
                 if p in bay.power_relay_pins:
-                    for pbus in POWER_BUSES:
+                    for pbus in pm.pin_buses.get(p, ()):
                         g.add_edge(
                             pin_node,
                             pbus,
                             **_edge_attrs("POWER_CONTACT", "POWER_RELAY", connector=lanes_model, power=True),
                         )
+                    if p in pm.ground_pins:  # copper to the ground plane, no switch
+                        g.add_edge(pin_node, "PWR_PGND_BUS",
+                                   **_edge_attrs("POWER_CONTACT", connector=lanes_model, power=True))
+        for link, (switched, wired) in links.items():
+            g.add_edge(switched, link, **_edge_attrs("POWER_CONTACT", "POWER_RELAY"))
+            g.add_edge(wired, link, **_edge_attrs("POWER_CONTACT"))
+        # A sense pin has one small switch onto the partner pin's copper, so it reaches whatever lane that
+        # pin is on, and only together with it (``taps``).
+        for bay_id in spec.zone_bays("POWER"):
+            for p in spec.bays[bay_id].power_relay_pins:
+                target = spec.power_sense_target(bay_id, p)
+                if target is not None:
+                    for lane in [n for n in g.neighbors(target) if g.nodes[n].get("kind") == "PWR_BUS"]:
+                        g.add_edge(f"{bay_id}.P{p}", lane, taps=target, **_edge_attrs("POWER_CONTACT", "POWER_SENSE"))
         return g
 
     def _build_allocation(
@@ -925,6 +964,8 @@ class AutoRouter:
                     c_load_pf=round(c_load, 3),
                     paths=1 + len(stack_buses),
                     r_single_ohm=round(r_one, 4),
+                    r_contact_ohm=round(float(data.get("r_contact", 0.0)), 4),
+                    taps=data.get("taps"),
                 )
             )
             hop_paths.append([en, hub])
@@ -952,8 +993,11 @@ class AutoRouter:
             c_bus_shunt = self._cached_bus_shunt_pf(hub, switched_eps)
             for sb in stack_buses:
                 c_bus_shunt += self._cached_bus_shunt_pf(sb, switched_eps)
-            r_sorted = sorted((b.r_ohm for b in branches), reverse=True)
-            l_sorted = sorted((b.l_nh for b in branches), reverse=True)
+            # A sense switch (P4, scope tap on a power bus) carries no load current: leave it out of the
+            # path R and L, or a 25 mohm power path would read as 1 ohm.
+            load = [b for b in branches if "POWER_SENSE" not in b.switches] or branches
+            r_sorted = sorted((b.r_ohm for b in load), reverse=True)
+            l_sorted = sorted((b.l_nh for b in load), reverse=True)
             t_sorted = sorted((b.t_pd_ns for b in branches), reverse=True)
             r_series = sum(r_sorted[:2])
             l_series = sum(l_sorted[:2])
@@ -963,7 +1007,8 @@ class AutoRouter:
         if active_buffered:
             r_single = max(single_r, default=0.0)
         else:
-            r_single = sum(sorted(single_r, reverse=True)[:2])
+            loaded = [r for r, b in zip(single_r, branches) if "POWER_SENSE" not in b.switches] or single_r
+            r_single = sum(sorted(loaded, reverse=True)[:2])
 
         return RouteAllocation(
             net_name=net_name,
@@ -1263,6 +1308,11 @@ class AutoRouter:
 
             bay_ep_nodes = [n for n in ep_nodes if self.base_graph.nodes[n].get("kind") == "BAY_PIN"]
 
+            power_fault = self._power_fault(ep_nodes) if nclass in ("RAIL", "POWER_HIGH_I") else None
+            if power_fault is not None:
+                failed.append((net.name, power_fault))
+                continue
+
             if nclass == "RAIL":
                 rail_nodes = [n for n in ep_nodes if self.base_graph.nodes[n].get("kind") == "RAIL"]
                 if len(rail_nodes) > 1:
@@ -1341,15 +1391,11 @@ class AutoRouter:
                     search_order: Tuple[str, ...] = ("PWR_LOAD_BUS", "PWR_VOUT_BUS")
                 elif any(n in POWER_RAIL_TO_BUS for n in ep_nodes):
                     search_order = ("PWR_VIN_BUS", "PWR_VOUT_BUS", "PWR_PGND_BUS", "PWR_LOAD_BUS")
+                elif any(self.base_graph.edges[n, "PWR_PGND_BUS"].get("switches") == ("POWER_CONTACT",)
+                         for n in bay_ep_nodes if self.base_graph.has_edge(n, "PWR_PGND_BUS")):
+                    search_order = ("PWR_PGND_BUS",)  # a ground net made of pins that are wired to ground
                 else:
-                    search_order = (
-                        "PWR_AUX_BUS0",
-                        "PWR_AUX_BUS1",
-                        "PWR_VIN_BUS",
-                        "PWR_PGND_BUS",
-                        "PWR_VOUT_BUS",
-                        "PWR_LOAD_BUS",
-                    )
+                    search_order = self._power_search
 
                 chosen, reachable = pick(net.name, search_order, ep_nodes, reorder=False)
                 if chosen is None:
@@ -1634,7 +1680,7 @@ class AutoRouter:
         elif tier == "od":
             pool = self.spec.od_buses
         elif tier == "power":
-            pool = POWER_BUSES
+            pool = [b for b in POWER_BUSES if b not in LIVE_RAIL_BUSES]
         else:
             pool = self._analog_search
         return [b for b in pool if b != primary and self._tier(b) == tier]

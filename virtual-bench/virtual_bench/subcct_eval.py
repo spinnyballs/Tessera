@@ -445,7 +445,7 @@ def switch_stress(stress: Sequence[dict], meas: Dict[str, Optional[float]]) -> T
 
     ERC before a run only knows declared currents; the board run knows the real ones. A switch whose
     continuous current (RMS over a transient, the value of a DC sweep point) passes its rating FAILs
-    the Sub-CCT, a peak over it or a CH446Q above its design limit WARNs, and so does a CH446Q chip
+    the Sub-CCT, a peak over its peak rating or a CH446Q above its design limit WARNs, and so does a CH446Q chip
     whose switches add up past its per-chip total. Returns (rows for the failures and warnings, the
     worst switch).
     """
@@ -458,6 +458,7 @@ def switch_stress(stress: Sequence[dict], meas: Dict[str, Optional[float]]) -> T
         if peak is None or rms is None:
             continue
         cont, limit = abs(rms), float(e["limit_a"])
+        peak_limit = float(e.get("peak_limit_a") or limit)
         if e.get("bank"):
             per_bank.setdefault(e["bank"], []).append((f"{e['net']} at {e['endpoint']}", cont))
         info = {"net": e["net"], "endpoint": e["endpoint"], "switch": e["switch"], "continuous_a": cont,
@@ -467,7 +468,7 @@ def switch_stress(stress: Sequence[dict], meas: Dict[str, Optional[float]]) -> T
         v = None
         if cont > limit:
             v = "FAIL"
-        elif abs(peak) > limit or (e["switch"] == "CH446Q_PASS" and cont > CH446Q_DESIGN_LIMIT_A):
+        elif abs(peak) > peak_limit or (e["switch"] == "CH446Q_PASS" and cont > CH446Q_DESIGN_LIMIT_A):
             v = "WARN"
         if v:
             rows.append({"id": f"switch:{e['endpoint']}:{e['net']}", "label": f"I {e['net']} @ {e['endpoint']}",
@@ -475,8 +476,11 @@ def switch_stress(stress: Sequence[dict], meas: Dict[str, Optional[float]]) -> T
                          "iso_delta_pct": None, "delta_pct": None, "verdict": v,
                          "note": f"{e['switch']} carries {cont * 1e3:.1f} mA continuous, {abs(peak) * 1e3:.1f} mA peak "
                                  f"in the board run; rated {limit * 1e3:.0f} mA"
+                                 + (f", {peak_limit * 1e3:.0f} mA in short peaks" if peak_limit > limit else "")
                                  + (f" (design limit {CH446Q_DESIGN_LIMIT_A * 1e3:.0f} mA)" if e["switch"] == "CH446Q_PASS" else "")
-                                 + ". Move the load to a Power Zone path or a project tile."})
+                                 + (". Keep this path on a project tile, or split the load."
+                                    if e["switch"] in ("POWER_RELAY", "POWER_SENSE") else
+                                    ". Move the load to a Power Zone path or a project tile.")})
     for bank, loads in sorted(per_bank.items()):
         total = sum(a for _w, a in loads)
         if total > CH446Q_CHIP_I_MAX:

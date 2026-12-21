@@ -160,7 +160,7 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
     - `RP2040` supervisory MCU + USB-C control interface
     - Digital Zone (`D0`–`D2`): **`Lattice iCE40HX4K-TQ144`** FPGA (P0.7-verified `rtl/fpga_crossbar_tq144.pcf` pinout, `48 MHz` clock from RP2040) + `100 Ω` series protection + `SN74CB3Q` open-drain switches + 3 bridge pins/bay
     - Analog Zone (`A0`–`A2`): quiet `±12 V`…`±15 V` linear rails on dedicated `VPOS`/`VNEG`/`GND` bay pads + hybrid analog fabric: `6 × CH446Q` at `±6 V` (`12 ABUS` + `4 BRIDGE`) and `4 × ADG1414` at `±15 V` (`2 HV_ABUS` lanes tapping `A0`–`A2` `P1/P6/P7`, `RC0`–`RC1`, `SCOPE_CH1`–`CH2`, `AWG1`) + onboard R/C decade banks
-    - Power Zone (`P0`–`P1`): `2 oz` copper pours + power relays/MOSFETs + Kelvin shunts
+    - Power Zone (`P0`–`P1`): `2 oz` copper pours + 20 MOSFET power switches and 2 sense switches (decided 2026-12-22) + Kelvin shunts
     - Protection & Taps: per-bay `INA219` + `TPS229xx` eFuse on dedicated bay power pads (no per-pin rail clamps in Rev-1, per ADR-001), 4× SMA/BNC scope taps, AWG & DMM/SMU tap bus, partitioned digital/analog/power ground returns.
   - **Goal / Exit Criteria:** Zero DRC/ERC errors, JLCPCB/PCBA DFM verified, Rev-1 boards fabricated and assembled.
 

@@ -149,7 +149,7 @@
   "redo_count": 0,
   "undo": [
    {
-    "at": "2026-12-14T00:01:35+00:00",
+    "at": "2026-12-21T22:23:05+00:00",
     "domains": [
      "board"
     ],
@@ -272,7 +272,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-14T00:01:35.896+00:00"
+   "timestamp": "2026-12-21T22:23:05.630+00:00"
   },
   {
    "data": {
@@ -283,7 +283,7 @@
    "message": "Loaded preset 'Demo: 12V ERC Fault \u2192 Fix \u2192 Energize'.",
    "severity": "WARN",
    "source": "preset",
-   "timestamp": "2026-12-14T00:01:35.963+00:00"
+   "timestamp": "2026-12-21T22:23:05.683+00:00"
   }
  ],
  "routing": {
@@ -298,6 +298,7 @@
       "endpoint": "D0.P1",
       "l_nh": 4.3,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 5.03,
       "r_single_ohm": 5.03,
       "switches": [
@@ -305,6 +306,7 @@
        "CB3Q_FET_BUS"
       ],
       "t_pd_ns": 0.25,
+      "taps": null,
       "target_bus": "OD_BUS0"
      },
      {
@@ -315,6 +317,7 @@
       "endpoint": "D1.P1",
       "l_nh": 4.3,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 5.03,
       "r_single_ohm": 5.03,
       "switches": [
@@ -322,6 +325,7 @@
        "CB3Q_FET_BUS"
       ],
       "t_pd_ns": 0.25,
+      "taps": null,
       "target_bus": "OD_BUS0"
      }
     ],
@@ -364,6 +368,7 @@
       "endpoint": "D0.P2",
       "l_nh": 4.3,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 5.03,
       "r_single_ohm": 5.03,
       "switches": [
@@ -371,6 +376,7 @@
        "CB3Q_FET_BUS"
       ],
       "t_pd_ns": 0.25,
+      "taps": null,
       "target_bus": "OD_BUS1"
      },
      {
@@ -381,6 +387,7 @@
       "endpoint": "D1.P2",
       "l_nh": 4.3,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 5.03,
       "r_single_ohm": 5.03,
       "switches": [
@@ -388,6 +395,7 @@
        "CB3Q_FET_BUS"
       ],
       "t_pd_ns": 0.25,
+      "taps": null,
       "target_bus": "OD_BUS1"
      }
     ],
@@ -430,6 +438,7 @@
       "endpoint": "D0.P8",
       "l_nh": 5.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 65.03,
       "r_single_ohm": 65.03,
       "switches": [
@@ -437,6 +446,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "BRIDGE0"
      },
      {
@@ -447,6 +457,7 @@
       "endpoint": "A0.P3",
       "l_nh": 5.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 65.03,
       "r_single_ohm": 65.03,
       "switches": [
@@ -454,6 +465,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "BRIDGE0"
      }
     ],
@@ -496,6 +508,7 @@
       "endpoint": "A0.P6",
       "l_nh": 4.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 9.53,
       "r_single_ohm": 9.53,
       "switches": [
@@ -503,6 +516,7 @@
        "ADG1414_HV"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "HV_ABUS0"
      },
      {
@@ -513,6 +527,7 @@
       "endpoint": "A1.P1",
       "l_nh": 4.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 9.53,
       "r_single_ohm": 9.53,
       "switches": [
@@ -520,6 +535,7 @@
        "ADG1414_HV"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "HV_ABUS0"
      },
      {
@@ -530,12 +546,14 @@
       "endpoint": "SCOPE_CH1",
       "l_nh": 2.0,
       "paths": 1,
+      "r_contact_ohm": 0.0,
       "r_ohm": 9.5,
       "r_single_ohm": 9.5,
       "switches": [
        "ADG1414_HV"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "HV_ABUS0"
      }
     ],
@@ -582,6 +600,7 @@
       "endpoint": "A0.P2",
       "l_nh": 5.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 65.03,
       "r_single_ohm": 65.03,
       "switches": [
@@ -589,6 +608,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "ABUS0"
      },
      {
@@ -599,6 +619,7 @@
       "endpoint": "A1.P2",
       "l_nh": 5.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 65.03,
       "r_single_ohm": 65.03,
       "switches": [
@@ -606,6 +627,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "ABUS0"
      },
      {
@@ -616,6 +638,7 @@
       "endpoint": "A1.P3",
       "l_nh": 5.5,
       "paths": 1,
+      "r_contact_ohm": 0.03,
       "r_ohm": 65.03,
       "r_single_ohm": 65.03,
       "switches": [
@@ -623,6 +646,7 @@
        "CH446Q_PASS"
       ],
       "t_pd_ns": 0.0,
+      "taps": null,
       "target_bus": "ABUS0"
      }
     ],

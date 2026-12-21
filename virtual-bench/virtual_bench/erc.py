@@ -14,6 +14,7 @@ from .spec import (
     CH446Q_DESIGN_LIMIT_A,
     BoardSpec,
     GROUND_RAILS,
+    LIVE_RAIL_BUSES,
     NEGATIVE_RAILS,
     POSITIVE_RAILS,
     SWITCH_MODELS,
@@ -372,6 +373,18 @@ def run_erc(board_state: BoardState) -> ERCReport:
                 f"Tile '{tile.part_id}' (preferred {tile.preferred_zone}) seated in {bay.zone} bay '{bay_id}'.",
                 bay_id=bay_id,
             )
+
+        # Power bays wire some pins straight to power ground (P3): seating the tile makes the connection.
+        for pin_num in spec.power_matrix.ground_pins if bay.zone == "POWER" else ():
+            pin_def = tile.pins.get(pin_num)
+            if pin_def is not None and pin_def.role not in ("PWR_GND", "NC"):
+                add_error(
+                    "GROUND_TIED_PIN",
+                    f"'{tile.part_id}' has {pin_def.name} ({pin_def.role}) on P{pin_num} of '{bay_id}', which the "
+                    "board wires to power ground with no switch.",
+                    bay_id=bay_id,
+                    dedup_key=f"P{pin_num}",
+                )
 
     normalized_bay_rails: Dict[str, Dict[str, float]] = {}
 
@@ -902,6 +915,23 @@ def run_erc(board_state: BoardState) -> ERCReport:
                         if sw not in switches_to_check:
                             switches_to_check.append(sw)
 
+                # A bus tied to a live rail with no switch: any net without that rail is shorted to it.
+                rails_on_net = {pe.rail_name for pe in parsed_eps if pe.kind == "RAIL"}
+                for bus_id in route.buses_allocated:
+                    live_rail = LIVE_RAIL_BUSES.get(bus_id)
+                    if live_rail is None or live_rail in rails_on_net:
+                        continue
+                    if live_rail == "PGND" and bay_pins and all(d.role == "PWR_GND" for _, _, _, d in bay_pins):
+                        continue  # ground pins only: the plane is where they belong
+                    what = "power ground" if live_rail == "PGND" else "the input supply (VIN_PWR)"
+                    add_error(
+                        "LIVE_RAIL_SHORT",
+                        f"Net '{net.name}' is routed on '{bus_id}', which is wired straight to {live_rail}: the net "
+                        f"would be shorted to {what}.",
+                        net_name=net.name,
+                        dedup_key=bus_id,
+                    )
+
                 bound_ma = getattr(net, "current_bound_ma", None)
                 for br in getattr(route, "branches", ()):
                     if "CH446Q_PASS" in br.switches:
@@ -913,7 +943,18 @@ def run_erc(board_state: BoardState) -> ERCReport:
                     if sw_model is None:
                         continue
                     sw_i_max_ma = sw_model.i_max * 1000.0
-                    if (bound_ma is not None and bound_ma > sw_i_max_ma + _EPS and eff_current_ma <= sw_i_max_ma + _EPS):
+                    # ``eff_current_ma`` includes what the tile pins are able to carry, which is a rating, not a
+                    # load. A switch with a peak rating is held to it for that, and to the continuous rating for
+                    # what the net says it carries.
+                    load_ma = eff_current_ma
+                    if sw_model.i_peak > sw_model.i_max and net_est_ma <= sw_i_max_ma + _EPS:
+                        sw_i_max_ma = sw_model.i_peak * 1000.0
+                    if sw_name == "POWER_SENSE":
+                        # carries only what its own pin draws, not the net's load
+                        on_sense = {br.endpoint for br in route.branches if sw_name in br.switches}
+                        load_ma = max((d.est_current_ma for pe, _, _, d in bay_pins if pe.node_id in on_sense), default=0.0)
+                    if (sw_name != "POWER_SENSE" and bound_ma is not None and bound_ma > sw_i_max_ma + _EPS
+                            and load_ma <= sw_i_max_ma + _EPS):
                         why = getattr(net, "current_bound_why", "") or "the design's own parts"
                         msg = (f"Net '{net.name}' can carry up to {bound_ma:.0f} mA ({why}) through '{sw_name}', "
                                f"rated {sw_i_max_ma:.0f} mA.")
@@ -935,7 +976,7 @@ def run_erc(board_state: BoardState) -> ERCReport:
                             f"Net '{net.name}' carries up to {declared_ma:.1f}mA through CH446Q: above the "
                             f"{CH446Q_DESIGN_LIMIT_A * 1000:.0f}mA design limit (absolute maximum {sw_i_max_ma:.0f}mA).",
                             net_name=net.name, dedup_key=sw_name)
-                    if eff_current_ma > sw_i_max_ma + _EPS:
+                    if load_ma > sw_i_max_ma + _EPS:
                         if sw_name == "CH446Q_PASS":
                             add_error(
                                 "CROSSPOINT_OVERCURRENT",
@@ -950,7 +991,7 @@ def run_erc(board_state: BoardState) -> ERCReport:
                             add_error(
                                 "SWITCH_OVERCURRENT",
                                 (
-                                    f"Net '{net.name}' carries {eff_current_ma:.1f}mA through switch "
+                                    f"Net '{net.name}' carries {load_ma:.1f}mA through switch "
                                     f"'{sw_name}' (exceeds {sw_i_max_ma:.1f}mA limit)."
                                 ),
                                 net_name=net.name,

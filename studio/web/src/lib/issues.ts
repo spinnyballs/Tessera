@@ -168,6 +168,14 @@ export const ERC_HINTS: Record<string, ErcHint> = {
     title: 'Open-drain net on push-pull FPGA lane',
     hint: 'Set the net class to OPEN_DRAIN so it uses the SN74CB3Q OD bus.',
   },
+  LIVE_RAIL_SHORT: {
+    title: 'Net shorted to a live rail',
+    hint: 'Route again. If it stays, free a power bus: seat the converter and its inductor in a partner pair of Power bays.',
+  },
+  GROUND_TIED_PIN: {
+    title: 'Tile drives a grounded pin',
+    hint: 'P3 of every Power bay is wired to power ground. Use a tile with ground (or nothing) on P3.',
+  },
   BUS_COLLISION: {
     title: 'Two nets share one bus lane',
     hint: 'Run Route all again; if it repeats, remove one of the nets from that lane.',

@@ -54,7 +54,7 @@ A **bay** is one slot for a tile. Bays come in three kinds, called **zones**, be
 | :-- | :-- | :-- | :-- | :-- |
 | **Digital** (`D0`, `D1`, …) | blue | logic, I²C, SPI, PWM | through an FPGA (a programmable chip that acts as a switchboard) and low-capacitance bus switches for I²C | -0.3 to +3.6 V |
 | **Analog** (`A0`, …) | violet | sensor signals, op-amps, references | through `CH446Q` crosspoint switches on 12 shared analog buses (`ABUS`), plus 2 high-voltage lanes (`HV_ABUS`) | ±6 V on ABUS, ±15 V on HV_ABUS |
-| **Power** (`P0`, …) | rose | bucks, inductors, shunts, fan drivers | through low-resistance relays/MOSFETs and thick copper | up to 5 A per path |
+| **Power** (`P0`, …) | rose | bucks, inductors, shunts, fan drivers | through MOSFET switches and thick copper; `P3` is wired to power ground | 3 A per path, 5 A in short peaks |
 
 Each bay also has its own fixed power pads (its **rails**, for example `VDD_DIG = 3.3 V`), a current monitor (INA219) and an electronic fuse.
 
@@ -90,7 +90,7 @@ A **net** is a set of pins that should be connected, like one wire on a schemati
 | `BRIDGE` | signals that cross between zones |
 | `OD_BUS` | open-drain buses like I²C |
 | `FPGA_XBAR` | digital signals through the FPGA |
-| `POWER_RELAY` | power paths up to 5 A |
+| `POWER_RELAY` | power paths up to 3 A (MOSFET switches). Two neighbouring power bays (`P0`/`P1`, `P2`/`P3`, …) also have a direct link, so seat a converter and its inductor side by side: the noisy node stays off the shared buses, and the converter can sense its output |
 
 The coloured curves drawn over the Floorplan are those routes. Studio also knows the resistance and capacitance each route adds, and puts them into the simulation (this is called **back-annotation**). That is how it can predict what the matrix does to a circuit.
 
@@ -115,7 +115,8 @@ The board has built-in connections for bench instruments: function generators (`
 ### Safety: ERC, energize and E-STOP
 
 - **ERC** (electrical rule check) runs automatically whenever the board changes. It catches things like a 3.3 V signal wired into a 1.8 V chip, a net above a switch's voltage rating, or more current than a path allows. An ERC **error** blocks power-up until it is fixed; a **warning** does not.
-- **Switch currents** are checked against the datasheets: a `CH446Q` analog switch is rated 15 mA (a warning from 10 mA) and one chip's switches 100 mA together. A low-ohm load on a signal net, such as a converter's output load, is refused, because power belongs on the power relays.
+- **Switch currents** are checked against the datasheets: a `CH446Q` analog switch is rated 15 mA (a warning from 10 mA) and one chip's switches 100 mA together. A low-ohm load on a signal net, such as a converter's output load, is refused, because power belongs on the power switches. Those carry 3 A continuously and 5 A in short peaks.
+- **Live rails:** the shared `VIN` and ground power buses are wired to the supply and to power ground, so no other net may use them. `P3` on a power bay is power ground only.
 - **Energize** means switching the bench supply and the bay rails on. While the board is energized, it is locked: you cannot move tiles, reroute or load presets.
 - **E-STOP** (the red button at the top left, or `Shift+Esc` anywhere) cuts all power at once and latches. Nothing can be energized again until you press **Reset to de-energized**. Loading a preset, clearing the board or placing a design does not clear the latch; only that button does. E-STOP does not wait for other work: it gets through even while a long simulation or a big placement is running.
 - **Loading a preset or Clear board while energized** is refused like any other edit; Studio offers **De-energize and retry**.

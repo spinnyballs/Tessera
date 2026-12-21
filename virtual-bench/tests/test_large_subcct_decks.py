@@ -62,7 +62,7 @@ def test_board_decks_measure_switch_currents_without_par():
             node = e["node"]
             assert node.startswith(SWITCH_PROBE_NODE)
             assert any(ln.lower().startswith(f"b{node} {node} 0 v=abs(") for ln in lines)
-            assert f".meas tran {e['meas']} MAX v({node})" in lines
+            assert f".meas tran {e['meas']} MAX v({e['peak_node']})" in lines
             assert f".meas tran {e['meas_rms']} RMS v({node})" in lines
         probed += len(deck.stress)
     # as two par() calls per branch, ngspice would stop at (or within a few branches of) its limit

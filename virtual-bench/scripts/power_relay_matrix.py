@@ -45,7 +45,7 @@ from virtual_bench.design_map import map_design  # noqa: E402
 from virtual_bench.partitioner import partition_design  # noqa: E402
 from virtual_bench.placer import apply_placement  # noqa: E402
 from virtual_bench.router import POWER_BUSES, POWER_RAIL_TO_BUS, LogicalNet  # noqa: E402
-from virtual_bench.spec import BOARD_PROFILES, BoardSpec, build_board_spec  # noqa: E402
+from virtual_bench.spec import BOARD_PROFILES, FULL_POWER_MATRIX, BoardSpec, build_board_spec  # noqa: E402
 
 PINS = (1, 2, 3, 4)
 SHORT = {"PWR_VIN_BUS": "VIN", "PWR_VOUT_BUS": "VOUT", "PWR_PGND_BUS": "PGND", "PWR_LOAD_BUS": "LOAD",
@@ -78,6 +78,11 @@ class Circuit:
     vin_live: bool  # a bay's VIN_PWR pad is powered, so PWR_VIN_BUS is live
     bench: Optional[VirtualBench] = None
     routes_today: bool = True
+
+
+def old_matrix_spec(profile: str) -> BoardSpec:
+    """The board as it was when the study was done: every pin to every bus, 48 switches a module."""
+    return replace(build_board_spec(profile), power_matrix=FULL_POWER_MATRIX)
 
 
 def power_nets(bench: VirtualBench) -> List[PowerNet]:
@@ -120,7 +125,7 @@ def repo_circuits(extra: Sequence[Path]) -> List[Circuit]:
             files[lib.name] = lib.read_text(encoding="utf-8")
         dmap = map_design(parse_spice_design(path.name, files))
         for profile in BOARD_PROFILES:
-            spec = build_board_spec(profile)
+            spec = old_matrix_spec(profile)
             for sc in partition_design(dmap, spec, loop_local=True).subccts:
                 if not sc.fits or sc.placement is None or not sc.placement.nets:
                     continue
@@ -129,7 +134,7 @@ def repo_circuits(extra: Sequence[Path]) -> List[Circuit]:
                 out.append(_circuit(f"{path.stem}:{sc.name}", profile, bench))
     for pid, preset in PRESETS.items():
         for profile in BOARD_PROFILES:
-            spec = build_board_spec(profile)
+            spec = old_matrix_spec(profile)
             if any(b not in spec.bays for b in preset["tiles"]):
                 continue
             bench = VirtualBench(spec)
@@ -528,7 +533,7 @@ def random_power_design(rng: random.Random, spec: BoardSpec, use_bays: int, pack
 
 def section_headroom(trials: int) -> None:
     print("## 4. Headroom: random multi-converter designs that route (electrical rule)\n")
-    spec = next(s for s in map(build_board_spec, BOARD_PROFILES) if s.hierarchical)
+    spec = next(s for s in map(old_matrix_spec, BOARD_PROFILES) if s.hierarchical)
     per, total = power_bays_per_module(spec), len(spec.zone_bays("POWER"))
     cases = [(f"{n} bays used", n, True) for n in range(per, total + 1, per)] + [(f"{total} bays, seated at random", total, False)]
     designs = {}
