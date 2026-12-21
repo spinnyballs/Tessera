@@ -55,7 +55,10 @@ KNOWN_BOARD_GAPS = {
     # ---- docs/audit/2026-12/ripple-stress.md
     ("pwm_rc_ripple", "ripple_pp"): ("RS-3", _ALL, "the filter cap returns through ~170 ohm of crosspoints: +64 %"),
     ("pwm_rc_ripple_1k", "ripple_pp"): ("RS-3", _ALL, "same at 1 k / 1 uF: 382 mV, not 79 mV"),
-    ("opamp_slew", "t_rise"): ("RS-6", _ALL, "follower feedback through the matrix: small-signal rise -16 % to +18 %, by profile"),
+    # tessera-24 is not in the list: since the load resistors return on a GND pad (PR 122) it reads -2.93 %
+    # against a 3 % limit. That is a near miss, not a fix of RS-6: the rise time depends on the route.
+    ("opamp_slew", "t_rise"): ("RS-6", _ALL - {"tessera-24"},
+                               "follower feedback through the matrix: small-signal rise -14 % to +14 %, by profile"),
 }
 
 #: Circuits the board must refuse (partition infeasible, ERC error), with the finding that made it so.

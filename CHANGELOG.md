@@ -230,6 +230,8 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
   design). The far end is now replayed from the whole run through a sim-only `coupling` port (no
   instrument tap, no SIM-ONLY warning, no partition cost; isolated 175 µV); recombine keeps one copy
   of the capacitor and counts no cable for it. Studio lists these ports as "coupling, sim-only replay".
+- `pytest --run-slow` no longer fails on the `opamp_slew` rise time on tessera-24: the test was still marked as a known
+  gap (RS-6) although the board now reads within its limit there. The mark stays on the other three boards.
 
 ## [0.11.0] - 2026-12-12 (phase, not tagged)
 
