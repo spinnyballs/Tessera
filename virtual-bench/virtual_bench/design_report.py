@@ -105,6 +105,10 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
                   f"{ev['whole']['elapsed_s']:.0f} s, total {ev['elapsed_s']:.0f} s). Isolated = the Sub-CCT as drawn with its "
                   f"boundary replayed; Board = through the routed matrix. Bands: PASS ≤ {ev['bands']['pass_pct']} %, "
                   f"WARN ≤ {ev['bands']['warn_pct']} %.")
+        if ev.get("not_evaluated"):
+            left = ev["not_evaluated"]
+            md += ["", f"{', '.join(left)} {'was' if len(left) == 1 else 'were'} not evaluated in this run, so it cannot "
+                       "pass the whole design."]
         if ev.get("decision_rule"):
             md += ["", f"Decision rule ({ev['decision_rule']['name']}): {ev['decision_rule']['text']}"]
         md.append("")
@@ -142,4 +146,5 @@ def design_report(name: str, design: Design, dmap: DesignMap, spec: BoardSpec, p
             md += ["", f"Not measured ({len(rc['dropped'])}): " + "; ".join(d.split(':')[0].replace('.meas ', '') for d in rc["dropped"]) + "."]
         md.append("")
     md.append("_Written by Tessera Studio (ADR-002 pipeline)._")
-    return "\n".join(md) + "\n"
+    # one entry, one line: names and notes from a project file cannot start a heading or a verdict of their own
+    return "\n".join(" ".join(ln.splitlines()) for ln in md) + "\n"

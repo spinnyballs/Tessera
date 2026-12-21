@@ -512,6 +512,8 @@ export interface EvaluationInfo {
   band?: BandSettings | null
   analyses: string[]
   subccts: SubCctEvaluation[]
+  /** Sub-CCTs a partial run left out; the overall verdict counts them as unknown (never a PASS). */
+  not_evaluated?: string[]
   verdict: EvalVerdict
   verdict_range?: [EvalVerdict, EvalVerdict]
   elapsed_s: number

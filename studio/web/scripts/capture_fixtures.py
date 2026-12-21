@@ -36,9 +36,10 @@ SENSOR_NODE = REPO / "virtual-bench" / "tests" / "fixtures" / "sensor_node.net"
 
 def _client() -> TestClient:
     app = create_app(
-        # a fresh calibration store: fixtures never pick up a developer's measured board
+        # fresh stores: fixtures never pick up a developer's measured board or add to their results ledger
         SimulatedBackend(load_default_preset=False, board_profile="tessera-24",
-                         calibration_dir=Path(tempfile.mkdtemp(prefix="tessera-cal-"))),
+                         calibration_dir=Path(tempfile.mkdtemp(prefix="tessera-cal-")),
+                         results_ledger=Path(tempfile.mkdtemp(prefix="tessera-ledger-")) / "results.ledger"),
         serve_static=False,
         security=SecurityConfig.from_env(allowed_origins=None, allowed_hosts=None, api_token=""),
     )

@@ -194,6 +194,7 @@ Workflow: one PR per stage, based directly on `main` (no stacked PRs).
 - **2.3 — Semantic MCP Server & Live Agent Console**
   - **Deliverables:** Production MCP server wired to the shared `BenchBackend` daemon exposing `matrix_route`, `psu_set`, `scope_capture`, `dut_flash`, `dut_uart_exchange`, `camera_snapshot`, and `fuzz_stage`; live **MCP Agent Stream** + human pause/step/E-Stop controls in Tessera OS.
   - **Goal / Exit Criteria:** An AI agent completes a full debug session on physical hardware (catches ERC error, fixes config, flashes DUT, captures scope trace) using only semantic MCP tools while Tessera OS mirrors state in real time.
+  - **Already in place:** the daemon owns every PASS/FAIL ([ADR-005, "Who decides"](ADR-005-verdict-uncertainty.md#who-decides)); no API call or project file can state one. Still to do here: compare an agent's changed design with the one it was given.
 
 - **2.4 — Live Subcircuit Characterization & Adaptive Silicon Fuzzing**
   - **Deliverables:** Automated 2-port impedance loading sweeps, Stage-1 buck ripple capture → Stage-2 AWG+bias-T PSRR injection, SPICE parasitic back-annotation diffing, and closed-loop adaptive fuzzing on a 2-stage analog + buck converter DUT.
