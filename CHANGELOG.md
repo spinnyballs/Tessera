@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Investigation: repeating the Sub-CCT replay until the cut signals settle (waveform relaxation)
+  ([write-up](docs/investigations/2026-12-waveform-relaxation/README.md), with its script). Not added to Studio, because
+  Recombine already gives the settled result in one run. The write-up has the rules for chaining Sub-CCTs on the bench.
 - **The daemon owns every verdict** ([ADR-005, "Who decides"](docs/ADR-005-verdict-uncertainty.md#who-decides)). A
   Δ audit or recombined run inside a project file comes back only when this Studio computed exactly that result for
   exactly that design; otherwise it is left out and Studio says so. The daemon keeps the fingerprints in
@@ -160,6 +163,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- Recombine kept only one Sub-CCT's copy of an ESR or DCR resistor on a net that several Sub-CCTs share, so the
+  dual-fan's 12 V inductor ran without its 25 mΩ and the 5 V analog filter capacitor without its 0.2 Ω. Each now stays
+  with its part. On the dual-fan's recombined board only the small ripple rows move by more than half a point.
 - The Δ audit of the dual-fan demo's S1 runs again. Both its runs stopped with "Timestep too small" at 31.28 ms:
   past 31.25 ms ngspice could queue one corner of a replayed waveform twice, a rounding error apart, and then try to
   step between the two. Sub-CCT decks that replay waveforms now set `MINBREAK` from the length of the run (a design's
