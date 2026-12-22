@@ -176,8 +176,10 @@ def test_a_whole_session(monkeypatch, tmp_path, capsys, helper):
         check.main(["next"])
         shown = capsys.readouterr().out
         assert not re.search(r"\b(PASS|FAIL|expected)\b", shown), "the test must not give the prediction away"
-        if not helper and b.fault:
-            assert ct.ohms(b.fault.value) + " " not in shown
+        if not helper:
+            card = shown.split("METHOD 1")[0]
+            assert re.findall(r"^  (\w+) = (\w+)$", card, re.M) == list(b.labels.items()), "the card gives marks, nothing else"
+            assert "instead of" not in shown
     with pytest.raises(SystemExit):
         check.main(["score"])                      # not before the review
     bench.queue = ss.review_order(builds)
@@ -187,7 +189,7 @@ def test_a_whole_session(monkeypatch, tmp_path, capsys, helper):
     out = capsys.readouterr().out
     report = (bench.session / "report.md").read_text(encoding="utf-8")
     assert "8 of 8" in out or "7 of 8" in out or "6 of 8" in out
-    assert "0 of 4" in out
+    assert "It called 0 of 4 healthy builds FAIL" in out
     for b in builds:
         assert (b.fault.what(CIRCUITS[b.circuit]) if b.fault else "healthy") in report
 
