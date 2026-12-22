@@ -24,7 +24,7 @@ Workflow: [`.github/workflows/pr-checks.yml`](../../.github/workflows/pr-checks.
 - **Doesn't start at all** when the PR changes only docs: `docs/**` (except `docs/designs/**`,
   which the tests load), any `*.md`, `LICENSE`, issue templates or `dependabot.yml`.
 - Runs **only the parts the change touches** ([`.github/scripts/ci-changes.sh`](../../.github/scripts/ci-changes.sh)):
-  - Python part: `virtual-bench` and `studio/backend` pytest plus the frontend-fixture check,
+  - Python part: `virtual-bench`, `studio/backend` and `breadboard-check` pytest plus the frontend-fixture check,
     when anything outside `studio/web` and the docs changes.
   - Web part: ESLint, Prettier, typecheck, Vite build and Vitest, when `studio/web` changes.
   - Both, when `.github/`, `VERSION`, the fixtures or the fixture script change.

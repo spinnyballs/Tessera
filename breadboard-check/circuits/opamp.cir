@@ -1,0 +1,32 @@
+* Op-amp with a gain of 3: R1 and R2 make 0.83 V, the LM358 makes 2.5 V from it
+VCC vcc 0 5
+R1  vcc p 10k
+R2  p   0 2k
+RG  m   0 1k
+RF  o   m 2k
+* The LM358 itself: offset, input currents, an output that stops 1.4 V below the supply.
+VOS p px 0
+IBP 0 p 20n
+IBM 0 m 20n
+BU1 ox 0 V=(V(vcc)-1.4)*(0.5+atan(5e4*(V(px)-V(m)))/3.14159265)
+RU1 ox o 50
+
+*@ title  op-amp
+*@ supply VCC
+*@ read   p 42L  pin 3, the + input
+*@ read   m 41L  pin 2, the - input
+*@ read   o 40L  pin 1, the output
+*@ chip   U1 LM358 o:40L m:41L p:42L 0:43L 0:43R x:42R x:41R vcc:40R
+*@ wire   40R +
+*@ wire   43L -
+*@ wire   43R -
+*@ wire   41R 42R
+*@ wire   40L 46L
+*@ place  R1 + 42L
+*@ place  R2 42L -
+*@ place  RG 41L -
+*@ place  RF 46L 41L
+*@ fixed  RU1
+*@ spread VOS -7m 7m  the offset of U1
+*@ spread IBP 1n 250n  the input current of U1
+*@ spread IBM 1n 250n  the input current of U1 at pin 2

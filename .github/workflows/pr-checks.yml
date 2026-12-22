@@ -111,6 +111,10 @@ jobs:
         if: steps.changes.outputs.python == 'true'
         run: pytest -q studio/backend/tests
 
+      - name: breadboard-check tests
+        if: steps.changes.outputs.python == 'true'
+        run: pytest -q breadboard-check/tests
+
       - name: Frontend test fixtures still match the backend's responses
         if: steps.changes.outputs.python == 'true'
         run: python studio/web/scripts/capture_fixtures.py --check

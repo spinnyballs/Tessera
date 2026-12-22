@@ -228,6 +228,9 @@ jobs:
       - name: Run BenchBackend FastAPI & WebSocket integration suite, with coverage
         run: pytest -v studio/backend/tests --cov=studio.backend --cov-report=term --cov-report=xml:coverage.xml --cov-report=html:htmlcov
 
+      - name: breadboard-check tests
+        run: pytest -v breadboard-check/tests
+
       - name: Coverage summary
         if: always() && matrix.python == '3.12'
         run: |
@@ -381,6 +384,9 @@ jobs:
 
       - name: studio/backend tests
         run: pytest -v studio/backend/tests
+
+      - name: breadboard-check tests
+        run: pytest -v breadboard-check/tests
 
       - name: Frontend test fixtures still match the backend's responses
         run: python studio/web/scripts/capture_fixtures.py --check
