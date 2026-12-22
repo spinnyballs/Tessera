@@ -1,0 +1,17 @@
+* LED with a series resistor
+* R2 is small on purpose: the voltage across it shows the current.
+VCC vcc 0 5
+R1  vcc a 330
+D1  a   k RED
+R2  k   0 100
+.model RED D(IS=5.4e-20 N=1.8 RS=5)
+
+*@ title  LED
+*@ supply VCC
+*@ read   a 3L  between R1 and the LED
+*@ read   k 5L  between the LED and R2
+*@ place  R1 + 3L
+*@ place  D1 3L 5L
+*@ place  R2 5L -
+* An ordinary red LED: 1.7 to 2.1 V at 10 mA.
+*@ spread RED(IS) 7e-22 4e-18  the LED voltage

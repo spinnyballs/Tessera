@@ -15,6 +15,10 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- [`breadboard-check/`](breadboard-check/README.md): step 0 of the breadboard study, a bench test for an ordinary breadboard and a
+  multimeter. A script predicts each point's DC voltage with a band that includes part tolerance and meter error, judges typed-in
+  readings by the ADR-005 rule, and runs a 12-build blind test (8 sealed single faults, 4 healthy) against the meter alone. Four
+  circuits with wiring lists. Not tried on a real breadboard yet.
 - Study: [Studio on a breadboard](docs/research/jumperless-studio-study.md). What it would take to drive a Jumperless V5
   from Studio, what needs a real board, a board of our own, repo and licence options. Corrects several points in
   `jumperless-lessons.md`. No code changes.

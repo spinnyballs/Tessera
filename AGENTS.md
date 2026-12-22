@@ -16,6 +16,7 @@ what Tessera is. Decisions and their reasons live in the ADRs under [`docs/`](do
 | `studio/web/` | React 19 + TypeScript + Vite + Tailwind 4 Studio UI, Vitest tests |
 | `studio/desktop/` | Tauri desktop shell + PyInstaller-frozen daemon + bundled ngspice (Windows) |
 | `studio/launch.py`, `tessera-studio.sh/.bat` | One-command local launcher |
+| `breadboard-check/` | Stand-alone bench test: simulated against measured on an ordinary breadboard (step 0 of the Jumperless study). Imports nothing from the rest of the repo, so it can move out |
 | `docs/` | ADRs, roadmap, user guide, designs, research notes |
 | `requirements/` | Hash-pinned Python locks (`dev.txt` for tests, `build.txt` for the desktop build) |
 | `scripts/` | Repo tools: `bump_version.py`, `lock_python.py` |
@@ -30,6 +31,7 @@ and IceStorm (`pip install yowasp-yosys yowasp-nextpnr-ice40` if your distro's a
 pip install -r requirements/dev.txt                 # hash-pinned; use a venv
 (cd virtual-bench && pytest -q)                     # twin: ~2 min plus ~1 min of FPGA PnR
 pytest -q studio/backend/tests                      # daemon API + WebSocket + undo
+pytest -q breadboard-check/tests                    # a few seconds
 python studio/web/scripts/capture_fixtures.py --check
 (cd studio/web && npm ci && npm run typecheck && npm run build && npm test)
 ./tessera-studio.sh --no-browser                    # run Studio on http://127.0.0.1:8000

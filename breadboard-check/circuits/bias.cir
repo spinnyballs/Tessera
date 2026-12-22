@@ -1,0 +1,22 @@
+* Transistor bias: R1 and R2 hold the base still, so RE sets about 1 mA
+VCC vcc 0 5
+R1  vcc b 10k
+R2  b   0 5.1k
+RC  vcc c 2k
+RE  e   0 1k
+Q1  c b e SMALLNPN
+.model SMALLNPN NPN(BF=200 IS=1.8e-14 VAF=80 RB=50 RC=5 RE=0.2 BR=4)
+
+*@ title  transistor bias
+*@ supply VCC
+*@ read   b 15L  base of Q1
+*@ read   c 14L  collector of Q1
+*@ read   e 16L  emitter of Q1
+*@ place  Q1 14L 15L 16L
+*@ place  R1 + 15L
+*@ place  R2 15L -
+*@ place  RC + 14L
+*@ place  RE 16L -
+* One range for BC547, 2N3904 and PN2222: gain 50 to 800, base-emitter 0.58 to 0.70 V at 2 mA.
+*@ spread SMALLNPN(BF) 50 800  the gain of Q1
+*@ spread SMALLNPN(IS) 3.4e-15 3.5e-13  the base voltage of Q1

@@ -246,6 +246,8 @@ faults, or they come from a sealed list, so the tester does not know. Time both 
 It passes if the script flags at least 6 of 8 faults, fails at most 1 of 4 healthy builds, and beats the meter alone in at
 least 4 of 8.
 
+The script, the wiring lists and the instructions are in [`breadboard-check/`](../../breadboard-check/README.md).
+
 **When to buy.** One rule: buy one V5 only when step 0 passes **and** the USB client (B3) works against the fake board.
 
 **Step 1. One Jumperless V5, two evenings.** Tests 3, 4, 7 and 9 decide the result. The others can be dropped if time runs out,

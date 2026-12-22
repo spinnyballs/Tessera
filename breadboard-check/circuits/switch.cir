@@ -1,0 +1,27 @@
+* Transistor switch: Q1 is fully on and lights the LED
+* R2 is small on purpose: the voltage across it shows the LED current.
+VCC vcc 0 5
+RB  vcc b 10k
+R1  vcc a 330
+D1  a   c RED
+Q1  c b e SMALLNPN
+R2  e   0 100
+.model RED D(IS=5.4e-20 N=1.8 RS=5)
+.model SMALLNPN NPN(BF=200 IS=1.8e-14 VAF=80 RB=50 RC=5 RE=0.2 BR=4)
+
+*@ title  transistor switch
+*@ supply VCC
+*@ read   b 31L  base of Q1
+*@ read   a 28L  between R1 and the LED
+*@ read   c 30L  collector of Q1
+*@ read   e 32L  emitter of Q1
+*@ place  Q1 30L 31L 32L
+*@ place  RB + 31L
+*@ place  R1 + 28L
+*@ place  D1 28L 30L
+*@ place  R2 32L -
+*@ spread RED(IS) 7e-22 4e-18  the LED voltage
+*@ spread SMALLNPN(BF) 50 800  the gain of Q1
+*@ spread SMALLNPN(IS) 3.4e-15 3.5e-13  the base voltage of Q1
+* Collector resistance: gives 0.03 to 0.25 V from collector to emitter when fully on.
+*@ spread SMALLNPN(RC) 1 18  the on voltage of Q1
