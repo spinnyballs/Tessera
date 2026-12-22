@@ -9,6 +9,23 @@ CERN-OHL-W v2. This note reads its public repos, docs and community threads and 
 concrete actions for Tessera's open decisions: the 24-bay fabric (ADR-004, PRs 79/81), Rev-1 hardware
 (#11-15) and the P2 agent/instrument work (#16-19).
 
+**Corrections, 2026-12-22.** A closer read of the firmware (5.7.11.9) and the board files for
+[jumperless-studio-study.md](jumperless-studio-study.md) changed these points. The text below is as first written.
+
+| This note says | Now |
+|---|---|
+| Firmware/software is MIT | The firmware is. The desktop app / Wokwi bridge is **GPL-3**: do not copy its code |
+| LT1054 charge pump | The fitted pump is an LM2660. The LT1054 footprint is empty on r6 to r8 |
+| ~45 ohm per hop, ~90 for two | The maker's bench gives about 42 (108 readings, one board), so about 84 for two. Other notes of his say 30 to 65 |
+| "~100 mA per connection" (vendor) | The maker's hardware README does say this, and says it is outside the chip's ratings. The datasheet's absolute maximum is 15 mA per switch and 100 mA per chip |
+| ~5 V sag at 100 mA | The comment states it but does not say it was measured. A pump model gives about 0.7 V on + and 2.5 V on - |
+| Logic analyzer (JulseView/sigrok) | Removed from the firmware in August 2026 |
+| Polarity warnings off by default (section 3) | Warnings are on. Refusing is what is off by default |
+| `is_connected()` says "connected" at 300 ohm | It also says so for a wire that got no path at all |
+| Read-only telemetry next to the MCP server | The read-only side is USB port 4. The MCP server can run any Python on the board |
+| INA219 reads ~0.76 mA per volt with no load | Very likely the 470 ohm resistors in its sense lines (0.73 calculated). Keep series resistance at Tessera's INA inputs small (#13) |
+| (missing) | After a reset the board re-applies the last wires and saved voltages with no PC, and nothing goes safe if the PC dies |
+
 See also [similar-projects.md](similar-projects.md) for programmable breadboards, remote labs, FPAAs, ATE matrices and
 agent benches beyond Jumperless.
 

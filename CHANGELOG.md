@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Study: [Studio on a breadboard](docs/research/jumperless-studio-study.md). What it would take to drive a Jumperless V5
+  from Studio, what needs a real board, a board of our own, repo and licence options. Corrects several points in
+  `jumperless-lessons.md`. No code changes.
 - Investigation: repeating the Sub-CCT replay until the cut signals settle (waveform relaxation)
   ([write-up](docs/investigations/2026-12-waveform-relaxation/README.md), with its script). Not added to Studio, because
   Recombine already gives the settled result in one run. The write-up has the rules for chaining Sub-CCTs on the bench.
