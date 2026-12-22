@@ -100,7 +100,9 @@ class Studio:
             if OFF in self.log.read_text(encoding="utf-8"):
                 return time.monotonic() - t0
             time.sleep(0.02)
-        pytest.fail(f"The bench was still energized {timeout:g} s after Studio was closed.")
+        code = self.proc.poll()
+        state = "still running" if code is None else f"ended with code {code}"
+        pytest.fail(f"The bench was still energized {timeout:g} s after Studio was closed (Studio {state}).")
 
 
 @pytest.fixture
@@ -127,14 +129,17 @@ def _desktop(start: Any, **popen: Any) -> Studio:
                  stdin=subprocess.PIPE, **popen)
 
 
+def _launch(port: int) -> List[str]:
+    return ["-c", (
+        "import sys, pathlib; from studio import launch; "
+        f"sys.exit(launch.run_daemon(pathlib.Path(sys.executable), {port}, browser=False))"
+    )]
+
+
 def _launched(start: Any, **popen: Any) -> Studio:
     """Studio as ``tessera-studio.sh`` / ``.bat`` runs it once the set-up steps are done."""
     port = _free_port()
-    code = (
-        "import sys, pathlib; from studio import launch; "
-        f"sys.exit(launch.run_daemon(pathlib.Path(sys.executable), {port}, browser=False))"
-    )
-    return start(["-c", code], port, **popen)
+    return start(_launch(port), port, **popen)
 
 
 def test_closing_the_desktop_app_powers_off(start: Any) -> None:
@@ -231,22 +236,12 @@ raise SystemExit(serve.serve(app, {port}, stop_on_stdin_eof=True))
         proc.wait(10)
 
 
-@pytest.mark.skipif(not WINDOWS, reason="Windows console windows")
-def test_closing_the_console_window_powers_off(start: Any) -> None:
-    s = _launched(start, creationflags=getattr(subprocess, "CREATE_NEW_CONSOLE", 0))
-    # Another process has to press the X: this one must keep its own console.
-    close_window = f"""
-import ctypes
-k, u = ctypes.windll.kernel32, ctypes.windll.user32
-k.GetConsoleWindow.restype = ctypes.c_void_p
-u.PostMessageW.argtypes = [ctypes.c_void_p, ctypes.c_uint, ctypes.c_void_p, ctypes.c_void_p]
-k.FreeConsole()
-assert k.AttachConsole({s.proc.pid}), "no console to attach to"
-window = k.GetConsoleWindow()
-assert window, "the console has no window"
-assert u.PostMessageW(window, 0x0010, None, None), "WM_CLOSE was refused"
-"""
-    subprocess.run([sys.executable, "-c", close_window], check=True, timeout=30)
+@pytest.mark.skipif(not WINDOWS, reason="Windows terminals")
+def test_closing_the_windows_terminal_powers_off(start: Any) -> None:
+    port = _free_port()
+    terminal = str(Path(__file__).with_name("windows_terminal.py"))
+    s = start([terminal, sys.executable, *_launch(port)], port, stdin=subprocess.PIPE)
+    s.proc.stdin.close()
     s.seconds_until_off(5)
 
 
