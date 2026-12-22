@@ -121,6 +121,8 @@ def test_full_circuit_build_erc_block_fix_energize_and_interlocks():
     assert en2["result"]["energized"] is True
     assert en2["state"]["power_enabled"] is True
     assert en2["state"]["telemetry"]["D0"]["rails"]["VDD_DIG"]["current_ma"] == 45.0
+    # no board is attached: every bay's numbers say so, so the UI can't show them as readings
+    assert {t["source"] for t in en2["state"]["telemetry"].values()} == {"SIMULATED"}
 
     # Hot-switch interlock must return 409 Conflict while energized
     assert client.post("/api/tiles", json={"bay_id": "D2", "part_id": "SHT40_I2C"}).status_code == 409

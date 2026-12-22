@@ -5,6 +5,8 @@ import type { BoardStateSnapshot, CatalogResponse, ZoneType } from '../types/ben
 import { zoneBudget } from '../lib/board'
 import { layoutSchematic, type SchPart } from '../lib/schematicLayout'
 import { usePartitions } from '../hooks/usePartitions'
+import { useLinkUp } from '../lib/link'
+import { READING_SOURCE } from '../lib/readings'
 import { isCircuitLocked } from '../lib/safety'
 import { FABRIC_STYLES, fabricClass } from '../lib/fabric'
 
@@ -22,6 +24,7 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
   const ZONE_BUDGET = useMemo(() => zoneBudget(catalog), [catalog])
   const layout = useMemo(() => layoutSchematic(state), [state])
   const locked = isCircuitLocked(state)
+  const linkUp = useLinkUp()
   const { part, subcctOf, assign, addSubcct, setHardware } = usePartitions(state.active_preset ?? 'custom')
 
   const [tool, setTool] = useState<Tool>('select')
@@ -171,7 +174,9 @@ export function SchematicView({ catalog, state }: SchematicViewProps) {
             data-testid="schematic-lock-banner"
             className="shrink-0 flex items-center gap-2.5 px-3 py-2 rounded-md border border-safety-live/60 bg-safety-live-bg text-[13px] text-panel-200"
           >
-            <span className="font-mono text-[12px] text-safety-live">RAILS LIVE</span>
+            <span className={`font-mono text-[12px] ${linkUp ? 'text-safety-live' : 'text-safety-warn'}`}>
+              {linkUp ? 'RAILS LIVE' : 'STATE UNKNOWN'}
+            </span>
             Editing and partitioning are locked so nothing re-routes under power. Inspecting still works.
           </div>
         )}
@@ -413,8 +418,9 @@ function wirePath(p: { x: number; y: number; side: 'L' | 'R' }, hub: { x: number
 function PartBox({ p, selected, state, onClick }: { p: SchPart; selected: boolean; state: BoardStateSnapshot; onClick: () => void }) {
   const accent = p.zone ? ZONE_COLOR[p.zone] : '#878b80'
   const telem = p.kind === 'tile' ? state.telemetry[p.id] : undefined
-  const liveRails =
-    state.power_enabled && telem
+  const linkUp = useLinkUp()
+  const railReadings =
+    state.power_enabled && linkUp && telem
       ? Object.entries(telem.rails).filter(([name, r]) => !name.includes('GND') && Math.abs(r.measured_v) > 0.001)
       : []
   return (
@@ -459,11 +465,11 @@ function PartBox({ p, selected, state, onClick }: { p: SchPart; selected: boolea
           </text>
         </g>
       ))}
-      {liveRails.map(([name, r], i) => (
+      {railReadings.map(([name, r], i) => (
         <g key={name} transform={`translate(${p.x + 10}, ${p.y + p.h + 18 + i * 18})`}>
-          <rect x={0} y={-12} width={150} height={16} rx={3} fill="#0a0c0a" stroke="#34d399" />
+          <rect x={0} y={-12} width={186} height={16} rx={3} fill="#0a0c0a" stroke="#34d399" />
           <text x={6} y={0} fill="#34d399" fontSize="10.5" fontFamily="JetBrains Mono Variable, monospace">
-            {name} {r.measured_v.toFixed(2)} V · {r.current_ma.toFixed(1)} mA
+            {name} {telem && READING_SOURCE[telem.source].tag} {r.measured_v.toFixed(2)} V · {r.current_ma.toFixed(1)} mA
           </text>
         </g>
       ))}

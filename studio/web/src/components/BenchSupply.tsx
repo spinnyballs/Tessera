@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { useLinkUp } from '../lib/link'
 import { LockShield } from '../lib/lock'
 import { NumberInput } from './NumberInput'
 import { AlertTriangle, Loader2, Plus, Power, Save, Trash2, XCircle } from 'lucide-react'
@@ -111,7 +112,8 @@ export function BenchSupply({ state, onError }: BenchSupplyProps) {
     }
   }
 
-  const modeLabel = !state.power_enabled ? 'OFF' : pu && pu.cc_ms > 0 ? 'CV (was CC at power-up)' : 'CV'
+  const linkUp = useLinkUp()
+  const modeLabel = !linkUp ? 'UNKNOWN' : !state.power_enabled ? 'OFF' : pu && pu.cc_ms > 0 ? 'CV (was CC at power-up)' : 'CV'
 
   return (
     <div className="space-y-4" data-testid="bench-supply">
@@ -128,7 +130,7 @@ export function BenchSupply({ state, onError }: BenchSupplyProps) {
           </p>
         </div>
         <div className="readout rounded-md px-3 py-1.5 text-[12px] font-mono flex items-center gap-2" data-testid="supply-mode">
-          <span className={`lamp ${state.power_enabled ? 'text-emerald-400' : 'text-panel-500'}`} aria-hidden />
+          <span className={`lamp ${linkUp && state.power_enabled ? 'text-emerald-400' : 'text-panel-500'}`} aria-hidden />
           {modeLabel}
         </div>
       </div>

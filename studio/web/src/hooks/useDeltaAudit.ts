@@ -38,7 +38,7 @@ function band(value: number, pass: number, warn: number): Verdict {
 
 /**
  * Pass / warn / fail scorecard from one audit run. "Predicted" is the routed
- * matrix model; "Live" stays empty until HYBRID / HARDWARE backends exist.
+ * matrix model; "live" (the MEASURED column) stays empty until a backend can read a real board.
  */
 export function scoreAudit(r: AuditResult, caseIdx: number): AuditMetric[] {
   const c = r.opamp.cases[Math.min(caseIdx, r.opamp.cases.length - 1)]

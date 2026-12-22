@@ -4,7 +4,8 @@
 Starts ``tessera-backend`` like the shell does (``--exit-on-stdin-eof``, stdin on a pipe), then
 over HTTP: serves the UI, opens the event WebSocket, loads the dual-fan preset on the 24-bay
 board, runs an ngspice scope lab, imports the dual-fan deck, splits it and evaluates the
-Sub-CCTs in ngspice. Finally it closes stdin and checks the daemon exits on its own.
+Sub-CCTs in ngspice. Finally it energizes a bench, closes stdin and checks the daemon switches it off
+and exits on its own.
 
 Usage: python smoke_test.py PATH/TO/tessera-backend[.exe] [--require-bundled-ngspice]
 Standard library only. CI runs it on the frozen build and, on Windows, on the installed app.
@@ -19,6 +20,7 @@ import os
 import socket
 import subprocess
 import sys
+import tempfile
 import time
 import urllib.error
 import urllib.request
@@ -40,6 +42,8 @@ class Daemon:
         self.base = f"http://{HOST}:{port}"
         self.port = port
         env = {k: v for k, v in os.environ.items() if not k.startswith("TESSERA_")}
+        self.log = Path(tempfile.mkdtemp(prefix="tessera-smoke-")) / "daemon.log"
+        env["TESSERA_LOG_FILE"] = str(self.log)
         self.proc = subprocess.Popen([exe, "--port", str(port), "--exit-on-stdin-eof"], stdin=subprocess.PIPE, env=env)
 
     def call(self, method: str, path: str, body: object = None, timeout: float = 60) -> dict:
@@ -132,6 +136,11 @@ def main() -> int:
         ev = d.call("POST", "/api/design/evaluate", {"analyses": [".tran 1u 2m"]}, timeout=900)
         step(f"evaluated {n} Sub-CCTs in ngspice ({time.monotonic() - t1:.0f} s)")
         assert ev.get("design", {}).get("evaluation"), "no evaluation in the response"
+
+        d.call("POST", "/api/presets/opamp_feedback_lab")
+        d.call("POST", "/api/energize")
+        assert d.call("GET", "/api/state")["power_enabled"], "the preset did not energize"
+        step("bench energized")
     finally:
         if d.proc.poll() is None and d.proc.stdin:
             d.proc.stdin.close()  # what happens when the app closes or crashes
@@ -141,6 +150,8 @@ def main() -> int:
                 d.proc.kill()
                 raise SystemExit("FAIL daemon kept running after stdin closed")
     step(f"daemon exited on its own when stdin closed (code {d.proc.returncode})")
+    assert "bench de-energized" in d.log.read_text(encoding="utf-8"), "FAIL the daemon left the bench energized"
+    step("bench switched off on the way out")
     print("[smoke] PASS")
     return 0
 

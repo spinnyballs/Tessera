@@ -166,6 +166,15 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 - Linux CI builds ngspice 47 from source (cached) instead of Ubuntu's ngspice 42.
 
 ### Fixed
+- **Closing Studio switches the bench off first, every time.** Closing the desktop app, closing the terminal on Linux,
+  or pressing Ctrl+C twice during a simulation used to end the daemon without powering down. It did not matter with the
+  simulator, but a real board would have stayed live. The daemon now starts through `studio/backend/serve.py`: bench off,
+  then connections, then exit, also when a request is still running or stuck. A running ngspice is stopped too.
+- **A lost link shows `STATE UNKNOWN`** instead of the last state (part of audit X-04). A banner says what was seen last, the rail
+  readings disappear and Energize is refused until the daemon answers again.
+- Simulated numbers no longer look like measurements: rail readings say `SIM` (or `MEAS`, once a board can be read) from the
+  new `telemetry.<bay>.source`, the Δ audit's Live column is now Measured and stays empty whatever the backend is called, and
+  the "Run Live" instrument buttons lost the "Live".
 - Recombine kept only one Sub-CCT's copy of an ESR or DCR resistor on a net that several Sub-CCTs share, so the
   dual-fan's 12 V inductor ran without its 25 mΩ and the 5 V analog filter capacitor without its 0.2 Ω. Each now stays
   with its part. On the dual-fan's recombined board only the small ripple rows move by more than half a point.

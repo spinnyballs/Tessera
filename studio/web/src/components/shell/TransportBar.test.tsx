@@ -7,7 +7,7 @@ import type { BoardStateSnapshot } from '../../types/bench'
 
 function setup(state: BoardStateSnapshot | null, busyAction: string | null = null) {
   const props = { onRoute: vi.fn(), onEnergize: vi.fn(), onDeEnergize: vi.fn(), onRunAudit: vi.fn() }
-  render(<TransportBar state={state} busyAction={busyAction} auditRunning={false} {...props} />)
+  render(<TransportBar state={state} linkUp busyAction={busyAction} auditRunning={false} {...props} />)
   return props
 }
 

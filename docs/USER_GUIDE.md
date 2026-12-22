@@ -123,6 +123,10 @@ The board has built-in connections for bench instruments: function generators (`
 
 The pill next to E-STOP always shows the state: `DE-ENERGIZED`, `ERC BLOCKED`, `ENERGIZED — RAILS LIVE` or `E-STOP LATCHED`.
 
+If Studio's page loses its link to the daemon, the pill says `STATE UNKNOWN`, a banner says what was seen last, and all rail readings disappear. Studio does not guess whether the bench is on or off. E-STOP stays available, Energize does not. The page reconnects by itself.
+
+**Closing Studio switches the bench off first**, whichever way you close it: the desktop window, `Ctrl+C`, or the terminal window. That is a software step. It cannot run if the computer crashes or loses power, so a real board still needs its own watchdog.
+
 ![E-STOP latched](user-guide/img/15-estop-latched.png)
 
 ### The bench supply and soft start
@@ -242,7 +246,7 @@ Press **Energize** (bottom right).
 
 ![Energized](user-guide/img/03-energized.png)
 
-- The pill turns green: `ENERGIZED — RAILS LIVE`. Each bay now shows its live rail voltage and current, e.g. `D2: 3.30 V, 2 mA`.
+- The pill turns green: `ENERGIZED — RAILS LIVE`. Each bay now shows its rail voltage and current, e.g. `3.30 V · 2mA`, and a `SIM` tag at the bottom right of the bay. `SIM` means simulated: the voltage you set and the typical supply current of the tile. A real board's readings will say `MEAS`.
 - The yellow **EXPECTED_TRANSIENT** note says the supply spent **0.58 ms** in current limit right after switch-on (peak demand 5.83 A against a 5 A limit). That is the buck converters' input capacitors charging. The preset carries a rule that allows up to 1 ms of this in the first 5 ms, so it is a warning and not a trip.
 - The board is now locked against changes. To change anything, press **De-energize** first.
 
@@ -621,7 +625,7 @@ The rail averages and start-up times all PASS (12 V, 5 V, 3.3 V and 1.8 V). Ever
 - **Board numbers are one corner:** the switch resistance is the datasheet's 25 °C maximum (65 Ω for `CH446Q`); typical and hot corners, Monte Carlo and temperature are not modelled yet. Project tiles make feedback loops exact, but low-impedance parts **outside** a loop (an inverting amplifier's input resistor, bypass caps, a 1 k RC) still lose 4 to 85 % through the switches; extending the loop-local rule to them is next ([audit](audit/2026-12/README.md), X-09).
 - **Not ready for hardware yet:** the [December 2026 audit](audit/2026-12/README.md) rated Studio about 2.4 / 5 against industry tools. Its software safety fixes are in, but a hardware fail-safe (watchdog, safe state on USB loss, hardware E-stop) belongs in the Phase 1 firmware before Studio drives a relay. There is no tagged release yet and the installer is unsigned.
 - **Not a schematic editor:** designs are drawn in another tool (any SPICE editor or KiCad) and imported.
-- **Live column:** the Δ audit's **Live** column fills in only once real hardware (Phase 1) is connected through the `HYBRID` or `HARDWARE` backend.
+- **Measured column:** the Δ audit's **Measured** column is empty, because Studio cannot read a real board yet (Phase 1).
 - **Default profile is a placeholder:** the 24-bay board is built as three modules on a backplane (`tessera-24-modular`, [ADR-004](ADR-004-24-bay-board-build.md)), but the default `tessera-24` profile is still the flat placeholder until the dual-fan preset is laid out for modules. The lane numbers are estimates until real hardware is measured.
 
 For the reasons behind the design, see [ADR-001](ADR-001-architecture-baseline.md) (hardware baseline), [ADR-002](ADR-002-design-import-subcct-pipeline.md) (the import → Sub-CCT pipeline), [ADR-003](ADR-003-passive-tiles.md) (passive and project tiles), [ADR-004](ADR-004-24-bay-board-build.md) (the 24-bay build) and [ROADMAP.md](ROADMAP.md). For developer details (API routes, environment variables), see [studio/README.md](../studio/README.md).

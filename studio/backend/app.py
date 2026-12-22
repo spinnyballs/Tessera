@@ -115,15 +115,18 @@ def create_app(
     configure_logging()
     holder: Dict[str, BenchBackend] = {}
 
-    @asynccontextmanager
-    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
-        log.info("Tessera Studio daemon started (%s backend).", holder["backend"].backend_mode)
-        yield
-        # Shutdown hook (audit X-04): rails off before the process goes away.
+    async def power_off() -> None:
+        """Rails off before the process goes away (audit X-04). Safe to call twice."""
         try:
             await asyncio.wait_for(holder["backend"].safe_shutdown(), timeout=5.0)
         except Exception:
             log.exception("Safe shutdown failed")
+
+    @asynccontextmanager
+    async def lifespan(_app: FastAPI) -> AsyncIterator[None]:
+        log.info("Tessera Studio daemon started (%s backend).", holder["backend"].backend_mode)
+        yield
+        await power_off()
         log.info("Tessera Studio daemon stopped.")
 
     app = FastAPI(
@@ -142,6 +145,7 @@ def create_app(
     # outermost: requests refused by the guard are logged and carry a request ID too
     app.add_middleware(RequestLogMiddleware)
     app.state.security = sec
+    app.state.power_off = power_off  # studio/backend/serve.py calls it before anything else on the way out
 
     hub = WebSocketHub()
     active_backend: BenchBackend = backend or SimulatedBackend(load_default_preset=False)
@@ -653,11 +657,6 @@ app = create_app()
 
 
 if __name__ == "__main__":
-    import uvicorn
+    from studio.backend.serve import serve
 
-    uvicorn.run(
-        "studio.backend.app:app",
-        host="127.0.0.1",
-        port=8000,
-        reload=False,
-    )
+    raise SystemExit(serve(app, 8000))

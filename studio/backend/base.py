@@ -137,7 +137,11 @@ class BenchBackend(ABC):
         """Clear all tiles, rails, nets, and routes. Refused (InterlockError) while energized."""
 
     async def safe_shutdown(self) -> None:
-        """The daemon is stopping: put the bench in its safe state (rails off). Must not block."""
+        """The daemon is stopping: put the bench in its safe state (rails off).
+
+        Must not block or take a lock, and must be safe to call twice. If the daemon's event loop is
+        stuck, it is called from another thread (``serve.py``).
+        """
         await self.de_energize()
 
     async def report_error(self, message: str, data: Optional[Dict[str, Any]] = None) -> None:

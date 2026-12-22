@@ -44,7 +44,12 @@ WEB_INPUTS = ["src", "index.html", "vite.config.ts", "tsconfig.json", "package.j
 
 
 def say(msg: str) -> None:
-    print(f"[tessera] {msg}", flush=True)
+    try:
+        print(f"[tessera] {msg}", flush=True)
+    except OSError:
+        # The terminal was closed; still stop the daemon properly. Without this, Python tries to write the
+        # same text again on the way out and turns a clean exit into code 120.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def fail(msg: str) -> NoReturn:
@@ -258,8 +263,7 @@ def run_daemon(py: Path, port: int, browser: bool, slow_sim: Optional[float] = N
         env["TESSERA_SIM_DELAY_S"] = f"{slow_sim:g}"
         say(f"Slow-sim test mode: every ngspice run in a long job waits {slow_sim:g} s first (for trying Cancel).")
     cmd: List[str] = [
-        str(py), "-m", "uvicorn", "studio.backend.app:app", "--host", HOST, "--port", str(port),
-        "--timeout-graceful-shutdown", str(GRACEFUL_SHUTDOWN_S),
+        str(py), "-m", "studio.backend.serve", "--port", str(port),
     ]
     say(f"Starting the Studio daemon on {url} ...")
     proc = subprocess.Popen(cmd, cwd=ROOT, env=env)

@@ -8,14 +8,14 @@ Interactive Phase 0 simulation workbench built on top of a pluggable Python **`B
 
 - **`studio/backend/`** — Pluggable `BenchBackend` abstract interface (`base.py`), shared Pydantic v2 schemas (`schemas.py`), WebSocket hub (`ws_hub.py`), FastAPI server (`app.py`), and Phase 0 `SimulatedBackend` (`simulated.py`) wrapping `VirtualBench`, `AutoRouter`, `ERC`, P0.5 SPICE back-annotation, and non-blocking `asyncio.to_thread()` execution of live `ngspice` and `iverilog`.
 - **`studio/web/`** — `React 19 + TypeScript + Vite 6 + Tailwind 4` workbench in an instrument-front-panel look (P0.8, PR #32: `panel-*` neutrals, `signal-*` accent, Barlow Semi Condensed + JetBrains Mono). The P0.9 workflow redesign (PRs #37–#41) gives:
-  - **Safety header:** E-STOP first and always enabled, 4-state status pill (`DE-ENERGIZED`, `ERC BLOCKED`, `ENERGIZED — RAILS LIVE`, `E-STOP LATCHED`), backend mode, link and sim-job status. `Shift+Esc` latches E-STOP from anywhere (capture-phase listener, so focused inputs and floating windows can't swallow it).
+  - **Safety header:** E-STOP first and always enabled, 5-state status pill (`DE-ENERGIZED`, `ERC BLOCKED`, `ENERGIZED — RAILS LIVE`, `E-STOP LATCHED`, and `STATE UNKNOWN` while the link to the daemon is down), backend mode, link and sim-job status. `Shift+Esc` latches E-STOP from anywhere (capture-phase listener, so focused inputs and floating windows can't swallow it).
   - **Undo / redo:** Undo, Redo and a history list next to Open. `Ctrl+Z` undoes, `Ctrl+Y` / `Ctrl+Shift+Z` redo (`⌘` on macOS); inside a text field the field's own text undo wins. The history lives in the daemon (`studio/backend/history.py`), so every client sees the same steps and an undo passes the same interlocks as the edit it reverts: board edits can't be undone while energized (the button shows a lock and says why), pin renames and design-only edits can. Energize, de-energize, E-STOP and simulations are never history steps. Opening a project is one step.
   - **Locked colours:** safety tokens (`--color-safety-*`: E-STOP `#c4242b`, live `#34d399`, warn `#f5a524`, SOA `#e040fb`) are baked in with `@theme inline` and cannot be re-themed. Zone colours are themeable: digital = signal blue, **analog = violet**, power = rose. Analog is no longer amber, so a zone never reads as an ERC warning.
   - **Document tabs:** `1 System Macro Sheet` · `2 Sub-CCT Schematic` · `3 Floorplan`, plus Instruments, and a Place → Route → Check → Energize → Measure bring-up bar (Energize disabled with the reason; presets and Route all locked while energized or E-STOP latched).
-  - **Floorplan:** bays drawn from the active **board profile** (24-bay `9D + 9A + 6P` by default, 8-bay Rev-1 selectable), drag-and-drop tiles, per-class routing overlay (`ABUS` ±6 V, `HV_ABUS` ±15 V, `BRIDGE`, `OD_BUS`, `FPGA_CROSSBAR`, `POWER_RELAY`) with R/C/L callouts, ERC markers on the offending net, rail/OCP inspector with the ABUS-over-±6 V warning and one-click move to `HV_ABUS`, live INA219 readouts.
+  - **Floorplan:** bays drawn from the active **board profile** (24-bay `9D + 9A + 6P` by default, 8-bay Rev-1 selectable), drag-and-drop tiles, per-class routing overlay (`ABUS` ±6 V, `HV_ABUS` ±15 V, `BRIDGE`, `OD_BUS`, `FPGA_CROSSBAR`, `POWER_RELAY`) with R/C/L callouts, ERC markers on the offending net, rail/OCP inspector with the ABUS-over-±6 V warning and one-click move to `HV_ABUS`, rail readings marked `SIM` or `MEAS` by their source (`telemetry.<bay>.source`), hidden while the link is down.
   - **Sub-CCT Schematic:** pan/zoom view of the same board state (auto-laid-out; not a free-form editor), lasso → "Assign to Sub-CCT", boundary ports, zone budget per Sub-CCT from the profile, live V/mA/H-L badges, hot-switch lockout while energized.
   - **System Macro Sheet:** read-only Sub-CCT blocks with boundary-port badges (`AWG Replay`, `Scope → PWL`, `2-Port Load`) and the profile's tap budget.
-  - **Instruments & Δ audit:** on-demand `ngspice` scope labs (Op-Amp Bode/step, I²C, PSRR replay, 2-port co-sim), adaptive fuzzer + SOA verifier, `iverilog` logic analyzer; dock two side by side or float one; shared event timeline; 3-curve Δ audit (ideal / matrix prediction / live) with a pass-warn-fail scorecard.
+  - **Instruments & Δ audit:** on-demand `ngspice` scope labs (Op-Amp Bode/step, I²C, PSRR replay, 2-port co-sim), adaptive fuzzer + SOA verifier, `iverilog` logic analyzer; dock two side by side or float one; shared event timeline; 3-curve Δ audit (ideal / matrix prediction / measured) with a pass-warn-fail scorecard.
   - **Projects & import:** open/save `*.tessera.json`; import wizard for `.cir`/`.sp`/`.subckt`, KiCad `.net` and `.csv`/`.tsv` reference waveforms, with unmapped parts queued for the custom tile editor.
 
 ### Known limits (as of PR #89)
@@ -60,8 +60,12 @@ cd studio/web && npm install
 ### 2. Single-Command Production / Kiosk Mode
 ```bash
 cd studio/web && npm run build && cd ../..
-python -m uvicorn studio.backend.app:app --host 127.0.0.1 --port 8000
+python -m studio.backend.serve --port 8000
 ```
+`studio/backend/serve.py` switches the bench off before anything else when the daemon stops: Ctrl+C (once or twice), a closed
+terminal, a closed desktop app, a running simulation or a stuck request. Plain `uvicorn` skips or delays that step in those
+cases, so use it only for development with the simulator.
+
 Open **http://127.0.0.1:8000** in your browser.
 
 ### 3. Dev Mode (Hot Reload Frontend + Live Backend)

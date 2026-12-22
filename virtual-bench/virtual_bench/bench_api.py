@@ -435,6 +435,7 @@ class VirtualBench:
                     ),
                 }
             telemetry[bay_id] = {
+                "source": "SIMULATED",  # a hardware driver says MEASURED; the UI labels every number with it
                 "zone": bay.zone,
                 "energized": self.power_enabled and bool(rails),
                 "total_power_mw": round(total_power_mw, 2),

@@ -1255,6 +1255,8 @@ class SimulatedBackend(BenchBackend):
         if self._bench.power_enabled:
             self._bench.de_energize()
             log.warning("Daemon shutdown: bench de-energized.")
+        if self._sim_job is not None:
+            self._sim_job.cancel.set()  # kills ngspice, so a long run doesn't outlive the daemon
 
     async def clear_estop(self) -> Dict[str, Any]:
         async with self._state_lock:

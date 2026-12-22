@@ -81,7 +81,9 @@ export function DesignMacroSheet({ catalog, design, activeIndex, onOpenDesign, o
           role="note"
           className="shrink-0 flex flex-wrap items-center gap-2.5 px-3 py-2 rounded-md border border-panel-700 bg-panel-900 text-[13px] text-panel-200"
         >
-          <span className="font-mono text-[11px] border border-signal-500 rounded px-1.5 py-0.5 text-signal-200">LIVE · {design.name}</span>
+          <span className="font-mono text-[11px] border border-signal-500 rounded px-1.5 py-0.5 text-signal-200">
+            DESIGN · {design.name}
+          </span>
           {part.subccts.length} Sub-CCT{part.subccts.length === 1 ? '' : 's'} on the {profileLabel(catalog)}.
           {rc ? (
             <span>

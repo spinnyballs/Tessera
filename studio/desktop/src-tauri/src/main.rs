@@ -26,6 +26,9 @@ use tauri::{AppHandle, Manager, RunEvent, Url, WebviewUrl, WebviewWindow, Webvie
 /// stays the same between launches. Only if another program holds it do we take a random port.
 const PREFERRED_PORT: u16 = 47821;
 const STARTUP_TIMEOUT: Duration = Duration::from_secs(120);
+/// The daemon switches the bench off at once, then closes its connections. It ends itself after
+/// about 10 s at the latest (`studio/backend/serve.py`), so killing it is only the last resort.
+const STOP_TIMEOUT: Duration = Duration::from_secs(12);
 #[cfg(windows)]
 const BACKEND_EXE: &str = "tessera-backend.exe";
 #[cfg(not(windows))]
@@ -251,8 +254,8 @@ fn stop_backend(app: &AppHandle) {
     let Some(mut child) = app.state::<Backend>().0.lock().unwrap().take() else {
         return;
     };
-    drop(child.stdin.take()); // EOF on its stdin: the daemon exits by itself
-    let deadline = Instant::now() + Duration::from_secs(3);
+    drop(child.stdin.take()); // EOF on its stdin: the daemon powers the bench off and exits by itself
+    let deadline = Instant::now() + STOP_TIMEOUT;
     while Instant::now() < deadline {
         if let Ok(Some(_)) = child.try_wait() {
             return;
