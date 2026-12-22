@@ -67,6 +67,27 @@ def test_off_board_model_outputs_cross_to_the_subccts_that_read_them():
     assert rec.text.count("Bsup ") == 1
 
 
+def test_esr_and_dcr_stay_with_their_part_when_shared_supplies_are_merged():
+    """The 12 V inductor sits on S2 and its DCR touches v12, so both Sub-CCTs carry the DCR. Merging the
+    shared supply parts used to keep S1's copy only, which left the inductor without its DCR."""
+    _, dmap, spec, part = _setup(DUAL_FAN, "tessera-24")
+    for mode in ("ideal", "matrix"):
+        blocks: dict = {}
+        block: dict = {}
+        for ln in build_recombined_deck(dmap, spec, part, mode=mode).text.splitlines():
+            if ln.startswith(".subckt tessera_subcct_s"):
+                block = blocks.setdefault(ln.split()[1][-2:], {})
+            elif ln and not ln.startswith(("*", ".", "+")):
+                block[ln.split()[0].upper()] = ln.lower().split()[1:3]
+            elif ln.startswith("* ---- boards wired"):
+                break
+        # each inductor's DCR and each filter capacitor's ESR is on the same board, on the part's inner node
+        for board, host, series, inner in (("s1", "L.XB5.L1", "R.XB5.RL1", "xb5.lx"), ("s2", "L.XB12.L1", "R.XB12.RL1", "xb12.lx"),
+                                           ("s1", "CAF", "RCAF", "cafx"), ("s2", "CAF", "RCAF", "cafx")):
+            assert inner in blocks[board][host] and inner in blocks[board][series], (mode, board, host)
+        assert "R.XB12.RL1" not in blocks["s1"] and "R.XB5.RL1" not in blocks["s2"]
+
+
 def test_unfit_partition_cannot_be_recombined():
     # with its loops routed through the matrix (project tiles off) the dual-fan does not fit Rev-1
     design = parse_spice_design(DUAL_FAN.name, {DUAL_FAN.name: DUAL_FAN.read_text(encoding="utf-8")})

@@ -57,6 +57,9 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
    the Sub-CCT replay (S1 ⇄ S2 on the dual-fan is evaluated open loop today), stop when boundary waveforms change
    less than the PASS band, and report the iteration count as a "cut coupling" score.
    ([§3.1](#31-waveform-relaxation))
+   *Tried, not added (2026-12-22): [write-up](../investigations/2026-12-waveform-relaxation/README.md). It settles on
+   the result Recombine already gives in one run, "changes less than 2 %" stops too early on a chain, and the number of
+   repeats does not measure the cut. The write-up keeps the rules for the bench, where there is no Recombine.*
 4. **Route by negotiation, and size the global lanes with switching-network theory.** PathFinder, the router behind
    most FPGA tools, lets nets share resources at first, then raises the cost of over-used resources (present and
    historical congestion) and reroutes until no resource is shared. Clos (1953) gives the condition under which a
@@ -215,6 +218,11 @@ Ranked by how much each would change Tessera's results or risk, weighed against 
   reverse until the boundary waveforms change less than 2 %) closes loops across cuts on hardware too, where there
   is no whole-design run to replay from (P2.4). The number of sweeps needed is a direct measure of how strong a
   cut is, and a cut that does not converge should be flagged for the partitioner to avoid.
+- **Tried (2026-12-22, [write-up](../investigations/2026-12-waveform-relaxation/README.md)):** two claims above did not
+  hold. In a chain of Sub-CCTs no signal moves by more than 0.5 % per sweep while the output is still 7 points from
+  settled, so "changes less than 2 %" stops too early; and the sweep count follows the length of the chain and how the
+  load is modelled, not the cut. What measures a cut is the error kept per sweep, `Zout / Zin` with a replayed current.
+  Stage 6 already simulates the settled state in one run, so the sweeps are only useful on the bench (P2.4).
 
 ### 3.2 Port load models and fabric reduction
 
