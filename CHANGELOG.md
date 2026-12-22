@@ -15,6 +15,9 @@ Every PR that changes what a user or contributor sees adds a line under **[Unrel
 ## [Unreleased]
 
 ### Added
+- Study: [Studio on a breadboard](docs/research/jumperless-studio-study.md). What it would take to drive a Jumperless V5
+  from Studio, what needs a real board, a board of our own, repo and licence options. Corrects several points in
+  `jumperless-lessons.md`. No code changes.
 - **The daemon owns every verdict** ([ADR-005, "Who decides"](docs/ADR-005-verdict-uncertainty.md#who-decides)). A
   Δ audit or recombined run inside a project file comes back only when this Studio computed exactly that result for
   exactly that design; otherwise it is left out and Studio says so. The daemon keeps the fingerprints in
