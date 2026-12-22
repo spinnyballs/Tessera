@@ -42,7 +42,7 @@ class Studio:
     def __init__(self, tmp: Path, args: List[str], port: int, **popen: Any) -> None:
         self.port = port
         self.log = tmp / "daemon.log"
-        env = {k: v for k, v in os.environ.items() if not k.startswith("TESSERA_")}
+        env = {k: v for k, v in os.environ.items() if not k.startswith("TESSERA_") and k != "PYTHONUNBUFFERED"}
         env.update(
             TESSERA_LOG_FILE=str(self.log),
             TESSERA_CALIBRATION_DIR=str(tmp / "calibration"),

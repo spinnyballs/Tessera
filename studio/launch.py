@@ -47,7 +47,9 @@ def say(msg: str) -> None:
     try:
         print(f"[tessera] {msg}", flush=True)
     except OSError:
-        pass  # the terminal was closed; still stop the daemon properly
+        # The terminal was closed; still stop the daemon properly. Without this, Python tries to write the
+        # same text again on the way out and turns a clean exit into code 120.
+        os.dup2(os.open(os.devnull, os.O_WRONLY), sys.stdout.fileno())
 
 
 def fail(msg: str) -> NoReturn:
