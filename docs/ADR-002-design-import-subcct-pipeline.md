@@ -114,12 +114,18 @@ verdict now counts the uncertainty of its Δ (cut, switch R range, solver, fast 
 FAIL needs `|Δ| − U > 10 %`, and a row whose `Δ ± U` crosses an edge is INCONCLUSIVE. The same rule scores the
 recombined design (§8).
 
+**Checked 2026-12-22: the replay stays a single pass.** Repeating it with what the other Sub-CCTs really produced
+(waveform relaxation) settles on what Recombine (§8) gives in one run, costs several times more, and on supply nets it
+runs away unless the loads are modelled with care. A row that depends on another Sub-CCT's board error, such as the
+output of a filter cut into stages, therefore reads right only in Recombine
+([write-up](investigations/2026-12-waveform-relaxation/README.md), with the rules for chaining Sub-CCTs on the bench).
+
 ### 8. Recombination through behavioral models
 Each evaluated Sub-CCT yields a behavioral model (port transfer, output impedance, ripple, limits). The whole design is re-simulated with those models swapped in and compared with the original deck (#48). This makes the System Macro Sheet live. The same project format drives real hardware in P2.4.
 
 **Implemented in the stage-6 PR (#48), with one change of plan:** the models swapped in are the Sub-CCT netlists themselves, each on its own routed, back-annotated board (`virtual_bench/recombine.py`), not reduced behavioural models. They keep every nonlinearity (pulse-skip bucks, fan models, MCU code paths) and need no fitting; reduced models can come later if runs get too slow. Each Sub-CCT's `matrix` deck becomes one subcircuit; boards are cabled at their boundary ports (driven ports at the AWG tap without the AWG's 50 Ω, observed ports at the scope tap), so loops across cuts are closed again. Supply rails that feed several Sub-CCTs are cabled too, and the sources every Sub-CCT carried a copy of (the 24 V bench model, a rail source) stay on one board: one bench supply for the stack. The design's `.meas` lines are rewritten to the Sub-CCT that owns each node (`v(x_s2.out)`) and scored like stage 5. Running the same with `ideal` decks checks the method: for dual-fan it matches the whole design (ripple within 4 %), while the board run shows the system-level effect of S1's INA oscillation (temperature reads 55 to 71 % low, so fan 2 never starts). `GET /api/design/report` writes a Markdown report of import, partition, Δ audit and recombination.
 
-Fixed on the way: ESR/DCR resistors to ground touched no signal net, so no Sub-CCT carried them and every Sub-CCT deck lost its capacitors' ESR (buck output ripple came out 80 % low). They now go with their capacitor or inductor, and decks keep the capacitor's inner node so the ESR stays in series.
+Fixed on the way: ESR/DCR resistors to ground touched no signal net, so no Sub-CCT carried them and every Sub-CCT deck lost its capacitors' ESR (buck output ripple came out 80 % low). They now go with their capacitor or inductor, and decks keep the capacitor's inner node so the ESR stays in series. An ESR or DCR on a net that several Sub-CCTs share stays with that part when Recombine merges the shared supply parts (2026-12-22; the dual-fan's 12 V inductor had lost its DCR there).
 
 Fixed for #66 (dual-fan S2: 12 V ripple +93 %, 5 V analog ripple 1 → 14 mV on the board, neither real):
 - **12 V.** A matrix deck tied the outer end of the inductor's DCR to the routed net's anchor node (the E-load), so the buck's ripple current went straight into the load node and the output caps sat behind the power switches. The DCR (and any ESR) now ends where its host's pin lands, the inductor carrier's output pin, next to the caps. Board ripple is now 46.8 mV against 49.8 mV (−6 %, WARN): the fan load sits 42 mΩ of power switches from the caps and the TPS5430 senses on the bus, which is a real board difference.

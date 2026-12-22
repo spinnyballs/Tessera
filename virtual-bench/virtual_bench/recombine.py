@@ -101,13 +101,23 @@ def _shared_supply_plan(dmap: DesignMap, part: Partition) -> Tuple[Dict[int, Set
                 touch.setdefault(net, set()).add(p.ref)
     connected = set(cabled) | {p["net"] for sc in part.subccts for p in sc.ports}
     exclude: Dict[int, Set[str]] = {sc.index: set() for sc in part.subccts}
+    members = {sc.index: set(sc.refs) | set(sc.attached) for sc in part.subccts}
+    host_of = {p.ref: p.reason.split(" of ", 1)[1] for p in dmap.parts
+               if p.cls == "PARASITIC" and p.reason.startswith(("ESR of ", "DCR of "))}
+    host_of = {r: h for r, h in host_of.items() if any(h in m for m in members.values())}
     for r in sorted(shared):
         p = dmap.part(r)
-        if p is None:
+        if p is None or r in host_of:
             continue
         nets = {dmap.node_net[nd] for nd in p.nodes if nd in dmap.node_net}
         if all(n in connected or dmap.nets[n].kind == "ground" or touch.get(n, set()) <= shared for n in nets):
             for g in holders[r][1:]:
+                exclude[g].add(r)
+    # An ESR or DCR is part of one capacitor or inductor: it stays on every board that carries that
+    # part and on no other, whichever Sub-CCT happens to come first.
+    for r, host in host_of.items():
+        for g, m in members.items():
+            if r in m and (host not in m or host in exclude[g]):
                 exclude[g].add(r)
     no_bench: Dict[int, Set[str]] = {sc.index: set() for sc in part.subccts}
     for net in cabled:
