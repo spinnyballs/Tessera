@@ -32,15 +32,16 @@ const PW = W - PAD.l - PAD.r
 const PH = H - PAD.t - PAD.b
 const TICK = { fill: '#a7aba0', fontSize: 10, fontFamily: 'JetBrains Mono Variable, monospace' }
 
-/** Three-curve comparison (ideal or imported reference, matrix prediction, live silicon) with a Δ scorecard. */
+/** Three-curve comparison (ideal or imported reference, matrix prediction, measured) with a Δ scorecard. */
 export function DeltaAudit({ state, result, running, onRun, reference, floating, onToggleFloat }: DeltaAuditProps) {
   const [caseIdx, setCaseIdx] = useState(1)
   const [hidden, setHidden] = useState<Partial<Record<CurveId, boolean>>>({})
-  const liveAvailable = state.backend_mode !== 'SIMULATED'
   const powerUp = state.supply?.power_up ?? null
 
   const c = result ? result.opamp.cases[Math.min(caseIdx, result.opamp.cases.length - 1)] : null
   const metrics = useMemo(() => (result ? scoreAudit(result, caseIdx) : []), [result, caseIdx])
+  // Decided by the data, not by the backend's name: no backend fills these in yet.
+  const hasMeasured = metrics.some((m) => m.live !== '—')
 
   const paths = useMemo(() => {
     if (!c) return null
@@ -72,7 +73,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
       type="button"
       aria-pressed={!hidden[id] && !disabled}
       disabled={disabled}
-      title={disabled ? 'Live silicon needs the HYBRID or HARDWARE backend' : undefined}
+      title={disabled ? 'Studio cannot read a real board yet' : undefined}
       onClick={() => setHidden((h) => ({ ...h, [id]: !h[id] }))}
       className={`h-6 px-2 rounded-full border font-mono text-[11px] flex items-center gap-1.5 cursor-pointer disabled:cursor-not-allowed ${
         hidden[id] || disabled ? 'border-panel-800 text-panel-500' : 'border-panel-600 text-panel-100'
@@ -139,7 +140,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
             </label>
             {curveButton('ideal', paths.ref ? 'Reference CSV' : 'Ideal 0 Ω/0 pF', '#a7aba0', '4 3')}
             {curveButton('pred', 'Matrix prediction', '#4fb3da')}
-            {curveButton('live', 'Live silicon', '#f2f3ef', undefined, !liveAvailable)}
+            {curveButton('live', 'Measured', '#f2f3ef', undefined, !hasMeasured)}
           </div>
           <svg viewBox={`0 0 ${W} ${H}`} className="w-full h-auto readout rounded" role="img" aria-label="Step response comparison">
             <defs>
@@ -181,7 +182,7 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
                 <th className="text-left font-medium py-1">METRIC</th>
                 <th className="font-medium py-1">IDEAL</th>
                 <th className="font-medium py-1">PREDICT</th>
-                <th className="font-medium py-1">LIVE</th>
+                <th className="font-medium py-1">MEASURED</th>
                 <th className="font-medium py-1">Δ</th>
                 <th className="font-medium py-1" />
               </tr>
@@ -199,8 +200,8 @@ export function DeltaAudit({ state, result, running, onRun, reference, floating,
               ))}
             </tbody>
           </table>
-          {!liveAvailable && (
-            <p className="text-[12px] text-panel-400">Live column fills in once a HYBRID or HARDWARE backend is connected.</p>
+          {!hasMeasured && (
+            <p className="text-[12px] text-panel-400">Studio cannot read a real board yet, so the MEASURED column is empty.</p>
           )}
         </div>
       )}

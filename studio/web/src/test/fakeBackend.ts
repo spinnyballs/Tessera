@@ -36,11 +36,15 @@ export interface FakeBackend {
   state: BoardStateSnapshot
   catalog: CatalogResponse
   design: DesignView | null
+  /** The daemon's event socket: `drop()` cuts it (and refuses reconnects), `restore()` lets the App back in. */
+  link: { drop: () => void; restore: () => void }
 }
 
 export function installFakeBackend(
   init: { state?: BoardStateSnapshot; catalog?: CatalogResponse; design?: DesignView | null } = {},
 ): FakeBackend {
+  let up = true
+  const sockets = new Set<FakeWebSocket>()
   const be: FakeBackend = {
     calls: [],
     state: init.state ?? fx.empty(),
@@ -48,6 +52,15 @@ export function installFakeBackend(
     design: init.design ?? null,
     on: (route, handler) => routes.set(route, handler),
     called: (route) => be.calls.filter((c) => `${c.method} ${c.path}` === route),
+    link: {
+      drop: () => {
+        up = false
+        for (const s of [...sockets]) s.end()
+      },
+      restore: () => {
+        up = true
+      },
+    },
   }
   const withState = () => ({ state: be.state })
   const routes = new Map<string, Handler>([
@@ -87,7 +100,28 @@ export function installFakeBackend(
       }
     }),
   )
-  vi.stubGlobal('WebSocket', FakeWebSocket)
+  vi.stubGlobal(
+    'WebSocket',
+    class extends FakeWebSocket {
+      constructor(url: string) {
+        super(url)
+        // like the daemon: accept, then send the current state straight away
+        queueMicrotask(() => {
+          if (!up) return this.end()
+          sockets.add(this)
+          this.onopen?.()
+          this.onmessage?.({ data: JSON.stringify({ type: 'state_snapshot', payload: be.state }) })
+        })
+      }
+      end() {
+        sockets.delete(this)
+        this.onclose?.()
+      }
+      close() {
+        sockets.delete(this)
+      }
+    },
+  )
   return be
 }
 
@@ -99,13 +133,13 @@ function json(status: number, body: unknown): Response {
   })
 }
 
-/** Never connects; the App falls back to its REST snapshot, which is what these tests drive. */
 class FakeWebSocket {
   onopen: (() => void) | null = null
   onmessage: ((e: { data: string }) => void) | null = null
   onclose: (() => void) | null = null
   onerror: (() => void) | null = null
   constructor(public url: string) {}
+  end() {}
   close() {}
   send() {}
 }

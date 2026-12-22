@@ -48,7 +48,7 @@
    "message": "Tessera SimulatedBackend initialized (Tessera 24-Bay Zoned Matrix (provisional fabric)).",
    "severity": "INFO",
    "source": "backend",
-   "timestamp": "2026-12-21T22:23:05.630+00:00"
+   "timestamp": "2026-12-22T01:46:11.885+00:00"
   }
  ],
  "routing": null,
@@ -89,144 +89,168 @@
   "A0": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A1": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A2": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A3": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A4": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A5": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A6": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A7": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "A8": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "ANALOG"
   },
   "D0": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D1": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D2": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D3": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D4": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D5": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D6": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D7": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "D8": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "DIGITAL"
   },
   "P0": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "POWER"
   },
   "P1": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "POWER"
   },
   "P2": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "POWER"
   },
   "P3": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "POWER"
   },
   "P4": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "POWER"
   },
   "P5": {
    "energized": false,
    "rails": {},
+   "source": "SIMULATED",
    "total_power_mw": 0.0,
    "zone": "POWER"
   }

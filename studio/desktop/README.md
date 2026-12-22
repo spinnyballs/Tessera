@@ -22,7 +22,7 @@ Download the `tessera-studio-windows` (or `-linux`) artifact from the latest gre
 
 ## How it runs
 
-- The app starts `backend/tessera-backend` with `--port 47821 --exit-on-stdin-eof` and keeps a pipe on its stdin. When the app closes, or crashes, the pipe closes and the daemon exits, so it never keeps the port.
+- The app starts `backend/tessera-backend` with `--port 47821 --exit-on-stdin-eof` and keeps a pipe on its stdin. When the app closes, or crashes, the pipe closes: the daemon switches the bench off at once and then exits, so it never keeps the port (`studio/backend/serve.py`).
 - The port is fixed so the page origin, and with it what Studio keeps in `localStorage` (Sub-CCT plans, the import queue), stays the same between launches. If another program holds 47821, the app uses a random free port and says so on the splash page (that session starts with empty `localStorage`).
 - A second launch focuses the open window instead of starting another daemon.
 - Saved projects, decks and reports go to your Downloads folder; a note at the bottom of the window says where.

@@ -22,7 +22,6 @@ from __future__ import annotations
 import argparse
 import os
 import sys
-import threading
 from pathlib import Path
 
 HOST = "127.0.0.1"
@@ -58,24 +57,6 @@ def allow_port(port: int) -> None:
     )
 
 
-def exit_when_stdin_closes() -> None:
-    """Stop the daemon when the desktop shell goes away, even if it crashed.
-
-    The shell keeps a pipe on our stdin and never writes to it. When the shell exits for any
-    reason the pipe closes, ``read`` returns EOF and we exit, so no orphan daemon keeps the port.
-    """
-
-    def watch() -> None:
-        try:
-            while sys.stdin.buffer.read(4096):
-                pass
-        except (OSError, ValueError):
-            pass
-        os._exit(0)
-
-    threading.Thread(target=watch, name="stdin-eof-watch", daemon=True).start()
-
-
 def main(argv: list[str] | None = None) -> int:
     ap = argparse.ArgumentParser(description="Tessera Studio daemon (desktop build)")
     ap.add_argument("--port", type=int, default=47821)
@@ -90,7 +71,8 @@ def main(argv: list[str] | None = None) -> int:
     allow_port(args.port)
 
     # Imported late: the backend reads NGSPICE_BIN / TESSERA_* when it loads.
-    from studio.backend.app import create_app
+    from studio.backend.app import app
+    from studio.backend.serve import serve
     from virtual_bench.spice_sim import _ensure_ngspice
 
     if args.check:
@@ -107,16 +89,8 @@ def main(argv: list[str] | None = None) -> int:
         print(f"iverilog:    {shutil.which('iverilog') or 'not on PATH (logic analyzer off)'}")
         return 0
 
-    if args.exit_on_stdin_eof:
-        exit_when_stdin_closes()
-
-    import uvicorn
-
-    app = create_app()
     print(f"[tessera] Studio daemon on http://{HOST}:{args.port}", flush=True)
-    uvicorn.run(app, host=HOST, port=args.port, log_level="info", access_log=False,
-                timeout_graceful_shutdown=3)
-    return 0
+    return serve(app, args.port, access_log=False, stop_on_stdin_eof=args.exit_on_stdin_eof)
 
 
 if __name__ == "__main__":

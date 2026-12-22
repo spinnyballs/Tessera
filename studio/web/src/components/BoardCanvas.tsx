@@ -30,7 +30,9 @@ import { endpointText, isRenamed, pinLabel } from '../lib/pinLabels'
 import { PinLabelEditor } from './PinLabelEditor'
 import { FabricPanel, NetPathsSelect } from './FabricPanel'
 import { ContextMenu, type MenuItem, type MenuState } from './ContextMenu'
+import { useLinkUp } from '../lib/link'
 import { LockShield, useLock } from '../lib/lock'
+import { READING_SOURCE } from '../lib/readings'
 import { ERC_HINTS, type IssueRefs } from '../lib/issues'
 import { moveNetToHv as moveNetToHvApi } from '../lib/boardActions'
 import type { DesignView } from '../types/design'
@@ -134,6 +136,9 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
   const { block } = useLock()
   // The board only locks while rails are live (fixing things with E-STOP latched is allowed).
   const locked = state.power_enabled
+  // Rail readings only mean something while the bench is on and the daemon is telling us about it.
+  const linkUp = useLinkUp()
+  const showReadings = state.power_enabled && linkUp
   const [menu, setMenu] = useState<MenuState | null>(null)
   // what is highlighted after "show on board"; cleared after a few seconds
   const [flash, setFlash] = useState<IssueRefs | null>(null)
@@ -771,7 +776,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
           </div>
         </div>
 
-        {/* Dedicated Rail Badges + Live Telemetry */}
+        {/* Dedicated rail badges: the set voltage, plus the current while energized */}
         <div className="flex flex-wrap gap-1 mb-2 min-h-[20px]">
           {Object.keys(rails).length === 0 ? (
             <span className="text-[11px] text-panel-500">No rails set</span>
@@ -783,11 +788,11 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                 <span
                   key={rname}
                   className={`readout px-1.5 py-0.5 rounded-sm text-[11px] font-mono tabular-nums ${
-                    isOver ? 'text-rose-300 font-bold ring-1 ring-rose-500/70' : state.power_enabled ? 'text-emerald-300' : 'text-panel-300'
+                    isOver ? 'text-rose-300 font-bold ring-1 ring-rose-500/70' : showReadings ? 'text-emerald-300' : 'text-panel-300'
                   }`}
                 >
                   <span className="text-panel-500">{rname}</span> {v.toFixed(2)} V
-                  {state.power_enabled && rTelem && rTelem.current_ma > 0 ? ` · ${rTelem.current_ma.toFixed(0)}mA` : ''}
+                  {showReadings && rTelem && rTelem.current_ma > 0 ? ` · ${rTelem.current_ma.toFixed(0)}mA` : ''}
                 </span>
               )
             })
@@ -847,7 +852,14 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
         {/* Tile Footer Meta */}
         <div className="mt-2 flex items-center justify-between text-[11px] text-panel-500">
           <span>{tile ? `${tile.tile_type}, max ${tile.v_supply_max} V` : 'Drop a tile here'}</span>
-          {bay.ina219_addr !== null && <span className="font-mono text-[11px]">INA 0x{bay.ina219_addr.toString(16).toUpperCase()}</span>}
+          <span className="font-mono text-[11px]">
+            {showReadings && telem && Object.keys(rails).length > 0 && (
+              <span data-testid={`reading-source-${bayId}`} title={READING_SOURCE[telem.source].title} className="text-emerald-300">
+                {READING_SOURCE[telem.source].tag}{' '}
+              </span>
+            )}
+            {bay.ina219_addr !== null && `INA 0x${bay.ina219_addr.toString(16).toUpperCase()}`}
+          </span>
         </div>
       </div>
     )
@@ -1547,7 +1559,8 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                       const sliderMin = isGnd ? 0 : rname === 'VNEG' ? zMin : 0
                       const sliderMax = isGnd ? 0 : rname === 'VNEG' ? 0 : Math.max(zMax, 12)
                       const maxOcp = catalog.zone_max_ocp_a[selBaySpec.zone]
-                      const liveTelem = state.telemetry[selectedBay]?.rails?.[rname]
+                      const bayTelem = state.telemetry[selectedBay]
+                      const railTelem = bayTelem?.rails?.[rname]
 
                       return (
                         <div
@@ -1641,11 +1654,17 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
                             </button>
                           </div>
 
-                          {state.power_enabled && liveTelem && (
-                            <div className="pt-1 border-t border-panel-800 text-[11px] font-mono text-emerald-300 flex justify-between">
-                              <span>LIVE: {liveTelem.measured_v.toFixed(2)} V</span>
-                              <span>{liveTelem.current_ma.toFixed(1)} mA</span>
-                              <span>{liveTelem.power_mw.toFixed(1)} mW</span>
+                          {showReadings && bayTelem && railTelem && (
+                            <div
+                              data-testid={`rail-reading-${rname}`}
+                              title={READING_SOURCE[bayTelem.source].title}
+                              className="pt-1 border-t border-panel-800 text-[11px] font-mono text-emerald-300 flex justify-between"
+                            >
+                              <span>
+                                {READING_SOURCE[bayTelem.source].tag} {railTelem.measured_v.toFixed(2)} V
+                              </span>
+                              <span>{railTelem.current_ma.toFixed(1)} mA</span>
+                              <span>{railTelem.power_mw.toFixed(1)} mW</span>
                             </div>
                           )}
                         </div>
@@ -1767,7 +1786,7 @@ export function BoardCanvas({ catalog, state, onAction, onDesign, focus, onHisto
           {inspectorTab === 'spice' && (
             <div className="space-y-2">
               <div className="flex items-center justify-between">
-                <span className="text-[13px] font-semibold text-panel-200">Live P0.5 Back-Annotated SPICE</span>
+                <span className="text-[13px] font-semibold text-panel-200">Back-Annotated SPICE</span>
                 <button
                   type="button"
                   disabled={!spiceExport}

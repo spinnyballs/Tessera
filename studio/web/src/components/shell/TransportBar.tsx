@@ -6,6 +6,7 @@ import { bringUpSteps, energizeBlockReason, isCircuitLocked, type StepState } fr
 
 interface TransportBarProps {
   state: BoardStateSnapshot | null
+  linkUp: boolean
   busyAction: string | null
   onRoute: () => void
   onEnergize: () => void
@@ -35,6 +36,7 @@ function StepIcon({ state }: { state: StepState }) {
 /** Bottom transport: the bring-up sequence plus the controls that advance it. */
 export function TransportBar({
   state,
+  linkUp,
   busyAction,
   onRoute,
   onEnergize,
@@ -44,9 +46,9 @@ export function TransportBar({
   auditRunning,
   onCancelSim,
 }: TransportBarProps) {
-  const steps = bringUpSteps(state)
+  const steps = bringUpSteps(state, linkUp)
   const live = state?.power_enabled ?? false
-  const blockReason = energizeBlockReason(state)
+  const blockReason = energizeBlockReason(state, linkUp)
   const busy = busyAction !== null
   const locked = isCircuitLocked(state)
 

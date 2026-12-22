@@ -3,7 +3,7 @@
  * responses captured from the simulated BenchBackend.
  */
 import { describe, expect, it } from 'vitest'
-import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
+import { act, cleanup, fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import App from './App'
 import { fx } from './test/fixtures'
@@ -32,12 +32,66 @@ describe('Studio app', () => {
   })
 
   it('says so when the daemon is not running', async () => {
-    installFakeBackend()
+    installFakeBackend().link.drop()
     ;(globalThis.fetch as unknown as { mockImplementation: (f: () => Promise<never>) => void }).mockImplementation(() =>
       Promise.reject(new TypeError('Failed to fetch')),
     )
     render(<App />)
     expect(await screen.findByTestId('error-banner')).toHaveTextContent('Unable to connect to BenchBackend daemon (Failed to fetch)')
+    expect(pill()).toHaveTextContent('STATE UNKNOWN')
+  })
+
+  describe('when the link to the daemon drops', () => {
+    it('shows an energized bench as unknown, not live and not off', async () => {
+      const be = await start(fx.energized())
+      expect(pill()).toHaveTextContent('ENERGIZED — RAILS LIVE')
+
+      act(() => be.link.drop())
+      expect(pill()).toHaveTextContent('STATE UNKNOWN')
+      expect(pill()).not.toHaveTextContent('ENERGIZED')
+      expect(screen.getByTestId('step-energize')).toHaveTextContent('unknown')
+      const banner = screen.getByTestId('link-lost-banner')
+      expect(banner).toHaveTextContent('Last seen: energized')
+      // the bay cards stop showing currents as if they were being read
+      for (const card of screen.getAllByTestId(/^bay-card-/)) expect(card).not.toHaveTextContent(/\dmA/)
+    })
+
+    it('never claims a de-energized bench is still off, and refuses to energize it', async () => {
+      const be = await start(fx.ready())
+      act(() => be.link.drop())
+      expect(pill()).toHaveTextContent('STATE UNKNOWN')
+      expect(screen.getByTestId('link-lost-banner')).toHaveTextContent('Last seen: de-energized')
+      expect(screen.getByTestId('energize-btn')).toHaveTextContent('Link to the bench lost')
+      await userEvent.click(screen.getByTestId('energize-btn'))
+      expect(be.called('POST /api/energize')).toHaveLength(0)
+    })
+
+    it('tells the operator to cut the supply by hand only when real hardware is attached', async () => {
+      const real = fx.energized()
+      real.backend_mode = 'HARDWARE'
+      const be = await start(real)
+      act(() => be.link.drop())
+      expect(screen.getByTestId('link-lost-banner')).toHaveTextContent('switch the bench supply off by hand')
+      cleanup()
+
+      const sim = await start(fx.energized())
+      act(() => sim.link.drop())
+      expect(screen.getByTestId('link-lost-banner')).toHaveTextContent('simulated bench')
+      expect(screen.getByTestId('link-lost-banner')).not.toHaveTextContent('by hand')
+    })
+
+    it('still sends E-STOP, and shows the real state again once the daemon answers', async () => {
+      const be = await start(fx.energized())
+      act(() => be.link.drop())
+      await userEvent.click(screen.getByTestId('estop-btn'))
+      expect(be.called('POST /api/estop')).toHaveLength(1)
+      expect(pill()).toHaveTextContent('STATE UNKNOWN')
+
+      be.state = fx.estop()
+      be.link.restore()
+      await waitFor(() => expect(pill()).toHaveTextContent('E-STOP LATCHED'), { timeout: 4000 })
+      expect(screen.queryByTestId('link-lost-banner')).toBeNull()
+    })
   })
 
   describe('safety and ENERGIZE gating', () => {

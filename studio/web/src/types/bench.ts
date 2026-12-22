@@ -249,7 +249,11 @@ export interface RailTelemetry {
   ocp_limit_a: number
 }
 
+/** Where a reading comes from. SIMULATED echoes the set voltage and the tile's typical supply current. */
+export type ReadingSource = 'SIMULATED' | 'MEASURED'
+
 export interface BayTelemetry {
+  source: ReadingSource
   zone: ZoneType
   energized: boolean
   total_power_mw: number

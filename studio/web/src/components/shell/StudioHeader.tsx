@@ -10,7 +10,7 @@ export type StudioView = 'design' | 'macro' | 'schematic' | 'floorplan' | 'instr
 interface StudioHeaderProps {
   state: BoardStateSnapshot | null
   presets: PresetSummary[]
-  wsConnected: boolean
+  linkUp: boolean
   view: StudioView
   onSelectView: (view: StudioView) => void
   onLoadPreset: (presetId: string) => void
@@ -28,6 +28,10 @@ interface StudioHeaderProps {
 }
 
 const PILL: Record<SystemStatus, { label: string; className: string }> = {
+  UNKNOWN: {
+    label: 'STATE UNKNOWN',
+    className: 'text-safety-warn bg-panel-850 border-safety-warn border-dashed',
+  },
   DE_ENERGIZED: {
     label: 'DE-ENERGIZED',
     className: 'text-panel-200 bg-panel-850 border-panel-600',
@@ -58,7 +62,7 @@ const DOC_TABS: Array<{ id: StudioView; num: string; label: string; meta?: strin
 export function StudioHeader({
   state,
   presets,
-  wsConnected,
+  linkUp,
   view,
   onSelectView,
   onLoadPreset,
@@ -72,7 +76,7 @@ export function StudioHeader({
   historyControls,
   designName = null,
 }: StudioHeaderProps) {
-  const status = systemStatus(state)
+  const status = systemStatus(state, linkUp)
   const locked = isCircuitLocked(state)
   const errors = state?.erc.errors.length ?? 0
   const pill = PILL[status]
@@ -138,8 +142,8 @@ export function StudioHeader({
         </div>
 
         <div data-testid="ws-link" className="flex items-center gap-1.5 font-mono text-[12px] text-panel-300 whitespace-nowrap">
-          <span className={`lamp ${wsConnected ? 'text-signal-400' : 'lamp-off'}`} aria-hidden />
-          {wsConnected ? '/ws/events' : 'link lost, retrying'}
+          <span className={`lamp ${linkUp ? 'text-signal-400' : 'lamp-off'}`} aria-hidden />
+          {linkUp ? '/ws/events' : 'link lost, retrying'}
         </div>
 
         {state?.sim_busy && (

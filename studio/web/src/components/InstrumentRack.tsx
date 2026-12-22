@@ -139,7 +139,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
           title="Every capture runs the simulator live; nothing is replayed from cached results"
         >
           <span className="lamp text-emerald-400" aria-hidden />
-          <span>Live simulation, no cached results</span>
+          <span>Simulated on each run, no cached results</span>
         </div>
       </div>
 
@@ -183,7 +183,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                 className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {loading === 'opamp' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                Run Live ngspice Capture
+                Run ngspice Capture
               </button>
             </div>
 
@@ -281,7 +281,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
               </>
             ) : (
               <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
-                Click <strong>Run Live ngspice Capture</strong> to execute the live back-annotated Op-Amp sweep.
+                Click <strong>Run ngspice Capture</strong> to execute the back-annotated Op-Amp sweep.
               </div>
             )}
           </div>
@@ -464,7 +464,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                 className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {loading === 'psrr' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                Run Live PSRR Replay
+                Run PSRR Replay
               </button>
             </div>
 
@@ -560,7 +560,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
               </>
             ) : (
               <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
-                Click <strong>Run Live PSRR Replay</strong> to execute Stage-1 + Stage-2 batched ngspice transient analysis.
+                Click <strong>Run PSRR Replay</strong> to execute Stage-1 + Stage-2 batched ngspice transient analysis.
               </div>
             )}
           </div>
@@ -591,7 +591,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                 className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
               >
                 {loading === 'cosim' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                Run Live 2-Port Co-Sim
+                Run 2-Port Co-Sim
               </button>
             </div>
 
@@ -679,7 +679,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
               </>
             ) : (
               <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
-                Click <strong>Run Live 2-Port Co-Sim</strong> to compare Naive Replay vs. 2-Port Impedance De-Embedding.
+                Click <strong>Run 2-Port Co-Sim</strong> to compare Naive Replay vs. 2-Port Impedance De-Embedding.
               </div>
             )}
           </div>
@@ -743,7 +743,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                     className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                   >
                     {loading === 'fuzzer' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                    Run Live Fuzzer
+                    Run Fuzzer
                   </button>
                 </div>
               </div>
@@ -877,7 +877,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
             <div className="bezel rounded-md border border-panel-800 p-3.5 flex items-center justify-between gap-3 flex-wrap">
               <div>
                 <h2 className="text-[16px] font-semibold text-panel-50">
-                  24-Pin FPGA Soft Crossbar & 1024×24 BRAM Logic Analyzer (Live Icarus Verilog)
+                  24-Pin FPGA Soft Crossbar & 1024×24 BRAM Logic Analyzer (Icarus Verilog)
                 </h2>
                 <p className="text-[13px] text-panel-400 mt-0.5">
                   Compiles and simulates <code className="text-signal-300">rtl/fpga_crossbar.v</code> live via iverilog/vvp: SPI 1:3 fanout,
@@ -907,7 +907,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                   className="h-9 px-4 rounded-md bg-signal-600 hover:bg-signal-500 text-white text-[13px] font-semibold shadow-[inset_0_1px_0_rgb(255_255_255/0.2),0_1px_2px_rgb(0_0_0/0.6)] flex items-center gap-2 disabled:opacity-50 cursor-pointer"
                 >
                   {loading === 'la' ? <Loader2 className="h-4 w-4 animate-spin" /> : <Play className="h-4 w-4" />}
-                  Run Live iverilog Capture
+                  Run iverilog Capture
                 </button>
               </div>
             </div>
@@ -936,7 +936,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
                     <div className="text-sm font-bold text-signal-200">{laData.active_fpga_nets.length} net(s)</div>
                   </div>
                   <div className="p-2.5 rounded-lg border border-panel-800 bg-panel-875">
-                    <div className="text-panel-400 text-[11px]">Live Compile + Sim</div>
+                    <div className="text-panel-400 text-[11px]">Compile + Sim</div>
                     <div className="text-sm font-bold text-panel-100">{laData.elapsed_ms} ms</div>
                   </div>
                 </div>
@@ -961,7 +961,7 @@ export function InstrumentRack({ state, onError, deckRun, onDeckRerun, onReferen
               </>
             ) : (
               <div className="graticule readout rounded-md py-16 text-center text-[13px] text-panel-400">
-                Click <strong>Run Live iverilog Capture</strong> to compile and simulate <code>rtl/fpga_crossbar.v</code> on demand.
+                Click <strong>Run iverilog Capture</strong> to compile and simulate <code>rtl/fpga_crossbar.v</code> on demand.
               </div>
             )}
           </div>

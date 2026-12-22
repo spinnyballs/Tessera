@@ -1,10 +1,11 @@
 import type { BoardStateSnapshot } from '../types/bench'
 
-/** The one system state the header pill shows. Order of precedence: E-STOP, live, ERC, idle. */
-export type SystemStatus = 'ESTOP_LATCHED' | 'ENERGIZED' | 'ERC_BLOCKED' | 'DE_ENERGIZED'
+/** The one system state the header pill shows. Order of precedence: unknown, E-STOP, live, ERC, idle. */
+export type SystemStatus = 'UNKNOWN' | 'ESTOP_LATCHED' | 'ENERGIZED' | 'ERC_BLOCKED' | 'DE_ENERGIZED'
 
-export function systemStatus(state: BoardStateSnapshot | null): SystemStatus {
-  if (!state) return 'DE_ENERGIZED'
+/** `linkUp` is false until the daemon's stream has sent its state, and again as soon as it drops. */
+export function systemStatus(state: BoardStateSnapshot | null, linkUp: boolean): SystemStatus {
+  if (!state || !linkUp) return 'UNKNOWN'
   if (state.estop_latched) return 'ESTOP_LATCHED'
   if (state.power_enabled) return 'ENERGIZED'
   if (state.erc.errors.length > 0) return 'ERC_BLOCKED'
@@ -17,8 +18,9 @@ export function isCircuitLocked(state: Pick<BoardStateSnapshot, 'power_enabled' 
 }
 
 /** Why Energize is not allowed right now, or null when it is. */
-export function energizeBlockReason(state: BoardStateSnapshot | null): string | null {
+export function energizeBlockReason(state: BoardStateSnapshot | null, linkUp: boolean): string | null {
   if (!state) return 'Not connected to the bench'
+  if (!linkUp) return 'Link to the bench lost'
   if (state.estop_latched) return 'Clear the E-STOP first'
   if (state.power_enabled) return 'Already energized'
   if (Object.keys(state.seated_tiles).length === 0) return 'Place a tile first'
@@ -42,7 +44,7 @@ export interface BringUpStep {
  * Each step is derived from the backend snapshot, so the bar can never
  * claim a step the daemon has not actually reached.
  */
-export function bringUpSteps(state: BoardStateSnapshot | null): BringUpStep[] {
+export function bringUpSteps(state: BoardStateSnapshot | null, linkUp: boolean): BringUpStep[] {
   const tiles = state ? Object.keys(state.seated_tiles).length : 0
   const nets = state?.nets.length ?? 0
   const routing = state?.routing ?? null
@@ -69,14 +71,14 @@ export function bringUpSteps(state: BoardStateSnapshot | null): BringUpStep[] {
   else check = { id: 'check', label: 'Check', state: 'locked' }
 
   let energize: BringUpStep
-  if (estop) energize = { id: 'energize', label: 'Energize', state: 'blocked', detail: 'E-STOP' }
+  if (state && !linkUp) energize = { id: 'energize', label: 'Energize', state: 'blocked', detail: 'unknown' }
+  else if (estop) energize = { id: 'energize', label: 'Energize', state: 'blocked', detail: 'E-STOP' }
   else if (live) energize = { id: 'energize', label: 'Energized', state: 'done' }
   else if (check.state === 'done') energize = { id: 'energize', label: 'Energize', state: 'active' }
   else energize = { id: 'energize', label: 'Energize', state: 'locked' }
 
-  const measure: BringUpStep = live
-    ? { id: 'measure', label: 'Measure', state: 'active' }
-    : { id: 'measure', label: 'Measure', state: 'locked' }
+  const measure: BringUpStep =
+    live && linkUp ? { id: 'measure', label: 'Measure', state: 'active' } : { id: 'measure', label: 'Measure', state: 'locked' }
 
   return [place, route, check, energize, measure]
 }
